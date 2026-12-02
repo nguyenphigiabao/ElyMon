@@ -37,6 +37,7 @@
 #include "systems/ResourceSystem.h"
 #include "systems/AmbientAudio.h"
 #include "systems/SkillAudio.h"
+#include "systems/BossAudio.h"
 #include "systems/WildlifeAudio.h"
 #include "world/World.h"
 
@@ -1972,9 +1973,13 @@ void TestBiomes() {
     for (int b = 1; b < 6; ++b) {
         Check(perBiome[b] > 300, std::string(BiomeDisplayName(static_cast<Biome>(b))) + " is furnished (" + std::to_string(perBiome[b]) + " pieces)");
     }
-    Check(world.CountOf(PropKind::Tree) == static_cast<int>(static_cast<float>(cfg.world.greenForest.trees.count) * t.AreaScale() + 0.5f) &&
-              world.CountOf(PropKind::Rock) == static_cast<int>(static_cast<float>(cfg.world.greenForest.rocks.count) * t.AreaScale() + 0.5f),
-          "Verdant resource nodes keep their density on the bigger map");
+    // Phase 4G: the boss clearing takes a few of them away (about 2 % of the biome's area).
+    const int trees = static_cast<int>(static_cast<float>(cfg.world.greenForest.trees.count) * t.AreaScale() + 0.5f);
+    const int rocks = static_cast<int>(static_cast<float>(cfg.world.greenForest.rocks.count) * t.AreaScale() + 0.5f);
+    Check(world.CountOf(PropKind::Tree) <= trees && world.CountOf(PropKind::Tree) >= trees * 96 / 100 && world.CountOf(PropKind::Rock) <= rocks &&
+              world.CountOf(PropKind::Rock) >= rocks * 96 / 100,
+          "Verdant resource nodes keep their density on the bigger map (" + std::to_string(world.CountOf(PropKind::Tree)) + " trees, " +
+              std::to_string(world.CountOf(PropKind::Rock)) + " rocks)");
 
     // Exploration: new run knows only the camp; walking into a biome discovers it.
     GameSession session;
@@ -3046,6 +3051,206 @@ void TestSaveSystem(PetDatabase& db) {
     fs::remove_all(dir, ec);
 }
 
+void TestBosses(const PetDatabase& db) {
+    std::printf("[bosses]\n");
+    BossDatabase bdb;
+    Check(bdb.Load(Paths::Data("bosses.json")) && bdb.Errors().empty(), "bosses.json loads cleanly");
+    const int boar = bdb.IndexOf("brambleback"), treant = bdb.IndexOf("ancient_treant");
+    Check(boar >= 0 && treant >= 0, "Verdant has Brambleback and the Ancient Treant");
+    if (boar < 0 || treant < 0) return;
+    const BossDef& bd = bdb.Bosses()[static_cast<std::size_t>(boar)];
+    const BossDef& td = bdb.Bosses()[static_cast<std::size_t>(treant)];
+    Check(bd.tier == BossTier::Sub && bd.level == 20 && td.tier == BossTier::Main && td.level == 40, "tiers and recommended levels");
+    Check(bd.moves.size() >= 4 && td.moves.size() >= 6 && td.nodes == 3, "move lists and weak points");
+    bool windups = true;
+    for (const BossDef* d : {&bd, &td})
+        for (const BossMove& m : d->moves) windups = windups && (m.id == "bramble" || m.windup >= 0.55f);
+    Check(windups, "every attack is telegraphed for at least 0.55 s");
+    bool soundsOk = true;
+    for (const SkillSoundRecipe& rec : BossSoundRecipes()) {
+        for (int v = 0; v < rec.variations; ++v) {
+            sfx::Rng rng(77u + static_cast<unsigned>(v));
+            const sfx::Buffer buf = rec.render(rng, v);
+            float peak = 0.0f;
+            bool finite = true;
+            for (float x : buf) {
+                finite = finite && std::isfinite(x);
+                peak = std::max(peak, std::fabs(x));
+            }
+            const bool ok = finite && peak > 0.05f && peak <= 1.0f && !buf.empty();
+            if (!ok) std::printf("    sound %s peak %.3f\n", rec.name, static_cast<double>(peak));
+            soundsOk = soundsOk && ok;
+        }
+    }
+    Check(soundsOk, "boss sounds render clean, audible and unclipped");
+
+    GameConfig cfg;
+    LoadGameConfig(Paths::Data("balance.json"), cfg);
+    cfg.world.rotation.enabled = true;
+    World world;
+    world.Generate(cfg.world);
+    const Terrain& t = world.GetTerrain();
+    for (int r = 0; r < kRegionCount; ++r) {
+        Check(t.HasBossSite(r), "region " + std::to_string(r) + " has a boss clearing");
+        if (!t.HasBossSite(r)) continue;
+        bool clear = true;
+        for (const WorldProp& p : world.Props())
+            clear = clear && (p.colliderRadius <= 0.0f || Distance(p.position, t.BossSite(r)) >= Terrain::kBossArenaClear);
+        Check(clear && Distance(t.BossSite(r), world.SpawnPoint()) > 2000.0f, "clearing " + std::to_string(r) + " is open and far from the camp");
+    }
+
+    GameSession session;
+    session.SetBosses(&bdb);
+    session.Init(cfg, EquipmentConfig::Defaults(), &db, world, nullptr);
+    session.StartNewRun(world, "red_fox");
+    const BossSystem& bosses = session.Bosses();
+    auto find = [&](int def) -> const Boss* {
+        for (const Boss& b : bosses.Bosses())
+            if (b.def == def) return &b;
+        return nullptr;
+    };
+    auto count = [&](ItemId id) { return session.GetPlayer().Items().Count(id); };
+
+    // --- Sub Boss: lives in its biome, the Main Boss never appears by itself ---
+    Run(session, world, {}, 1.0f);
+    Check(find(boar) != nullptr && find(treant) == nullptr && !bosses.Engaged(), "Brambleback roams Verdant; the Treant only comes when summoned");
+    if (find(boar) == nullptr) return;
+    const Unit* u = session.Units().Get(find(boar)->unit);
+    Check(t.BiomeWeight(u->position, Biome::VerdantForest) > 0.5f && Distance(u->position, world.SpawnPoint()) > 2500.0f,
+          "its lair is in Verdant and far from the camp");
+    session.DevTeleport(Add(u->position, {430.0f, 0.0f}), world);
+    Run(session, world, {}, 0.5f);
+    Check(find(boar)->engaged && bosses.ActiveBoss() != nullptr, "coming close starts the fight");
+    const float timer = session.SecondsToShift();
+    Run(session, world, {}, 2.0f);
+    Check(std::fabs(session.SecondsToShift() - timer) < 0.001f, "the biome rotation holds still during a boss fight");
+    bool sawStrike = false;
+    for (int i = 0; i < 60 * 12 && !session.PlayerDead(); ++i) {
+        session.GetPlayer().Heal(1000.0f);
+        session.Update(1.0f / 60.0f, {}, world);
+        for (const BossStrike& s : bosses.Strikes()) sawStrike = sawStrike || (s.boss >= 0 && s.delayTotal > 0.4f);
+    }
+    Check(sawStrike, "it attacks with telegraphs");
+    if (session.PlayerDead()) session.Respawn(world);
+    // Far away it goes home and heals.
+    session.DevDamageBoss("brambleback", 1500.0f, false);
+    session.DevTeleport(world.SpawnPoint(), world);
+    Run(session, world, {}, 40.0f);
+    u = session.Units().Get(find(boar)->unit);
+    Check(!find(boar)->engaged && u->hp > u->maxHp - 1.0f, "left alone it returns to its lair and heals");
+    // Enrage and defeat.
+    session.DevTeleport(Add(u->position, {430.0f, 0.0f}), world);
+    session.GetPlayer().SetLevel(50);
+    Run(session, world, {}, 0.3f);
+    session.DevDamageBoss("brambleback", 4600.0f, false);
+    Run(session, world, {}, 0.3f);
+    Check(find(boar)->enraged, "below 40 % it is enraged");
+    const int gold = session.GetPlayer().Items().gold;
+    const int petExp = session.ActivePet().Level() * 100000 + session.ActivePet().Experience();
+    session.DevDamageBoss("brambleback", 1.0e5f, false);
+    Check(count(ItemId::Heartseed) == 1 && count(ItemId::ElementalShard) == bd.shards && session.GetPlayer().Items().gold == gold + bd.gold,
+          "defeat: Heartseed, shards and Gold");
+    Check(session.ActivePet().Level() * 100000 + session.ActivePet().Experience() == petExp, "a kill the pet took no part in gives it no EXP");
+    Check(bosses.Defeats(boar) == 1 && bosses.RespawnTimer(boar) > 500.0f, "defeat counted, respawn timer running");
+    session.DevDamageBoss("brambleback", 1.0e5f, false);
+    Check(count(ItemId::Heartseed) == 1, "a dying boss pays once");
+    Run(session, world, {}, 4.0f);
+    Check(find(boar) == nullptr, "the body is gone");
+
+    // --- Main Boss: shrine, offering, weak points ---
+    Vector2 shrine{0.0f, 0.0f};
+    Check(bosses.Shrine(world, Biome::VerdantForest, shrine), "Verdant has the Heartwood shrine");
+    Check(session.NearbyShrine(world) < 0 && !session.OfferSummonItem(world), "no offering away from the shrine");
+    session.DevTeleport(Add(shrine, {0.0f, 150.0f}), world);
+    Check(session.NearbyShrine(world) == treant, "the shrine is in reach");
+    session.GetPlayer().Items().Remove(ItemId::Heartseed, 1);
+    Check(!session.OfferSummonItem(world) && find(treant) == nullptr, "without a Heartseed nothing happens");
+    session.GetPlayer().Items().Add(ItemId::Heartseed, 2);
+    Check(session.OfferSummonItem(world) && find(treant) != nullptr && count(ItemId::Heartseed) == 1, "one Heartseed wakes the Ancient Treant");
+    Check(!session.OfferSummonItem(world) && count(ItemId::Heartseed) == 1, "a second offering is refused while it is awake");
+    // Saving now gives the offering back on load.
+    const nlohmann::json mid = session.CaptureSave(world);
+    World world2;
+    world2.Generate(cfg.world);
+    GameSession other;
+    other.SetBosses(&bdb);
+    other.Init(cfg, EquipmentConfig::Defaults(), &db, world2, nullptr);
+    std::string error;
+    Check(other.RestoreSave(mid, world2, &error) && other.GetPlayer().Items().Count(ItemId::Heartseed) == 2 &&
+              other.Bosses().Defeats(boar) == 1 && other.Bosses().RespawnTimer(boar) > 400.0f,
+          "save during the fight: Heartseed refunded, boss timers kept " + error);
+    nlohmann::json old = mid;
+    old.erase("bosses");
+    Check(other.RestoreSave(old, world2, &error) && other.Bosses().Defeats(boar) == 0, "a v4 save without boss data still loads");
+    nlohmann::json bad = mid;
+    bad["bosses"]["brambleback"]["defeats"] = -3;
+    Check(!other.RestoreSave(bad, world2, &error), "broken boss data is refused");
+
+    session.DevDamageBoss("ancient_treant", 500.0f, false);
+    u = session.Units().Get(find(treant)->unit);
+    Check(u->hp > u->maxHp - 0.01f, "it cannot be hurt while it rises");
+    Run(session, world, {}, 3.6f);
+    session.GetPlayer().Heal(1000.0f);
+    session.DevTeleport(Add(shrine, {0.0f, 520.0f}), world);
+    u = session.Units().Get(find(treant)->unit);
+    auto dealt = [&](float raw) {
+        const float before = session.Units().Get(find(treant)->unit)->hp;
+        session.DevDamageBoss("ancient_treant", raw, false);
+        return before - session.Units().Get(find(treant)->unit)->hp;
+    };
+    const float armoured = dealt(500.0f);
+    Check(std::fabs(armoured - 500.0f * 100.0f / (100.0f + td.defense) * (1.0f - td.armor)) < 1.0f, "bark armour while resin nodes stand");
+    session.DevDamageBoss("ancient_treant", 1.0e5f, true);
+    Check(find(treant)->nodesBroken == 3 && find(treant)->exposed > 7.0f, "all resin nodes broken: the heart is exposed");
+    Run(session, world, {}, 0.1f);
+    const float open = dealt(500.0f);
+    Check(std::fabs(open - 500.0f * 100.0f / (100.0f + td.defense) * td.exposedBonus) < 1.0f && open > armoured * 3.0f, "exposed: bonus damage");
+    for (int i = 0; i < 60 * 9; ++i) {
+        session.GetPlayer().Heal(1000.0f);
+        session.Update(1.0f / 60.0f, {}, world);
+    }
+    Check(find(treant)->exposed <= 0.0f && find(treant)->nodesBroken == 0 && find(treant)->nodes.size() == 3, "the bark closes and the nodes regrow");
+    session.DevDamageBoss("ancient_treant", td.hp * 0.4f / (1.0f - td.armor) * (1.0f + td.defense / 100.0f), false);
+    Run(session, world, {}, 0.2f);
+    Check(find(treant)->phase == 2, "phase 2 below 66 %");
+    for (int i = 0; i < 60 * 25; ++i) {  // every move of phases 2-3 without a crash
+        if (i == 600) session.DevDamageBoss("ancient_treant", td.hp * 0.35f / (1.0f - td.armor) * (1.0f + td.defense / 100.0f), false);
+        session.GetPlayer().Heal(1000.0f);
+        session.Update(1.0f / 60.0f, {}, world);
+        if (session.PlayerDead() || find(treant) == nullptr) break;
+    }
+    Check(find(treant) != nullptr && find(treant)->phase == 3, "phase 3 below 33 %");
+    if (find(treant) != nullptr) {
+        // Leaving the arena: it goes back to sleep.
+        session.DevTeleport(Add(shrine, {0.0f, 1500.0f}), world);
+        Run(session, world, {}, 10.0f);
+        Check(find(treant) == nullptr && !bosses.Engaged(), "leaving the arena: the Treant sleeps again");
+    }
+    // Death of the player ends the fight too.
+    session.GetPlayer().Items().Add(ItemId::Heartseed, 1);
+    session.DevTeleport(Add(shrine, {0.0f, 200.0f}), world);
+    Check(session.OfferSummonItem(world), "summoned again");
+    session.DevKillPlayer();
+    Check(session.PlayerDead() && find(treant) == nullptr && bosses.Strikes().empty(), "when the player falls the Main Boss sleeps again");
+    session.Respawn(world);
+    // Defeat.
+    session.GetPlayer().Items().Add(ItemId::Heartseed, 1);
+    session.DevTeleport(Add(shrine, {0.0f, 200.0f}), world);
+    Check(session.OfferSummonItem(world), "summoned a third time");
+    for (int i = 0; i < 220; ++i) {
+        session.GetPlayer().Heal(1000.0f);
+        session.Update(1.0f / 60.0f, {}, world);
+    }
+    session.DevDamageBoss("ancient_treant", 1.0e6f, false);
+    Check(count(ItemId::BossCore) == 1 && bosses.Defeats(treant) == 1, "defeat: one Boss Core");
+    Run(session, world, {}, 5.0f);
+    Check(find(treant) == nullptr && session.NearbyShrine(world) == treant, "the shrine can be used again");
+    // The next rotation: the shrine follows its biome.
+    session.DevJumpRotation(world, 1);
+    Check(bosses.Shrine(world, Biome::VerdantForest, shrine) && t.BiomeWeight(shrine, Biome::VerdantForest) > 0.5f,
+          "after a biome shift the shrine stands in Verdant's new region");
+}
+
 void TestTaming(const PetDatabase& db) {
     std::printf("\n== Taming & Elemental Bond (Phase 4E) ==\n");
     GameConfig cfg;
@@ -3577,6 +3782,7 @@ int main() {
     TestSaveSystem(db);
     TestTaming(db);
     TestPetSwap(db);
+    TestBosses(db);
     std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

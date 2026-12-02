@@ -93,3 +93,4 @@ Skill Points không lưu riêng: = điểm theo level − rank đã nâng (tính
   công trình hoặc bố cục ≠ 0 dựng lại sinh thái của bố cục đó (một lần BuildEcology đồng bộ, có thể khựng ngắn).
 - 4F ghi v4: các khoá mới đều tùy chọn khi đọc. Thiếu thì cooldown = 0, pet đầu bộ sưu tập là starter, các pet khác là tamed, `petSwitchCooldown` = 0. Bản cũ hơn từ chối v4 và dời file sang bên (không xóa), nên thử migration phải dùng bản sao.
 - 4D ghi v2 để bản demo cũ nhận diện save có thể chứa `healing_salve`. Save v1 dùng cùng cấu trúc Gold và ô đồ, đọc trực tiếp.
+- 4G ghi v5: khoá `bosses` tùy chọn (thời gian sinh lại, số lần hạ, Main Boss đang được triệu hồi). Thiếu thì Brambleback sẵn sàng. Lưu giữa trận Main Boss: Continue trả lại Heartseed, trận không tiếp tục. Đọc v1–v4.

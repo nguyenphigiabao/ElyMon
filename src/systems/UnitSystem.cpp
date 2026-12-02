@@ -22,6 +22,8 @@ const char* UnitKindName(UnitKind kind) {
         case UnitKind::MovingTarget: return "Moving Target";
         case UnitKind::SparringDummy: return "Sparring Dummy";
         case UnitKind::Wild: return "Wild Animal";
+        case UnitKind::Boss: return "Boss";
+        case UnitKind::BossPart: return "Weak Point";
     }
     return "Target";
 }
@@ -68,7 +70,7 @@ void UnitSystem::SpawnTrainingGround(const World& world, const TrainingGroundCon
 
 int UnitSystem::AddUnit(const Unit& unit) {
     for (std::size_t i = 0; i < units_.size(); ++i) {
-        if (units_[i].kind == UnitKind::Wild && units_[i].slotFree) {
+        if (IsDriven(units_[i].kind) && units_[i].slotFree) {
             const int generation = units_[i].generation + 1;
             units_[i] = unit;
             units_[i].id = static_cast<int>(i);
@@ -97,7 +99,7 @@ std::vector<UnitSystem::Death> UnitSystem::TakeDeaths() {
 void UnitSystem::Update(float dt, World& world, CollisionSystem& collision, Player& player, EffectsSystem& effects) {
     clock_ += dt;
     for (Unit& u : units_) {
-        if (u.kind == UnitKind::Wild && (u.dormant || !u.alive)) continue;  // WildlifeSystem owns them
+        if (IsDriven(u.kind) && (u.dormant || !u.alive)) continue;  // WildlifeSystem / BossSystem own them
         if (u.kind == UnitKind::Wild) u.alert = std::max(0.0f, u.alert - dt * 0.8f);
         u.hitFlash = std::max(0.0f, u.hitFlash - dt * 5.0f);
         u.wobble = std::max(0.0f, u.wobble - dt * 3.0f);
@@ -152,8 +154,8 @@ void UnitSystem::Update(float dt, World& world, CollisionSystem& collision, Play
             u.position = Add(u.position, Scale(u.knockVelocity, dt));
             u.knockVelocity = Scale(u.knockVelocity, std::exp(-7.0f * dt));
         }
-        if (u.kind == UnitKind::Wild) {
-            // moved by WildlifeSystem; only knockback and collision here
+        if (IsDriven(u.kind)) {
+            // moved by WildlifeSystem / BossSystem; only knockback and collision here
         } else if (u.kind != UnitKind::MovingTarget) {
             u.position = Lerp(u.position, u.home, ExpSmoothing(2.5f, dt));
         } else if (u.status.CanMove()) {
@@ -168,7 +170,11 @@ void UnitSystem::Update(float dt, World& world, CollisionSystem& collision, Play
                 u.facing = std::atan2(to.y, to.x);
             }
         }
-        collision.ResolveCircle(world, u.position, u.radius, 2);
+        if (u.kind == UnitKind::Boss) {
+            CollisionSystem::PushOutOfTerrain(world, u.position, u.radius);  // giants walk through bushes and trees
+        } else if (u.kind != UnitKind::BossPart) {
+            collision.ResolveCircle(world, u.position, u.radius, 2);
+        }
 
         // The sparring dummy taps the player so healing and shields can be tested.
         if (u.kind == UnitKind::SparringDummy) {
@@ -196,9 +202,18 @@ DamageResult UnitSystem::Damage(int id, float rawDamage, Color numberColor, Effe
                                 DamageSource source, int petTag) {
     DamageResult result;
     Unit* u = Get(id);
-    if (u == nullptr || !u->alive || rawDamage <= 0.0f) return result;
+    if (u == nullptr || !u->alive || rawDamage <= 0.0f || u->damageTaken <= 0.0f) return result;
     const bool activePet = petTag == 0 || petTag == activePet_;
-    if (u->kind == UnitKind::Wild) {
+    if (IsDriven(u->kind)) {
+        if (Unit* owner = u->kind == UnitKind::BossPart ? Get(u->ownerUnit) : nullptr) {
+            // Breaking a weak point is work on the boss: it counts for the kill credit.
+            if (source == DamageSource::Pet) {
+                owner->lastPetTouch = clock_;
+                if (activePet) owner->activePetTouch = clock_;
+            } else {
+                owner->lastPlayerHit = clock_;
+            }
+        }
         u->lastHit = source;
         if (source == DamageSource::Pet) {
             u->lastPetTouch = clock_;
@@ -208,7 +223,7 @@ DamageResult UnitSystem::Damage(int id, float rawDamage, Color numberColor, Effe
         }
         u->dormant = false;
     }
-    const float reduced = rawDamage * 100.0f / (100.0f + std::max(0.0f, u->EffectiveDefense()));
+    const float reduced = u->damageTaken * rawDamage * 100.0f / (100.0f + std::max(0.0f, u->EffectiveDefense()));
     const float dealt = std::min(u->hp, u->status.AbsorbDamage(reduced));
     u->hp -= dealt;
     u->hitFlash = 1.0f;
@@ -220,13 +235,14 @@ DamageResult UnitSystem::Damage(int id, float rawDamage, Color numberColor, Effe
     effects.Text({u->position.x, u->position.y - u->radius - 14.0f}, std::to_string(shown), numberColor,
                  smallNumber ? 18.0f : 26.0f, smallNumber ? 0.7f : 0.9f);
 
-    if (u->hp <= 0.0f && u->kind == UnitKind::Wild) {
+    if (u->hp <= 0.0f && IsDriven(u->kind)) {
         // A wild animal falls: a soft puff and a few motes; WildlifeSystem respawns it elsewhere later.
         u->hp = 0.0f;
         u->alive = false;
         result.defeated = true;
         Death d;
         d.id = u->id;
+        d.kind = u->kind;
         d.species = u->species;
         d.position = u->position;
         d.killer = source;
@@ -234,6 +250,7 @@ DamageResult UnitSystem::Damage(int id, float rawDamage, Color numberColor, Effe
         d.reservePetKill = source == DamageSource::Pet && !activePet;
         d.playerHelped = clock_ - u->lastPlayerHit <= assistWindow_;
         deaths_.push_back(d);
+        if (u->kind != UnitKind::Wild) return result;  // BossSystem plays a boss's own end
         BurstStyle puff;
         puff.colorA = Color{236, 226, 206, 255};
         puff.colorB = Color{196, 182, 160, 255};
@@ -266,7 +283,7 @@ DamageResult UnitSystem::Damage(int id, float rawDamage, Color numberColor, Effe
 
 void UnitSystem::Knockback(int id, Vector2 direction, float strength) {
     Unit* u = Get(id);
-    if (u == nullptr || !u->alive || strength <= 0.0f) return;
+    if (u == nullptr || !u->alive || strength <= 0.0f || u->kind == UnitKind::BossPart) return;
     const float scale = u->isBoss ? 0.3f : 1.0f;
     u->knockVelocity = Add(u->knockVelocity, Scale(Normalize(direction), strength * 6.0f * scale));
     u->status.Apply(StatusType::Knockback, 0.25f, 1.0f);
@@ -277,12 +294,29 @@ void UnitSystem::ApplyStatus(int id, StatusType type, float duration, float stre
                              int petTag) {
     Unit* u = Get(id);
     if (u == nullptr || !u->alive) return;
-    if (u->kind == UnitKind::Wild) {
+    if (u->kind == UnitKind::BossPart) return;  // wood does not burn or freeze; the boss itself does
+    if (IsDriven(u->kind)) {
         u->lastPetTouch = clock_;  // crowd control by the pet counts as an assist
         if (petTag == 0 || petTag == activePet_) u->activePetTouch = clock_;
         u->dormant = false;
     }
     u->status.Apply(type, duration, strength, strength2, maxStacks, u->isBoss, petTag != 0 ? petTag : activePet_);
+}
+
+int UnitSystem::WeakPoint(int id, Vector2 at) const {
+    const Unit* boss = Get(id);
+    if (boss == nullptr || boss->kind != UnitKind::Boss) return id;
+    int best = id;
+    float bestDist = 46.0f;
+    for (const Unit& u : units_) {
+        if (!u.alive || u.kind != UnitKind::BossPart || u.ownerUnit != id) continue;
+        const float d = Distance(at, u.position) - u.radius;
+        if (d < bestDist) {
+            bestDist = d;
+            best = u.id;
+        }
+    }
+    return best;
 }
 
 int UnitSystem::UnitAt(Vector2 point, float extraRadius) const {

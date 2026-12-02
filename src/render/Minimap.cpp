@@ -225,6 +225,28 @@ bool Minimap::DrawWorldMap(ui::Context& ctx, const World& world, const GameSessi
         ui::DrawTextCentered(*ctx.font, known ? BiomeDisplayName(biome) : "???", at, ctx.S(known ? 20.0f : 24.0f),
                              known ? ui::theme::kText : ui::theme::kTextMuted, ui::theme::kOutline, ctx.S(2.0f));
     }
+    // Phase 4G: the shrine of a known biome's Main Boss, and its Sub Boss while one roams.
+    if (session.Bosses().Enabled()) {
+        auto mark = [&](Vector2 world_, Color color, const std::string& name) {
+            const Vector2 p = toScreen(world_);
+            const float d = ctx.S(8.0f);
+            DrawPoly(p, 4, d + ctx.S(3.0f), 0.0f, ui::theme::kOutline);
+            DrawPoly(p, 4, d, 0.0f, color);
+            ui::DrawTextCentered(*ctx.font, name, {p.x, p.y + ctx.S(20.0f)}, ctx.S(15.0f), color, ui::theme::kOutline, ctx.S(1.5f));
+        };
+        for (const BossDef& d : session.Bosses().Database()->Bosses()) {
+            Vector2 at;
+            if (d.tier == BossTier::Main && session.Discovered(d.biome) && session.Bosses().Shrine(world, d.biome, at)) {
+                mark(at, Color{150, 255, 120, 255}, "Shrine of the " + d.name);
+            }
+        }
+        for (const Boss& b : session.Bosses().Bosses()) {
+            const BossDef* d = session.Bosses().DefOf(b);
+            const Unit* u = session.Units().Get(b.unit);
+            if (d == nullptr || u == nullptr || !u->alive || !session.Discovered(d->biome)) continue;
+            if (d->tier == BossTier::Sub) mark(u->position, Color{255, 110, 92, 255}, d->name);
+        }
+    }
     // Markers: camp, Training Ground, pet, player.
     const Vector2 camp = toScreen(m.camp);
     const float s = ctx.S(9.0f);

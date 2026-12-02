@@ -11,12 +11,14 @@
 #include "core/MathUtils.h"
 #include "core/Paths.h"
 #include "gfx/PetArt.h"
+#include "gfx/BossArt.h"
 #include "gfx/ItemArt.h"
 #include "gfx/PetRig.h"
 #include "gfx/ProceduralArt.h"
 #include "gfx/Shapes.h"
 #include "gfx/SkillIcons.h"
 #include "systems/SkillAudio.h"
+#include "systems/BossAudio.h"
 #include "systems/WildlifeAudio.h"
 #include "rlgl.h"
 
@@ -40,6 +42,13 @@ WildlifeDatabase LoadWildlife() {
     return db;
 }
 
+BossDatabase LoadBosses() {
+    BossDatabase db;
+    db.Load(Paths::Data("bosses.json"));
+    for (const std::string& e : db.Errors()) TraceLog(LOG_WARNING, "ELYMON: %s", e.c_str());
+    return db;
+}
+
 PetDatabase LoadPets() {
     PetDatabase db;
     db.Load(Paths::Data("pets.json"), Paths::Data("skills.json"));
@@ -56,6 +65,7 @@ Game::Game(GameConfig config, LaunchOptions options)
       equipmentConfig_(LoadEquipment()),
       pets_(LoadPets()),
       wildlifeDb_(LoadWildlife()),
+      bossDb_(LoadBosses()),
       window_(config_.window),
       assets_(Paths::Assets()) {
     // Startup timing (logged once): where the loading time goes.
@@ -85,6 +95,7 @@ Game::Game(GameConfig config, LaunchOptions options)
     RegisterPetArt(assets_, pets_);
     RegisterPetRigs(assets_, Paths::Assets());
     RegisterItemArt(assets_);  // Phase 4C-1 item icons + loot bag
+    RegisterBossArt(assets_, Paths::Assets());  // Phase 4G boss parts + Heartseed icon
     phase("register sprites");
     assets_.LoadFonts();
     phase("fonts");
@@ -94,12 +105,14 @@ Game::Game(GameConfig config, LaunchOptions options)
     RegisterSkillSounds(audio_);
     RegisterEnvironmentSounds(audio_);
     RegisterWildlifeSounds(audio_);
+    RegisterBossSounds(audio_);
     audio_.LoadBank();
     audio_.SetVolumes(settings_.masterVolume, settings_.sfxVolume, settings_.musicVolume);
     phase("audio bank");
 
     world_.Generate(config_.world);
     session_.SetWildlife(&wildlifeDb_);
+    session_.SetBosses(&bossDb_);
     session_.Init(config_, equipmentConfig_, &pets_, world_, &audio_);
     phase("world + session");
     worldRenderer_.Init(assets_, config_.world.greenForest);
@@ -179,6 +192,10 @@ Game::Game(GameConfig config, LaunchOptions options)
                 const float a = -0.9f + 1.8f * (ids.size() > 1 ? static_cast<float>(i) / static_cast<float>(ids.size() - 1) : 0.5f);
                 session_.DevSpawnWild(ids[i], {p.x + std::cos(a) * 300.0f, p.y + std::sin(a) * 300.0f});
             }
+        }
+        if (!options_.bossMove.empty()) session_.DevForceBossMove(options_.bossMove);
+        if (!options_.spawnBoss.empty() && session_.DevSpawnBoss(options_.spawnBoss, world_)) {
+            camera_.SnapTo(session_.GetPlayer().Position(), world_.Bounds(), GetScreenWidth(), GetScreenHeight());
         }
         if (options_.viewSpot == "rock-hit" || options_.viewSpot == "tree-hit") {
             const bool rock = options_.viewSpot == "rock-hit";
@@ -720,6 +737,8 @@ void Game::Update(float dt) {
                 else if (buildMode_ == BuildMode::Closed && (chestId_ = session_.NearbyChest(world_)) >= 0) {
                     buildMode_ = BuildMode::Chest;
                     session_.CancelAim();
+                } else if (buildMode_ == BuildMode::Closed && session_.NearbyShrine(world_) >= 0) {
+                    session_.OfferSummonItem(world_);  // Phase 4G
                 }
             }
             if (buildMode_ != BuildMode::Closed) {
@@ -878,6 +897,10 @@ void Game::UpdateGameplay(float dt) {
     if (buildMode_ == BuildMode::Chest && session_.NearbyChest(world_) != chestId_) buildMode_ = BuildMode::Closed;
     // --rotate-at-frame N: start a biome shift at that frame (screenshots of the transition).
     if (options_.rotateAtFrame >= 0 && frameIndex_ == options_.rotateAtFrame) session_.DevForceShift(world_);
+    if (options_.bossHitFrame >= 0 && frameIndex_ == options_.bossHitFrame) {
+        const bool nodes = options_.bossHitDamage < 0.0f;
+        session_.DevDamageBoss(options_.spawnBoss, nodes ? 1.0e5f : options_.bossHitDamage, nodes);
+    }
     if (options_.dieAtFrame >= 0 && frameIndex_ == options_.dieAtFrame) session_.DevKillPlayer(true);
     if (options_.saveAtFrame >= 0 && frameIndex_ == options_.saveAtFrame) SaveGameNow(true);
     if (options_.swapAtFrame > 0 && frameIndex_ == options_.swapAtFrame) session_.EquipPet(options_.swapPet, world_);
@@ -895,7 +918,22 @@ void Game::UpdateGameplay(float dt) {
         // Saved right after the death penalty: quitting now and loading never brings the lost items back.
         SaveGameNow(false);
     }
-    camera_.Update(dt, session_.GetPlayer().Position(), world_.Bounds(), GetScreenWidth(), GetScreenHeight());
+    // Phase 4G: the view pulls back and leans towards a boss so its whole body and telegraphs stay visible.
+    Vector2 focus = session_.GetPlayer().Position();
+    float zoom = 1.0f;
+    if (const Boss* boss = session_.Bosses().ActiveBoss()) {
+        const BossDef* def = session_.Bosses().DefOf(*boss);
+        const Unit* body = session_.Units().Get(boss->unit);
+        if (def != nullptr && body != nullptr && Distance(body->position, focus) < 1400.0f) {
+            zoom = def->tier == BossTier::Main ? 0.74f : 0.86f;
+            Vector2 lean = Scale(Sub(body->position, focus), 0.32f);
+            const float length = Length(lean);
+            if (length > 210.0f) lean = Scale(lean, 210.0f / length);
+            focus = Add(focus, lean);
+        }
+    }
+    camera_.SetZoomScale(zoom);
+    camera_.Update(dt, focus, world_.Bounds(), GetScreenWidth(), GetScreenHeight());
 }
 
 void Game::SyncMinimap() {

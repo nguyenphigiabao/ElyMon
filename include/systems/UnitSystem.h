@@ -16,7 +16,10 @@ class CollisionSystem;
 
 // Things that pets can target and damage. Phase 3 only has training targets;
 // the Enemy System (Phase 4) adds monsters and bosses to the same list.
-enum class UnitKind : std::uint8_t { TrainingDummy, MovingTarget, SparringDummy, Wild };
+// Boss / BossPart (Phase 4G): a biome boss and its weak points (Treant resin nodes), driven by BossSystem.
+enum class UnitKind : std::uint8_t { TrainingDummy, MovingTarget, SparringDummy, Wild, Boss, BossPart };
+// Units another system moves and removes (no spring back to a post, no respawn here).
+inline bool IsDriven(UnitKind k) { return k == UnitKind::Wild || k == UnitKind::Boss || k == UnitKind::BossPart; }
 
 // Phase 4B: who dealt the damage (pet skills and their statuses count as the pet).
 enum class DamageSource : std::uint8_t { Pet, Player };
@@ -38,6 +41,8 @@ struct Unit {
     float moveSpeed = 0.0f;
     bool alive = true;
     bool isBoss = false;
+    float damageTaken = 1.0f;   // Phase 4G: bark armour < 1, exposed heart > 1, 0 = cannot be hurt now
+    int ownerUnit = -1;         // BossPart: the boss it belongs to
     float respawnTimer = 0.0f;
     StatusEffects status;
     float hitFlash = 0.0f;
@@ -113,6 +118,7 @@ public:
     int AddUnit(const Unit& unit);
     struct Death {
         int id = -1;
+        UnitKind kind = UnitKind::Wild;
         int species = -1;
         Vector2 position{0.0f, 0.0f};
         DamageSource killer = DamageSource::Pet;
@@ -130,6 +136,8 @@ public:
     void Update(float dt, World& world, CollisionSystem& collision, Player& player, EffectsSystem& effects);
 
     // Final damage = raw x 100 / (100 + Defense) (GAME_DESIGN.md section 17).
+    // Phase 4G: a direct hit on a boss close to one of its living weak points counts as a hit on that part.
+    int WeakPoint(int id, Vector2 at) const;
     DamageResult Damage(int id, float rawDamage, Color numberColor, EffectsSystem& effects, bool smallNumber = false,
                         DamageSource source = DamageSource::Pet, int petTag = 0);
     void Knockback(int id, Vector2 direction, float strength);

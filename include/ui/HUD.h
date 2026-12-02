@@ -53,6 +53,7 @@ public:
     static bool IsOverHud(const ui::Context& ctx, Vector2 point, bool hasPet);
 
 private:
+    void DrawBossBar(ui::Context& ctx, const GameSession& session, float topY);
     void DrawPlayerPanel(ui::Context& ctx, const GameSession& session);
     void DrawResources(ui::Context& ctx, const GameSession& session, const HudInfo& info);
     void DrawExperienceBar(ui::Context& ctx, const GameSession& session);

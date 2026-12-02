@@ -1,0 +1,44 @@
+{
+  "_comment": "Phase 4G biome bosses. Trial numbers for play-testing. Damage is raw (reduced by DEF); radius is the collision circle, artRadius the drawn size (art radius 30 = 120 SVG units).",
+  "rules": {
+    "subRespawn": 600,
+    "subCampDistance": 3000,
+    "subSpawnDistance": 1500,
+    "arenaRadius": 780,
+    "leaveSeconds": 8,
+    "offerRange": 260
+  },
+  "bosses": [
+    {
+      "id": "brambleback", "name": "Brambleback", "title": "Thorn-Backed Boar", "biome": "VerdantForest", "tier": "sub", "level": 20,
+      "hp": 6000, "defense": 20, "speed": 175, "radius": 92, "artRadius": 108,
+      "detect": 560, "leash": 1500, "enrageAt": 0.4,
+      "exp": 800, "petExp": 800, "gold": 150, "shards": 3, "bossCores": 0,
+      "drops": [ {"item": "heartseed", "count": 1}, {"item": "hide", "count": 4}, {"item": "fang", "count": 2} ],
+      "moves": [
+        {"id": "charge",  "damage": 72, "windup": 1.05, "recover": 0.85, "cooldown": 4.2, "range": 860, "width": 92, "speed": 900},
+        {"id": "gore",    "damage": 52, "windup": 0.62, "recover": 0.6,  "cooldown": 1.9, "range": 265, "spread": 120},
+        {"id": "thorns",  "damage": 42, "windup": 0.95, "recover": 0.8,  "cooldown": 7.5, "range": 620, "radius": 74, "count": 7},
+        {"id": "quills",  "damage": 34, "windup": 0.85, "recover": 0.9,  "cooldown": 9.0, "range": 560, "radius": 15, "count": 16, "speed": 430},
+        {"id": "bramble", "damage": 9,  "radius": 78, "duration": 7.0, "slow": 0.5}
+      ]
+    },
+    {
+      "id": "ancient_treant", "name": "Ancient Treant", "title": "Guardian of the Verdant Forest", "biome": "VerdantForest", "tier": "main", "level": 40,
+      "hp": 24000, "defense": 35, "speed": 58, "radius": 138, "artRadius": 156,
+      "detect": 1200, "leash": 780, "enrageAt": 0.33,
+      "exp": 3000, "petExp": 3000, "gold": 500, "shards": 10, "bossCores": 1,
+      "drops": [ {"item": "wood", "count": 60} ],
+      "nodes": 3, "nodeHp": 1500, "armor": 0.55, "exposedSeconds": 8.0, "exposedBonus": 1.5,
+      "moves": [
+        {"id": "slam",    "damage": 105, "windup": 1.0,  "recover": 0.8, "cooldown": 2.4, "range": 560, "radius": 150},
+        {"id": "sweep",   "damage": 82,  "windup": 1.05, "recover": 0.9, "cooldown": 5.0, "range": 440, "spread": 165},
+        {"id": "roots",   "damage": 76,  "windup": 0.9,  "recover": 0.9, "cooldown": 6.0, "range": 900, "width": 62, "count": 3},
+        {"id": "logs",    "damage": 88,  "windup": 0.9,  "recover": 0.9, "cooldown": 7.0, "range": 900, "radius": 118, "count": 3},
+        {"id": "grasp",   "damage": 46,  "windup": 1.1,  "recover": 0.7, "cooldown": 9.0, "range": 900, "radius": 112, "root": 1.4},
+        {"id": "ring",    "damage": 84,  "windup": 1.2,  "recover": 1.1, "cooldown": 11.0, "range": 720, "width": 150, "count": 3},
+        {"id": "fury",    "damage": 58,  "windup": 1.1,  "recover": 1.4, "cooldown": 13.0, "range": 780, "radius": 22, "count": 14, "speed": 340}
+      ]
+    }
+  ]
+}

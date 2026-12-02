@@ -53,6 +53,8 @@ std::array<ItemInfo, kItemCount>& Table() {
         set(ItemId::GlowGrub, "glow_grub", "Glow Grub", "Luminous grub from Shadow Woods. Tames a Wild Pangolin.", ItemCategory::Consumable, 50, -1, true);
         set(ItemId::DesertEgg, "desert_egg", "Desert Egg", "Warm dune egg. Eat for a small heal or tame a Wild Cobra.", ItemCategory::Consumable, 50, -1, true);
         set(ItemId::CactusFruit, "cactus_fruit", "Cactus Fruit", "Juicy cactus fruit. Eat for a small heal or tame a Wild Cobra.", ItemCategory::Consumable, 50, -1, true);
+        set(ItemId::Heartseed, "heartseed", "Heartseed", "Beats like a heart. Offer it at the Heartwood Shrine in the Verdant Forest to wake the Ancient Treant.",
+            ItemCategory::Special, 10);
         return t;
     }();
     return table;

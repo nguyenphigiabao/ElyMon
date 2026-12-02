@@ -206,6 +206,10 @@ void HUD::Draw(ui::Context& ctx, const GameSession& session, const HudInfo& info
         DrawControlsHint(ctx, info.hintAlpha);
         notifyTop += ctx.S(56.0f) * std::min(1.0f, info.hintAlpha);
     }
+    if (session.Bosses().ActiveBoss() != nullptr) {  // Phase 4G
+        DrawBossBar(ctx, session, notifyTop);
+        notifyTop += ctx.S(112.0f);
+    }
     DrawNotifications(ctx, session, notifyTop);
     if (info.debug) DrawDebug(ctx, session, info);
     if (info.showStats) DrawStats(ctx, session);
@@ -223,6 +227,68 @@ void HUD::DrawToolIcon(ToolKind kind, int tier, Vector2 center, float size, Colo
     const Sprite& sprite = assets_->Get(tools_[static_cast<std::size_t>(ToolIndex(kind))]
                                               [static_cast<std::size_t>(std::clamp(tier, 0, kTierCount - 1))]);
     DrawSpriteCentered(sprite, center, size * 0.36f, -45.0f, tint);
+}
+
+void HUD::DrawBossBar(ui::Context& ctx, const GameSession& session, float topY) {
+    const Boss* b = session.Bosses().ActiveBoss();
+    const BossDef* d = b != nullptr ? session.Bosses().DefOf(*b) : nullptr;
+    const Unit* u = b != nullptr ? session.Units().Get(b->unit) : nullptr;
+    if (d == nullptr || u == nullptr) return;
+    const bool main = d->tier == BossTier::Main;
+    const float alpha = b->state == BossState::Dying ? Clamp((b->stateLength - b->stateTime) / 1.0f, 0.0f, 1.0f)
+                        : b->state == BossState::Emerge ? Clamp(b->stateTime / 0.6f, 0.0f, 1.0f) : 1.0f;
+    const float cx = static_cast<float>(ctx.screenWidth) * 0.5f;
+    const float w = ctx.S(main ? 640.0f : 540.0f), h = ctx.S(main ? 24.0f : 20.0f);
+    const float y = topY + ctx.S(46.0f);
+    auto text = [&](const std::string& s, Vector2 at, float size, Color color) {
+        ui::DrawTextCentered(*ctx.font, s, at, ctx.S(size), gfx::WithAlpha(color, alpha), gfx::WithAlpha(theme::kOutline, alpha), ctx.S(2.0f));
+    };
+    // Name, level and title over the bar.
+    text(d->name + "   Lv " + std::to_string(d->level), {cx, topY + ctx.S(12.0f)}, main ? 30.0f : 26.0f,
+         main ? theme::kGold : Color{255, 226, 190, 255});
+    text(d->title, {cx, topY + ctx.S(34.0f)}, 16.0f, theme::kTextMuted);
+    const Rectangle bar{cx - w * 0.5f, y, w, h};
+    const Rectangle frame{bar.x - ctx.S(5.0f), bar.y - ctx.S(5.0f), bar.width + ctx.S(10.0f), bar.height + ctx.S(10.0f)};
+    DrawRectangleRounded(frame, 1.0f, 12, gfx::WithAlpha(theme::kOutline, 0.95f * alpha));
+    DrawRectangleRounded({frame.x + ctx.S(2.0f), frame.y + ctx.S(2.0f), frame.width - ctx.S(4.0f), frame.height - ctx.S(4.0f)}, 1.0f, 12,
+                         gfx::WithAlpha(main ? Color{176, 132, 62, 255} : Color{122, 96, 66, 255}, alpha));
+    DrawRectangleRounded(bar, 1.0f, 12, gfx::WithAlpha(Color{38, 24, 20, 255}, alpha));
+    const float ratio = Clamp(u->hp / std::max(1.0f, u->maxHp), 0.0f, 1.0f);
+    const Color fill = b->exposed > 0.0f ? Color{156, 232, 92, 255} : b->enraged || b->phase >= 3 ? Color{240, 96, 52, 255} : Color{214, 62, 56, 255};
+    if (ratio > 0.002f) {
+        const Rectangle in{bar.x, bar.y, std::max(h, w * ratio), h};
+        DrawRectangleRounded(in, 1.0f, 12, gfx::WithAlpha(fill, alpha));
+        DrawRectangleRounded({in.x + h * 0.3f, in.y + h * 0.16f, std::max(1.0f, in.width - h * 0.6f), h * 0.24f}, 1.0f, 8, gfx::WithAlpha(WHITE, 0.26f * alpha));
+    }
+    // Phase marks of a Main Boss.
+    if (main) {
+        for (float at : {0.33f, 0.66f}) {
+            const float x = bar.x + w * at;
+            DrawLineEx({x, bar.y}, {x, bar.y + h}, ctx.S(3.0f), gfx::WithAlpha(theme::kOutline, 0.8f * alpha));
+        }
+    }
+    text(std::to_string(static_cast<int>(std::ceil(std::max(0.0f, u->hp)))) + " / " + std::to_string(static_cast<int>(u->maxHp)),
+         {cx, bar.y + h * 0.5f}, 16.0f, theme::kText);
+    // Weak points, or how long the opening lasts.
+    const float ly = bar.y + h + ctx.S(20.0f);
+    if (b->exposed > 0.0f) {
+        const float bw = ctx.S(220.0f);
+        text("HEART EXPOSED", {cx, ly}, 18.0f, Color{206, 255, 140, 255});
+        DrawRectangleRounded({cx - bw * 0.5f, ly + ctx.S(12.0f), bw, ctx.S(6.0f)}, 1.0f, 8, gfx::WithAlpha(theme::kOutline, alpha));
+        DrawRectangleRounded({cx - bw * 0.5f, ly + ctx.S(12.0f), std::max(1.0f, bw * b->exposed / std::max(0.1f, b->exposedTotal)), ctx.S(6.0f)}, 1.0f, 8,
+                             gfx::WithAlpha(Color{170, 255, 120, 255}, alpha));
+    } else if (!b->nodes.empty()) {
+        const int n = static_cast<int>(b->nodes.size());
+        text("Resin nodes", {cx - ctx.S(52.0f), ly}, 16.0f, theme::kTextMuted);
+        for (int i = 0; i < n; ++i) {
+            const Unit* node = session.Units().Get(b->nodes[static_cast<std::size_t>(i)]);
+            const bool up = node != nullptr && node->alive;
+            gfx::FillCircleOutlined({cx + ctx.S(16.0f + 28.0f * static_cast<float>(i)), ly}, ctx.S(9.0f), ctx.S(2.5f),
+                                    gfx::WithAlpha(up ? Color{255, 190, 80, 255} : Color{70, 56, 44, 255}, alpha), gfx::WithAlpha(theme::kOutline, alpha));
+        }
+    } else if (b->enraged) {
+        text("ENRAGED", {cx, ly}, 18.0f, Color{255, 150, 90, 255});
+    }
 }
 
 void HUD::DrawPlayerPanel(ui::Context& ctx, const GameSession& session) {

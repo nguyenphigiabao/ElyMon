@@ -27,6 +27,7 @@
     {"id": "frost_berry", "name": "Frost Berry", "category": "Food", "stack": 50, "description": "Chilled tundra berry. Eat for a small heal or tame a Snow Owl."},
     {"id": "glow_grub", "name": "Glow Grub", "category": "Food", "stack": 50, "description": "Luminous grub from Shadow Woods. Tames a Wild Pangolin."},
     {"id": "desert_egg", "name": "Desert Egg", "category": "Food", "stack": 50, "description": "Warm dune egg. Eat for a small heal or tame a Wild Cobra."},
+    {"id": "heartseed", "name": "Heartseed", "category": "Special", "stack": 10, "description": "A seed that beats like a heart. Offer it at the shrine in the Verdant Forest to wake the Ancient Treant."},
     {"id": "cactus_fruit", "name": "Cactus Fruit", "category": "Food", "stack": 50, "description": "Juicy cactus fruit. Eat for a small heal or tame a Wild Cobra."}
   ]
 }

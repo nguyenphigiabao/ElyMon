@@ -103,6 +103,10 @@ struct LaunchOptions {
     // Phase 4B: --spawn-wild id[,id...] puts these animals around the player (with --quickstart),
     // --die-at-frame N kills the player at frame N (Death Screen screenshots).
     std::string spawnWild;
+    std::string spawnBoss;  // Phase 4G: --spawn-boss <id>
+    std::string bossMove;   // --boss-move <id>: its first move
+    int bossHitFrame = -1;  // --boss-hit <frame> <damage>: damages the boss (-1 = breaks its weak points)
+    float bossHitDamage = 0.0f;
     int dieAtFrame = -1;
     std::string viewSpot;         // --view NAME: with --quickstart, start at a terrain showcase spot
                                   // (spawn, lake, ford, river, grove, edge) or "X,Y"
@@ -178,6 +182,7 @@ private:
     EquipmentConfig equipmentConfig_;
     PetDatabase pets_;
     WildlifeDatabase wildlifeDb_;
+    BossDatabase bossDb_;
     GameWindow window_;
     AssetManager assets_;
     AudioSystem audio_;

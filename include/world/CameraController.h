@@ -15,6 +15,9 @@ public:
     void Update(float dt, Vector2 focus, Rectangle worldBounds, int screenWidth, int screenHeight);
     void SnapTo(Vector2 focus, Rectangle worldBounds, int screenWidth, int screenHeight);
 
+    // Phase 4G: boss fights pull the view back (eased; 1 = normal).
+    void SetZoomScale(float target) { zoomTarget_ = target; }
+
     const Camera2D& Camera() const { return camera_; }
     Vector2 ScreenToWorld(Vector2 screen) const;  // never shaken: aiming and clicks stay exact
     Rectangle VisibleWorldRect(float margin = 0.0f) const;
@@ -35,6 +38,8 @@ private:
     Camera2D camera_{};
     int screenWidth_ = 1;
     int screenHeight_ = 1;
+    float zoomTarget_ = 1.0f;
+    float zoomScale_ = 1.0f;
     float trauma_ = 0.0f;
     float shakeTime_ = 0.0f;
     bool shakeEnabled_ = true;

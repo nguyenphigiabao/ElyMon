@@ -131,6 +131,13 @@ elymon::LaunchOptions ParseArgs(int argc, char** argv) {
             options.galleryPet = std::atoi(argv[++i]);
         } else if (arg == "--spawn-wild" && hasValue) {
             options.spawnWild = argv[++i];
+        } else if (arg == "--spawn-boss" && hasValue) {
+            options.spawnBoss = argv[++i];
+        } else if (arg == "--boss-hit" && i + 2 < argc) {
+            options.bossHitFrame = std::atoi(argv[++i]);
+            options.bossHitDamage = static_cast<float>(std::atof(argv[++i]));
+        } else if (arg == "--boss-move" && hasValue) {
+            options.bossMove = argv[++i];
         } else if (arg == "--die-at-frame" && hasValue) {
             options.dieAtFrame = std::atoi(argv[++i]);
         } else if (arg == "--hold-use" && i + 2 < argc) {

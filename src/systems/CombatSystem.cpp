@@ -360,7 +360,7 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
                 p.alive = false;
                 break;
             }
-            ApplyHit(u.id, p.payload, Sub(p.position, p.velocity), units, effects);
+            ApplyHit(p.homingUnit >= 0 ? u.id : units.WeakPoint(u.id, p.position), p.payload, Sub(p.position, p.velocity), units, effects);
             if(newLook){vfx::ElementHit(effects,p.element,p.position,p.homingUnit>=0);p.hits.push_back(u.id);if(!p.pierce){p.alive=false;break;}continue;}
             if (p.look == ProjectileLook::FlameBolt || p.look == ProjectileLook::Venom || iceLook) {
                 if (p.look == ProjectileLook::FlameBolt) vfx::FlameShotHit(effects, p.position);

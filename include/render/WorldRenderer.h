@@ -26,6 +26,9 @@ class Player;
 class ResourceSystem;
 class StatusEffects;
 struct Unit;
+struct Boss;
+struct BossDef;
+struct BossStrike;
 struct WildSpecies;
 struct Projectile;
 struct GroundZone;
@@ -129,6 +132,27 @@ private:
         float windupMax = 0.0f;
     };
     std::vector<WildDraw> wild_;
+    // Phase 4G biome bosses (BossRenderer.cpp)
+    void InitBossArt(const AssetManager& assets);
+    void DrawBossGround(const GameSession& session, const World& world, float time);
+    void DrawBossStrike(const BossStrike& strike, float time);
+    void DrawRootSpike(Vector2 at, float size, float k, float seed, float alpha);
+    void DrawBosses(const GameSession& session, float time);
+    void DrawBrambleback(const Boss& boss, const BossDef& def, const Unit& unit, float time);
+    void DrawTreant(const Boss& boss, const BossDef& def, const Unit& unit, const GameSession& session, float time);
+    void DrawBossShots(const GameSession& session, float time);
+    void DrawBossBars(const GameSession& session, const Font* font);
+    struct BoarSprites {
+        SpriteHandle body = kInvalidSprite, mane = kInvalidSprite, head = kInvalidSprite, ear = kInvalidSprite,
+                     hoof = kInvalidSprite, tail = kInvalidSprite;
+    } boar_;
+    struct TreantSprites {
+        SpriteHandle body = kInvalidSprite, core = kInvalidSprite, pad = kInvalidSprite, arm = kInvalidSprite,
+                     fist = kInvalidSprite, head = kInvalidSprite, antler = kInvalidSprite, root = kInvalidSprite,
+                     node = kInvalidSprite, nodeBroken = kInvalidSprite;
+    } treant_;
+    SpriteHandle bossBramble_ = kInvalidSprite, bossSpike_ = kInvalidSprite, bossLog_ = kInvalidSprite,
+                 bossLeaf_ = kInvalidSprite, bossShrine_ = kInvalidSprite;
     Color rigTint_ = WHITE;   // multiplies every rig part (wild animals fading in / out, stone / ice tints)
     Rectangle view_{0.0f, 0.0f, 0.0f, 0.0f};
     // Phase 4F: the active pet, forming out of its element ring right after a swap, and the recalled one fading.

@@ -1,0 +1,143 @@
+// Phase 4G: the session's side of the biome bosses - offerings, events, rewards (docs/BOSS_DESIGN.md).
+#include <algorithm>
+#include <cmath>
+
+#include "core/GameSession.h"
+#include "core/MathUtils.h"
+#include "systems/BossVfx.h"
+#include "world/World.h"
+
+namespace elymon {
+
+using namespace elymon::math;
+
+namespace {
+constexpr Color kBossGold{255, 214, 92, 255};
+constexpr Color kBossGreen{170, 255, 140, 255};
+constexpr Color kBossWarn{255, 150, 110, 255};
+}  // namespace
+
+BossSystem::Context GameSession::BossContext(World* world) {
+    BossSystem::Context c;
+    c.world = world;
+    c.collision = &collision_;
+    c.units = &units_;
+    c.effects = &effects_;
+    c.player = &player_;
+    c.pet = pet_.Valid() ? &pet_ : nullptr;
+    c.playerProtected = protection_ > 0.0f;
+    return c;
+}
+
+void GameSession::UpdateBosses(float dt, World& world) {
+    if (!bosses_.Enabled()) return;
+    const bool petUp = pet_.Valid() && !pet_.IsKnockedOut();
+    const BossSystem::Report report = bosses_.Update(dt, BossContext(&world));
+    if (!report.killer.empty()) bossKiller_ = report.killer;
+    if (petUp && pet_.IsKnockedOut()) {
+        notifications_.Push(pet_.Data()->name + " was knocked out!", kBossWarn, 3.0f);
+    }
+    for (const BossSystem::Event& e : report.events) {
+        const BossDef* d = bosses_.Def(e.def);
+        if (d == nullptr) continue;
+        switch (e.kind) {
+            case BossSystem::Event::Kind::Engaged:
+                notifications_.Push(d->tier == BossTier::Main ? "The " + d->name + " awakens!" : d->name + " has noticed you!",
+                                    kBossWarn, 4.0f);
+                break;
+            case BossSystem::Event::Kind::Phase:
+                notifications_.Push(d->name + (d->tier == BossTier::Main ? " grows furious!" : " is enraged!"), kBossWarn, 3.5f);
+                break;
+            case BossSystem::Event::Kind::NodeBroken:
+                if (e.value > 0) notifications_.Push("Resin node broken!   " + std::to_string(e.value) + " left", kBossGold, 2.5f);
+                break;
+            case BossSystem::Event::Kind::Exposed: notifications_.Push("The heart is exposed! Strike now!", kBossGreen, 4.0f); break;
+            case BossSystem::Event::Kind::Withdrew:
+                notifications_.Push(d->tier == BossTier::Main ? "The " + d->name + " sleeps again." : d->name + " went back to its lair.",
+                                    Color{220, 226, 206, 255}, 4.0f);
+                break;
+        }
+    }
+}
+
+int GameSession::NearbyShrine(const World& world) const {
+    if (dead_ || !bosses_.Enabled() || bosses_.MainActive() || world.GetTerrain().Shifting()) return -1;
+    return bosses_.ShrineNear(world, player_.Position());
+}
+
+bool GameSession::OfferSummonItem(World& world) {
+    const int def = NearbyShrine(world);
+    const BossDef* d = bosses_.Def(def);
+    if (d == nullptr) return false;
+    const ItemId item = BossSystem::SummonItem(*d);
+    const std::string name = GetItemInfo(item).name;
+    if (!player_.Items().Has(item)) {
+        Deny("The shrine asks for a " + name + ".", 2.0f);
+        return false;
+    }
+    if (!bosses_.Summon(def, BossContext(&world))) return false;
+    player_.Items().Remove(item, 1);
+    RefreshHeld();
+    return true;
+}
+
+void GameSession::RewardBoss(const UnitSystem::Death& death, const BossDef& def) {
+    const Vector2 p = death.position;
+    float y = p.y - 90.0f;
+    auto line = [&](const std::string& text, Color color, float size) {
+        effects_.Text({p.x, y}, text, color, size, 2.6f);
+        y -= size + 6.0f;
+    };
+    Inventory& items = player_.Items();
+    items.gold += def.gold;
+    line("+" + std::to_string(def.gold) + " Gold", kBossGold, 28.0f);
+    PlaySfx("ui/coin", p, SoundPriority::Ui, 0.8f);
+    auto give = [&](ItemId item, int n, Color color) {
+        if (item == ItemId::None || n <= 0) return;
+        GiveItem(item, n, p, false);
+        line("+" + std::to_string(n) + " " + GetItemInfo(item).name, color, 24.0f);
+    };
+    give(ItemId::BossCore, def.bossCores, kBossGreen);
+    give(ItemId::ElementalShard, def.shards, Color{170, 220, 255, 255});
+    for (const BossDrop& drop : def.drops) give(drop.item, drop.count, Color{236, 214, 176, 255});
+    line("+" + std::to_string(def.exp) + " EXP", Color{150, 220, 255, 255}, 24.0f);
+    const int previousTier = CurrentTier();
+    const int gained = player_.AddExperience(def.exp);
+    if (gained > 0) OnLevelsGained(gained, previousTier);
+    GrantPetKillExp(death, def.petExp, def.petExp * 6 / 10);
+    notifications_.Push(def.name + " defeated!", kBossGold, 5.0f);
+}
+
+bool GameSession::DevSpawnBoss(const std::string& id, World& world) {
+    if (!bosses_.Enabled()) return false;
+    const int def = bosses_.Database()->IndexOf(id);
+    const BossDef* d = bosses_.Def(def);
+    if (d == nullptr) return false;
+    // A fair fight for play-tests and screenshots: a player and pet of the boss's level with the usual gear.
+    DevSampleItems();
+    player_.SetLevel(d->level);
+    player_.Items().Add(BossSystem::SummonItem(*d), 3);
+    DevPrepareLab(std::min(d->level, config_.pets.maxLevel), player_.Position(), world);
+    if (d->tier == BossTier::Main) {
+        Vector2 at;
+        if (!bosses_.Shrine(world, d->biome, at)) return false;
+        DevTeleport({at.x, at.y + 420.0f}, world);
+        return bosses_.Summon(def, BossContext(&world));
+    }
+    Vector2 at = player_.Position();
+    at.x += 460.0f;
+    return bosses_.Spawn(def, at, units_, true) >= 0;
+}
+
+void GameSession::DevDamageBoss(const std::string& id, float damage, bool weakPoints) {
+    const int def = bosses_.Enabled() ? bosses_.Database()->IndexOf(id) : -1;
+    for (const Boss& b : bosses_.Bosses()) {
+        if (b.def != def || def < 0) continue;
+        const std::vector<int> targets = weakPoints ? b.nodes : std::vector<int>{b.unit};
+        for (int unit : targets) units_.Damage(unit, damage, WHITE, effects_, false, DamageSource::Player);
+        break;
+    }
+    HandleWildDeaths();
+}
+
+}  // namespace elymon

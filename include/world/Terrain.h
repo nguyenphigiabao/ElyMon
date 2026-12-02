@@ -67,6 +67,11 @@ public:
     float RegionArea(int region) const { return regionArea_[static_cast<std::size_t>(region)]; }
     Rectangle RegionBounds(int region) const { return regionBounds_[static_cast<std::size_t>(region)]; }
     Vector2 RegionLandmark(int region) const { return landmarks_[static_cast<std::size_t>(region)]; }
+    // Phase 4G: the open clearing of a region where its biome's Main Boss is summoned (fixed per world; whatever
+    // biome the region shows uses it). Found once at generation; no obstacle grows inside kBossArenaClear.
+    static constexpr float kBossArenaClear = 640.0f;
+    bool HasBossSite(int region) const { return bossSiteOk_[static_cast<std::size_t>(region)]; }
+    Vector2 BossSite(int region) const { return bossSites_[static_cast<std::size_t>(region)]; }
 
     // --- Biome rotation state (presentation and gameplay read the blended weights) ---
     const BiomeAssignment& Assignment() const { return assignNew_; }        // current (target while shifting)
@@ -145,6 +150,7 @@ private:
     void BuildFree();
     void BuildShowcase(Vector2 spawn);
     void BuildRegionStats();
+    void BuildBossSites(Vector2 spawn, Vector2 trainingCenter);
     float WeightOf(Vector2 p, Biome biome, const BiomeAssignment& a) const;
 
     TerrainConfig cfg_;
@@ -173,6 +179,8 @@ private:
     std::array<Vector2, static_cast<std::size_t>(Biome::Count)> landmarks_{};
     std::vector<std::pair<std::string, Vector2>> showcase_;
     std::vector<float> wipe_;
+    std::array<Vector2, kRegionCount> bossSites_{};
+    std::array<bool, kRegionCount> bossSiteOk_{};
     std::array<float, kRegionCount> regionArea_{};
     std::array<Rectangle, kRegionCount> regionBounds_{};
     BiomeAssignment assignOld_{};

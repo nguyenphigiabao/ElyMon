@@ -23,6 +23,7 @@
 #include "systems/ResourceSystem.h"
 #include "systems/SkillSystem.h"
 #include "systems/UnitSystem.h"
+#include "systems/BossSystem.h"
 #include "systems/WildlifeSystem.h"
 #include "world/CollisionSystem.h"
 
@@ -61,6 +62,15 @@ public:
     // Phase 4B: wild animals (call before Init / StartNewRun; null = no wildlife, e.g. older tests).
     void SetWildlife(const WildlifeDatabase* db) { wildlife_.Init(db); }
     const WildlifeSystem& Wildlife() const { return wildlife_; }
+    // Phase 4G: biome bosses (call before Init / StartNewRun; null = none). src/core/BossActions.cpp.
+    void SetBosses(const BossDatabase* db) { bosses_.Init(db); }
+    const BossSystem& Bosses() const { return bosses_; }
+    int NearbyShrine(const World& world) const;   // Main Boss that can be called from here (-1 = none)
+    bool OfferSummonItem(World& world);           // G at a shrine: consumes the offering and wakes the Main Boss
+    // Screenshots / tests: next to the player (Sub) or at its arena, moving the player there (Main).
+    bool DevSpawnBoss(const std::string& id, World& world);
+    void DevForceBossMove(const std::string& move) { bosses_.DevForceMove(move); }
+    void DevDamageBoss(const std::string& id, float damage, bool weakPoints);
 
     // --- Phase 4B: Player Death & Respawn (PHASE_4_PLAN section 14.1) ---
     struct DeathReport {
@@ -306,6 +316,10 @@ private:
     bool HitWildAnimal(Vector2 hitCenter, const ToolStats& stats);
     void HandleWildDeaths();
     void RewardKill(const UnitSystem::Death& death);
+    void RewardBoss(const UnitSystem::Death& death, const BossDef& def);
+    void GrantPetKillExp(const UnitSystem::Death& death, int killExp, int assistExp);
+    BossSystem::Context BossContext(World* world);
+    void UpdateBosses(float dt, World& world);
     void Die();
     void OnLevelsGained(int gained, int previousTier);
     void OnPetLevelsGained(int gained, int previousPoints);
@@ -357,6 +371,7 @@ private:
     SkillSystem skills_;
     PetController petController_;
     WildlifeSystem wildlife_;
+    BossSystem bosses_;
     Pet pet_;
     mutable std::vector<OwnedPetRecord> petCollection_;
     float switchCooldown_ = 0.0f;
@@ -375,6 +390,7 @@ private:
     int deaths_ = 0;
     float protection_ = 0.0f;
     int lastKiller_ = -1;
+    std::string bossKiller_;  // set when a boss landed the newest hit on the player
     float lastPetSupport_ = -1000.0f;  // UnitSystem clock: the pet last healed / shielded / buffed the player
     AudioSystem* audio_ = nullptr;
     std::mt19937 tameRng_{std::random_device{}()};

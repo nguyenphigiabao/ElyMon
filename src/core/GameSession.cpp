@@ -81,6 +81,7 @@ void GameSession::StartNewRun(World& world, const std::string& starterPetId, con
     deaths_ = 0;
     protection_ = 0.0f;
     lastKiller_ = -1;
+    bossKiller_.clear();
     lastPetSupport_ = -1000.0f;
     lastCollision_ = CollisionResult{};
     denyCooldown_ = 0.0f;
@@ -93,6 +94,7 @@ void GameSession::StartNewRun(World& world, const std::string& starterPetId, con
     // A new game starts from the world's first biome layout with a full rotation interval.
     ResetRotation(world);
     wildlife_.Reset(world, units_);  // Phase 4B: nests of the first layout, all full
+    bosses_.Reset(nullptr);          // Phase 4G: the unit list above is already new
     // Exploration starts over: only the camp surroundings are known.
     exploreCols_ = static_cast<int>(std::ceil(world.Bounds().width / kExploreCell));
     exploreRows_ = static_cast<int>(std::ceil(world.Bounds().height / kExploreCell));
@@ -390,6 +392,7 @@ void GameSession::UpdateRotation(float dt, World& world) {
             if (!Discovered(here)) discovered_ |= 1u << static_cast<int>(here);
             // Phase 4B: animals of biomes that left a region go away safely, the new ones settle in.
             wildlife_.OnShiftEnd(world, units_, player_.Position());
+            bosses_.OnShiftEnd(BossContext(&world));
         }
         return;
     }
@@ -403,6 +406,7 @@ void GameSession::UpdateRotation(float dt, World& world) {
         }
     }
     if (!rc.enabled || rotationPaused_) return;
+    if (bosses_.Engaged()) return;  // Phase 4G: the land holds still while a boss fight lasts
     shiftTimer_ -= dt;
     if (shiftPhase_ == ShiftPhase::Calm && shiftTimer_ <= rc.warningSeconds) {
         shiftPhase_ = ShiftPhase::Warning;
@@ -440,6 +444,7 @@ void GameSession::DevJumpRotation(World& world, int index) {
     shiftPhase_ = ShiftPhase::Calm;
     shiftTimer_ = config_.world.rotation.intervalSeconds;
     RebuildWildlife(world);
+    bosses_.OnShiftEnd(BossContext(&world));
 }
 
 void GameSession::SilenceWorld() {
@@ -509,11 +514,15 @@ void GameSession::Update(float dt, const FrameInput& input, World& world) {
         wc.playerProtected = protection_ > 0.0f;
         const bool petUp = pet_.Valid() && !pet_.IsKnockedOut();
         const WildlifeSystem::Report report = wildlife_.Update(dt, wc);
-        if (report.lastAttacker >= 0) lastKiller_ = report.lastAttacker;
+        if (report.lastAttacker >= 0) {
+            lastKiller_ = report.lastAttacker;
+            bossKiller_.clear();
+        }
         if (petUp && pet_.IsKnockedOut()) {
             notifications_.Push(pet_.Data()->name + " was knocked out!", kWarnText, 3.0f);
         }
     }
+    UpdateBosses(dt, world);
     UpdateBuildings(dt, world);
     units_.Update(dt, world, collision_, player_, effects_);
     const CombatEvents events = combat_.Update(dt, world, units_, pet_.Valid() ? &pet_ : nullptr, effects_);
@@ -902,7 +911,7 @@ bool GameSession::HitWildAnimal(Vector2 hitCenter, const ToolStats& stats) {
     int best = -1;
     float bestDist = 1e9f;
     for (const Unit& u : units_.Units()) {
-        if (u.kind != UnitKind::Wild || !u.alive || u.wildState == WildState::Leaving) continue;
+        if (!IsDriven(u.kind) || !u.alive || u.wildState == WildState::Leaving) continue;
         const float d = Distance(u.position, hitCenter) - u.radius;
         if (d <= stats.hitRadius && d < bestDist) {
             bestDist = d;
@@ -910,11 +919,12 @@ bool GameSession::HitWildAnimal(Vector2 hitCenter, const ToolStats& stats) {
         }
     }
     if (best < 0) return false;
+    best = units_.WeakPoint(best, hitCenter);
     Unit* u = units_.Get(best);
     const float damage = stats.damage + player_.AttackBonus();
     const Vector2 dir = Normalize(Sub(u->position, player_.Position()));
     units_.Damage(best, damage, Color{255, 236, 200, 255}, effects_, false, DamageSource::Player);
-    if (u->alive) u->knockVelocity = Add(u->knockVelocity, Scale(dir, 260.0f * Clamp(24.0f / u->radius, 0.5f, 1.4f)));
+    if (u->alive && u->kind == UnitKind::Wild) u->knockVelocity = Add(u->knockVelocity, Scale(dir, 260.0f * Clamp(24.0f / u->radius, 0.5f, 1.4f)));
     BurstStyle tufts;
     tufts.colorA = Color{255, 244, 222, 255};
     tufts.colorB = Color{196, 170, 130, 255};
@@ -932,6 +942,11 @@ bool GameSession::HitWildAnimal(Vector2 hitCenter, const ToolStats& stats) {
 
 void GameSession::HandleWildDeaths() {
     for (const UnitSystem::Death& d : units_.TakeDeaths()) {
+        if (d.kind != UnitKind::Wild) {
+            const int boss = bosses_.OnDeath(d, BossContext(nullptr));
+            if (const BossDef* def = bosses_.Def(boss)) RewardBoss(d, *def);
+            continue;
+        }
         wildlife_.OnDeath(d, units_);
         RewardKill(d);
     }
@@ -970,6 +985,11 @@ void GameSession::RewardKill(const UnitSystem::Death& death) {
     const int previousTier = CurrentTier();
     const int gained = player_.AddExperience(playerExp);
     if (gained > 0) OnLevelsGained(gained, previousTier);
+    GrantPetKillExp(death, static_cast<int>(std::lround(static_cast<float>(s->exp) * rules.petKillExp)),
+                    static_cast<int>(std::lround(static_cast<float>(s->exp) * rules.petAssistExp)));
+}
+
+void GameSession::GrantPetKillExp(const UnitSystem::Death& death, int killExp, int assistExp) {
     // Pet EXP: rules.petKillExp for its own kill, rules.petAssistExp as an assist (damage, crowd control or support within the
     // assist window). Never both for one animal.
     if (!pet_.Valid() || pet_.IsKnockedOut()) return;
@@ -979,7 +999,7 @@ void GameSession::RewardKill(const UnitSystem::Death& death) {
     const bool petKill = death.killer == DamageSource::Pet && !death.reservePetKill;
     const bool assist = !petKill && (death.petHelped || units_.Clock() - lastPetSupport_ <= window);
     if (!petKill && !assist) return;
-    const int amount = static_cast<int>(std::lround(static_cast<float>(s->exp) * (petKill ? rules.petKillExp : rules.petAssistExp)));
+    const int amount = petKill ? killExp : assistExp;
     const Vector2 q = pet_.position;
     effects_.Text({q.x, q.y - 70.0f}, "+" + std::to_string(amount) + (petKill ? " EXP" : " ASSIST EXP"), kExpText, 20.0f, 1.3f);
     const int points = pet_.AvailableSkillPoints();
@@ -1000,7 +1020,8 @@ void GameSession::Die() {
         if (equipment_.Owns(kind)) death_.tools.push_back(equipment_.ToolName(kind, player_.Level()));
     }
     const WildSpecies* killer = wildlife_.Species(lastKiller_);
-    death_.killer = killer != nullptr ? killer->name : "the wild";
+    death_.killer = !bossKiller_.empty() ? bossKiller_ : killer != nullptr ? killer->name : "the wild";
+    bosses_.OnPlayerDied(BossContext(nullptr));
     if (pet_.Valid()) {
         death_.petName = pet_.Data()->name;
         death_.petLevel = pet_.Level();
@@ -1326,9 +1347,10 @@ void GameSession::UpdateArrows(float dt, World& world) {
             }
         }
         if (hit >= 0) {
+            hit = units_.WeakPoint(hit, a.position);
             Unit* u = units_.Get(hit);
             units_.Damage(hit, a.damage, Color{255, 236, 200, 255}, effects_, false, DamageSource::Player);
-            if (u != nullptr && u->alive) u->knockVelocity = Add(u->knockVelocity, Scale(Normalize(a.velocity), 120.0f));
+            if (u != nullptr && u->alive && u->kind != UnitKind::Boss && u->kind != UnitKind::BossPart) u->knockVelocity = Add(u->knockVelocity, Scale(Normalize(a.velocity), 120.0f));
             PlaySfx("bow/hit", a.position, SoundPriority::Impact, 0.8f, 0.04f);
             a.stuck = 10.0f;  // gone at once
             continue;

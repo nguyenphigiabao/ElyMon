@@ -25,6 +25,16 @@ void Game::DrawBuildingUI(ui::Context& ctx) {
     };
     if (buildMode_ == BuildMode::Closed) {
         if (!inventoryOpen_ && session_.NearbyChest(world_) >= 0) banner("G   Open chest", kGold);
+        else if (const int shrine = inventoryOpen_ ? -1 : session_.NearbyShrine(world_); shrine >= 0) {  // Phase 4G
+            const BossDef& boss = *session_.Bosses().Def(shrine);
+            const ItemId offering = BossSystem::SummonItem(boss);
+            const std::string item = GetItemInfo(offering).name;
+            if (session_.GetPlayer().Items().Has(offering)) {
+                banner("G   Offer " + item + "   /   " + boss.name + "   Lv " + std::to_string(boss.level) + "+", kGold);
+            } else {
+                banner("The " + boss.name + " sleeps here   /   Needs a " + item, kTextMuted);
+            }
+        }
         else if (!inventoryOpen_) {
             if (const Unit* u = session_.NearbyTameable(GameSession::kTameInteractRange)) {
                 const WildSpecies* s = session_.Wildlife().SpeciesOf(*u);

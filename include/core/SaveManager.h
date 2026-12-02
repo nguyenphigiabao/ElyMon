@@ -14,7 +14,7 @@ namespace elymon {
 
 class SaveManager {
 public:
-    static constexpr int kFormatVersion = 4;  // Adds pet swap cooldown, per-pet skill cooldowns and origin (Phase 4F).
+    static constexpr int kFormatVersion = 5;  // v4: pet swap (Phase 4F). v5: biome boss timers and the Heartseed item (Phase 4G).
     static constexpr const char* kFormatTag = "elymon-save";
 
     enum class LoadStatus { Ok, RestoredFromBackup, Missing, Corrupt, Incompatible };

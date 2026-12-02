@@ -14,7 +14,7 @@ Cập nhật ngày 2026-12-02.
 | 4D | Gold economy & Shop | Đã triển khai bảng giá được duyệt, Healing Salve và save v2. Chờ chơi thử. |
 | 4E | Thuần hóa sáu loài, Elemental Bond, lưu pet, tiếp tục cho ăn khi biome xoay | Đã triển khai, commit `f5403b6`, chờ chơi thử |
 | 4F | Pet Collection & Swap (+ save v4) | Xong, chủ dự án đã duyệt và commit (§24, `PET_COLLECTION_DESIGN.md`) |
-| 4G | 6 boss biome (+ save; boss encounter khi xoay) | Chưa bắt đầu |
+| 4G | 6 boss biome (+ save; boss encounter khi xoay) | Đang làm: Verdant Forest xong, đã duyệt (§25, `BOSS_DESIGN.md`); 5 biome còn lại chưa làm |
 | 4H | Tích hợp, save/load hoàn chỉnh + migration, regression, hiệu năng | Chưa bắt đầu |
 | 5 | Mythical Evolution | Không mở khi chưa được yêu cầu |
 

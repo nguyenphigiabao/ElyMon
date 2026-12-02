@@ -201,6 +201,21 @@ json GameSession::CaptureSave(const World& world) const {
 
     d["petSwitchCooldown"] = switchCooldown_;  // Phase 4F (v4)
 
+    // Phase 4G (v5): when each Sub Boss returns, how often a boss fell, and an offering still being fought for.
+    if (bosses_.Enabled()) {
+        json& bs = d["bosses"];
+        bs = json::object();
+        const auto& defs = bosses_.Database()->Bosses();
+        for (std::size_t i = 0; i < defs.size(); ++i) {
+            const int def = static_cast<int>(i);
+            bool summoned = false;
+            for (const Boss& b : bosses_.Bosses()) {
+                if (b.def == def && b.state != BossState::Dying && defs[i].tier == BossTier::Main) summoned = true;
+            }
+            bs[defs[i].id] = {{"respawn", bosses_.RespawnTimer(def)}, {"defeats", bosses_.Defeats(def)}, {"summoned", summoned}};
+        }
+    }
+
     json& p = d["player"];
     p["name"] = player_.Name();
     p["level"] = player_.Level();
@@ -278,6 +293,13 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
     std::string petId;
     OwnedPetRecord active;
     float switchCooldown = 0.0f;
+    struct SavedBoss {
+        int def;
+        float respawn;
+        int defeats;
+        bool summoned;
+    };
+    std::vector<SavedBoss> savedBosses;
     std::vector<OwnedPetRecord> collection;
     bool hasCollection = false;
     std::vector<Building> buildings;
@@ -358,6 +380,17 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
 
         if (data.find("petSwitchCooldown") != data.end()) {
             switchCooldown = std::clamp(Num(data, "petSwitchCooldown"), 0.0f, kPetSwitchCooldown);
+        }
+
+        if (const auto list = data.find("bosses"); list != data.end() && bosses_.Enabled()) {  // v5
+            Require(list->is_object(), "bosses have the wrong shape");
+            for (const auto& [id, e] : list->items()) {
+                const int def = bosses_.Database()->IndexOf(id);
+                Require(def >= 0, "unknown boss '" + id + "'");
+                const int defeats = Int(e, "defeats");
+                Require(defeats >= 0, "negative boss defeats");
+                savedBosses.push_back({def, std::clamp(Num(e, "respawn"), 0.0f, 36000.0f), defeats, Bool(e, "summoned")});
+            }
         }
 
         const json& bs = Field(data, "buildings");
@@ -481,6 +514,13 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
     }
     units_.SetActivePet(pet_.Tag());
     switchCooldown_ = switchCooldown;
+
+    for (const SavedBoss& b : savedBosses) {
+        bosses_.Restore(b.def, b.respawn, b.defeats);
+        // A fight cut short by quitting gives the offering back (the boss does not resume half-way).
+        const BossDef* def = bosses_.Def(b.def);
+        if (b.summoned && !dead && def != nullptr) GiveItem(BossSystem::SummonItem(*def), 1, player_.Position(), false);
+    }
 
     deaths_ = deaths;
     dead_ = dead;

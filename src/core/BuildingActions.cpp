@@ -23,6 +23,8 @@ const char* GameSession::PlacementIssue(const World& world, BuildingKind kind, V
         return "Training Ground";
     for (int i = 1; i < kRegionCount; ++i)
         if (Distance(p, world.GetTerrain().RegionLandmark(i)) < s.radius + world.BuildingRules().placement.landmarkClearance) return "Reserved landmark";
+    for (int i = 0; i < kRegionCount; ++i)  // Phase 4G: boss clearings stay open
+        if (world.GetTerrain().HasBossSite(i) && Distance(p, world.GetTerrain().BossSite(i)) < s.radius + Terrain::kBossArenaClear) return "Ancient ground";
     if (Distance(p, player_.Position()) < s.radius + player_.Radius() ||
         (HasPet() && Distance(p, pet_.position) < s.radius + pet_.Radius())) return "Space occupied";
     for (const auto& b : world.Buildings())
@@ -125,7 +127,7 @@ void GameSession::UpdateBuildings(float dt, World& world) {
         }
         if (b.kind != BuildingKind::Spike || b.hp <= 0) continue;
         for (Unit& u : units_.MutableUnits()) {
-            if (u.kind != UnitKind::Wild || !u.alive || u.dormant || u.wildState == WildState::Leaving) continue;
+            if ((u.kind != UnitKind::Wild && u.kind != UnitKind::Boss) || !u.alive || u.dormant || u.wildState == WildState::Leaving) continue;
             const float r = spec.radius + u.radius + spec.triggerPadding;
             if (DistanceSq(b.position, u.position) > r * r) continue;
             if (units_.Clock() < u.nextSpikeHit) continue;

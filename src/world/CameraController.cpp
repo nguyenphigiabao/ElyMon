@@ -21,7 +21,7 @@ void CameraController::ApplyScreen(int screenWidth, int screenHeight) {
     screenWidth_ = std::max(1, screenWidth);
     screenHeight_ = std::max(1, screenHeight);
     camera_.offset = {static_cast<float>(screenWidth_) * 0.5f, static_cast<float>(screenHeight_) * 0.5f};
-    camera_.zoom = config_.baseZoom * static_cast<float>(screenHeight_) / config_.referenceHeight;
+    camera_.zoom = config_.baseZoom * zoomScale_ * static_cast<float>(screenHeight_) / config_.referenceHeight;
 }
 
 Vector2 CameraController::ClampTarget(Vector2 target, Rectangle bounds) const {
@@ -38,12 +38,14 @@ Vector2 CameraController::ClampTarget(Vector2 target, Rectangle bounds) const {
 }
 
 void CameraController::Update(float dt, Vector2 focus, Rectangle worldBounds, int screenWidth, int screenHeight) {
+    zoomScale_ = Lerp(zoomScale_, zoomTarget_, ExpSmoothing(1.8f, dt));
     ApplyScreen(screenWidth, screenHeight);
     const Vector2 desired = ClampTarget(focus, worldBounds);
     camera_.target = Lerp(camera_.target, desired, ExpSmoothing(config_.smoothing, dt));
 }
 
 void CameraController::SnapTo(Vector2 focus, Rectangle worldBounds, int screenWidth, int screenHeight) {
+    zoomScale_ = zoomTarget_;
     ApplyScreen(screenWidth, screenHeight);
     camera_.target = ClampTarget(focus, worldBounds);
 }

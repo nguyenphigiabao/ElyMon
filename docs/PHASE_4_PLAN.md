@@ -985,3 +985,13 @@ Phạm vi và luật ở [PET_COLLECTION_DESIGN.md](PET_COLLECTION_DESIGN.md). T
 Kiểm chứng: Release và Debug **1159 checks/bản, 0 failures** (+45 `TestPetSwap`: từ chối giữ nguyên trạng thái và đồng hồ, spam, HP/EXP/rank/Skill Point/cooldown qua lại, KO hai chiều, đang dùng skill, tụ R và lướt, nội tại trước/sau, EXP từ đòn còn sót, hỗ trợ, khiên, táo đang bay, chết và hồi sinh, xoay biome, save v4, v3 nhiều pet, trường hỏng). Chạy game với bản sao save v3 của chủ dự án; mã băm save thật giống hệt trước và sau. Ảnh: `outputs/4f/`.
 
 Chưa làm: nghe hai âm, chơi tay phiên dài, xem ở cửa sổ nhỏ (cờ `--window 1280 720` không đổi cỡ ảnh chụp trên màn hình laptop), đo FPS trước/sau.
+
+## 25. Phase 4G — Biome Bosses, Verdant Forest (2026-12-02, chủ dự án duyệt 2026-12-03)
+
+Thiết kế, đòn và số thử ở [BOSS_DESIGN.md](BOSS_DESIGN.md). Làm Brambleback và Ancient Treant theo ảnh lineup rồi dừng.
+
+Thay đổi đi kèm: bãi boss được dọn trống (ít hơn tối đa 4 % cây/đá so với mật độ cũ), không xây trên bãi, đồng hồ xoay biome dừng khi đang đánh boss, vật phẩm mới Heartseed, save v5.
+
+Kiểm chứng: Release và Debug **1212 checks/bản, 0 failures** (+53). Đã xem ảnh trên màn hình laptop: hai boss, làn lao, vòng gai, quét, dậm, làn rễ, log, grasp, vòng nở, fury với lá bay, lộ tim, chết, đền, thanh máu, bản đồ; khoảng 670–930 FPS không giới hạn khi đánh boss. Ảnh: `outputs/4g/`.
+
+Chưa làm: nghe âm, chơi tay trọn trận (độ khó chưa đánh giá), xem cảnh Quills đang bay và dấu Brambleback trên bản đồ, 5 biome còn lại.

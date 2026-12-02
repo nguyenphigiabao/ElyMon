@@ -1,0 +1,90 @@
+#pragma once
+
+#include <string>
+#include <vector>
+
+#include "core/Inventory.h"
+#include "world/Biome.h"
+
+namespace elymon {
+
+// Phase 4G: biome bosses (data/bosses.json, docs/BOSS_DESIGN.md). Numbers are trial values for play-testing.
+struct BossMove {
+    std::string id;
+    float damage = 0.0f;
+    float windup = 0.8f;    // telegraph time
+    float recover = 0.6f;   // open time after the move (counter window)
+    float cooldown = 4.0f;
+    float range = 400.0f;   // reach / length of the lane
+    float radius = 80.0f;   // blast, patch or projectile radius
+    float width = 60.0f;    // half width of lanes, thickness of rings
+    float spread = 120.0f;  // cone, degrees
+    float speed = 400.0f;   // dash / projectile
+    float duration = 0.0f;  // persistent areas
+    float slow = 0.0f;
+    float root = 0.0f;      // seconds held in place
+    int count = 1;
+};
+
+struct BossDrop {
+    ItemId item = ItemId::None;
+    int count = 1;
+};
+
+enum class BossTier { Sub, Main };
+
+struct BossDef {
+    std::string id;
+    std::string name;
+    std::string title;
+    Biome biome = Biome::VerdantForest;
+    BossTier tier = BossTier::Sub;
+    int level = 20;          // recommended level, shown to the player (never a gate)
+    float hp = 5000.0f;
+    float defense = 20.0f;
+    float speed = 160.0f;
+    float radius = 90.0f;    // collision circle
+    float artRadius = 100.0f;
+    float detect = 560.0f;
+    float leash = 1500.0f;
+    float enrageAt = 0.4f;
+    int exp = 500;
+    int petExp = 500;
+    int gold = 100;
+    int shards = 1;
+    int bossCores = 0;
+    std::vector<BossDrop> drops;
+    // Weak points (Ancient Treant): while nodes stand, the body only takes (1 - armor) of the damage.
+    int nodes = 0;
+    float nodeHp = 1000.0f;
+    float armor = 0.0f;
+    float exposedSeconds = 8.0f;
+    float exposedBonus = 1.5f;
+    std::vector<BossMove> moves;
+    const BossMove* Move(const std::string& moveId) const;
+};
+
+struct BossRules {
+    float subRespawn = 600.0f;
+    float subCampDistance = 3000.0f;
+    float subSpawnDistance = 1500.0f;  // appears out of sight
+    float arenaRadius = 780.0f;
+    float leaveSeconds = 8.0f;         // outside the arena this long: the Main Boss goes back to sleep
+    float offerRange = 260.0f;
+};
+
+class BossDatabase {
+public:
+    bool Load(const std::string& path);
+    const std::vector<BossDef>& Bosses() const { return bosses_; }
+    int IndexOf(const std::string& id) const;
+    const BossRules& Rules() const { return rules_; }
+    const std::vector<std::string>& Errors() const { return errors_; }
+
+private:
+    std::vector<BossDef> bosses_;
+    BossRules rules_;
+    std::vector<std::string> errors_;
+};
+
+}  // namespace elymon

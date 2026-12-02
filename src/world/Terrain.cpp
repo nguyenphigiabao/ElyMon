@@ -174,6 +174,39 @@ void Terrain::Generate(const WorldConfig& world, Vector2 spawn, Vector2 training
     BuildFree();
     BuildShowcase(spawn);
     BuildRegionStats();
+    BuildBossSites(spawn, trainingCenter);
+}
+
+void Terrain::BuildBossSites(Vector2 spawn, Vector2 trainingCenter) {
+    // The roomiest dry clearing of each region, away from the camp and the trail landmark, but not so far
+    // into the wilderness that nobody finds it.
+    for (int r = 0; r < kRegionCount; ++r) {
+        float best = -1e9f;
+        bossSiteOk_[static_cast<std::size_t>(r)] = false;
+        bossSites_[static_cast<std::size_t>(r)] = landmarks_[static_cast<std::size_t>(r)];
+        const Rectangle b = regionBounds_[static_cast<std::size_t>(r)];
+        const Vector2 mark = landmarks_[static_cast<std::size_t>(r)];
+        for (float y = b.y; y <= b.y + b.height; y += 128.0f) {
+            for (float x = b.x; x <= b.x + b.width; x += 128.0f) {
+                const Vector2 p{x, y};
+                if (RegionWeight(p, r) < 0.85f || Distance(p, spawn) < 2600.0f || Distance(p, trainingCenter) < 1800.0f) continue;
+                if (r != 0 && Distance(p, mark) < 800.0f) continue;
+                if (Edge(p) < 900.0f) continue;
+                // Room over the whole arena, not only at its centre.
+                float room = std::min(Free(p), 700.0f);
+                if (room < 420.0f) continue;
+                const float score = room - Distance(p, mark) * 0.05f + std::min(Path(p), 400.0f) * 0.25f - Forest(p) * 60.0f;
+                if (score > best) {
+                    best = score;
+                    bossSites_[static_cast<std::size_t>(r)] = p;
+                    bossSiteOk_[static_cast<std::size_t>(r)] = true;
+                }
+            }
+        }
+        if (bossSiteOk_[static_cast<std::size_t>(r)]) {
+            showcase_.push_back({"arena" + std::to_string(r), bossSites_[static_cast<std::size_t>(r)]});
+        }
+    }
 }
 
 void Terrain::BuildRegionStats() {

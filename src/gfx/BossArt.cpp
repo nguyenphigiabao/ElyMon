@@ -1,0 +1,68 @@
+#include "gfx/BossArt.h"
+
+#include <memory>
+#include <vector>
+
+#include "core/Inventory.h"
+#include "gfx/ItemArt.h"
+#include "gfx/PetArt.h"
+#include "gfx/ProceduralArt.h"
+#include "gfx/SvgLite.h"
+#include "raylib.h"
+
+namespace elymon {
+
+namespace {
+void RegisterPart(AssetManager& assets, const std::string& path, const std::string& id, float supersample, float baseRadius) {
+    if (!FileExists(path.c_str())) {
+        TraceLog(LOG_WARNING, "BOSSES: missing art '%s'", path.c_str());
+        return;
+    }
+    svg::Document doc = svg::Load(path);
+    if (!doc.ok) {
+        TraceLog(LOG_WARNING, "SVG: %s", doc.error.c_str());
+        return;
+    }
+    const float units = doc.unitsPerWorld > 0.0f ? doc.unitsPerWorld : 4.0f;
+    SpriteDefinition def;
+    def.id = id;
+    def.worldWidth = doc.viewBox.width / units;
+    def.worldHeight = doc.viewBox.height / units;
+    def.baseRadius = baseRadius;
+    def.supersample = supersample;
+    def.pivot = {(doc.pivot.x - doc.viewBox.x) / doc.viewBox.width, (doc.pivot.y - doc.viewBox.y) / doc.viewBox.height};
+    auto shared = std::make_shared<svg::Document>(std::move(doc));
+    def.painter = [shared, units](const BakeCanvas& c) {
+        const float ppu = c.scale / units;
+        svg::Rasterize(*shared, {c.center.x - shared->viewBox.width * ppu * 0.5f, c.center.y - shared->viewBox.height * ppu * 0.5f}, ppu);
+    };
+    assets.Register(std::move(def));
+}
+}  // namespace
+
+std::string BossSpriteId(const std::string& set, const std::string& part) { return "bosses/" + set + "/" + part; }
+
+void RegisterBossArt(AssetManager& assets, const std::string& assetRoot) {
+    std::string root = assetRoot;
+    if (!root.empty() && root.back() != '/') root += '/';
+    struct Set {
+        const char* name;
+        std::vector<const char*> parts;
+        float supersample;
+    };
+    // Bosses are drawn 3-5 times larger than pets, so their parts bake at a higher resolution.
+    const std::vector<Set> sets = {
+        {"brambleback", {"body", "mane", "head", "ear", "hoof", "tail"}, 8.0f},
+        {"ancient_treant", {"body", "core", "pad", "arm", "fist", "head", "antler", "root", "node", "node_broken"}, 9.0f},
+        {"verdant", {"bramble", "root_spike", "log", "leaf_blade", "shrine"}, 6.0f},
+    };
+    for (const Set& s : sets) {
+        for (const char* part : s.parts) {
+            RegisterPart(assets, root + "svg/bosses/" + s.name + "/" + part + ".svg", BossSpriteId(s.name, part), s.supersample,
+                         sprites::kPetArtRadius);
+        }
+    }
+    RegisterPart(assets, root + "svg/bosses/verdant/heartseed.svg", ItemSpriteId(ItemId::Heartseed), 6.0f, 16.0f);
+}
+
+}  // namespace elymon

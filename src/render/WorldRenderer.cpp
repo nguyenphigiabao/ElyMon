@@ -319,6 +319,7 @@ void WorldRenderer::Render(const World& world, const CameraController& camera, c
             if (CheckCollisionCircleRec(b.position, 95, view)) DrawBuildingArt(b.kind, b.position, 1, b.millSeconds, b.hp / maxHp);
         }
         view_ = view;
+        DrawBossGround(*scene.session, world, time);  // Phase 4G: shrine, arena, telegraphs under every body
         DrawUnits(*scene.session, time);
         if (scene.session->HasPet() && !scene.session->ActivePet().IsKnockedOut()) {
             DrawActivePet(*scene.session, time);
@@ -330,6 +331,7 @@ void WorldRenderer::Render(const World& world, const CameraController& camera, c
                           scene.session != nullptr ? PlayerBuffElement(*scene.session) : Element::Neutral);
     }
     if (scene.session != nullptr) DrawProjectiles(*scene.session, time);
+    if (scene.session != nullptr) DrawBossShots(*scene.session, time);
     if (scene.effects != nullptr) {
         DrawEffectsBelowCanopy(*scene.effects);
         DrawCombatEffects(*scene.effects);
@@ -348,6 +350,14 @@ void WorldRenderer::Render(const World& world, const CameraController& camera, c
         if (player != nullptr) {
             const float reach = p.radius * 0.9f + player->Radius() * 0.5f;
             if (DistanceSq(player->Position(), p.position) < reach * reach) target = forest_.canopyFadeAlpha;
+        }
+        if (scene.session != nullptr) {  // Phase 4G: a giant never hides under a canopy
+            for (const Boss& b : scene.session->Bosses().Bosses()) {
+                const Unit* u = scene.session->Units().Get(b.unit);
+                if (b.def < 0 || u == nullptr) continue;
+                const float reach = p.radius * 0.9f + u->radius * 1.2f;
+                if (DistanceSq(u->position, p.position) < reach * reach) target = forest_.canopyFadeAlpha;
+            }
         }
         float& alpha = canopyAlpha_[static_cast<std::size_t>(id)];
         alpha = Approach(alpha, target, fadeStep);

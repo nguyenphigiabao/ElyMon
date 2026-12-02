@@ -61,6 +61,7 @@ void WorldRenderer::InitCombatArt(const AssetManager& assets) {
     movingTarget_ = assets.Find(sprites::kMovingTarget);
     apple_ = assets.Find(sprites::kApple);
     feeder_ = assets.Find(sprites::kFeeder);
+    InitBossArt(assets);
 }
 
 void WorldRenderer::DrawTrainingGround(const World& world, const Font* font) {
@@ -274,8 +275,10 @@ void WorldRenderer::DrawUnits(const GameSession& session, float time) {
             if (const WildSpecies* s = session.Wildlife().SpeciesOf(u)) DrawWildUnit(u, *s, time);
             continue;
         }
+        if (u.kind == UnitKind::Boss || u.kind == UnitKind::BossPart) continue;  // DrawBosses
         DrawUnit(u, time);
     }
+    DrawBosses(session, time);
     // Phase 4C-1: arrows (in flight, then stuck in the ground / a tree for a moment).
     for (const GameSession::ArrowShot& a : session.Arrows()) {
         if (cull && !CheckCollisionPointRec(a.position, near)) continue;
@@ -824,8 +827,9 @@ void WorldRenderer::DrawOverheadBars(const GameSession& session, const Font* fon
         }
     }
 
+    DrawBossBars(session, font);
     for (const Unit& u : session.Units().Units()) {
-        if (!u.alive) continue;
+        if (!u.alive || u.kind == UnitKind::Boss || u.kind == UnitKind::BossPart) continue;
         if (u.kind == UnitKind::Wild) {
             // Wild animals: a bar only once hurt or fighting, and a "!" when they notice you.
             if (u.dormant || (view_.width > 0.0f && !CheckCollisionPointRec(u.position, near))) continue;

@@ -457,7 +457,16 @@ std::vector<WorldProp> World::BuildEcology(const WorldConfig& config, const Terr
     EcologyBuilder builder(config, terrain, spawn, statics, protectedAreas);
     // The centre first (the camp's surroundings), then the outer regions.
     for (int r = 0; r < kRegionCount; ++r) builder.Region(r, assignment[static_cast<std::size_t>(r)], index);
-    return builder.Take();
+    std::vector<WorldProp> props = builder.Take();
+    // Phase 4G: boss clearings stay free of trees, rocks and other obstacles in every layout.
+    props.erase(std::remove_if(props.begin(), props.end(), [&](const WorldProp& p) {
+        if (p.colliderRadius <= 0.0f && !IsSolidProp(p) && !IsResourceProp(p)) return false;
+        for (int r = 0; r < kRegionCount; ++r) {
+            if (terrain.HasBossSite(r) && Distance(p.position, terrain.BossSite(r)) < Terrain::kBossArenaClear + p.radius * 0.6f) return true;
+        }
+        return false;
+    }), props.end());
+    return props;
 }
 
 // ---------------------------------------------------------------------------------------------

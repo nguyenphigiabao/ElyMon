@@ -189,3 +189,7 @@ Chưa có (D3, D4: chờ chủ dự án nghe bản tổng hợp trước). Khi t
 ## Phase 4F — 2026-12-02
 
 Hai recipe nguyên bản `pet/recall`, `pet/summon` trong `src/systems/WildlifeAudio.cpp`, cao độ theo hệ của pet. Không thêm file CC0. Chờ nghe.
+
+## Phase 4G (Verdant) — 2026-12-02
+
+20 recipe nguyên bản `boss/*` trong `src/systems/BossAudio.cpp` (gầm, húc, lao, gai, rễ, gỗ va, thức tỉnh, chết…). Không thêm file CC0. Bên triển khai chưa nghe; chờ chủ dự án.
