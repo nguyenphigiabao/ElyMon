@@ -134,6 +134,12 @@ elymon::LaunchOptions ParseArgs(int argc, char** argv) {
         } else if (arg == "--hold-use" && i + 2 < argc) {
             options.holdUseFrom = std::atoi(argv[++i]);
             options.holdUseTo = std::atoi(argv[++i]);
+        } else if (arg == "--open-shop") {
+            options.openShop = true;
+            if (hasValue && std::string(argv[i+1]) == "sell") {
+                options.shopPreviewSide = elymon::TradeSide::Sell;
+                ++i;
+            }
         } else if (arg == "--open-crafting") {
             options.openCrafting = true;
         } else if (arg == "--open-chest") {

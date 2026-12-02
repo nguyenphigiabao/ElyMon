@@ -70,6 +70,8 @@ Game::Game(GameConfig config, LaunchOptions options)
         mark = now;
     };
     DrawLoadingFrame();
+    shopOffers_ = LoadShopOffers(Paths::Data("economy.json"));
+    if (shopOffers_.empty()) TraceLog(LOG_WARNING, "ELYMON: shop catalog unavailable");
 
     settings_.showFps = config_.ui.showFps;
     settings_.uiScale = config_.ui.baseScale;
@@ -197,6 +199,11 @@ Game::Game(GameConfig config, LaunchOptions options)
         if (options_.openInventory) {
             inventoryOpen_ = true;
             inventoryScreen_.Reset();
+        }
+        if (options_.openShop) {
+            shopMenu_.Reset(options_.shopPreviewSide);
+            states_.Push(GameState::Paused);
+            states_.Push(GameState::Shop);
         }
         if (options_.openMap) states_.Push(GameState::WorldMap);
         if (options_.openCrafting) {
@@ -671,6 +678,7 @@ void Game::Update(float dt) {
         case GameState::Paused:
             if (input_.IsPressed(Action::Pause)) states_.Pop();
             break;
+        case GameState::Shop:
         case GameState::Settings:
             if (input_.IsPressed(Action::MenuBack)) states_.Pop();
             break;
@@ -952,6 +960,7 @@ void Game::Render(float dt) {
         case GameState::Paused: {
             const PauseMenu::Action action = pauseMenu_.Draw(ctx, input_, SavingAllowed());
             if (action == PauseMenu::Action::Resume) pending_ = Command::CloseOverlay;
+            if (action == PauseMenu::Action::Shop) pending_ = Command::OpenShop;
             if (action == PauseMenu::Action::Crafting) pending_ = Command::OpenCrafting;
             if (action == PauseMenu::Action::Settings) pending_ = Command::OpenSettings;
             if (action == PauseMenu::Action::Save) pending_ = Command::SaveGame;
@@ -970,6 +979,11 @@ void Game::Render(float dt) {
             if (action == SettingsMenu::Action::ToggleFullscreen) pending_ = Command::ToggleFullscreen;
             break;
         }
+        case GameState::Shop:
+            pendingOffer_ = shopMenu_.Draw(ctx, session_.GetPlayer().Items(), shopOffers_, assets_);
+            if (pendingOffer_ == ShopMenu::kBack) pending_ = Command::CloseOverlay;
+            if (pendingOffer_ >= 0) pending_ = Command::TradeLot;
+            break;
         case GameState::Crafting: {
             const CraftingMenu::Result result = craftingMenu_.Draw(ctx, input_, session_);
             if (result.kind == CraftingMenu::Result::Kind::Close) pending_ = Command::CloseOverlay;
@@ -1033,6 +1047,15 @@ void Game::ExecuteCommand() {
             settingsMenu_.Reset();
             states_.Push(GameState::Settings);
             break;
+        case Command::OpenShop:
+            shopMenu_.Reset();
+            states_.Push(GameState::Shop);
+            break;
+        case Command::TradeLot: {
+            const ShopOffer& offer = shopOffers_.at(static_cast<std::size_t>(pendingOffer_));
+            if (session_.TradeAtShop(offer, shopMenu_.Side()) == TradeResult::Success) shopMenu_.Confirm(offer);
+            break;
+        }
         case Command::OpenCrafting:
             craftingMenu_.Reset();
             states_.Push(GameState::Crafting);

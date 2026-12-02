@@ -21,6 +21,7 @@
 #include "systems/AmbientAudio.h"
 #include "systems/AudioSystem.h"
 #include "ui/CraftingMenu.h"
+#include "ui/ShopMenu.h"
 #include "ui/DeathScreen.h"
 #include "ui/HUD.h"
 #include "ui/InventoryScreen.h"
@@ -81,6 +82,8 @@ struct LaunchOptions {
     bool openBuild = false;       // --open-build: preview the build menu
     bool openChest = false;       // --open-chest: show a stocked chest for UI review
     bool sampleBuildings = false; // --sample-buildings: populated camp for screenshots
+    bool openShop = false;
+    TradeSide shopPreviewSide = TradeSide::Buy;
     bool openCrafting = false;    // --open-crafting: with --quickstart, open the Crafting screen (screenshots)
     int giveSample = 0;
     int holdUseFrom = -1;         // --hold-use FROM TO: dev, hold the left mouse button over these frames,
@@ -120,6 +123,8 @@ private:
         StartRun,      // starter chosen
         OpenSettings,
         OpenCrafting,
+        OpenShop,
+        TradeLot,
         CloseOverlay,
         Craft,
         ToMainMenu,
@@ -191,6 +196,9 @@ private:
     PauseMenu pauseMenu_;
     SettingsMenu settingsMenu_;
     CraftingMenu craftingMenu_;
+    ShopMenu shopMenu_;
+    std::vector<ShopOffer> shopOffers_;
+    int pendingOffer_ = -1;
     DeathScreen deathScreen_;
     InventoryScreen inventoryScreen_;
     enum class BuildMode { Closed, Menu, Place, Remove, Chest };

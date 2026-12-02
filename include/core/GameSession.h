@@ -9,6 +9,7 @@
 #include <nlohmann/json_fwd.hpp>
 
 #include "core/Config.h"
+#include "core/Economy.h"
 #include "core/GameTypes.h"
 #include "data/PetDatabase.h"
 #include "entities/Pet.h"
@@ -107,6 +108,7 @@ public:
     // Hotbar: slot 0-8 in hand. Empty slot or a material = bare hands. Slots 1-3 of tools not crafted yet
     // are locked hints (Q7): selecting one explains how to craft it.
     bool SelectSlot(int slot);
+    TradeResult TradeAtShop(const ShopOffer& offer, TradeSide side);
     int SelectedSlot() const { return selectedSlot_; }
     bool SelectTool(ToolKind kind);
     // Inventory screen operations (they keep the hand in sync).

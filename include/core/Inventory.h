@@ -13,7 +13,7 @@ enum class ItemId : std::uint8_t {
     None = 0,
     Wood, Stone, Apple, ElementalShard, BossCore,
     Sword, Axe, Pickaxe, AppleCrossbow, Bow, Arrow,
-    Meat, Hide, Fang, Feather, Silk, Chitin, Shell, Ember,
+    Meat, Hide, Fang, Feather, Silk, Chitin, Shell, Ember, HealingSalve,
     Count
 };
 constexpr int kItemCount = static_cast<int>(ItemId::Count);

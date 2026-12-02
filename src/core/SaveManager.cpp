@@ -135,7 +135,7 @@ SaveManager::LoadStatus SaveManager::Validate(const std::string& text, json* dat
     if (sum == envelope.end() || !sum->is_string() || sum->get<std::string>() != Checksum(*body)) {
         return fail(LoadStatus::Corrupt, "checksum mismatch");  // damaged or edited by hand
     }
-    // Older format versions would be migrated here (v1 is the first one).
+    // v1 uses the same fields and only a subset of the v2 item keys.
     if (data != nullptr) *data = std::move(*body);
     return LoadStatus::Ok;
 }

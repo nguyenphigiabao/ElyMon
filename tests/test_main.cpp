@@ -12,6 +12,8 @@
 #include <vector>
 
 #include "core/Config.h"
+#include "core/Economy.h"
+#include <limits>
 #include "core/GameSession.h"
 #include "core/GameSettings.h"
 #include "core/GameStateManager.h"
@@ -2467,6 +2469,32 @@ void TestWildlife(PetDatabase& db) {
 // ---------------------------------------------------------------------------
 // Phase 4C-1: items, inventory, hotbar, loot bags, food, Bow and Arrows
 // ---------------------------------------------------------------------------
+void TestShopTransactions() {
+    Inventory inventory;
+    // Fixture prices exercise the transaction rules independently of game balance.
+    const ShopOffer lot{ItemId::Arrow, 4, 11, 3};
+    inventory.gold = 10;
+    Check(Trade(inventory, lot, TradeSide::Buy) == TradeResult::InsufficientGold &&
+          inventory.gold == 10 && inventory.Count(lot.item) == 0, "failed purchase preserves wallet and items");
+    inventory.gold = 11;
+    Check(Trade(inventory, lot, TradeSide::Buy) == TradeResult::Success &&
+          inventory.gold == 0 && inventory.Count(lot.item) == 4, "buy one full lot with exact change");
+    Check(Trade(inventory, lot, TradeSide::Sell) == TradeResult::Success &&
+          inventory.gold == 3 && inventory.Count(lot.item) == 0, "sell the lot once");
+    Check(Trade(inventory, lot, TradeSide::Sell) == TradeResult::InsufficientItems &&
+          inventory.gold == 3, "selling again cannot duplicate Gold");
+    for (int i = 0; i < Inventory::kSlots; ++i) inventory.Slot(i) = {ItemId::Hide, 1};
+    const int partial = GetItemInfo(lot.item).stack - 2;
+    inventory.Slot(0) = {lot.item, partial};
+    inventory.gold = std::numeric_limits<int>::max();
+    Check(Trade(inventory, lot, TradeSide::Buy) == TradeResult::InsufficientSpace &&
+          inventory.Slot(0).count == partial && inventory.gold == std::numeric_limits<int>::max(), "partial lot never charged");
+    Check(Trade(inventory, lot, TradeSide::Sell) == TradeResult::BalanceFull &&
+          inventory.Slot(0).count == partial, "sale cannot overflow wallet");
+    Check(Trade(inventory, {ItemId::Hide, 1, 0, 1}, TradeSide::Buy) == TradeResult::Unavailable,
+          "sell-only offers cannot be taken for free");
+}
+
 void TestInventory(PetDatabase& db) {
     using namespace elymon::math;
     std::printf("[Phase 4C-1 inventory and items]\n");
@@ -2554,6 +2582,24 @@ void TestInventory(PetDatabase& db) {
     eat.usePressed = true;
     Tap(session, world, eat);
     Check(meatSlot >= 0 && player.Hp() > hp0 + 20.0f && player.Items().Count(ItemId::Meat) == 1, "eating Meat heals and uses one");
+
+    const auto offers = LoadShopOffers(Paths::Data("economy.json"));
+    Check(offers.size() == 13, "shop loads six purchase offers and seven sell-only materials");
+    auto salve = std::find_if(offers.begin(), offers.end(), [](const ShopOffer& o) { return o.item == ItemId::HealingSalve; });
+    if (salve != offers.end()) {
+        player.Items().gold = 30;
+        Check(session.TradeAtShop(*salve, TradeSide::Buy) == TradeResult::Success && player.Items().gold == 0,
+              "buy a Healing Salve at the catalog price");
+        for (int i = 0; i < Inventory::kHotbar; ++i) {
+            if (player.Items().Slot(i).id == ItemId::HealingSalve) session.SelectSlot(i);
+        }
+        Run(session, world, idle, cfg.items.appleCooldown + 0.1f);
+        player.TakeDamage(45.0f);
+        const float before = player.Hp();
+        Tap(session, world, eat);
+        Check(std::abs(player.Hp() - before - 60.f) < 0.1f && !player.Items().Has(ItemId::HealingSalve) &&
+              player.Items().Count(ItemId::Meat) == 1, "hotbar salve restores 60 HP and consumes only salve");
+    }
 
     // Loot bags (Q6).
     while (!player.Items().Full()) player.Items().Add(ItemId::Shell, 99);
@@ -2749,6 +2795,11 @@ void TestSaveSystem(PetDatabase& db) {
     SaveManager saves(dir);
     Check(!saves.HasSave() && saves.Load().status == SaveManager::LoadStatus::Missing, "no save at first");
     json first{{"value", 1}};
+    json legacy = json::parse(SaveManager::Envelope(first));
+    legacy["version"] = 1;
+    json legacyData;
+    Check(SaveManager::Validate(legacy.dump(), &legacyData, nullptr) == SaveManager::LoadStatus::Ok &&
+          legacyData == first, "read the 4C v1 envelope unchanged");
     Check(saves.Write(first) && saves.HasSave(), "write a save");
     Check(!fs::exists(dir / "slot1.json.tmp") && !fs::exists(dir / "slot1.json.bak"), "no temp file left; no backup of nothing");
     Check(saves.Write(json{{"value", 2}}) && fs::exists(saves.BackupPath()), "second write keeps the previous save as backup");
@@ -2814,7 +2865,9 @@ void TestSaveSystem(PetDatabase& db) {
         if (b.kind == BuildingKind::Windmill) b.millSeconds = 31.5f;
         if (b.kind == BuildingKind::Wall) b.hp = 123.0f;
     }
-    player.Items().gold = 321;
+    player.Items().gold = 351;
+    Check(session.TradeAtShop({ItemId::HealingSalve,1,30,10}, TradeSide::Buy) == TradeResult::Success,
+          "trade before saving and rotating");
     session.GiveItem(ItemId::Stone, 0, home);  // no-op
     // A shift, then part of the next interval.
     session.DevForceShift(world);
@@ -2848,7 +2901,8 @@ void TestSaveSystem(PetDatabase& db) {
     Check(p2.Level() == player.Level() && p2.Experience() == player.Experience() && std::abs(p2.Hp() - player.Hp()) < 0.01f,
           "player level, EXP and HP");
     Check(Distance(p2.Position(), player.Position()) < 1.0f && p2.Name() == "Tester", "player position and name");
-    Check(p2.Items().gold == 321 && other.SelectedSlot() == 4, "Gold and the hand slot");
+    Check(p2.Items().gold == 321 && p2.Items().Has(ItemId::HealingSalve) && other.SelectedSlot() == 4,
+          "purchased salve, Gold and the hand slot survive rotation and load");
     bool sameSlots = true;
     for (int i = 0; i < Inventory::kSlots; ++i) {
         sameSlots = sameSlots && p2.Items().Slot(i).id == player.Items().Slot(i).id && p2.Items().Slot(i).count == player.Items().Slot(i).count;
@@ -2989,6 +3043,7 @@ int main() {
     TestBiomeRotation();
     TestWildlife(db);
     TestInventory(db);
+    TestShopTransactions();
     TestBuildings(db);
     TestSaveSystem(db);
     std::printf("\n%d checks, %d failures\n", g_checks, g_failures);

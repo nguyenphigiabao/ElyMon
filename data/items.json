@@ -2,6 +2,7 @@
   "version": 1,
   "_comment": "Phase 4C-1 items. The code decides which items exist (core/Inventory ItemId); this file may change names, descriptions and stack sizes. category is informational (Tool, Weapon, Food, Resource, Material, Special). The Apple stack comes from balance.json items.appleMaxStack.",
   "items": [
+    {"id":"healing_salve","name":"Healing Salve","category":"Consumable","stack":50,"description":"Use from the hotbar to restore 60 HP."},
     {"id": "wood", "name": "Wood", "category": "Resource", "stack": 999, "description": "Building and crafting material. Chop trees and logs."},
     {"id": "stone", "name": "Stone", "category": "Resource", "stack": 999, "description": "Building and crafting material. Mine rocks with a Pickaxe."},
     {"id": "apple", "name": "Apple", "category": "Food", "description": "Eat to heal, or shoot it to your pet with the Apple Crossbow."},

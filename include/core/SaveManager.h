@@ -14,7 +14,7 @@ namespace elymon {
 
 class SaveManager {
 public:
-    static constexpr int kFormatVersion = 1;
+    static constexpr int kFormatVersion = 2;  // Adds the Healing Salve item key.
     static constexpr const char* kFormatTag = "elymon-save";
 
     enum class LoadStatus { Ok, RestoredFromBackup, Missing, Corrupt, Incompatible };

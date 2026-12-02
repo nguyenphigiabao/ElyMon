@@ -53,6 +53,7 @@ const char* ItemShortName(ItemId id) {
         case ItemId::AppleCrossbow: return "Feeder";
         case ItemId::ElementalShard: return "Shard";
         case ItemId::BossCore: return "Core";
+        case ItemId::HealingSalve: return "Salve";
         case ItemId::None:
         case ItemId::Count: return "";
         default: return GetItemInfo(id).name.c_str();

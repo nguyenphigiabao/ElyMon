@@ -431,7 +431,7 @@ void HUD::DrawHotbar(ui::Context& ctx, const GameSession& session) {
 
         // Cooldown sweeps: Apple / Meat (eating) and Feeder.
         float cd = 0.0f, cdTotal = 1.0f;
-        if (shown == ItemId::Apple || shown == ItemId::Meat) {
+        if (shown == ItemId::Apple || HeldOf(shown) == HeldItem::Food) {
             cd = session.AppleCooldown();
             cdTotal = items.appleCooldown;
         } else if (shown == ItemId::AppleCrossbow) {

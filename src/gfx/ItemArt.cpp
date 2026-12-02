@@ -196,6 +196,12 @@ void Bag(const BakeCanvas& c) {
 std::string ItemSpriteId(ItemId id) { return "items/" + GetItemInfo(id).key; }
 
 void RegisterItemArt(AssetManager& assets) {
+    assets.Register(Icon(ItemSpriteId(ItemId::HealingSalve), [](const BakeCanvas& c) {
+        Poly(c, {{-9,-6},{9,-6},{12,-2},{11,9},{7,12},{-7,12},{-11,9},{-12,-2}}, Color{76,164,140,255});
+        Poly(c, {{-10,-10},{10,-10},{10,-5},{-10,-5}}, Color{222,188,128,255});
+        DrawLineEx(c.P(-5,3), c.P(5,3), c.S(3), RAYWHITE);
+        DrawLineEx(c.P(0,-2), c.P(0,8), c.S(3), RAYWHITE);
+    }));
     assets.Register(Icon(ItemSpriteId(ItemId::Bow), Bow));
     assets.Register(Icon(ItemSpriteId(ItemId::Arrow), Arrow));
     assets.Register(Icon(ItemSpriteId(ItemId::Meat), Meat));

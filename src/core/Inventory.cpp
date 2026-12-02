@@ -46,6 +46,7 @@ std::array<ItemInfo, kItemCount>& Table() {
         set(ItemId::Chitin, "chitin", "Chitin", "Hard plates from armoured creatures.", ItemCategory::Material, 99);
         set(ItemId::Shell, "shell", "Shell", "A smooth shell from the coast.", ItemCategory::Material, 99);
         set(ItemId::Ember, "ember", "Ember", "A warm glowing stone from Inferno creatures.", ItemCategory::Material, 99);
+        set(ItemId::HealingSalve, "healing_salve", "Healing Salve", "Use to restore 60 HP.", ItemCategory::Consumable, 50, -1, true);
         return t;
     }();
     return table;

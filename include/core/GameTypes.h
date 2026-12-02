@@ -73,6 +73,7 @@ inline HeldItem HeldOf(ItemId id) {
         case ItemId::Apple: return HeldItem::Apple;
         case ItemId::AppleCrossbow: return HeldItem::Feeder;
         case ItemId::Bow: return HeldItem::Bow;
+        case ItemId::HealingSalve:
         case ItemId::Meat: return HeldItem::Food;
         default: return HeldItem::Hands;
     }

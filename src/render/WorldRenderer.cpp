@@ -950,9 +950,10 @@ void WorldRenderer::DrawPlayer(const Player& player, HeldItem item, int tier, co
     const float handRadius = R * (sprites::kHandRadius / sprites::kPlayerBodyRadius);
     DrawSprite(assets_->Get(playerHandLeft_), leftHand, handRadius, facingDeg, WHITE);
     DrawSprite(assets_->Get(playerHandRight_), rightHand, handRadius, facingDeg, WHITE);
-    if (item == HeldItem::Food && session != nullptr && session->GetPlayer().Items().Has(ItemId::Meat) && assets_->Has(ItemSpriteId(ItemId::Meat))) {
+    if (item == HeldItem::Food && session != nullptr) {
+        const auto sprite = ItemSpriteId(session->GetPlayer().Items().Slot(session->SelectedSlot()).id);
         const float shrink = 1.0f - 0.5f * Clamp(eat, 0.0f, 1.0f);
-        DrawSprite(assets_->Get(assets_->Find(ItemSpriteId(ItemId::Meat))), Add(rightHand, Rotate({R * 0.2f, 0.0f}, facing)),
+        if (assets_->Has(sprite)) DrawSprite(assets_->Get(assets_->Find(sprite)), Add(rightHand, Rotate({R * 0.2f, 0.0f}, facing)),
                    R * 0.42f * shrink, facingDeg + 45.0f, WHITE);
     }
     if (item == HeldItem::Apple && session != nullptr && session->GetPlayer().Items().Count(ItemId::Apple) > 0) {

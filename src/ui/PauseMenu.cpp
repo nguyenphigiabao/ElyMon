@@ -5,13 +5,13 @@
 namespace elymon {
 
 PauseMenu::Action PauseMenu::Draw(ui::Context& ctx, const InputManager& input, bool canSave) {
-    constexpr int kCount = 5;
+    constexpr int kCount = 6;
     // Demo Save System: Save Game, and Save & Return to Menu (plain "Main Menu" when saving is
     // off, e.g. dev test runs that must never touch the player's save).
-    const char* labels[kCount] = {"Resume Game", "Save Game", "Crafting", "Settings",
+    const char* labels[kCount] = {"Resume Game", "Save Game", "Crafting", "Shop", "Settings",
                                   canSave ? "Save & Return to Menu" : "Main Menu"};
-    const bool enabled[kCount] = {true, canSave, true, true, true};
-    constexpr Action kActions[kCount] = {Action::Resume, Action::Save, Action::Crafting, Action::Settings, Action::SaveAndMenu};
+    const bool enabled[kCount] = {true, canSave, true, true, true, true};
+    constexpr Action kActions[kCount] = {Action::Resume, Action::Save, Action::Crafting, Action::Shop, Action::Settings, Action::SaveAndMenu};
 
     ui::DimScreen(ctx, 0.45f);
     const float W = static_cast<float>(ctx.screenWidth);

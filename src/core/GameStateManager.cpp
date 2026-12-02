@@ -11,6 +11,7 @@ const char* GameStateName(GameState state) {
         case GameState::Playing: return "Playing";
         case GameState::Paused: return "Paused";
         case GameState::Settings: return "Settings";
+        case GameState::Shop: return "Shop";
         case GameState::Crafting: return "Crafting";
         case GameState::WorldMap: return "WorldMap";
         case GameState::Dead: return "Dead";

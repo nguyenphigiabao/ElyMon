@@ -563,7 +563,10 @@ void GameSession::HandleItems(const FrameInput& input) {
     Inventory& items = player_.Items();
     const ItemsConfig& cfg = config_.items;
 
-    if (equipment_.SelectedItem() == HeldItem::Food) return EatFood(ItemId::Meat, cfg.meatHeal);
+    if (equipment_.SelectedItem() == HeldItem::Food) {
+        const ItemId item = player_.Items().Slot(selectedSlot_).id;
+        return EatFood(item, item == ItemId::HealingSalve ? 60 : cfg.meatHeal);
+    }
     if (equipment_.SelectedItem() == HeldItem::Apple) {
         if (appleCooldown_ > 0.0f) return;
         if (!items.Has(ItemId::Apple)) return Deny("You have no Apples. Chop trees to find some.");
@@ -1065,6 +1068,12 @@ void GameSession::GiveStarterItems() {
     selectedSlot_ = 3;                              // empty slot = bare hands
     equipment_.SyncOwnership(player_.Items());
     RefreshHeld();
+}
+
+TradeResult GameSession::TradeAtShop(const ShopOffer& offer, TradeSide side) {
+    const auto result = Trade(player_.Items(), offer, side);
+    if (result == TradeResult::Success) RefreshHeld();
+    return result;
 }
 
 void GameSession::RefreshHeld() {

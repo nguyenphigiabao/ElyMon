@@ -16,7 +16,7 @@ nên `core/SaveManager` là module mới, dùng lại nlohmann JSON và cách gh
 ## 2. Định dạng
 
 ```json
-{ "format": "elymon-save", "version": 1, "savedAt": "2026-12-01 11:38:02",
+{ "format": "elymon-save", "version": 2, "savedAt": "2026-12-01 11:38:02",
   "checksum": "<FNV-1a 64 của data>", "data": { ... } }
 ```
 
@@ -57,7 +57,7 @@ Skill Points không lưu riêng: = điểm theo level − rank đã nâng (tính
 - Ghi nguyên tử: viết `slot1.json.tmp` → đọc lại so từng byte → file chính hiện tại (nếu còn hợp lệ) chép sang
   `.bak` → `MoveFileExW(REPLACE_EXISTING | WRITE_THROUGH)` thay file chính. Mất điện giữa chừng không bao giờ để
   lại file chính dở dang.
-- Kiểm tra khi load: JSON hợp lệ, `format`, `version` (≤ 1; lớn hơn = Incompatible), checksum. Checksum sai (file
+- Kiểm tra khi load: JSON hợp lệ, `format`, `version` (1 hoặc 2), checksum. Checksum sai (file
   hỏng hoặc bị sửa tay) → dời sang `slot1.corrupt.json`, nạp `.bak` + thông báo trong game. Không có backup hợp lệ
   → thông báo ở Main Menu, Continue khoá.
 - Kiểm tra nội dung trước khi áp dụng (`GameSession::RestoreSave`): đọc hết vào biến tạm, chỉ áp dụng khi toàn bộ
@@ -88,4 +88,4 @@ Skill Points không lưu riêng: = điểm theo level − rank đã nâng (tính
   thời gian bảo vệ sau hồi sinh. Mỗi lần load thú hoang sinh lại đầy đủ (có thể "farm" tổ bằng cách load lại).
 - Ghi save chạy trên main thread (file ~2–3 KB). Chưa đo riêng thời gian ghi và thời gian Continue; load khi có
   công trình hoặc bố cục ≠ 0 dựng lại sinh thái của bố cục đó (một lần BuildEcology đồng bộ, có thể khựng ngắn).
-- Chưa có migration thật (v1 là bản đầu); 4D–4H mở rộng save theo §14.2 sẽ thêm khoá mới + tăng version.
+- 4D ghi v2 để bản demo cũ nhận diện save có thể chứa `healing_salve`. Save v1 dùng cùng cấu trúc Gold và ô đồ, đọc trực tiếp.
