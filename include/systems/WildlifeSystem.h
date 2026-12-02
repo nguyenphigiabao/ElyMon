@@ -23,6 +23,7 @@ class EffectsSystem;
 // this system moves them, decides what they do and spawns / respawns them.
 class WildlifeSystem {
 public:
+    static constexpr float kTameInteractRange = 120.0f;
     struct Nest {
         int species = -1;
         int region = 0;
@@ -73,6 +74,9 @@ public:
 
     // A wild unit died (UnitSystem::TakeDeaths): its nest schedules a replacement.
     void OnDeath(const UnitSystem::Death& death, UnitSystem& units);
+    // Phase 4E: a wild unit completed Elemental Bond and became a Spirit pet (no kill reward,
+    // removed from UnitSystem safely, nest schedules a normal replacement).
+    void OnTamed(int unitId, UnitSystem& units);
     // Biome rotation finished: nests of biomes that left a region retire (animals not in a fight
     // leave safely), and the new biome's nests appear and fill up out of sight.
     void OnShiftEnd(const World& world, UnitSystem& units, Vector2 player);

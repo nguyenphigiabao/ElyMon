@@ -13,10 +13,12 @@ using namespace elymon::math;
 
 namespace {
 PropKind ConfigKindOf(const WorldProp& prop) {
+    if (prop.kind == PropKind::BerryBush) return PropKind::Log;
     if (prop.kind != PropKind::Scenery) return prop.kind;
     switch (Scenery(prop.style).resource) {
         case SceneryResource::Rock: return PropKind::Rock;
-        case SceneryResource::Log: return PropKind::Log;
+        case SceneryResource::Log:
+        case SceneryResource::Forage: return PropKind::Log;
         default: return PropKind::Tree;
     }
 }
@@ -114,7 +116,8 @@ void ResourceSystem::Update(float dt, World& world, Vector2 playerPosition, floa
 }
 
 int ResourceSystem::FindTarget(const World& world, Vector2 hitCenter, float hitRadius) const {
-    world.QueryColliders(hitCenter, hitRadius, scratch_);
+    // Forage includes walk-through berry bushes, which are absent from the collision grid.
+    world.QueryVisible({hitCenter.x - hitRadius, hitCenter.y - hitRadius, hitRadius * 2, hitRadius * 2}, scratch_);
     int best = -1;
     float bestGap = std::numeric_limits<float>::max();
     for (int propId : scratch_) {
@@ -123,7 +126,8 @@ int ResourceSystem::FindTarget(const World& world, Vector2 hitCenter, float hitR
         if (nodeIndex < 0 || nodes_[static_cast<std::size_t>(nodeIndex)].depleted) continue;
         const WorldProp& prop = world.Props()[static_cast<std::size_t>(propId)];
         if (!prop.active) continue;  // a prop still growing in (biome shift) or fading out
-        const float gap = Distance(prop.position, hitCenter) - prop.colliderRadius;
+        const float radius = prop.kind == PropKind::BerryBush ? prop.radius * 0.6f : prop.colliderRadius;
+        const float gap = Distance(prop.position, hitCenter) - radius;
         if (gap < hitRadius && gap < bestGap) {
             bestGap = gap;
             best = nodeIndex;
@@ -143,6 +147,7 @@ GatherResult ResourceSystem::Gather(World& world, int nodeIndex, const ToolStats
     result.hitNode = true;
     result.nodeIndex = nodeIndex;
     result.kind = node.kind;
+    result.style = prop.style;
     result.type = node.type;
     result.nodePosition = prop.position;
     result.contactPoint = Add(prop.position, Scale(Normalize(Sub(hitCenter, prop.position)), prop.colliderRadius));

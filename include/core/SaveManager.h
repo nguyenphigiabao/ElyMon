@@ -14,7 +14,7 @@ namespace elymon {
 
 class SaveManager {
 public:
-    static constexpr int kFormatVersion = 2;  // Adds the Healing Salve item key.
+    static constexpr int kFormatVersion = 3;  // Adds taming foods and pet collection (Phase 4E).
     static constexpr const char* kFormatTag = "elymon-save";
 
     enum class LoadStatus { Ok, RestoredFromBackup, Missing, Corrupt, Incompatible };

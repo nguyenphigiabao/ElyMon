@@ -28,6 +28,10 @@ const char* VfxSpriteName(VfxSprite sprite) {
         case VfxSprite::Star4: return "common/star4";
         case VfxSprite::Smoke: return "common/smoke";
         case VfxSprite::Dust: return "common/dust";
+        case VfxSprite::VenomSkull: return "poison/skull";
+        case VfxSprite::Heart: return "common/heart";
+        case VfxSprite::WoodChip: return "common/wood_chip";
+        case VfxSprite::Leaf: return "common/leaf";
         case VfxSprite::Debris: return "common/debris";
         case VfxSprite::Droplet: return "common/droplet";
         case VfxSprite::Flame1: return "fire/flame_1";

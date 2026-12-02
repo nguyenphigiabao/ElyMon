@@ -74,6 +74,12 @@ inline HeldItem HeldOf(ItemId id) {
         case ItemId::AppleCrossbow: return HeldItem::Feeder;
         case ItemId::Bow: return HeldItem::Bow;
         case ItemId::HealingSalve:
+        case ItemId::Berries:
+        case ItemId::Fish:
+        case ItemId::FrostBerry:
+        case ItemId::GlowGrub:
+        case ItemId::DesertEgg:
+        case ItemId::CactusFruit:
         case ItemId::Meat: return HeldItem::Food;
         default: return HeldItem::Hands;
     }

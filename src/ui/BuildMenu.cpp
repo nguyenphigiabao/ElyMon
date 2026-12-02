@@ -25,6 +25,19 @@ void Game::DrawBuildingUI(ui::Context& ctx) {
     };
     if (buildMode_ == BuildMode::Closed) {
         if (!inventoryOpen_ && session_.NearbyChest(world_) >= 0) banner("G   Open chest", kGold);
+        else if (!inventoryOpen_) {
+            if (const Unit* u = session_.NearbyTameable(GameSession::kTameInteractRange)) {
+                const WildSpecies* s = session_.Wildlife().SpeciesOf(*u);
+                const ItemId held = (session_.SelectedSlot() >= 0 && session_.SelectedSlot() < Inventory::kSlots)
+                                        ? session_.GetPlayer().Items().Slot(session_.SelectedSlot()).id
+                                        : ItemId::None;
+                const bool calm = u->wildState == WildState::Idle || u->wildState == WildState::Wander ||
+                                  u->wildState == WildState::Rest;
+                if (s != nullptr && !session_.OwnsPetSpecies(s->tame) && calm && s->AcceptsFood(held)) {
+                    banner("Click " + s->name + " to feed " + GetItemInfo(held).name, kGold);
+                }
+            }
+        }
         return;
     }
     if (buildMode_ == BuildMode::Place || buildMode_ == BuildMode::Remove) {

@@ -179,7 +179,81 @@ Game::Game(GameConfig config, LaunchOptions options)
                 session_.DevSpawnWild(ids[i], {p.x + std::cos(a) * 300.0f, p.y + std::sin(a) * 300.0f});
             }
         }
+        if (options_.viewSpot == "rock-hit" || options_.viewSpot == "tree-hit") {
+            const bool rock = options_.viewSpot == "rock-hit";
+            session_.DevSampleItems();
+            session_.SelectSlot(rock ? 2 : 1);
+            for (const WorldProp& node : world_.Props()) {
+                if (!node.active || node.kind != (rock ? PropKind::Rock : PropKind::Tree)) continue;
+                session_.DevTeleport({node.position.x - node.colliderRadius - 23.f, node.position.y}, world_);
+                GameSession::FrameInput swing;
+                swing.aimWorld = node.position;
+                swing.useHeld = true;
+                for (int i = 0; i < 60; ++i) {
+                    session_.Update(1.f/60.f, swing, world_);
+                    if (session_.GetPlayer().Experience() > 0) break;
+                }
+                camera_.SnapTo(session_.GetPlayer().Position(), world_.Bounds(), GetScreenWidth(), GetScreenHeight());
+                break;
+            }
+        }
         if (options_.giveSample > 0) session_.DevSampleItems();
+        if (!options_.tameDemo.empty()) {
+            Inventory& inv = session_.GetPlayer().Items();
+            inv.Add(ItemId::Berries, 10);
+            inv.Add(ItemId::Fish, 6);
+            inv.Add(ItemId::FrostBerry, 7);
+            inv.Add(ItemId::GlowGrub, 7);
+            inv.Add(ItemId::DesertEgg, 8);
+            inv.Add(ItemId::CactusFruit, 8);
+            int berrySlot = -1;
+            for (int i = 0; i < Inventory::kHotbar; ++i) {
+                if (inv.Slot(i).id == ItemId::Berries) { berrySlot = i; break; }
+            }
+            if (berrySlot >= 0) session_.SelectSlot(berrySlot);
+            if (options_.tameDemo == "indicator" || options_.tameDemo == "trust" ||
+                options_.tameDemo == "fail" || options_.tameDemo == "bond" || options_.tameDemo == "spirit") {
+                session_.DevClearWildlife();
+                if (options_.tameDemo == "spirit") {
+                    session_.StartNewRun(world_, "", "Tamer");
+                    session_.DevClearWildlife();
+                    session_.GetPlayer().Items().Add(ItemId::Berries, 10);
+                    for (int i = 0; i < Inventory::kHotbar; ++i) {
+                        if (session_.GetPlayer().Items().Slot(i).id == ItemId::Berries) {
+                            session_.SelectSlot(i);
+                            break;
+                        }
+                    }
+                }
+                const Vector2 fp = session_.GetPlayer().Position();
+                const int wid = session_.DevSpawnWild("wild_fox", {fp.x + 88.0f, fp.y});
+                if (const Unit* u = session_.Units().Get(wid)) const_cast<Unit*>(u)->fade = 1.0f;
+                Unit* demoAnimal = const_cast<Unit*>(session_.Units().Get(wid));
+                if (demoAnimal) {
+                    demoAnimal->bondGoal = 4;
+                    demoAnimal->bondSuccess = options_.tameDemo != "fail";
+                }
+                const int feeds = options_.tameDemo == "trust" ? 3 : (options_.tameDemo == "fail" || options_.tameDemo == "bond" || options_.tameDemo == "spirit" ? 4 : 0);
+                for (int f = 0; f < feeds; ++f) {
+                    if (f > 0) {
+                        for (int t = 0; t < 130; ++t) session_.Update(1.0f / 60.0f, {}, world_);
+                    }
+                    if (const Unit* u = session_.Units().Get(wid)) {
+                        const_cast<Unit*>(u)->position = {fp.x + 88.0f, fp.y};
+                    }
+                    GameSession::FrameInput fin;
+                    fin.aimWorld = {fp.x + 88.0f, fp.y};
+                    fin.usePressed = true;
+                    session_.Update(1.0f / 60.0f, fin, world_);
+                }
+                if (feeds == 4) {
+                    for (int i = 0; i < 32; ++i) session_.Update(1.f / 60.f, {}, world_);
+                }
+                if (options_.tameDemo == "spirit") {
+                    for (int t = 0; t < 80; ++t) session_.Update(1.0f / 60.0f, {}, world_);
+                }
+            }
+        }
         if (options_.sampleBuildings) {
             session_.DevGrantResources(140);
             const Vector2 p = session_.GetPlayer().Position();
@@ -624,7 +698,7 @@ void Game::Update(float dt) {
                 buildMode_ = buildMode_ == BuildMode::Closed ? BuildMode::Menu : BuildMode::Closed;
                 inventoryOpen_ = false;
                 session_.CancelAim();
-            } else if (!labActive_ && !inventoryOpen_ && IsKeyPressed(KEY_G)) {
+            } else if (!labActive_ && !inventoryOpen_ && input_.IsPressed(Action::Interact)) {
                 if (buildMode_ == BuildMode::Chest) buildMode_ = BuildMode::Closed;
                 else if (buildMode_ == BuildMode::Closed && (chestId_ = session_.NearbyChest(world_)) >= 0) {
                     buildMode_ = BuildMode::Chest;
@@ -665,6 +739,11 @@ void Game::Update(float dt) {
                 states_.Push(GameState::Crafting);
                 break;
             }
+            if (!labActive_ && input_.IsPressed(Action::PetCollection)) {
+                session_.CancelAim();
+                states_.Push(GameState::Collection);
+                break;
+            }
             if (input_.IsPressed(Action::WorldMap) && !labActive_) {  // Phase 4A-2 (VFX Lab keeps M = mute)
                 session_.CancelAim();
                 states_.Push(GameState::WorldMap);
@@ -684,6 +763,9 @@ void Game::Update(float dt) {
             break;
         case GameState::Crafting:
             if (input_.IsPressed(Action::MenuBack) || input_.IsPressed(Action::Crafting)) states_.Pop();
+            break;
+        case GameState::Collection:
+            if (input_.IsPressed(Action::MenuBack) || input_.IsPressed(Action::PetCollection)) states_.Pop();
             break;
         case GameState::WorldMap:
             if (input_.IsPressed(Action::MenuBack) || input_.IsPressed(Action::WorldMap)) states_.Pop();
@@ -748,6 +830,7 @@ void Game::UpdateGameplay(float dt) {
 
     frame.commandPressed = input_.IsPressed(Action::CommandPet) && !overHud;
     frame.recallPressed = input_.IsPressed(Action::RecallPet);
+    frame.allowTaming = !labActive_ && !inventoryOpen_ && buildMode_ == BuildMode::Closed;
     const Action skillKeys[kSkillSlotCount] = {Action::PetSkill1, Action::PetSkill2, Action::PetSkill3, Action::PetUltimate};
     for (int i = 0; i < kSkillSlotCount; ++i) {
         frame.skillPressed[static_cast<std::size_t>(i)] = input_.IsPressed(skillKeys[i]);
@@ -992,6 +1075,28 @@ void Game::Render(float dt) {
                 pendingTool_ = result.tool;
                 pendingItem_ = result.item;
             }
+            break;
+        }
+        case GameState::Collection: {
+            ui::DimScreen(ctx, 0.55f);
+            const auto& pets = session_.PetCollection();
+            const float w = ctx.S(450), h = ctx.S(125 + 46 * pets.size());
+            const Rectangle panel{(ctx.screenWidth-w)/2, (ctx.screenHeight-h)/2, w, h};
+            ui::DrawPanel(panel, ctx.S(16), ctx.S(2), ui::theme::kPanelSolid);
+            auto line = [&](const std::string& label, float y, float size, Color color) {
+                ui::DrawTextOutlined(*ctx.font, label, {panel.x+ctx.S(24), panel.y+ctx.S(y)},
+                                     ctx.S(size), color, ui::theme::kOutline, ctx.S(1.5f));
+            };
+            line("Pet Collection", 15, 34, ui::theme::kGold);
+            float y = 69;
+            for (const auto& rec : pets) {
+                const PetData* data = session_.PetDb()->Pet(rec.id);
+                const bool active = session_.HasPet() && session_.ActivePet().Data()->id == rec.id;
+                line((data ? data->name : rec.id) + "   Lv " + std::to_string(rec.level) +
+                     (active ? "   (Companion)" : ""), y, 24, ui::theme::kText);
+                y += 46;
+            }
+            line("P / Esc   Close", y + 7, 18, ui::theme::kTextMuted);
             break;
         }
         case GameState::WorldMap: {

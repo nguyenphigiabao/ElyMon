@@ -198,12 +198,65 @@ std::string WorldRenderer::PetVariant(const std::string& petId) const {
 
 void WorldRenderer::DrawPetAura(const Pet& pet, Vector2 ground, float R, float time) {
     if (pet.Data()->element == Element::Neutral) return;  // wild animals (Phase 4B) have no elemental aura
-    const Color aura = CombatSystem::ElementAccent(pet.Data()->element);
-    for (int i = 0; i < 3; ++i) {
-        const float t = std::fmod(time * 0.8f + static_cast<float>(i) / 3.0f, 1.0f);
-        const float a = static_cast<float>(i) * 2.1f + time * 0.6f;
-        const Vector2 p = Add(ground, {std::cos(a) * R * 0.9f, std::sin(a) * R * 0.9f - t * 26.0f});
-        FillCircleAlpha(p, 2.5f + (1.0f - t) * 1.5f, aura, (1.0f - t) * 0.7f);
+    const Element element = pet.Data()->element;
+    const Vector2 back = Scale(FromAngle(pet.facing), -1.f);
+    const Vector2 side{-back.y, back.x};
+    for (int i = 0; i < 4; ++i) {
+        const float phase = time * (element == Element::Lightning ? 1.75f : 0.82f) + i * 0.25f;
+        const float t = phase - std::floor(phase);
+        const float angle = i * 2.4f + time * 0.55f;
+        const float wave = std::sin(angle + 4.f * t);
+        const float pulse = std::sin(kPi * t);
+        Vector2 p = Add(ground, Add(Scale(back, R * (0.6f + 0.45f * std::cos(angle))),
+                                    Scale(side, R * (i % 2 ? 1.f : -1.f) * (0.7f + t * 0.3f))));
+        float height = R * (0.38f + 0.14f * pulse);
+        float rotation = 0.f;
+        VfxSprite sprite;
+        switch (element) {
+            case Element::Fire: {
+                const int frame = static_cast<int>(time * 11.f + i) % 3;
+                sprite = static_cast<VfxSprite>(static_cast<int>(VfxSprite::Flame1) + frame);
+                p = Add(p, Scale(back, R * (0.7f + 0.35f * t)));
+                p.x += R * 0.12f * wave;
+                p.y -= R * (0.15f + 1.0f * t);
+                rotation = -90.f + 13.f * wave;
+                height *= 1.f - 0.45f * t;
+                break;
+            }
+            case Element::Poison:
+                sprite = VfxSprite::VenomSkull;
+                p.x += R * 0.18f * wave;
+                p.y -= R * (0.3f + t * 1.25f);
+                rotation = 9.f * wave;
+                height *= 1.25f;
+                break;
+            case Element::Ice:
+                sprite = i % 2 ? VfxSprite::IceSnow : VfxSprite::IceShard;
+                p.x += R * 0.22f * wave;
+                p.y += R * (t * 0.7f - 1.f);
+                rotation = i * 70.f + 55.f * t;
+                break;
+            case Element::Water:
+                sprite = VfxSprite::WaterOrb;
+                p.x += R * 0.24f * wave;
+                p.y -= R * (0.15f + 1.35f * t * t);
+                height *= 0.6f + 0.55f * t;
+                break;
+            case Element::Earth:
+                sprite = VfxSprite::EarthRock;
+                p.y -= R * (0.18f + 0.58f * pulse);
+                rotation = i * 45.f + t * 75.f;
+                height *= i % 2 ? 0.72f : 1.f;
+                break;
+            case Element::Lightning:
+                sprite = VfxSprite::ElectricArc;
+                p = Add(p, Scale(back, R * (0.2f + t * 0.5f)));
+                rotation = pet.facing * kRadToDeg + (i % 2 ? -18.f : 70.f);
+                height *= 0.8f + pulse * 0.55f;
+                break;
+            default: return;
+        }
+        DrawVfxSprite(sprite, p, height, rotation, gfx::WithAlpha(rigTint_, pulse * rigTint_.a / 255.f));
     }
     if (pet.levelUpGlow > 0.0f) {
         const float g = Clamp(pet.levelUpGlow, 0.0f, 1.0f);

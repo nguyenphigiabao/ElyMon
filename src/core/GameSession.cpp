@@ -23,6 +23,20 @@ constexpr Color kWoodText{255, 222, 170, 255};
 constexpr Color kStoneText{214, 222, 232, 255};
 constexpr Color kExpText{150, 220, 255, 255};
 
+void FeedHearts(EffectsSystem& effects, Vector2 pos) {
+    VfxSpec hearts;
+    hearts.sprite = VfxSprite::Heart;
+    hearts.direction = -kPi * 0.5f;
+    hearts.spread = 1.8f;
+    hearts.gravity = -35.f;
+    hearts.sizeMin = 4.f;
+    hearts.sizeMax = 8.f;
+    hearts.randomAngle = false;
+    hearts.spawnRadius = 10.f;
+    hearts.popIn = 0.15f;
+    effects.Emit(hearts, pos, 7);
+}
+
 std::string Article(const std::string& word) {
     if (word.empty()) return "a";
     const char c = static_cast<char>(std::tolower(static_cast<unsigned char>(word[0])));
@@ -88,10 +102,14 @@ void GameSession::StartNewRun(World& world, const std::string& starterPetId, con
     ++exploreRevision_;
     UpdateExploration(world);
     pet_ = Pet{};
+    petCollection_.clear();
+    bondVisuals_.clear();
+    foodTosses_.clear();
     const PetData* data = (petDb_ != nullptr && !starterPetId.empty()) ? petDb_->Pet(starterPetId) : nullptr;
     if (data != nullptr) {
         pet_.Init(data, config_.pets, 1);  // new pets always start at Level 1
         petController_.PlaceNear(pet_, player_, world);
+        SyncActivePetToCollection();
     }
 }
 
@@ -458,7 +476,7 @@ void GameSession::Update(float dt, const FrameInput& input, World& world) {
         Play(SoundId::Swing, 0.35f);
     }
     if (player_.ConsumeImpact()) PerformImpact(world);
-    HandleItems(input);
+    if (!HandleTaming(dt, input, world)) HandleItems(input);
     UpdateBow(dt, input);
     UpdateArrows(dt, world);
     UpdateBags(dt);
@@ -565,7 +583,8 @@ void GameSession::HandleItems(const FrameInput& input) {
 
     if (equipment_.SelectedItem() == HeldItem::Food) {
         const ItemId item = player_.Items().Slot(selectedSlot_).id;
-        return EatFood(item, item == ItemId::HealingSalve ? 60 : cfg.meatHeal);
+        const int heal = item == ItemId::HealingSalve ? 60 : (item == ItemId::Meat ? cfg.meatHeal : 10);
+        return EatFood(item, heal);
     }
     if (equipment_.SelectedItem() == HeldItem::Apple) {
         if (appleCooldown_ > 0.0f) return;
@@ -629,15 +648,7 @@ void GameSession::FeedPet() {
     effects_.Text({p.x, p.y - 44.0f}, "+" + std::to_string(static_cast<int>(healed + 0.5f)) + " HP",
                   Color{120, 240, 130, 255}, 20.0f, 1.0f);
     effects_.Text({p.x, p.y - 70.0f}, "+" + std::to_string(cfg.feedExp) + " FEEDING EXP", kExpText, 22.0f, 1.3f);
-    BurstStyle hearts;
-    hearts.colorA = Color{255, 110, 140, 255};
-    hearts.colorB = Color{255, 200, 210, 255};
-    hearts.speedMin = 30.0f;
-    hearts.speedMax = 120.0f;
-    hearts.sizeMin = 3.0f;
-    hearts.sizeMax = 6.0f;
-    hearts.life = 0.8f;
-    effects_.Burst(p, 14, hearts);
+    FeedHearts(effects_, p);
     effects_.Ring(p, 50.0f, Color{120, 240, 130, 255}, 0.4f);
     Play(SoundId::Craft, 0.6f);
     const int pointsBefore = pet_.AvailableSkillPoints();
@@ -788,59 +799,83 @@ void GameSession::PerformImpact(World& world) {
     }
 
     // Particles: wood chips (+ leaves from trees) or stone chips.
-    BurstStyle chips;
-    chips.squares = true;
-    chips.direction = std::atan2(player_.Position().y - hit.contactPoint.y, player_.Position().x - hit.contactPoint.x);
-    chips.spread = 2.4f;
-    chips.colorA = stone ? Color{120, 126, 136, 255} : Color{124, 84, 50, 255};
-    chips.colorB = stone ? Color{196, 201, 208, 255} : Color{214, 166, 108, 255};
-    effects_.Burst(hit.contactPoint, 9, chips);
-    if (hit.kind == PropKind::Tree) {
-        BurstStyle leaves;
-        leaves.colorA = Color{126, 194, 58, 255};
-        leaves.colorB = Color{176, 223, 102, 255};
-        leaves.speedMin = 30.0f;
-        leaves.speedMax = 110.0f;
-        leaves.sizeMin = 3.0f;
-        leaves.sizeMax = 6.0f;
-        leaves.life = 0.9f;
-        effects_.Burst(hit.nodePosition, 6, leaves);
-    }
+    VfxSpec chips;
+    chips.sprite = stone ? VfxSprite::Debris : VfxSprite::WoodChip;
+    chips.layer = VfxLayer::Top;
+    chips.direction = -kPi * 0.5f;
+    chips.spread = 2.7f;
+    chips.speedMin = 80.f;
+    chips.speedMax = 190.f;
+    chips.gravity = 350.f;
+    chips.spinMin = -7.f;
+    chips.spinMax = 7.f;
+    effects_.Emit(chips, hit.contactPoint, hit.depleted ? 16 : 7);
+    VfxSpec accent = chips;
+    accent.sprite = stone ? VfxSprite::Star4 : VfxSprite::Leaf;
+    accent.color0 = stone ? Color{224,245,255,255} : WHITE;
+    accent.lifeMax = stone ? 0.24f : 0.95f;
+    accent.lifeMin = stone ? 0.12f : 0.5f;
+    accent.gravity = stone ? 0.f : 55.f;
+    effects_.Emit(accent, hit.contactPoint, stone || hit.kind == PropKind::Tree ? 4 : 0);
 
     Inventory& items = player_.Items();
-    GiveItem(ResourceItem(hit.type), hit.amount, hit.nodePosition, false);
-    effects_.Text({hit.nodePosition.x, hit.nodePosition.y - 30.0f},
-                  "+" + std::to_string(hit.amount) + " " + ResourceName(hit.type), stone ? kStoneText : kWoodText);
-    Play(stone ? SoundId::GatherStone : SoundId::GatherWood, 0.8f);
+    const bool isForage = hit.kind == PropKind::BerryBush ||
+                          (hit.kind == PropKind::Scenery && Scenery(hit.style).resource == SceneryResource::Forage);
+    if (isForage) {
+        const ItemId drop = hit.kind == PropKind::BerryBush ? ItemId::Berries : ItemId::CactusFruit;
+        GiveItem(drop, 1, hit.nodePosition, false);
+        effects_.Text({hit.nodePosition.x, hit.nodePosition.y - 30.0f}, "+1 " + GetItemInfo(drop).name,
+                      Color{150, 236, 130, 255});
+        Play(SoundId::GatherWood, 0.7f);
+    } else {
+        GiveItem(ResourceItem(hit.type), hit.amount, hit.nodePosition, false);
+        effects_.Text({hit.nodePosition.x, hit.nodePosition.y - 30.0f},
+                      "+" + std::to_string(hit.amount) + " " + ResourceName(hit.type), stone ? kStoneText : kWoodText);
+        Play(stone ? SoundId::GatherStone : SoundId::GatherWood, 0.8f);
 
-    // Design Update 1: 20% chance of an Apple for every successful hit on a tree.
-    if (hit.kind == PropKind::Tree && hit.amount > 0) {
-        std::uniform_real_distribution<float> roll(0.0f, 1.0f);
-        if (roll(rng_) < config_.items.appleDropChance && items.Count(ItemId::Apple) < config_.items.appleMaxStack) {
-            GiveItem(ItemId::Apple, 1, hit.nodePosition, false);
-            effects_.Text({hit.nodePosition.x, hit.nodePosition.y - 56.0f}, "+1 Apple", Color{255, 120, 120, 255}, 22.0f,
-                          1.2f);
-            BurstStyle leafy;
-            leafy.colorA = Color{232, 60, 70, 255};
-            leafy.colorB = Color{126, 194, 58, 255};
-            leafy.speedMin = 30.0f;
-            leafy.speedMax = 90.0f;
-            leafy.life = 0.6f;
-            effects_.Burst(hit.nodePosition, 6, leafy);
+        // Design Update 1: 20% chance of an Apple for every successful hit on a Verdant tree.
+        if (hit.kind == PropKind::Tree && hit.amount > 0) {
+            std::uniform_real_distribution<float> roll(0.0f, 1.0f);
+            if (roll(rng_) < config_.items.appleDropChance && items.Count(ItemId::Apple) < config_.items.appleMaxStack) {
+                GiveItem(ItemId::Apple, 1, hit.nodePosition, false);
+                effects_.Text({hit.nodePosition.x, hit.nodePosition.y - 56.0f}, "+1 Apple", Color{255, 120, 120, 255}, 22.0f,
+                              1.2f);
+                BurstStyle leafy;
+                leafy.colorA = Color{232, 60, 70, 255};
+                leafy.colorB = Color{126, 194, 58, 255};
+                leafy.speedMin = 30.0f;
+                leafy.speedMax = 90.0f;
+                leafy.life = 0.6f;
+                effects_.Burst(hit.nodePosition, 6, leafy);
+            }
+        } else if (hit.kind == PropKind::Scenery && hit.amount > 0) {
+            // Phase 4E: biome resources drop regional taming foods.
+            const Biome b = Scenery(hit.style).biome;
+            ItemId food = ItemId::None;
+            float chance = 0.30f;
+            if (b == Biome::FrozenTundra) food = ItemId::FrostBerry;
+            else if (b == Biome::ShadowWoods) food = ItemId::GlowGrub;
+            else if (b == Biome::GoldenDunes) food = ItemId::DesertEgg;
+            else if (b == Biome::AzureCoast) {
+                food = ItemId::Fish;
+                chance = 0.35f;
+            }
+            if (food != ItemId::None && std::uniform_real_distribution<float>(0.0f, 1.0f)(rng_) < chance) {
+                GiveItem(food, 1, hit.nodePosition, false);
+                effects_.Text({hit.nodePosition.x, hit.nodePosition.y - 56.0f}, "+1 " + GetItemInfo(food).name,
+                              Color{160, 240, 180, 255}, 22.0f, 1.2f);
+            }
         }
     }
 
     if (hit.depleted) {
         items.gold += hit.gold;
-        BurstStyle dust;
-        dust.colorA = stone ? Color{150, 156, 166, 255} : Color{110, 160, 70, 255};
-        dust.colorB = stone ? Color{210, 214, 220, 255} : Color{170, 214, 110, 255};
-        dust.speedMin = 60.0f;
-        dust.speedMax = 200.0f;
-        dust.sizeMin = 4.0f;
-        dust.sizeMax = 8.0f;
-        dust.life = 0.7f;
-        effects_.Burst(hit.nodePosition, 22, dust);
+        VfxSpec dust;
+        dust.sprite = VfxSprite::Dust;
+        dust.color0 = dust.color1 = dust.color2 = stone ? Color{168,180,194,255} : Color{211,175,120,255};
+        dust.alpha0 = dust.alpha1 = 0.45f;
+        dust.sizeMax = 14.f;
+        effects_.Emit(dust, hit.nodePosition, 6);
         if (hit.gold > 0) {
             effects_.Text({hit.nodePosition.x, hit.nodePosition.y - 6.0f}, "+" + std::to_string(hit.gold) + " Gold",
                           kGoldText, 22.0f, 1.3f);
@@ -1376,6 +1411,311 @@ void GameSession::DevAddLevels(int levels, World& world) {
     const int before = player_.Level();
     player_.SetLevel(before + levels);
     if (player_.Level() > before) OnLevelsGained(player_.Level() - before, previousTier);
+}
+
+namespace {
+bool IsTamingFoodItem(ItemId id) {
+    return id == ItemId::Meat || id == ItemId::Berries || id == ItemId::Fish ||
+           id == ItemId::FrostBerry || id == ItemId::GlowGrub || id == ItemId::DesertEgg ||
+           id == ItemId::CactusFruit;
+}
+
+std::string AcceptedFoodList(const WildSpecies& s) {
+    std::string out;
+    for (std::size_t i = 0; i < s.tameFoods.size(); ++i) {
+        if (i > 0) out += " or ";
+        out += GetItemInfo(s.tameFoods[i]).name;
+    }
+    return out;
+}
+
+Color ElementBondColor(Element e) {
+    switch (e) {
+        case Element::Fire: return Color{255, 130, 56, 255};
+        case Element::Ice: return Color{130, 224, 255, 255};
+        case Element::Water: return Color{90, 188, 255, 255};
+        case Element::Earth: return Color{176, 212, 92, 255};
+        case Element::Lightning: return Color{255, 224, 92, 255};
+        case Element::Poison: return Color{186, 108, 255, 255};
+        default: return Color{255, 236, 150, 255};
+    }
+}
+}  // namespace
+
+void GameSession::SyncActivePetToCollection() const {
+    if (!pet_.Valid() || pet_.Data() == nullptr) return;
+    const std::string& id = pet_.Data()->id;
+    OwnedPetRecord* found = nullptr;
+    for (OwnedPetRecord& r : petCollection_) {
+        if (r.id == id) {
+            found = &r;
+            break;
+        }
+    }
+    if (found == nullptr) {
+        petCollection_.push_back(OwnedPetRecord{});
+        found = &petCollection_.back();
+        found->id = id;
+    }
+    found->level = pet_.Level();
+    found->experience = pet_.Experience();
+    found->hp = pet_.Hp();
+    for (int i = 0; i < kSkillSlotCount; ++i) {
+        found->ranks[static_cast<std::size_t>(i)] = pet_.SkillRank(static_cast<SkillSlot>(i));
+    }
+    found->knockedOutFor = pet_.IsKnockedOut() ? std::max(0.05f, pet_.respawnTimer) : 0.0f;
+}
+
+bool GameSession::OwnsPetSpecies(const std::string& petId) const {
+    if (petId.empty()) return false;
+    if (pet_.Valid() && pet_.Data() != nullptr && pet_.Data()->id == petId) return true;
+    for (const OwnedPetRecord& r : petCollection_) {
+        if (r.id == petId) return true;
+    }
+    return false;
+}
+
+const Unit* GameSession::NearbyTameable(float maxRange) const {
+    const Unit* best = nullptr;
+    float bestDistSq = maxRange * maxRange;
+    const Vector2 p = player_.Position();
+    for (const Unit& u : units_.Units()) {
+        if (!u.alive || u.kind != UnitKind::Wild || u.dormant || u.slotFree) continue;
+        const WildSpecies* s = wildlife_.SpeciesOf(u);
+        if (s == nullptr || !s->IsTameable()) continue;
+        const float d2 = DistanceSq(p, u.position);
+        if (d2 <= bestDistSq) {
+            bestDistSq = d2;
+            best = &u;
+        }
+    }
+    return best;
+}
+
+void GameSession::CompleteElementalBond(Unit& unit, const WildSpecies& species, World& world) {
+    const PetData* petData = petDb_ != nullptr ? petDb_->Pet(species.tame) : nullptr;
+    if (petData == nullptr || OwnsPetSpecies(petData->id)) return;
+
+    Pet temp;
+    temp.Init(petData, config_.pets, 1);
+    OwnedPetRecord rec;
+    rec.id = petData->id;
+    rec.level = 1;
+    rec.experience = 0;
+    rec.hp = temp.MaxHp();
+    rec.ranks = {};
+    rec.knockedOutFor = 0.0f;
+    petCollection_.push_back(rec);
+
+    if (!pet_.Valid()) {
+        pet_.Init(petData, config_.pets, 1);
+        pet_.position = unit.position;
+        pet_.facing = unit.facing;
+        pet_.state = PetState::Follow;
+        petController_.PlaceNear(pet_, player_, world);
+        pet_.position = unit.position;
+    }
+    notifications_.Push("You've just tamed " + petData->name + "!, press P to see the collection", kGoodText, 6.0f);
+
+    const Color ec = ElementBondColor(petData->element);
+    {
+        VfxShockwave w1;
+        w1.position = unit.position;
+        w1.radiusStart = 24.0f;
+        w1.radiusEnd = 160.0f;
+        w1.thickness = 12.0f;
+        w1.color = ec;
+        w1.life = w1.maxLife = 0.7f;
+        effects_.Shockwave(w1);
+
+        VfxShockwave w2;
+        w2.position = unit.position;
+        w2.radiusStart = 14.0f;
+        w2.radiusEnd = 110.0f;
+        w2.thickness = 8.0f;
+        w2.color = Color{255, 250, 210, 255};
+        w2.life = w2.maxLife = 0.5f;
+        effects_.Shockwave(w2);
+    }
+    VfxSpec burst;
+    burst.sprite = VfxSprite::Star4;
+    burst.color0 = ec;
+    burst.color1 = Color{255, 250, 220, 255};
+    burst.speedMin = 60.0f;
+    burst.speedMax = 210.0f;
+    burst.sizeMin = 4.0f;
+    burst.sizeMax = 8.0f;
+    burst.lifeMax = 1.4f;
+    effects_.Emit(burst, unit.position, 22);
+    effects_.Text({unit.position.x, unit.position.y - 54.0f}, "ELEMENTAL BOND!", ec, 24.0f, 1.4f);
+
+    BondVisual bv;
+    bv.position = unit.position;
+    bv.petId = petData->id;
+    bv.element = petData->element;
+    bv.facing = unit.facing;
+    bv.timer = 0.0f;
+    bv.duration = 2.7f;
+    bondVisuals_.push_back(bv);
+
+    PlaySfx("tame/bond", unit.position, SoundPriority::Ultimate, 0.9f, 0.2f);
+    wildlife_.OnTamed(unit.id, units_);
+}
+
+bool GameSession::HandleTaming(float dt, const FrameInput& input, World& world) {
+    for (FoodToss& toss : foodTosses_) toss.progress += dt / 0.24f;
+    foodTosses_.erase(std::remove_if(foodTosses_.begin(), foodTosses_.end(),
+                                    [](const FoodToss& toss) { return toss.progress >= 1.0f; }),
+                      foodTosses_.end());
+    for (BondVisual& bv : bondVisuals_) bv.timer += dt;
+    bondVisuals_.erase(std::remove_if(bondVisuals_.begin(), bondVisuals_.end(),
+                                      [](const BondVisual& bv) { return bv.timer >= bv.duration; }),
+                       bondVisuals_.end());
+
+    const ItemId heldItem = (selectedSlot_ >= 0 && selectedSlot_ < Inventory::kSlots)
+                                ? player_.Items().Slot(selectedSlot_).id
+                                : ItemId::None;
+
+    // Subtle chime when a Bond indicator first appears for a nearby calm tameable animal.
+    const Vector2 playerPos = player_.Position();
+    for (Unit& u : units_.MutableUnits()) {
+        if (!u.alive || u.kind != UnitKind::Wild || u.dormant || u.slotFree) continue;
+        const WildSpecies* s = wildlife_.SpeciesOf(u);
+        if (s == nullptr || !s->IsTameable() || OwnsPetSpecies(s->tame)) {
+            u.tameIndicatorChimed = false;
+            continue;
+        }
+        if (u.bondGoal > 0 && u.bondMeals >= u.bondGoal && u.tameTrust > 0.f && u.timeSinceFeed >= 0.45f &&
+            std::max(u.lastPlayerHit, u.lastPetTouch) <= u.seenHit) {
+            if (u.bondSuccess) {
+                CompleteElementalBond(u, *s, world);
+            } else {
+                u.brokenHeart = 1.4f;
+                u.bondMeals = u.bondGoal = 0;
+                u.tameTrust = u.tameChewTimer = u.tired = 0.f;
+                u.wildState = WildState::Flee;
+                u.threat = 1;
+                u.stateTimer = 3.5f;
+                PlaySfx("tame/wrong", u.position, SoundPriority::Skill, 0.7f, 0.1f);
+            }
+            continue;
+        }
+        const bool calm = u.wildState == WildState::Idle || u.wildState == WildState::Wander || u.wildState == WildState::Rest;
+        const bool eligible = calm && u.status.CanAct() && s->AcceptsFood(heldItem) &&
+                              DistanceSq(playerPos, u.position) <= kTameIndicatorRange * kTameIndicatorRange;
+        if (eligible && !u.tameIndicatorChimed) {
+            u.tameIndicatorChimed = true;
+            PlaySfx("tame/indicator", u.position, SoundPriority::Ui, 0.4f, 0.6f, s->pitch);
+        } else if (!eligible) {
+            u.tameIndicatorChimed = false;
+        }
+    }
+
+    if (!input.usePressed || !input.allowTaming || IsAiming() || !IsTamingFoodItem(heldItem)) return false;
+
+    // A click on the animal offers food. A click elsewhere still uses the item normally.
+    Unit* target = nullptr;
+    const WildSpecies* targetSpecies = nullptr;
+    float bestDistSq = kTameIndicatorRange * kTameIndicatorRange;
+    for (Unit& u : units_.MutableUnits()) {
+        if (!u.alive || u.kind != UnitKind::Wild || u.dormant || u.slotFree) continue;
+        const WildSpecies* s = wildlife_.SpeciesOf(u);
+        if (s == nullptr || !s->IsTameable()) continue;
+        const float pickRadius = u.radius * 1.3f + 8.0f;
+        const float d2 = DistanceSq(input.aimWorld, u.position);
+        if (d2 <= bestDistSq && d2 <= pickRadius * pickRadius &&
+            DistanceSq(playerPos, u.position) <= kTameIndicatorRange * kTameIndicatorRange) {
+            bestDistSq = d2;
+            target = &u;
+            targetSpecies = s;
+        }
+    }
+    if (target == nullptr || targetSpecies == nullptr) return false;
+    FeedTarget(*target, *targetSpecies, heldItem);
+    return true;
+}
+
+void GameSession::FeedTarget(Unit& target, const WildSpecies& species, ItemId heldItem) {
+    const Vector2 playerPos = player_.Position();
+    const float dist = Distance(playerPos, target.position);
+    if (OwnsPetSpecies(species.tame)) {
+        const PetData* pd = petDb_ != nullptr ? petDb_->Pet(species.tame) : nullptr;
+        Deny("You already own " + (pd != nullptr ? pd->name : species.name) + ". Press P to view.");
+        return;
+    }
+
+    const bool calm = target.wildState == WildState::Idle || target.wildState == WildState::Wander ||
+                      target.wildState == WildState::Rest;
+    if (!calm || !target.status.CanAct() || std::max(target.lastPlayerHit, target.lastPetTouch) > target.seenHit ||
+        target.windup > 0.0f || target.dash > 0.0f) {
+        Deny(species.name + " is startled or busy!");
+        return;
+    }
+
+    if (!species.AcceptsFood(heldItem)) {
+        BurstStyle nope;
+        nope.colorA = Color{210, 96, 86, 255};
+        nope.colorB = Color{160, 140, 130, 255};
+        nope.speedMin = 20.0f;
+        nope.speedMax = 70.0f;
+        nope.life = 0.45f;
+        effects_.Burst(target.position, 6, nope);
+        PlaySfx("tame/wrong", target.position, SoundPriority::Ui, 0.55f, 0.25f);
+        Deny("Wrong food! " + species.name + " wants " + AcceptedFoodList(species) + ".");
+        return;
+    }
+
+    if (dist > kTameInteractRange) {
+        Deny("Too far away! Move closer to feed " + species.name + ".");
+        return;
+    }
+
+    if (target.tameChewTimer > 0.0f) {
+        Deny(species.name + " is still chewing.");
+        return;
+    }
+
+    // Consume 1 food item from the selected slot.
+    ItemStack& stack = player_.Items().Slot(selectedSlot_);
+    if (stack.Empty() || stack.id != heldItem) return;
+    stack.count -= 1;
+    if (stack.count <= 0) stack = ItemStack{};
+    RefreshHeld();
+
+    const float prevTrust = target.tameTrust;
+    foodTosses_.push_back({playerPos, target.position, heldItem});
+    if (target.bondGoal == 0) {
+        target.bondGoal = std::uniform_int_distribution<int>(1, 5)(tameRng_);
+        target.bondSuccess = std::bernoulli_distribution(0.5)(tameRng_);
+    }
+    ++target.bondMeals;
+    target.tameTrust = static_cast<float>(target.bondMeals) / target.bondGoal;
+    target.tameChewTimer = kTameChewSeconds;
+    target.timeSinceFeed = 0.0f;
+    target.tameFeedAnim = 1.0f;
+    target.wildState = WildState::Idle;
+    target.stateTimer = kTameChewSeconds;
+    target.velocity = {0.0f, 0.0f};
+    target.facing = std::atan2(playerPos.y - target.position.y, playerPos.x - target.position.x);
+
+    FeedHearts(effects_, target.position);
+    PlaySfx("tame/feed", target.position, SoundPriority::Skill, 0.7f, 0.1f, species.pitch);
+
+    const bool milestone = (prevTrust < 0.5f && target.tameTrust >= 0.5f && target.tameTrust < 1.0f) ||
+                           (prevTrust < 0.75f && target.tameTrust >= 0.75f && target.tameTrust < 1.0f);
+    if (milestone) {
+        VfxShockwave wm;
+        wm.position = target.position;
+        wm.radiusStart = 16.0f;
+        wm.radiusEnd = 75.0f;
+        wm.thickness = 6.0f;
+        wm.color = Color{255, 224, 128, 255};
+        wm.life = wm.maxLife = 0.45f;
+        effects_.Shockwave(wm);
+        PlaySfx("tame/milestone", target.position, SoundPriority::Skill, 0.75f, 0.15f);
+    }
+
+
 }
 
 }  // namespace elymon

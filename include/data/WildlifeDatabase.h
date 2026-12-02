@@ -32,6 +32,14 @@ struct WildSpecies {
     Biome biome = Biome::VerdantForest;
     std::string art;            // SVG rig id (assets/svg/pets/<art>/a); empty = no art yet
     std::string tame;           // pet id it awakens into (Phase 4E); empty = not tameable
+    std::vector<ItemId> tameFoods; // accepted foods for taming (Phase 4E)
+    bool IsTameable() const { return !tame.empty() && !tameFoods.empty(); }
+    bool AcceptsFood(ItemId item) const {
+        for (ItemId f : tameFoods) {
+            if (f == item) return true;
+        }
+        return false;
+    }
     WildBehavior behavior = WildBehavior::Passive;
     bool elite = false;
     float hp = 100.0f;

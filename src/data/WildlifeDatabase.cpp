@@ -86,6 +86,17 @@ bool WildlifeDatabase::Load(const std::string& path) {
         s.biome = ParseBiome(Str(n, "biome"));
         s.art = Str(n, "art");
         s.tame = Str(n, "tame");
+        if (n.contains("tameFoods") && n.at("tameFoods").is_array()) {
+            for (const json& f : n.at("tameFoods")) {
+                if (!f.is_string()) continue;
+                const ItemId food = ItemFromKey(f.get<std::string>());
+                if (food == ItemId::None) {
+                    errors_.push_back(s.id + ": unknown tame food '" + f.get<std::string>() + "'");
+                    continue;
+                }
+                s.tameFoods.push_back(food);
+            }
+        }
         const std::string b = Str(n, "behavior", "passive");
         s.behavior = b == "aggressive" ? WildBehavior::Aggressive : b == "neutral" ? WildBehavior::Neutral : WildBehavior::Passive;
         s.elite = Bool(n, "elite", false);

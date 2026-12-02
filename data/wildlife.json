@@ -28,6 +28,7 @@
      "perRegion": 12, "pack": [1, 3], "territory": 560, "respawn": 60, "enabled": true, "pitch": 1.1,
      "drops": [{"item": "meat", "min": 1, "max": 2, "chance": 1.0}, {"item": "hide", "min": 1, "max": 1, "chance": 0.6}]},
     {"id": "wild_fox", "name": "Wild Fox", "biome": "VerdantForest", "art": "wild_fox", "behavior": "passive", "tame": "red_fox",
+     "tameFoods": ["berries"],
      "hp": 90, "defense": 4, "damage": 8, "speed": 150, "runSpeed": 360, "radius": 22, "detect": 380, "leash": 1000,
      "attack": "bite", "attackRange": 30, "attackInterval": 1.2, "exp": 30, "gold": 2, "shardChance": 0,
      "perRegion": 5, "pack": [1, 1], "territory": 480, "respawn": 90, "enabled": true, "pitch": 1.3,
@@ -59,6 +60,7 @@
      "drops": [{"item": "hide", "min": 2, "max": 2, "chance": 1.0}, {"item": "fang", "min": 1, "max": 1, "chance": 1.0}, {"item": "meat", "min": 1, "max": 2, "chance": 1.0}]},
 
     {"id": "snow_owl", "name": "Snow Owl", "biome": "FrozenTundra", "art": "wild_snow_owl", "behavior": "passive", "tame": "snowy_owl",
+     "tameFoods": ["frost_berry"],
      "hp": 80, "defense": 3, "damage": 0, "speed": 120, "runSpeed": 340, "radius": 22, "detect": 380, "leash": 1000,
      "attack": "none", "attackRange": 0, "attackInterval": 0, "exp": 30, "gold": 2, "shardChance": 0,
      "perRegion": 5, "pack": [1, 1], "territory": 480, "respawn": 90, "enabled": true, "pitch": 1.4,
@@ -80,6 +82,7 @@
      "drops": [{"item": "meat", "min": 3, "max": 3, "chance": 1.0}, {"item": "hide", "min": 2, "max": 2, "chance": 1.0}, {"item": "fang", "min": 1, "max": 1, "chance": 1.0}]},
 
     {"id": "wild_pangolin", "name": "Wild Pangolin", "biome": "ShadowWoods", "art": "wild_pangolin", "behavior": "passive", "tame": "pangolin",
+     "tameFoods": ["glow_grub"],
      "hp": 150, "defense": 20, "damage": 0, "speed": 90, "runSpeed": 220, "radius": 26, "detect": 300, "leash": 900,
      "attack": "none", "attackRange": 0, "attackInterval": 0, "exp": 30, "gold": 2, "shardChance": 0,
      "perRegion": 5, "pack": [1, 1], "territory": 440, "respawn": 90, "enabled": true, "pitch": 0.9,
@@ -101,11 +104,13 @@
      "drops": [{"item": "hide", "min": 1, "max": 1, "chance": 0.6}, {"item": "fang", "min": 1, "max": 1, "chance": 0.3}]},
 
     {"id": "wild_cobra", "name": "Wild Cobra", "biome": "GoldenDunes", "art": "wild_cobra", "behavior": "neutral", "tame": "cobra",
+     "tameFoods": ["desert_egg", "cactus_fruit"],
      "hp": 110, "defense": 3, "damage": 10, "speed": 110, "runSpeed": 240, "radius": 24, "detect": 300, "leash": 900,
      "attack": "bite", "attackRange": 40, "attackInterval": 1.3, "exp": 40, "gold": 3, "shardChance": 0,
      "perRegion": 5, "pack": [1, 1], "territory": 440, "respawn": 90, "enabled": true, "pitch": 1.2,
      "drops": [{"item": "fang", "min": 1, "max": 1, "chance": 0.5}]},
     {"id": "wild_cheetah", "name": "Wild Cheetah", "biome": "GoldenDunes", "art": "wild_cheetah", "behavior": "passive", "tame": "cheetah",
+     "tameFoods": ["meat"],
      "hp": 120, "defense": 3, "damage": 0, "speed": 160, "runSpeed": 460, "radius": 24, "detect": 420, "leash": 1300,
      "attack": "none", "attackRange": 0, "attackInterval": 0, "exp": 40, "gold": 3, "shardChance": 0,
      "perRegion": 4, "pack": [1, 1], "territory": 620, "respawn": 90, "enabled": true, "pitch": 1.2,
@@ -122,6 +127,7 @@
      "drops": [{"item": "hide", "min": 1, "max": 1, "chance": 0.6}, {"item": "fang", "min": 1, "max": 1, "chance": 0.6}]},
 
     {"id": "wild_otter", "name": "Wild Otter", "biome": "AzureCoast", "art": "wild_otter", "behavior": "passive", "tame": "otter",
+     "tameFoods": ["fish"],
      "hp": 110, "defense": 4, "damage": 0, "speed": 130, "runSpeed": 330, "radius": 22, "detect": 340, "leash": 1000,
      "attack": "none", "attackRange": 0, "attackInterval": 0, "exp": 35, "gold": 3, "shardChance": 0,
      "perRegion": 5, "pack": [1, 2], "territory": 460, "respawn": 90, "enabled": true, "pitch": 1.4,

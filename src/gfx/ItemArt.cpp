@@ -177,6 +177,70 @@ void Ember(const BakeCanvas& c) {
     }
 }
 
+void Berries(const BakeCanvas& c) {
+    // Cluster of three red-crimson forest berries with a green leaf.
+    Poly(c, {{-R * 0.1f, -R * 0.45f}, {-R * 0.55f, -R * 0.85f}, {R * 0.08f, -R * 0.72f}}, Color{86, 168, 66, 255}, 1.6f);
+    Poly(c, {{R * 0.04f, -R * 0.45f}, {R * 0.52f, -R * 0.82f}, {R * 0.2f, -R * 0.35f}}, Color{112, 194, 82, 255}, 1.6f);
+    for (Vector2 p : {Vector2{-R * 0.32f, R * 0.14f}, Vector2{R * 0.32f, R * 0.12f}, Vector2{0.0f, R * 0.46f}}) {
+        FillCircleOutlined(c.P(p.x, p.y), c.S(R * 0.36f), c.S(1.8f), Color{216, 48, 68, 255}, kInk);
+        DrawCircleV(c.P(p.x - R * 0.1f, p.y - R * 0.12f), c.S(R * 0.11f), Color{255, 164, 174, 255});
+    }
+}
+
+void Fish(const BakeCanvas& c) {
+    // Coastal blue-silver fish facing upper-right.
+    Poly(c, {{-R * 0.78f, R * 0.52f}, {-R * 0.38f, R * 0.24f}, {-R * 0.52f, R * 0.78f}}, Color{86, 152, 206, 255}, 1.8f);
+    const auto body = MakeEllipse(c.P(R * 0.08f, -R * 0.06f), c.S(R * 0.66f), c.S(R * 0.38f), -0.68f, 36);
+    FillFan(c.P(R * 0.08f, -R * 0.06f), OffsetPolygon(body, c.S(2.0f)), kInk);
+    FillFan(c.P(R * 0.08f, -R * 0.06f), body, Color{108, 182, 232, 255});
+    const auto belly = MakeEllipse(c.P(R * 0.14f, R * 0.02f), c.S(R * 0.48f), c.S(R * 0.2f), -0.68f, 28);
+    FillFan(c.P(R * 0.14f, R * 0.02f), belly, Color{206, 238, 252, 255});
+    FillCircleOutlined(c.P(R * 0.42f, -R * 0.34f), c.S(R * 0.1f), c.S(1.2f), WHITE, kInk);
+    DrawCircleV(c.P(R * 0.44f, -R * 0.35f), c.S(R * 0.045f), kInk);
+}
+
+void FrostBerry(const BakeCanvas& c) {
+    // Chilled ice-blue berries with frost-white highlight and pale leaf.
+    Poly(c, {{-R * 0.08f, -R * 0.45f}, {-R * 0.5f, -R * 0.85f}, {R * 0.12f, -R * 0.7f}}, Color{150, 214, 236, 255}, 1.6f);
+    for (Vector2 p : {Vector2{-R * 0.3f, R * 0.12f}, Vector2{R * 0.32f, R * 0.14f}, Vector2{0.0f, R * 0.46f}}) {
+        FillCircleOutlined(c.P(p.x, p.y), c.S(R * 0.35f), c.S(1.8f), Color{92, 186, 242, 255}, kInk);
+        DrawCircleV(c.P(p.x - R * 0.1f, p.y - R * 0.11f), c.S(R * 0.12f), Color{226, 248, 255, 255});
+    }
+}
+
+void GlowGrub(const BakeCanvas& c) {
+    // Segmented bioluminescent cyan-lime grub curled in a gentle C.
+    const std::vector<Vector2> segs = {{-R * 0.48f, R * 0.24f}, {-R * 0.22f, -R * 0.16f}, {R * 0.14f, -R * 0.28f}, {R * 0.46f, -R * 0.06f}};
+    for (std::size_t i = 0; i < segs.size(); ++i) {
+        const float rad = R * (0.28f + 0.04f * static_cast<float>(i));
+        FillCircleOutlined(c.P(segs[i].x, segs[i].y), c.S(rad), c.S(1.8f), Color{112, 234, 182, 255}, kInk);
+        DrawCircleV(c.P(segs[i].x - R * 0.05f, segs[i].y - R * 0.07f), c.S(rad * 0.45f), Color{196, 255, 230, 255});
+    }
+    DrawCircleV(c.P(R * 0.56f, -R * 0.14f), c.S(R * 0.07f), kInk);
+}
+
+void DesertEgg(const BakeCanvas& c) {
+    // Warm speckled sand-cream egg.
+    const auto egg = MakeEllipse(c.P(0.0f, R * 0.06f), c.S(R * 0.54f), c.S(R * 0.72f), 0.15f, 40);
+    FillFan(c.P(0.0f, R * 0.06f), OffsetPolygon(egg, c.S(2.0f)), kInk);
+    FillFan(c.P(0.0f, R * 0.06f), egg, Color{240, 214, 168, 255});
+    const auto hi = MakeEllipse(c.P(-R * 0.14f, -R * 0.18f), c.S(R * 0.2f), c.S(R * 0.34f), 0.15f, 24);
+    FillFan(c.P(-R * 0.14f, -R * 0.18f), hi, Color{252, 238, 210, 255});
+    for (Vector2 s : {Vector2{R * 0.16f, R * 0.22f}, Vector2{-R * 0.18f, R * 0.34f}, Vector2{R * 0.18f, -R * 0.16f}}) {
+        DrawCircleV(c.P(s.x, s.y), c.S(R * 0.09f), Color{194, 142, 92, 255});
+    }
+}
+
+void CactusFruit(const BakeCanvas& c) {
+    // Prickly pear fruit: magenta-ruby body with golden-green base and tiny spines.
+    const auto body = MakeEllipse(c.P(0.0f, 0.0f), c.S(R * 0.52f), c.S(R * 0.68f), -0.3f, 36);
+    FillFan(c.P(0.0f, 0.0f), OffsetPolygon(body, c.S(2.0f)), kInk);
+    FillFan(c.P(0.0f, 0.0f), body, Color{218, 64, 118, 255});
+    const auto hi = MakeEllipse(c.P(-R * 0.14f, -R * 0.2f), c.S(R * 0.22f), c.S(R * 0.34f), -0.3f, 24);
+    FillFan(c.P(-R * 0.14f, -R * 0.2f), hi, Color{248, 128, 168, 255});
+    Poly(c, {{-R * 0.2f, R * 0.56f}, {R * 0.2f, R * 0.56f}, {R * 0.12f, R * 0.78f}, {-R * 0.12f, R * 0.78f}}, Color{106, 174, 78, 255}, 1.5f);
+}
+
 // Loot bag on the ground (world sprite, radius 22): tied burlap sack with a rope.
 void Bag(const BakeCanvas& c) {
     const float r = 20.0f;
@@ -212,6 +276,12 @@ void RegisterItemArt(AssetManager& assets) {
     assets.Register(Icon(ItemSpriteId(ItemId::Chitin), Chitin));
     assets.Register(Icon(ItemSpriteId(ItemId::Shell), Shell));
     assets.Register(Icon(ItemSpriteId(ItemId::Ember), Ember));
+    assets.Register(Icon(ItemSpriteId(ItemId::Berries), Berries));
+    assets.Register(Icon(ItemSpriteId(ItemId::Fish), Fish));
+    assets.Register(Icon(ItemSpriteId(ItemId::FrostBerry), FrostBerry));
+    assets.Register(Icon(ItemSpriteId(ItemId::GlowGrub), GlowGrub));
+    assets.Register(Icon(ItemSpriteId(ItemId::DesertEgg), DesertEgg));
+    assets.Register(Icon(ItemSpriteId(ItemId::CactusFruit), CactusFruit));
     assets.Register(Icon(sprites::kLootBag, Bag, 22.0f));
 }
 

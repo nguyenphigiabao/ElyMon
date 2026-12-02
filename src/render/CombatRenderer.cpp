@@ -494,27 +494,7 @@ void WorldRenderer::DrawPet(const Pet& pet, float time, PetAnimState* anim, floa
     const float sx = breathe * (1.0f + stretch);
     const float sy = breathe * (1.0f - stretch * 0.7f);
 
-    // Element aura motes (purely visual, deterministic in time).
-    const Color aura = CombatSystem::ElementAccent(pet.Data()->element);
-    for (int i = 0; i < 3; ++i) {
-        const float t = std::fmod(time * 0.8f + static_cast<float>(i) / 3.0f, 1.0f);
-        const float a = static_cast<float>(i) * 2.1f + time * 0.6f;
-        const Vector2 p = Add(ground, {std::cos(a) * R * 0.9f, std::sin(a) * R * 0.9f - t * 26.0f});
-        FillCircleAlpha(p, 2.5f + (1.0f - t) * 1.5f, aura, (1.0f - t) * 0.7f);
-    }
-    if (pet.levelUpGlow > 0.0f) {
-        // Level up: expanding golden ring and rising sparkles.
-        const float g = Clamp(pet.levelUpGlow, 0.0f, 1.0f);
-        const float grow = 1.0f - g;
-        FillCircleAlpha(ground, R * 1.4f, CombatSystem::ElementColor(pet.Data()->element), 0.22f * g);
-        RingAlpha(ground, R * (0.9f + 1.4f * grow), 5.0f * g + 1.0f, Color{255, 222, 110, 255}, g);
-        for (int i = 0; i < 6; ++i) {
-            const float a = kTau * static_cast<float>(i) / 6.0f + grow * 1.5f;
-            const Vector2 p = Add(ground, {std::cos(a) * R * (0.6f + grow), std::sin(a) * R * 0.5f - grow * R * 1.6f});
-            const auto star = gfx::MakeStar(p, 4, 7.0f * g + 2.0f, 2.0f * g + 0.6f, a, 1.6f, 24);
-            gfx::FillFan(p, star, gfx::WithAlpha(Color{255, 246, 190, 255}, g));
-        }
-    }
+    DrawPetAura(pet, ground, R, time);
 
     // Paws stay on the ground and step in diagonal pairs.
     if (look.legs == 4 && art.paw != kInvalidSprite) {
@@ -743,8 +723,53 @@ void WorldRenderer::DrawStatusVisuals(const StatusEffects& status, Vector2 p, fl
 }
 
 void WorldRenderer::DrawOverheadBars(const GameSession& session, const Font* font, float time) {
-    (void)time;
     const Rectangle near = {view_.x - 100.0f, view_.y - 100.0f, view_.width + 200.0f, view_.height + 200.0f};
+    const Player& player = session.GetPlayer();
+    const ItemId heldItem = (session.SelectedSlot() >= 0 && session.SelectedSlot() < Inventory::kSlots)
+                                ? player.Items().Slot(session.SelectedSlot()).id
+                                : ItemId::None;
+
+    for (const auto& toss : session.FoodTosses()) {
+        const std::string sprite = ItemSpriteId(toss.food);
+        Vector2 pos = Lerp(toss.from, toss.to, toss.progress);
+        pos.y -= 10.0f + 22.0f * std::sin(kPi * toss.progress);
+        if (assets_->Has(sprite)) DrawSprite(assets_->Get(assets_->Find(sprite)), pos, 9.0f, 80.0f * toss.progress, WHITE);
+    }
+    // Phase 4E: Elemental Bond transformation showcase (wild rig -> Spirit pet rig).
+    for (const GameSession::BondVisual& bv : session.BondVisuals()) {
+        const float t = Clamp(bv.timer / bv.duration, 0.0f, 1.0f);
+        const float pulse = 1.0f + 0.16f * std::sin(t * kPi * 4.0f);
+        Color ec = Color{255, 232, 130, 255};
+        switch (bv.element) {
+            case Element::Fire: ec = Color{255, 130, 56, 255}; break;
+            case Element::Ice: ec = Color{130, 224, 255, 255}; break;
+            case Element::Water: ec = Color{90, 188, 255, 255}; break;
+            case Element::Earth: ec = Color{176, 212, 92, 255}; break;
+            case Element::Lightning: ec = Color{255, 224, 92, 255}; break;
+            case Element::Poison: ec = Color{186, 108, 255, 255}; break;
+            default: break;
+        }
+        const float alpha = 1.0f - Clamp((t - 0.72f) / 0.28f, 0.0f, 1.0f);
+        DrawCircleV(bv.position, 44.0f * pulse, gfx::WithAlpha(ec, 0.22f * alpha));
+        DrawRing(bv.position, 34.0f + 26.0f * t, 39.0f + 26.0f * t, 0.0f, 360.0f, 36, gfx::WithAlpha(ec, 0.85f * alpha));
+        if (session.PetDb() != nullptr) {
+            if (const PetData* pd = session.PetDb()->Pet(bv.petId)) {
+                Pet temp;
+                temp.Init(pd, session.PetRules(), 1);
+                temp.position = bv.position;
+                temp.facing = bv.facing;
+                temp.animTime = time;
+                PetAnimState bondAnim{};
+                bondAnim.forceExpression = PetExpression::Happy;
+                rigTint_ = Color{255, 255, 255, static_cast<unsigned char>(255.0f * alpha)};
+                if (const PetRig* rig = FindPetRig(pd->id, PetVariant(pd->id))) {
+                    DrawRiggedPet(temp, *rig, time, bondAnim, 0.85f + 0.2f * std::sin(t * kPi));
+                }
+                rigTint_ = WHITE;
+            }
+        }
+    }
+
     for (const Unit& u : session.Units().Units()) {
         if (!u.alive) continue;
         if (u.kind == UnitKind::Wild) {
@@ -778,6 +803,46 @@ void WorldRenderer::DrawOverheadBars(const GameSession& session, const Font* fon
                     x += 10.0f;
                 }
             }
+            // Phase 4E: Bond indicator & Trust bar above eligible tameable wild animals.
+            if (s != nullptr && s->IsTameable() && !session.OwnsPetSpecies(s->tame) && u.fade > 0.5f) {
+                const bool calm = u.wildState == WildState::Idle || u.wildState == WildState::Wander ||
+                                  u.wildState == WildState::Rest;
+                const float dist = Distance(player.Position(), u.position);
+                const bool showBond = calm && u.status.CanAct() && s->AcceptsFood(heldItem) &&
+                                      dist <= GameSession::kTameIndicatorRange;
+                float yCursor = u.position.y - head - (show ? 28.0f : 4.0f);
+                if (showBond || u.tameTrust > 0.f || u.brokenHeart > 0.f) {
+                    const float split = u.brokenHeart > 0.f ? 2.f + 9.f * (1.f - u.brokenHeart / 1.4f) : 0.f;
+                    const float size = 9.f + 8.f * (split > 0.f ? 1.f : u.tameTrust) + 2.f * u.tameFeedAnim;
+                    const Vector2 emblem{u.position.x, yCursor - size + std::sin(time * 4.f) * 1.5f};
+                    for (float side : {-1.f, 1.f}) {
+                        Vector2 half[20];
+                        half[0] = {emblem.x + side * (split + size * 0.25f), emblem.y};
+                        for (int i = 0; i <= 18; ++i) {
+                            const float t = kPi * i / 18.f;
+                            const float sn = std::sin(t);
+                            const float y = (13.f * std::cos(t) - 5.f * std::cos(2*t) -
+                                             2.f * std::cos(3*t) - std::cos(4*t)) / 16.f;
+                            half[i+1] = {emblem.x + side * (split + size * sn*sn*sn), emblem.y - size*y};
+                        }
+                        DrawTriangle(half[0], side > 0 ? half[1] : half[19], side > 0 ? half[19] : half[1],
+                                     side > 0 ? Color{246,80,117,255} : Color{255,130,154,255});
+                        for (int i = 1; i < 19; ++i) {
+                            const Vector2 a = half[i], b = half[i+1];
+                            DrawTriangle(half[0], side > 0 ? b : a, side > 0 ? a : b,
+                                         side > 0 ? Color{246,80,117,255} : Color{255,130,154,255});
+                            DrawLineEx(a,b,1.7f,Color{108,44,66,255});
+                        }
+                    }
+                    if (font != nullptr && showBond) {
+                        const std::string tip = (dist <= GameSession::kTameInteractRange)
+                                                    ? (u.tameChewTimer > 0.0f ? "Chewing..." : "LMB  Feed")
+                                                    : GetItemInfo(heldItem).name;
+                        ui::DrawTextCentered(*font, tip, {u.position.x, emblem.y - size - 9.f}, 14.0f,
+                                             Color{255, 240, 178, 255}, ui::theme::kOutline, 2.0f);
+                    }
+                }
+            }
             continue;
         }
         const Vector2 top{u.position.x, u.position.y - u.radius - 20.0f};
@@ -795,7 +860,6 @@ void WorldRenderer::DrawOverheadBars(const GameSession& session, const Font* fon
                                  ui::theme::kOutline, 2.0f);
         }
     }
-    const Player& player = session.GetPlayer();
     Bar({player.Position().x, player.Position().y + player.Radius() + 16.0f}, 64.0f, 7.0f, player.Hp() / player.MaxHp(),
         Color{255, 168, 60, 255}, player.Status().ShieldAmount() / player.MaxHp());
     if (session.HasPet() && !session.ActivePet().IsKnockedOut()) {

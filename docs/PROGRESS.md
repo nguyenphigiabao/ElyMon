@@ -1,5 +1,11 @@
 # PROGRESS.md — Tiến độ thực tế ELYMON
 
+**Aura nguyên tố của pet đồng hành.** Red Fox có lửa động cạnh đuôi, Cobra có đầu lâu nọc độc xanh lá, Snowy Owl có bông tuyết và mảnh băng, Otter có bọt nước nổi, Pangolin có đá vụn nhấc lên rồi hạ xuống, Cheetah có tia điện lóe hai bên thân. Cả rig SVG và hình pet cổ điển dùng chung cách vẽ aura.
+
+**Review 4E.** Thuần hóa dùng 1–5 phần mỗi lượt và xác suất thành công 50%. Tim lớn dần rồi vỡ nếu thú chạy đi. Khi thành công, aura hiện trong 2,7 giây và P mở danh sách pet đã sở hữu. Chặt cây có dăm gỗ và lá, đào đá có mảnh đá và tia sáng, cho ăn có tim bay. [Chi tiết](TAMING_DESIGN.md).
+
+**2026-12-02 — Phase 4E đã triển khai, chờ chơi thử.** Sáu loài hoang nhận thức ăn theo loài bằng chuột trái. Trust đầy kích hoạt Elemental Bond và ghi pet cấp 1 vào bộ sưu tập. Người chơi có thể kiếm thức ăn trong thế giới hoặc mua ở Shop. Save v3 đọc cả v1/v2. Xem [cách chơi, bảng thức ăn và thông số thử](TAMING_DESIGN.md).
+
 **2026-12-02 — Phase 4D.** Pause → Shop mua sáu mặt hàng, bán lại theo lô và bán bảy vật liệu thú. Healing Salve hồi 60 HP từ hotbar. Save v2 lưu số dư và hàng đã giao dịch, tiếp tục đọc được v1. Giá đã được chủ dự án duyệt để chơi thử. Xem [thiết kế kinh tế](ECONOMY_DESIGN.md).
 
 **2026-12-01 — Bản demo Windows x64 v0.4.0-alpha đã đóng gói, chưa thử trên máy sạch.** `bash tools/package_release.sh` → `dist/ELYMON-v0.4.0-alpha-Windows-x64.zip` (2,8 MB; giải nén 7,1 MB, 420 file). Kèm `libraylib.dll`, `glfw3.dll`, `libwinpthread-1.dll`; libstdc++/libgcc tĩnh; không console; README.txt tiếng Anh + LICENSES. Version CMake 0.3.0 → 0.4.0 + hậu tố `alpha`, chân Main Menu "Version 0.4.0-alpha - Playable Demo" (trước: "Phase 1 Prototype"). Đã chạy từ thư mục giải nén ngoài source với PATH không có MSYS2: tìm đúng data, lưu/Continue/đóng cửa sổ lưu đều chạy. Không đổi gameplay. Chi tiết `docs/RELEASE_PACKAGING.md`.

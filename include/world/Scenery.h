@@ -16,7 +16,7 @@ enum class SceneryWater : std::uint8_t { Dry, Shore, Shallow, NearWater };
 enum class SceneryAnim : std::uint8_t { None, Sway, Breathe, Pulse, Bob };
 // R3 (rotation): the main trees and rocks of every biome are Wood / Stone nodes with the same numbers
 // as the Verdant tree / log / rock nodes, so the camp always has resources whatever biome it shows.
-enum class SceneryResource : std::uint8_t { None, Tree, Log, Rock };
+enum class SceneryResource : std::uint8_t { None, Tree, Log, Rock, Forage };
 
 struct SceneryDef {
     const char* name;      // readable name (Graphics Preview)

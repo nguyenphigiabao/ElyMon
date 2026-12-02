@@ -1,7 +1,7 @@
 # ROADMAP.md — ELYMON
 
 Mục lục lộ trình (một trang). Chi tiết và quyết định nằm ở `docs/PHASE_4_PLAN.md`; thiết kế gốc và Design Change Log ở `GAME_DESIGN.md`.
-Cập nhật: 2026-11-29.
+Cập nhật ngày 2026-12-02.
 
 | Phase | Nội dung | Trạng thái |
 |---|---|---|
@@ -12,7 +12,7 @@ Cập nhật: 2026-11-29.
 | 4B | Wildlife + AI + phần thưởng; wildlife theo biome xoay; **Player Death & Respawn + Death Screen** | Xong, commit `24a36e6` + `2169bf8` (§17–§19) |
 | 4C | Túi đồ, hotbar, cung, công trình và Save Foundation | Đã triển khai đến 4C-3 (§20–22), đóng gói demo v0.4.0-alpha. |
 | 4D | Gold economy & Shop | Đã triển khai bảng giá được duyệt, Healing Salve và save v2. Chờ chơi thử. |
-| 4E | Pet Taming, Elemental Bond (+ save; tương tác thuần hoá khi xoay) | Chưa bắt đầu |
+| 4E | Thuần hóa sáu loài, Elemental Bond, lưu pet, tiếp tục cho ăn khi biome xoay | Đã triển khai, chờ chơi thử |
 | 4F | Pet Collection & Swap (+ save) | Chưa bắt đầu |
 | 4G | 6 boss biome (+ save; boss encounter khi xoay) | Chưa bắt đầu |
 | 4H | Tích hợp, save/load hoàn chỉnh + migration, regression, hiệu năng | Chưa bắt đầu |

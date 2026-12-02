@@ -21,6 +21,12 @@
     {"id": "silk", "name": "Silk", "category": "Material", "stack": 99, "description": "Strong spider silk."},
     {"id": "chitin", "name": "Chitin", "category": "Material", "stack": 99, "description": "Hard plates from armoured creatures."},
     {"id": "shell", "name": "Shell", "category": "Material", "stack": 99, "description": "A smooth shell from the coast."},
-    {"id": "ember", "name": "Ember", "category": "Material", "stack": 99, "description": "A warm glowing stone from Inferno creatures."}
+    {"id": "ember", "name": "Ember", "category": "Material", "stack": 99, "description": "A warm glowing stone from Inferno creatures."},
+    {"id": "berries", "name": "Berries", "category": "Food", "stack": 50, "description": "Sweet forest berries. Eat for a small heal or tame a Wild Fox."},
+    {"id": "fish", "name": "Fish", "category": "Food", "stack": 50, "description": "Fresh coastal fish. Eat for a small heal or tame a Wild Otter."},
+    {"id": "frost_berry", "name": "Frost Berry", "category": "Food", "stack": 50, "description": "Chilled tundra berry. Eat for a small heal or tame a Snow Owl."},
+    {"id": "glow_grub", "name": "Glow Grub", "category": "Food", "stack": 50, "description": "Luminous grub from Shadow Woods. Tames a Wild Pangolin."},
+    {"id": "desert_egg", "name": "Desert Egg", "category": "Food", "stack": 50, "description": "Warm dune egg. Eat for a small heal or tame a Wild Cobra."},
+    {"id": "cactus_fruit", "name": "Cactus Fruit", "category": "Food", "stack": 50, "description": "Juicy cactus fruit. Eat for a small heal or tame a Wild Cobra."}
   ]
 }

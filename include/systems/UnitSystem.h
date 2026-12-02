@@ -85,6 +85,16 @@ struct Unit {
     int buildingTarget = -1;      // stable ID while winding up a bite on a structure
     float nextSpikeHit = 0.0f;
     float lazyAcc = 0.0f;         // far animals think less often
+    // --- Phase 4E taming (kind == Wild) ---
+    int bondGoal = 0;
+    int bondMeals = 0;
+    bool bondSuccess = false;
+    float brokenHeart = 0.0f;
+    float tameTrust = 0.0f;       // 0..1
+    float tameChewTimer = 0.0f;   // 2s chew cooldown after feeding
+    float timeSinceFeed = 0.0f;
+    float tameFeedAnim = 0.0f;    // 1 -> 0 visual pop on feed
+    bool tameIndicatorChimed = false;
 
     float EffectiveDefense() const { return (defense + status.DefenseBonus()) * status.DefenseMultiplier(); }
 };

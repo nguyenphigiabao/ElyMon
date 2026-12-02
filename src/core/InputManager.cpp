@@ -36,6 +36,7 @@ InputManager::InputManager() {
     SetBindings(Action::PetCollection, {Key(KEY_P)});
     SetBindings(Action::Crafting, {Key(KEY_C)});
     SetBindings(Action::WorldMap, {Key(KEY_M)});
+    SetBindings(Action::Interact, {Key(KEY_G)});
     SetBindings(Action::Pause, {Key(KEY_ESCAPE)});
     SetBindings(Action::ToggleFullscreen, {Key(KEY_F11)});
     SetBindings(Action::ToggleDebug, {Key(KEY_F3)});

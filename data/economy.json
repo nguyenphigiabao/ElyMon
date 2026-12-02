@@ -1,5 +1,11 @@
 {
   "offers": [
+    {"item":"berries","quantity":1,"buy":15,"sell":5},
+    {"item":"fish","quantity":1,"buy":20,"sell":7},
+    {"item":"frost_berry","quantity":1,"buy":25,"sell":8},
+    {"item":"glow_grub","quantity":1,"buy":25,"sell":8},
+    {"item":"desert_egg","quantity":1,"buy":30,"sell":10},
+    {"item":"cactus_fruit","quantity":1,"buy":20,"sell":7},
     {
       "item": "apple",
       "quantity": 1,

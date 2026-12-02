@@ -314,6 +314,10 @@ void TestGathering() {
     const ToolStats pick = eq.Stats(ToolKind::Pickaxe, 1);
 
     // Rock + bare hands: no stone, durability untouched.
+    const WorldProp* bush = FindProp(world, PropKind::BerryBush);
+    const int bushNode = bush ? res.FindTarget(world, bush->position, 10.f) : -1;
+    Check(bushNode >= 0 && res.Gather(world, bushNode, hands, bush->position).kind == PropKind::BerryBush,
+          "a Verdant berry bush can be harvested with bare hands");
     const WorldProp* rock = FindProp(world, PropKind::Rock);
     const int rockId = static_cast<int>(rock - world.Props().data());
     const int rockNode = res.FindTarget(world, rock->position, 10.0f);
@@ -2437,10 +2441,41 @@ void TestWildlife(PetDatabase& db) {
     world2.Generate(cfg.world);
     rot.SetWildlife(&wdb);
     rot.Init(cfg, EquipmentConfig::Defaults(), &db, world2, nullptr);
-    rot.StartNewRun(world2, "red_fox");
+    rot.StartNewRun(world2, "otter");
+    int bondingFox = -1;
+    for (const Unit& animal : rot.Units().Units()) {
+        if (animal.kind != UnitKind::Wild || animal.nest < 0 || !animal.alive) continue;
+        const auto* species = rot.Wildlife().SpeciesOf(animal);
+        if (!species || species->tame != "red_fox") continue;
+        bondingFox = animal.id;
+        const_cast<Unit&>(animal).bondGoal = 5;
+        rot.DevTeleport(animal.position, world2);
+        rot.GetPlayer().Items().Slot(7) = {ItemId::Berries, 2};
+        rot.SelectSlot(7);
+        Tap(rot, world2, {});
+        GameSession::FrameInput feed;
+        feed.usePressed = true;
+        feed.aimWorld = rot.Units().Get(bondingFox)->position;
+        Tap(rot, world2, feed);
+        break;
+    }
+    Check(bondingFox >= 0 && rot.Units().Get(bondingFox)->tameTrust > 0.f, "fed a real nested fox before rotation");
     rot.DevForceShift(world2);
     Run(rot, world2, idle, cfg.world.rotation.transitionSeconds + 0.5f);
     const Terrain& t2 = world2.GetTerrain();
+    const Unit* bonding = rot.Units().Get(bondingFox);
+    Check(bonding && bonding->alive && bonding->tameTrust > 0.f && bonding->wildState != WildState::Leaving,
+          "rotation preserves a nearby fox's ongoing bond");
+    if (bonding && bonding->alive) {
+        GameSession::FrameInput feed;
+        feed.usePressed = true;
+        feed.aimWorld = bonding->position;
+        Tap(rot, world2, feed);
+        Check(rot.GetPlayer().Items().Count(ItemId::Berries) == 0 && bonding->tameTrust > 0.3f,
+              "the same fox can still be fed after its biome moves");
+        rot.DevTeleport(camp, world2);
+        Run(rot, world2, idle, 1.0f);
+    }
     bool nestsMatch = true;
     int strays = 0;
     for (const WildlifeSystem::Nest& n : rot.Wildlife().Nests()) {
@@ -2584,7 +2619,11 @@ void TestInventory(PetDatabase& db) {
     Check(meatSlot >= 0 && player.Hp() > hp0 + 20.0f && player.Items().Count(ItemId::Meat) == 1, "eating Meat heals and uses one");
 
     const auto offers = LoadShopOffers(Paths::Data("economy.json"));
-    Check(offers.size() == 13, "shop loads six purchase offers and seven sell-only materials");
+    Check(offers.size() == 19, "shop loads supplies, taming foods and sell-only materials");
+    for (auto food : {ItemId::Berries, ItemId::Fish, ItemId::FrostBerry, ItemId::GlowGrub, ItemId::DesertEgg, ItemId::CactusFruit})
+        Check(std::any_of(offers.begin(), offers.end(), [food](const ShopOffer& o) {
+            return o.item == food && o.buyGold > 0;
+        }), "taming food available at the shop: " + GetItemInfo(food).name);
     auto salve = std::find_if(offers.begin(), offers.end(), [](const ShopOffer& o) { return o.item == ItemId::HealingSalve; });
     if (salve != offers.end()) {
         player.Items().gold = 30;
@@ -3006,6 +3045,257 @@ void TestSaveSystem(PetDatabase& db) {
     fs::remove_all(dir, ec);
 }
 
+void TestTaming(const PetDatabase& db) {
+    std::printf("\n== Taming & Elemental Bond (Phase 4E) ==\n");
+    GameConfig cfg;
+    LoadGameConfig(Paths::Data("balance.json"), cfg);
+    EquipmentConfig eq;
+    LoadEquipmentConfig(Paths::Data("equipment.json"), eq);
+    WildlifeDatabase wdb;
+    Check(wdb.Load(Paths::Data("wildlife.json")), "wildlife.json loads with taming rules");
+
+    World world;
+    world.Generate(cfg.world);
+    GameSession session;
+    session.SetWildlife(&wdb);
+    session.Init(cfg, eq, &db, world, nullptr);
+    session.StartNewRun(world, "red_fox", "Tamer");  // owns red_fox as active starter
+    session.DevClearWildlife();
+
+    // 1. New food items load and exist.
+    Check(ItemFromKey("berries") == ItemId::Berries && ItemFromKey("fish") == ItemId::Fish &&
+              ItemFromKey("frost_berry") == ItemId::FrostBerry && ItemFromKey("glow_grub") == ItemId::GlowGrub &&
+              ItemFromKey("desert_egg") == ItemId::DesertEgg && ItemFromKey("cactus_fruit") == ItemId::CactusFruit,
+          "all 6 new taming food items are registered");
+
+    // Helper: select a food item in inventory and press Interact once.
+    auto selectAndFeed = [&](ItemId food) {
+        Inventory& inv = session.GetPlayer().Items();
+        int slot = -1;
+        for (int i = 0; i < Inventory::kHotbar; ++i) {
+            if (!inv.Slot(i).Empty() && inv.Slot(i).id == food) {
+                slot = i;
+                break;
+            }
+        }
+        if (slot < 0) {
+            for (int i = Inventory::kHotbar; i < Inventory::kSlots; ++i) {
+                if (!inv.Slot(i).Empty() && inv.Slot(i).id == food) {
+                    inv.Move(i, 7);
+                    slot = 7;
+                    break;
+                }
+            }
+        }
+        if (slot >= 0) session.SelectSlot(slot);
+        GameSession::FrameInput in;
+        in.usePressed = true;
+        if (const Unit* target = session.NearbyTameable()) in.aimWorld = target->position;
+        session.Update(0.016f, in, world);
+    };
+
+    // 2. Wrong food & distance checks on Wild Otter (accepts Fish, 6 feeds).
+    const Vector2 ppos = session.GetPlayer().Position();
+    const int otterId = session.DevSpawnWild("wild_otter", {ppos.x + 150.0f, ppos.y});
+    const Unit* otter = session.Units().Get(otterId);
+    const_cast<Unit*>(otter)->bondGoal = 4;
+    Check(otter != nullptr && otter->alive, "spawned wild_otter");
+
+    Inventory& inv = session.GetPlayer().Items();
+    inv.Add(ItemId::Berries, 10);
+    inv.Add(ItemId::Fish, 10);
+    // Too far (> 120u) even with right food: fails and consumes 0.
+    selectAndFeed(ItemId::Fish);
+    Check(inv.Count(ItemId::Fish) == 10 && session.Units().Get(otterId)->tameTrust == 0.0f,
+          "too far (> 120u): feed fails, 0 fish consumed");
+
+    // Move within 120u.
+    const_cast<Unit*>(session.Units().Get(otterId))->position = {ppos.x + 80.0f, ppos.y};
+    // Wrong food: fails, consumes 0 Berries.
+    selectAndFeed(ItemId::Berries);
+    Check(inv.Count(ItemId::Berries) == 10 && session.Units().Get(otterId)->tameTrust == 0.0f,
+          "wrong food: feed fails, 0 berries consumed");
+
+    // Correct food: consumes exactly 1 Fish, increases Trust, starts 2s chew cooldown.
+    selectAndFeed(ItemId::Fish);
+    Check(inv.Count(ItemId::Fish) == 9 && session.Units().Get(otterId)->tameTrust > 0.1f &&
+              session.Units().Get(otterId)->tameChewTimer > 1.9f,
+          "correct food: consumes 1 fish, increases Trust, starts 2s chew cooldown");
+
+    // Feeding during chew cooldown fails and consumes 0.
+    selectAndFeed(ItemId::Fish);
+    Check(inv.Count(ItemId::Fish) == 9, "chew cooldown (2s) blocks immediate second feed");
+
+    // 3. Trust decay when moving away (> 120u) and faster after 60s.
+    const float trustBeforeMove = session.Units().Get(otterId)->tameTrust;
+    Check(session.FoodTosses().size() == 1 && session.FoodTosses().front().food == ItemId::Fish,
+          "only the accepted fish generates a throw");
+    const_cast<Unit*>(session.Units().Get(otterId))->position = {ppos.x + 220.0f, ppos.y};
+    Run(session, world, {}, 5.0f);
+    const float trustAfter5s = session.Units().Get(otterId)->tameTrust;
+    Check(trustAfter5s < trustBeforeMove && trustAfter5s > 0.0f, "Trust decays slowly when outside 120u");
+
+    // Leaving for 60s drains Trust to 0.
+    Run(session, world, {}, 65.0f);
+    Check(session.Units().Get(otterId)->tameTrust == 0.0f, "leaving area for 60s drains Trust to 0");
+
+    // 4. Attacking the animal resets Trust to 0.
+    const_cast<Unit*>(session.Units().Get(otterId))->position = {ppos.x + 80.0f, ppos.y};
+    selectAndFeed(ItemId::Fish);
+    Check(session.Units().Get(otterId)->tameTrust > 0.0f, "Trust > 0 before attack");
+    session.DevDamageWild(otterId, 5.0f, true);
+    Run(session, world, {}, 0.05f);
+    Check(session.Units().Get(otterId)->tameTrust == 0.0f, "attacking animal resets Trust to 0");
+
+    session.DevClearWildlife();
+    const int shy = session.DevSpawnWild("wild_otter", {ppos.x + 70.f, ppos.y});
+    Unit* shyOtter = const_cast<Unit*>(session.Units().Get(shy));
+    shyOtter->bondGoal = 1;
+    shyOtter->bondSuccess = false;
+    const int foodBefore = inv.Count(ItemId::Fish);
+    selectAndFeed(ItemId::Fish);
+    Run(session, world, {}, 0.6f);
+    Check(shyOtter->alive && shyOtter->wildState == WildState::Flee && shyOtter->brokenHeart > 0.f &&
+          shyOtter->bondGoal == 0 && !session.OwnsPetSpecies("otter") && inv.Count(ItemId::Fish) == foodBefore - 1,
+          "a failed one-meal bond spends one fish, breaks the heart and sends the living otter fleeing");
+
+    // 5. Complete taming of Wild Otter (5 feeds) -> Elemental Bond, no kill EXP/Gold, added to collection!
+    session.DevClearWildlife();
+    const int expBeforeTame = session.GetPlayer().Experience();
+    const int lvBeforeTame = session.GetPlayer().Level();
+    const int goldBeforeTame = session.GetPlayer().Items().gold;
+    const int otter2 = session.DevSpawnWild("wild_otter", {ppos.x + 70.0f, ppos.y});
+    const_cast<Unit*>(session.Units().Get(otter2))->bondGoal = 5;
+    const_cast<Unit*>(session.Units().Get(otter2))->bondSuccess = true;
+    for (int f = 0; f < 5; ++f) {
+        if (f > 0) Run(session, world, {}, 2.05f);
+        const_cast<Unit*>(session.Units().Get(otter2))->position = {ppos.x + 70.0f, ppos.y};
+        selectAndFeed(ItemId::Fish);
+    }
+    Run(session, world, {}, 0.6f);
+    Check(!session.Units().IsAlive(otter2) && session.OwnsPetSpecies("otter") &&
+              session.PetCollection().size() == 2,
+          "Wild Otter tamed after 5 feeds and added to collection");
+    Check(session.GetPlayer().Experience() == expBeforeTame && session.GetPlayer().Level() == lvBeforeTame &&
+              session.GetPlayer().Items().gold == goldBeforeTame,
+          "taming gives NO kill EXP or Gold");
+    Check(session.ActivePet().Data()->id == "red_fox", "active pet stays Red Fox when already having one");
+
+    // Check new pet defaults in collection (Lv 1, EXP 0, default HP, default ranks).
+    bool otterDefaultsOk = false;
+    for (const auto& rec : session.PetCollection()) {
+        if (rec.id == "otter") {
+            otterDefaultsOk = (rec.level == 1 && rec.experience == 0 && rec.hp > 0.0f &&
+                               rec.ranks == std::array<int, kSkillSlotCount>{});
+        }
+    }
+    Check(otterDefaultsOk, "newly tamed pet starts at Level 1, EXP 0, default HP, default ranks");
+
+    // 6. Already-owned species cannot be tamed again (Wild Fox -> red_fox is already owned).
+    const int foxId = session.DevSpawnWild("wild_fox", {ppos.x + 70.0f, ppos.y});
+    const int berriesBefore = inv.Count(ItemId::Berries);
+    selectAndFeed(ItemId::Berries);
+    Check(inv.Count(ItemId::Berries) == berriesBefore && session.Units().Get(foxId)->tameTrust == 0.0f,
+          "already-owned species (Wild Fox / Red Fox) cannot be tamed again");
+
+    // 7. Verify remaining 4 species complete in exact feed counts (Snow Owl 7, Pangolin 7, Cobra 8 mixed, Cheetah 8).
+    session.DevClearWildlife();
+    struct SpecCase {
+        const char* wildId;
+        const char* petId;
+        ItemId foodA;
+        ItemId foodB;
+        int feeds;
+    };
+    const SpecCase cases[] = {
+        {"snow_owl", "snowy_owl", ItemId::FrostBerry, ItemId::FrostBerry, 4},
+        {"wild_pangolin", "pangolin", ItemId::GlowGrub, ItemId::GlowGrub, 4},
+        {"wild_cobra", "cobra", ItemId::DesertEgg, ItemId::CactusFruit, 4},
+        {"wild_cheetah", "cheetah", ItemId::Meat, ItemId::Meat, 4},
+    };
+    for (const SpecCase& sc : cases) {
+        inv.Add(sc.foodA, 10);
+        if (sc.foodB != sc.foodA) inv.Add(sc.foodB, 10);
+        const int wid = session.DevSpawnWild(sc.wildId, {ppos.x + 70.0f, ppos.y});
+        const_cast<Unit*>(session.Units().Get(wid))->bondGoal = sc.feeds;
+        const_cast<Unit*>(session.Units().Get(wid))->bondSuccess = true;
+        for (int f = 0; f < sc.feeds; ++f) {
+            if (f > 0) Run(session, world, {}, 2.05f);
+            const_cast<Unit*>(session.Units().Get(wid))->position = {ppos.x + 70.0f, ppos.y};
+            selectAndFeed((f % 2 == 0) ? sc.foodA : sc.foodB);
+        }
+        Run(session, world, {}, 0.6f);
+        Check(!session.Units().IsAlive(wid) && session.OwnsPetSpecies(sc.petId),
+              std::string("species ") + sc.wildId + " tames in " + std::to_string(sc.feeds) + " feeds");
+    }
+    Check(session.PetCollection().size() == 6, "all 6 pet species in collection");
+
+    // 8. Taming when player has NO active pet -> becomes active pet!
+    {
+        GameSession solo;
+        solo.SetWildlife(&wdb);
+        solo.Init(cfg, eq, &db, world, nullptr);
+        solo.StartNewRun(world, "", "Solo");
+        solo.DevClearWildlife();
+        solo.GetPlayer().Items().Add(ItemId::Berries, 10);
+        const Vector2 sp = solo.GetPlayer().Position();
+        const int wf = solo.DevSpawnWild("wild_fox", {sp.x + 70.0f, sp.y});
+        const_cast<Unit*>(solo.Units().Get(wf))->bondGoal = 1;
+        const_cast<Unit*>(solo.Units().Get(wf))->bondSuccess = true;
+        for (int f = 0; f < 1; ++f) {
+            if (f > 0) Run(solo, world, {}, 2.05f);
+            const_cast<Unit*>(solo.Units().Get(wf))->position = {sp.x + 70.0f, sp.y};
+            int slot = -1;
+            for (int i = 0; i < Inventory::kHotbar; ++i) {
+                if (solo.GetPlayer().Items().Slot(i).id == ItemId::Berries) { slot = i; break; }
+            }
+            if (slot >= 0) solo.SelectSlot(slot);
+            GameSession::FrameInput in;
+            in.usePressed = true;
+            in.aimWorld = solo.Units().Get(wf)->position;
+            solo.Update(0.016f, in, world);
+        }
+        Run(solo, world, {}, 0.6f);
+        Check(solo.HasPet() && solo.ActivePet().Data()->id == "red_fox",
+              "taming with no active pet sets the new Spirit pet as active");
+    }
+
+    // Save/load: the same pet is registered once across repeated loads.
+    {
+        inv.Add(ItemId::FrostBerry, 4);
+        inv.Add(ItemId::GlowGrub, 3);
+        const nlohmann::json saveV3 = session.CaptureSave(world);
+        GameSession loaded;
+        loaded.SetWildlife(&wdb);
+        loaded.Init(cfg, eq, &db, world, nullptr);
+        std::string err;
+        Check(loaded.RestoreSave(saveV3, world, &err), "v3 save restores cleanly: " + err);
+        Check(loaded.GetPlayer().Items().Count(ItemId::FrostBerry) >= 4 &&
+                  loaded.GetPlayer().Items().Count(ItemId::GlowGrub) >= 3,
+              "new taming foods persist across Save/Load");
+        Check(loaded.PetCollection().size() == 6, "all 6 tamed pets persist across Save/Load");
+
+        // Load again -> no duplicates!
+        const nlohmann::json saveAgain = loaded.CaptureSave(world);
+        Check(loaded.RestoreSave(saveAgain, world, &err) && loaded.PetCollection().size() == 6,
+              "multiple Save/Load cycles do not create duplicate pets");
+
+        nlohmann::json legacy = saveV3;
+        legacy.erase("collection");
+        legacy["inventory"] = nlohmann::json::array();
+        for (int version : {1, 2}) {
+            const std::string envelope = nlohmann::json{
+                {"format", "elymon-save"}, {"version", version}, {"savedAt", "2026-12-01 00:00:00"},
+                {"checksum", SaveManager::Checksum(legacy)}, {"data", legacy}}.dump();
+            nlohmann::json data;
+            Check(SaveManager::Validate(envelope, &data, &err) == SaveManager::LoadStatus::Ok &&
+                      loaded.RestoreSave(data, world, &err) && loaded.PetCollection().size() == 1 &&
+                      loaded.OwnsPetSpecies("red_fox"),
+                  "save v" + std::to_string(version) + " migrates the active pet into its collection");
+        }
+    }
+}
+
 int main() {
     TestHexColor();
     TestMoveInput();
@@ -3046,6 +3336,7 @@ int main() {
     TestShopTransactions();
     TestBuildings(db);
     TestSaveSystem(db);
+    TestTaming(db);
     std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

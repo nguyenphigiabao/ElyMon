@@ -17,7 +17,7 @@ Trong Pause → Shop, thế giới và đồng hồ cối xay tạm dừng. Ch�
 
 Giá chơi thử đã duyệt nằm trong `data/economy.json`. Shop kiểm tra đủ tiền, đủ hàng, sức chứa cho cả lô và giới hạn số dư trước khi giao dịch. Chọn Healing Salve trên hotbar rồi nhấn chuột trái để hồi tối đa 60 HP cho player. Thuốc dùng chung hồi chiêu với đồ hồi máu. Khi đầy máu, thuốc vẫn ở trong túi.
 
-Cối xay tiếp tục trả Gold theo thời gian chơi và giữ tiến độ khi xoay biome, lưu hoặc tải lại. Giao dịch dùng cơ chế lưu của 4C-3. Thức ăn riêng của từng loài sẽ bổ sung ở 4E.
+Cối xay tiếp tục trả Gold theo thời gian chơi và giữ tiến độ khi xoay biome, lưu hoặc tải lại. Giao dịch dùng cơ chế lưu của 4C-3. Bảng giá sáu thức ăn mới của 4E nằm trong [thiết kế thuần hóa](TAMING_DESIGN.md).
 
 Xem giao diện bằng `--quickstart otter --sample-items --open-shop --monitor laptop`. Thêm `sell` ngay sau `--open-shop` để mở tab bán.
 

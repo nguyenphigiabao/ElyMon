@@ -16,7 +16,7 @@ nên `core/SaveManager` là module mới, dùng lại nlohmann JSON và cách gh
 ## 2. Định dạng
 
 ```json
-{ "format": "elymon-save", "version": 2, "savedAt": "2026-12-01 11:38:02",
+{ "format": "elymon-save", "version": 3, "savedAt": "2026-12-02 11:38:02",
   "checksum": "<FNV-1a 64 của data>", "data": { ... } }
 ```
 
@@ -28,6 +28,7 @@ nên `core/SaveManager` là module mới, dùng lại nlohmann JSON và cách gh
 | `player` | `name`, `level`, `experience`, `hp`, `x`, `y`, `gold`, `selectedSlot`, `deaths`, `dead` |
 | `inventory` | `[ô, "item", số lượng]` cho 33 ô (hotbar 0–8 + ba lô 9–32). Công cụ nằm trong túi = trang bị |
 | `pet` | `id`, `level`, `experience`, `hp`, `ranks` [Q,E,F,R], `knockedOutFor` (hoặc `null`) |
+| `collection` | Từ v3, mỗi loài đã sở hữu có một bản ghi cùng các thuộc tính của `pet`. Pet đồng hành được đồng bộ khi lưu. Với v1/v2, dùng bản ghi pet đồng hành để khởi tạo bộ sưu tập. |
 | `buildings` | `id`, `kind`, `x`, `y`, `hp`; Windmill thêm `millSeconds`; Chest thêm `contents` |
 | `bags` | túi đồ trên đất: `x`, `y`, `life`, `items` |
 | `death` | chỉ khi `dead`: báo cáo Death Screen (đồ đã mất — chỉ để hiển thị, không bao giờ trả lại) |
@@ -57,7 +58,7 @@ Skill Points không lưu riêng: = điểm theo level − rank đã nâng (tính
 - Ghi nguyên tử: viết `slot1.json.tmp` → đọc lại so từng byte → file chính hiện tại (nếu còn hợp lệ) chép sang
   `.bak` → `MoveFileExW(REPLACE_EXISTING | WRITE_THROUGH)` thay file chính. Mất điện giữa chừng không bao giờ để
   lại file chính dở dang.
-- Kiểm tra khi load: JSON hợp lệ, `format`, `version` (1 hoặc 2), checksum. Checksum sai (file
+- Kiểm tra khi load: JSON hợp lệ, `format`, `version` (1–3), checksum. Checksum sai (file
   hỏng hoặc bị sửa tay) → dời sang `slot1.corrupt.json`, nạp `.bak` + thông báo trong game. Không có backup hợp lệ
   → thông báo ở Main Menu, Continue khoá.
 - Kiểm tra nội dung trước khi áp dụng (`GameSession::RestoreSave`): đọc hết vào biến tạm, chỉ áp dụng khi toàn bộ

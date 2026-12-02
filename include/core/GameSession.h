@@ -47,6 +47,7 @@ public:
         std::array<bool, kSkillSlotCount> skillPressed{};
         std::array<bool, kSkillSlotCount> skillReleased{};
         bool cancelBowDraw = false;  // building and storage consume the mouse
+        bool allowTaming = true;
         bool ctrlDown = false;
         CastMode castMode = CastMode::Indicator;
     };
@@ -168,6 +169,41 @@ public:
     Pet& ActivePet() { return pet_; }
     const Pet& ActivePet() const { return pet_; }
 
+    // --- Phase 4E: Taming & Elemental Bond (docs/TAMING_DESIGN.md) ---
+    static constexpr float kTameInteractRange = WildlifeSystem::kTameInteractRange;
+    static constexpr float kTameIndicatorRange = 260.0f;
+    static constexpr float kTameChewSeconds = 2.0f;
+
+    struct OwnedPetRecord {
+        std::string id;
+        int level = 1;
+        int experience = 0;
+        float hp = 1.0f;
+        std::array<int, kSkillSlotCount> ranks{};
+        float knockedOutFor = 0.0f;
+    };
+    const std::vector<OwnedPetRecord>& PetCollection() const { SyncActivePetToCollection(); return petCollection_; }
+    bool OwnsPetSpecies(const std::string& petId) const;
+    const Unit* NearbyTameable(float maxRange = kTameIndicatorRange) const;
+
+    struct BondVisual {
+        Vector2 position{0.0f, 0.0f};
+        std::string petId;
+        Element element = Element::Fire;
+        float facing = 0.0f;
+        float timer = 0.0f;
+        float duration = 1.2f;
+    };
+    const std::vector<BondVisual>& BondVisuals() const { return bondVisuals_; }
+
+    struct FoodToss {
+        Vector2 from;
+        Vector2 to;
+        ItemId food;
+        float progress = 0.0f;
+    };
+    const std::vector<FoodToss>& FoodTosses() const { return foodTosses_; }
+
     int CurrentTier() const { return equipment_.TierIndexForLevel(player_.Level()); }
     ToolStats SelectedToolStats() const { return equipment_.Stats(equipment_.Selected(), player_.Level()); }
     float AppleCooldown() const { return appleCooldown_; }
@@ -244,6 +280,10 @@ private:
     void OnLevelsGained(int gained, int previousTier);
     void OnPetLevelsGained(int gained, int previousPoints);
     void HandleItems(const FrameInput& input);
+    bool HandleTaming(float dt, const FrameInput& input, World& world);
+    void FeedTarget(Unit& unit, const WildSpecies& species, ItemId heldItem);
+    void CompleteElementalBond(Unit& unit, const WildSpecies& species, World& world);
+    void SyncActivePetToCollection() const;
     void HandlePetInput(const FrameInput& input);
     void TryCast(SkillSlot slot, Vector2 aim);
     void FeedPet();
@@ -285,6 +325,9 @@ private:
     PetController petController_;
     WildlifeSystem wildlife_;
     Pet pet_;
+    mutable std::vector<OwnedPetRecord> petCollection_;
+    std::vector<BondVisual> bondVisuals_;
+    std::vector<FoodToss> foodTosses_;
     bool dead_ = false;
     int selectedSlot_ = 3;
     std::vector<LootBag> bags_;
@@ -299,6 +342,7 @@ private:
     int lastKiller_ = -1;
     float lastPetSupport_ = -1000.0f;  // UnitSystem clock: the pet last healed / shielded / buffed the player
     AudioSystem* audio_ = nullptr;
+    std::mt19937 tameRng_{std::random_device{}()};
     std::mt19937 rng_{20261126u};
 
     int aimingSlot_ = -1;

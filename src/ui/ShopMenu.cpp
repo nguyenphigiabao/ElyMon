@@ -19,9 +19,10 @@ void ShopMenu::Confirm(const ShopOffer& offer) {
 
 int ShopMenu::Draw(ui::Context& ctx, const Inventory& inventory, const std::vector<ShopOffer>& offers, const AssetManager& assets) {
     ui::DimScreen(ctx, 0.5f);
-    const float scale = std::min({ctx.scale, ctx.screenWidth / 1100.f, ctx.screenHeight / 850.f});
+    const float maxHeight = 238.f + 80.f * ((offers.size() + 1) / 2);
+    const float scale = std::min({ctx.scale, ctx.screenWidth / 1100.f, ctx.screenHeight / (maxHeight + 48.f)});
     const float left = (ctx.screenWidth - 1050 * scale) / 2;
-    const float top = (ctx.screenHeight - 796 * scale) / 2;
+    const float top = (ctx.screenHeight - maxHeight * scale) / 2;
     auto rect = [&](float x, float y, float w, float h) {
         return Rectangle{left + x * scale, top + y * scale, w * scale, h * scale};
     };

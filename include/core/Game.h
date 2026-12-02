@@ -86,6 +86,7 @@ struct LaunchOptions {
     TradeSide shopPreviewSide = TradeSide::Buy;
     bool openCrafting = false;    // --open-crafting: with --quickstart, open the Crafting screen (screenshots)
     int giveSample = 0;
+    std::string tameDemo;         // --tame-demo indicator|trust|foods|bond|spirit (screenshots)
     int holdUseFrom = -1;         // --hold-use FROM TO: dev, hold the left mouse button over these frames,
     int holdUseTo = -1;           // aiming 450 units to the right of the player (bow / tool screenshots)           // --sample-items N: dev, a filled inventory (Lv 6, bow, arrows, drops) for screenshots
     // Phase 4A biome rotation (dev): --rotation-interval S, --rotation-index K (start on layout K),

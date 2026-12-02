@@ -201,6 +201,53 @@ Buffer Respawn(Rng& rng) {
     return b;
 }
 
+Buffer TameIndicator(Rng&) {
+    Buffer b = Make(0.32f);
+    Tone(b, 0.0f, 0.24f, 660.0f, 880.0f, 0.3f, {0.01f, 0.05f, 0.14f}, Wave::Triangle);
+    FadeOut(b, 0.08f);
+    Normalize(b, 0.3f);
+    return b;
+}
+
+Buffer TameFeed(Rng& rng) {
+    Buffer b = Make(0.38f);
+    Noise(b, rng, 0.0f, 0.12f, 0.35f, {0.005f, 0.02f, 0.04f}, Filter::BandPass, 1400.0f, 900.0f, 1.2f);
+    Tone(b, 0.05f, 0.28f, 523.25f, 659.25f, 0.35f, {0.01f, 0.05f, 0.14f}, Wave::Triangle);
+    FadeOut(b, 0.08f);
+    Normalize(b, 0.45f);
+    return b;
+}
+
+Buffer TameWrong(Rng&) {
+    Buffer b = Make(0.28f);
+    Tone(b, 0.0f, 0.2f, 220.0f, 150.0f, 0.4f, {0.005f, 0.03f, 0.1f}, Wave::Triangle);
+    FadeOut(b, 0.06f);
+    Normalize(b, 0.38f);
+    return b;
+}
+
+Buffer TameMilestone(Rng&) {
+    Buffer b = Make(0.55f);
+    Tone(b, 0.0f, 0.25f, 587.33f, 587.33f, 0.3f, {0.01f, 0.05f, 0.12f}, Wave::Triangle);
+    Tone(b, 0.1f, 0.35f, 880.0f, 880.0f, 0.35f, {0.01f, 0.06f, 0.18f}, Wave::Triangle);
+    FadeOut(b, 0.12f);
+    Normalize(b, 0.48f);
+    return b;
+}
+
+Buffer TameBond(Rng& rng) {
+    Buffer b = Make(1.3f);
+    const float chord[] = {523.25f, 659.25f, 783.99f, 1046.5f};
+    for (int i = 0; i < 4; ++i) {
+        Tone(b, 0.08f * static_cast<float>(i), 0.95f, chord[i], chord[i], 0.26f, {0.02f, 0.12f, 0.4f}, Wave::Triangle);
+    }
+    Noise(b, rng, 0.05f, 1.0f, 0.14f, {0.15f, 0.25f, 0.45f}, Filter::BandPass, 3400.0f, 6400.0f, 1.4f);
+    Echo(b, 0.16f, 0.32f, 0.28f);
+    FadeOut(b, 0.28f);
+    Normalize(b, 0.55f);
+    return b;
+}
+
 }  // namespace
 
 std::vector<SkillSoundRecipe> WildlifeSoundRecipes() {
@@ -221,6 +268,11 @@ std::vector<SkillSoundRecipe> WildlifeSoundRecipes() {
         {"ui/coin", [](Rng& rng, int) { return Coin(rng); }, 1},
         {"ui/death", [](Rng& rng, int) { return Death(rng); }, 1},
         {"ui/respawn", [](Rng& rng, int) { return Respawn(rng); }, 1},
+        {"tame/indicator", [](Rng& rng, int) { return TameIndicator(rng); }, 1},
+        {"tame/feed", [](Rng& rng, int) { return TameFeed(rng); }, 2},
+        {"tame/wrong", [](Rng& rng, int) { return TameWrong(rng); }, 1},
+        {"tame/milestone", [](Rng& rng, int) { return TameMilestone(rng); }, 1},
+        {"tame/bond", [](Rng& rng, int) { return TameBond(rng); }, 1},
     };
 }
 

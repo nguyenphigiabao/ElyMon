@@ -967,3 +967,13 @@ frame 150 → thoát → `--continue` cho cùng Lv 6, 920 Gold, hotbar, cối xa
 Continue mở lại Death Screen với Lv 1/Gold 0; sửa Gold trong file → checksum bắt, nạp backup; file hỏng không backup
 → thông báo ở Main Menu, Continue khoá. Thư mục save thật không bị lượt test nào ghi. Ảnh: `outputs/save/`.
 Chưa đo thời gian ghi/Continue riêng; chưa chơi tay phiên dài với auto-save.
+
+## 23. Phase 4E — Thuần hóa sáu loài (2026-12-02, chờ chơi thử)
+
+Từ thay đổi đang dở của Antigravity, đã hoàn thiện luồng kiếm hoặc mua thức ăn, chọn ở hotbar, nhấp vào đúng thú, tích Trust và nhận pet cấp 1 khi Elemental Bond hoàn tất. Thao tác ném có đường bay ngắn, trạng thái nhai và phản hồi bằng âm thanh. Số phần, vùng, giá thử và cách chơi ghi trong [TAMING_DESIGN.md](TAMING_DESIGN.md).
+
+Trong lần xoay biome, thú đã nhận thức ăn ở gần người chơi có thể được cho ăn tiếp dù tổ cũ đã đóng. Khi rời xa, thú của tổ cũ rút đi. Thú đã thuần hóa được lưu theo loài, gồm cả starter. Save v3 đọc được save v1/v2. Phần quản lý và chuyển pet ở 4F.
+
+Release và Debug đạt 1.113 kiểm tra mỗi bản. Các ca thuần hóa bao phủ sáu loài, chọn mục tiêu, sai thức ăn, nhai, Trust, nhận pet, tải lại, save cũ và cho cùng một con cáo ăn qua lần xoay biome. Đã xem ảnh game trên màn hình laptop với chỉ báo, Trust, túi đồ, Shop, Elemental Bond và dạng Spirit. Giá mới, thời gian thuần hóa ngoài tự nhiên và chất lượng năm âm hiệu chờ đánh giá khi chơi.
+
+Đã kiểm tra lại ảnh sau lần chỉnh cuối. Khi cáo nhai phần Berries thứ ba, hình hiển thị một thanh Trust 50% và quả đang bay. Cảnh xem trước chỉ báo với một con cáo, chạy Release không giới hạn FPS trên laptop, đạt trung bình 973,5 FPS trong 120 khung hình được đo. Lượt đo này chỉ đại diện cho cảnh xem trước đó.

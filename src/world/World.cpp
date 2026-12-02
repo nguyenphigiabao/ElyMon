@@ -38,7 +38,8 @@ bool IsSolidProp(const WorldProp& prop) {
 
 bool IsResourceProp(const WorldProp& prop) {
     if (prop.kind == PropKind::Scenery) return Scenery(prop.style).resource != SceneryResource::None;
-    return prop.kind == PropKind::Tree || prop.kind == PropKind::Log || prop.kind == PropKind::Rock;
+    return prop.kind == PropKind::Tree || prop.kind == PropKind::Log || prop.kind == PropKind::Rock ||
+           prop.kind == PropKind::BerryBush;
 }
 
 bool IsSolidPlacement(PropKind kind) {

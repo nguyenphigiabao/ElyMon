@@ -47,6 +47,12 @@ std::array<ItemInfo, kItemCount>& Table() {
         set(ItemId::Shell, "shell", "Shell", "A smooth shell from the coast.", ItemCategory::Material, 99);
         set(ItemId::Ember, "ember", "Ember", "A warm glowing stone from Inferno creatures.", ItemCategory::Material, 99);
         set(ItemId::HealingSalve, "healing_salve", "Healing Salve", "Use to restore 60 HP.", ItemCategory::Consumable, 50, -1, true);
+        set(ItemId::Berries, "berries", "Berries", "Sweet forest berries. Eat for a small heal or tame a Wild Fox.", ItemCategory::Consumable, 50, -1, true);
+        set(ItemId::Fish, "fish", "Fish", "Fresh coastal fish. Eat for a small heal or tame a Wild Otter.", ItemCategory::Consumable, 50, -1, true);
+        set(ItemId::FrostBerry, "frost_berry", "Frost Berry", "Chilled tundra berry. Eat for a small heal or tame a Snow Owl.", ItemCategory::Consumable, 50, -1, true);
+        set(ItemId::GlowGrub, "glow_grub", "Glow Grub", "Luminous grub from Shadow Woods. Tames a Wild Pangolin.", ItemCategory::Consumable, 50, -1, true);
+        set(ItemId::DesertEgg, "desert_egg", "Desert Egg", "Warm dune egg. Eat for a small heal or tame a Wild Cobra.", ItemCategory::Consumable, 50, -1, true);
+        set(ItemId::CactusFruit, "cactus_fruit", "Cactus Fruit", "Juicy cactus fruit. Eat for a small heal or tame a Wild Cobra.", ItemCategory::Consumable, 50, -1, true);
         return t;
     }();
     return table;

@@ -204,6 +204,21 @@ void WildlifeSystem::OnDeath(const UnitSystem::Death& death, UnitSystem& units) 
     if (const WildSpecies* s = Species(n.species); s != nullptr && !n.retired) n.respawns.push_back(s->respawn);
 }
 
+void WildlifeSystem::OnTamed(int unitId, UnitSystem& units) {
+    Unit* u = units.Get(unitId);
+    if (u == nullptr || u->kind != UnitKind::Wild) return;
+    u->alive = false;
+    u->slotFree = true;
+    u->tameTrust = 0.0f;
+    u->tameChewTimer = 0.0f;
+    u->timeSinceFeed = 0.0f;
+    u->wildState = WildState::Idle;
+    if (u->nest < 0 || u->nest >= static_cast<int>(nests_.size())) return;
+    Nest& n = nests_[static_cast<std::size_t>(u->nest)];
+    n.members.erase(std::remove(n.members.begin(), n.members.end(), unitId), n.members.end());
+    if (const WildSpecies* s = Species(n.species); s != nullptr && !n.retired) n.respawns.push_back(s->respawn);
+}
+
 void WildlifeSystem::OnShiftEnd(const World& world, UnitSystem& units, Vector2 player) {
     if (!Enabled()) return;
     const BiomeAssignment& a = world.GetTerrain().Assignment();
@@ -216,6 +231,7 @@ void WildlifeSystem::OnShiftEnd(const World& world, UnitSystem& units, Vector2 p
             Unit* u = units.Get(id);
             if (u == nullptr || !u->alive) continue;
             if (Fighting(*u)) continue;  // finishes its fight first, then leaves (see Think)
+            if (u->tameTrust > 0.0f && Distance(u->position, player) <= kTameInteractRange) continue;
             if (Distance(u->position, player) > kOutOfSight) {
                 u->alive = false;        // out of sight: simply gone
                 u->slotFree = true;
@@ -271,6 +287,10 @@ void WildlifeSystem::Leave(Unit& u) {
     u.threat = 0;
     u.windup = 0.0f;
     u.dash = 0.0f;
+    u.tameTrust = 0.0f;
+    u.tameChewTimer = 0.0f;
+    u.timeSinceFeed = 0.0f;
+    u.tameIndicatorChimed = false;
 }
 
 void WildlifeSystem::Voice(const Unit& u, const WildSpecies& s, const char* name, EffectsSystem& fx, float volume,
@@ -318,6 +338,29 @@ WildlifeSystem::Report WildlifeSystem::Update(float dt, const Context& ctx) {
         const WildSpecies* s = Species(u.species);
         if (s == nullptr) continue;
         const float d = Distance(u.position, player);
+        u.brokenHeart = std::max(0.f, u.brokenHeart - dt);
+        if (u.tameTrust <= 0.f && u.bondMeals > 0) {
+            u.bondMeals = 0;
+            u.bondGoal = 0;
+        }
+        if (u.tameTrust > 0.0f) {
+            u.timeSinceFeed += dt;
+            if (d > kTameInteractRange || u.timeSinceFeed >= 60.0f) {
+                const float rate = u.timeSinceFeed >= 60.0f ? 0.08f : 0.01f;
+                u.tameTrust = std::max(0.0f, u.tameTrust - rate * dt);
+            } else if (d < kTameInteractRange * 0.6f &&
+                       Dot(ctx.player->Velocity(), Normalize(Sub(u.position, player))) > ctx.player->BaseMoveSpeed() * 0.8f) {
+                // Rushing directly at an animal unsettles an ongoing bond; walking past does not.
+                u.tameTrust = std::max(0.0f, u.tameTrust - 0.10f * dt);
+                u.alert = std::max(u.alert, 0.5f);
+            }
+        }
+        // A protected encounter can end by teleport/respawn, outside the normal AI update radius.
+        if (d > rules.lazyRange && u.nest >= 0 && nests_[static_cast<std::size_t>(u.nest)].retired) {
+            u.alive = false;
+            u.slotFree = true;
+            continue;
+        }
         // Level of detail: full AI near the player, a few thoughts a second farther out, asleep beyond.
         if (d > rules.lazyRange) {
             if (!u.dormant) {
@@ -379,9 +422,14 @@ void WildlifeSystem::UpdateAnimal(Unit& u, const WildSpecies& s, float dt, const
     }
 
     // Provoked: the AI notices a new hit (pet damage / crowd control or a player swing).
+    u.tameChewTimer = std::max(0.0f, u.tameChewTimer - dt);
+    u.tameFeedAnim = std::max(0.0f, u.tameFeedAnim - dt * 2.0f);
     const float newest = std::max(u.lastPetTouch, u.lastPlayerHit);
     if (newest > u.seenHit) {
         u.seenHit = newest;
+        u.tameTrust = 0.0f;
+        u.tameChewTimer = 0.0f;
+        u.timeSinceFeed = 0.0f;
         const int attacker = u.lastPlayerHit >= u.lastPetTouch ? 1 : 2;
         const bool canFight = s.attack != WildAttack::None && s.damage > 0.0f;
         Voice(u, s, "wild/hurt", fx, 0.75f, 0.25f);
@@ -404,6 +452,7 @@ void WildlifeSystem::UpdateAnimal(Unit& u, const WildSpecies& s, float dt, const
             StartChase(u, attacker, ctx, true);
         }
     }
+
 
     if (!u.status.CanMove()) {
         u.velocity = {0.0f, 0.0f};
@@ -577,8 +626,9 @@ void WildlifeSystem::Think(Unit& u, const WildSpecies& s, float dt, const Contex
     const bool playerInCamp = Distance(player, camp_) < rules.campSafeRadius;
     const bool canFight = s.attack != WildAttack::None && s.damage > 0.0f;
 
-    // Retired nest (biome moved away): once the fight is over, the animal leaves.
-    if (u.nest >= 0 && u.nest < static_cast<int>(nests_.size()) && nests_[static_cast<std::size_t>(u.nest)].retired && !Fighting(u)) {
+    // A retired nest gives the player time to finish feeding the animal beside them.
+    const bool bonding = u.tameTrust > 0.0f && dPlayer <= kTameInteractRange;
+    if (u.nest >= 0 && u.nest < static_cast<int>(nests_.size()) && nests_[static_cast<std::size_t>(u.nest)].retired && !Fighting(u) && !bonding) {
         if (dPlayer > kOutOfSight) {
             u.alive = false;
             u.slotFree = true;

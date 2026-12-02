@@ -153,6 +153,8 @@ elymon::LaunchOptions ParseArgs(int argc, char** argv) {
             options.openInventory = true;
         } else if (arg == "--sample-items") {
             options.giveSample = 1;
+        } else if (arg == "--tame-demo" && hasValue) {
+            options.tameDemo = argv[++i];
         } else if (arg == "--save-dir" && hasValue) {
             options.saveDir = argv[++i];
         } else if (arg == "--open-pause") {

@@ -32,6 +32,7 @@ struct GatherResult {
     bool needsBetterTool = false;  // e.g. punching a rock
     int nodeIndex = -1;
     PropKind kind = PropKind::Tree;
+    std::uint16_t style = 0;
     ResourceType type = ResourceType::Wood;
     Vector2 nodePosition{0.0f, 0.0f};
     Vector2 contactPoint{0.0f, 0.0f};

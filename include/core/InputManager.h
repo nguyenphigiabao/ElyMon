@@ -34,6 +34,7 @@ enum class Action {
     PetCollection,    // P
     Crafting,         // C
     WorldMap,         // M
+    Interact,         // G opens nearby chests
     Pause,            // ESC
     ToggleFullscreen, // F11 or Alt+Enter
     ToggleDebug,      // F3

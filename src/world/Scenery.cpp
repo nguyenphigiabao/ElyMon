@@ -25,7 +25,7 @@ const std::vector<SceneryDef>& SceneryTable() {
         {"Shadow Crystal", "scenery/shadow_crystal", Biome::ShadowWoods, L::Object, 2, 50, 22.0f, 36.0f, 0.7f, true, 0.0f, W::Dry, A::Pulse, {176, 110, 255, 120}, nullptr, false},
         {"Dark Fern", "scenery/dark_fern", Biome::ShadowWoods, L::Ground, 2, 800, 18.0f, 30.0f, 0.0f, false, 0.5f, W::Dry, A::Sway, kNoGlow, nullptr, true},
         // ---- Golden Dunes ----
-        {"Cactus", "scenery/cactus", Biome::GoldenDunes, L::Object, 3, 170, 26.0f, 48.0f, 0.55f, true, 0.2f, W::Dry, A::None, kNoGlow, nullptr, false},
+        {"Cactus", "scenery/cactus", Biome::GoldenDunes, L::Object, 3, 170, 26.0f, 48.0f, 0.55f, true, 0.2f, W::Dry, A::None, kNoGlow, nullptr, false, SceneryResource::Forage},
         {"Oasis Palm", "scenery/palm", Biome::GoldenDunes, L::Canopy, 2, 14, 95.0f, 130.0f, 0.18f, true, 0.0f, W::NearWater, A::Sway, kNoGlow, "scenery/palm_trunk", true, SceneryResource::Tree},
         {"Sandstone", "scenery/sandstone", Biome::GoldenDunes, L::Object, 3, 120, 34.0f, 70.0f, 0.9f, true, 0.5f, W::Dry, A::None, kNoGlow, nullptr, false, SceneryResource::Rock},
         {"Dry Bush", "scenery/dry_bush", Biome::GoldenDunes, L::Object, 2, 200, 16.0f, 28.0f, 0.0f, true, -0.2f, W::Dry, A::Breathe, kNoGlow, nullptr, true},
