@@ -85,6 +85,7 @@ private:
     std::array<float, 5> skillHover_{};     // eased 0..1 hover per slot (visual only)
     std::array<float, 5> readyFlash_{};     // 1 -> 0 when a cooldown has just finished
     std::array<float, 5> lastCooldown_{};
+    std::string lastPet_;                  // Phase 4F: a swap must not look like rank-ups / ready skills
     int hoveredSkill_ = -1;
 };
 

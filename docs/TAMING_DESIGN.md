@@ -22,6 +22,6 @@ Các giá mới là số thử để chơi cân bằng. Có thể kiếm toàn b
 
 ## Lưu và chơi thử
 
-Save v3 giữ pet đồng hành, các loài đã thuần hóa và thức ăn trong túi/rương. Sau khi thoát và Continue, thú hoang sinh lại nên Trust đang dở thuộc về lượt gặp trước. Save v1/v2 khôi phục pet đồng hành cũ làm thành viên đầu tiên. Nhấn P để xem tên, cấp và pet đồng hành trong bộ sưu tập. Đổi pet thuộc 4F.
+Save v3 (nay là v4) giữ pet đồng hành, các loài đã thuần hóa và thức ăn trong túi/rương. Sau khi thoát và Continue, thú hoang sinh lại nên Trust đang dở thuộc về lượt gặp trước. Save v1/v2 khôi phục pet đồng hành cũ làm thành viên đầu tiên. Nhấn P để mở bộ sưu tập và đổi pet đồng hành ([PET_COLLECTION_DESIGN.md](PET_COLLECTION_DESIGN.md)).
 
 Để xem nhanh trong bản phát triển, chạy game với `--quickstart otter --monitor laptop --tame-demo indicator`. Các cảnh còn lại là `trust`, `fail`, `bond`, `spirit` và `foods` (thêm `--open-inventory` để xem trong túi). Có thể chơi trực tiếp bằng cách tìm cáo ở Verdant Forest khi đang dẫn Otter, mang năm Berries cho mỗi lượt và đợi hai giây giữa mỗi lần cho ăn.

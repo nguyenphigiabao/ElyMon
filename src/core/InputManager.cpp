@@ -33,7 +33,7 @@ InputManager::InputManager() {
     SetBindings(Action::SelectSlot8, {Key(KEY_EIGHT)});
     SetBindings(Action::SelectSlot9, {Key(KEY_NINE)});
     SetBindings(Action::Statistics, {Key(KEY_TAB)});
-    SetBindings(Action::PetCollection, {Key(KEY_P)});
+    SetBindings(Action::PetCollection, {Key(KEY_P), Key(KEY_GRAVE)});
     SetBindings(Action::Crafting, {Key(KEY_C)});
     SetBindings(Action::WorldMap, {Key(KEY_M)});
     SetBindings(Action::Interact, {Key(KEY_G)});

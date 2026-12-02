@@ -722,6 +722,60 @@ void WorldRenderer::DrawStatusVisuals(const StatusEffects& status, Vector2 p, fl
     }
 }
 
+void WorldRenderer::DrawActivePet(const GameSession& session, float time) {
+    const GameSession::PetSwapVisual& old = session.SwapVisual();
+    if (!old.petId.empty() && session.PetDb() != nullptr) {
+        if (const PetData* data = session.PetDb()->Pet(old.petId)) {
+            // Dissolves in the first 0.3 s; the motes flying to the player are particles.
+            const float t = Clamp(old.timer / 0.3f, 0.0f, 1.0f);
+            if (t < 1.0f) {
+                Pet ghost;
+                ghost.Init(data, session.PetRules(), 1);
+                ghost.position = old.from;
+                ghost.facing = old.facing;
+                ghost.animTime = time;
+                PetAnimState anim{};
+                rigTint_ = gfx::WithAlpha(gfx::Mix(WHITE, CombatSystem::ElementAccent(old.element), t), 1.0f - t);
+                if (const PetRig* rig = FindPetRig(data->id, PetVariant(data->id))) DrawRiggedPet(ghost, *rig, time, anim, 1.0f - 0.45f * t);
+                rigTint_ = WHITE;
+            }
+        }
+    }
+    if (!session.HasPet() || session.ActivePet().IsKnockedOut()) return;
+    const Pet& pet = session.ActivePet();
+    if (pet.emergeTimer <= 0.0f) {
+        DrawPet(pet, time);
+        return;
+    }
+    const float t = 1.0f - Clamp(pet.emergeTimer / Pet::kEmergeSeconds, 0.0f, 1.0f);
+    const float R = pet.Radius() * palette::kPetVisualScale;
+    const Color c = CombatSystem::ElementColor(pet.Data()->element);
+    const Color accent = CombatSystem::ElementAccent(pet.Data()->element);
+    const float fade = 1.0f - Clamp((t - 0.7f) / 0.3f, 0.0f, 1.0f);
+    FillCircleAlpha(pet.position, R * (0.7f + 0.6f * t), c, 0.30f * fade);
+    RingAlpha(pet.position, R * (0.6f + 0.95f * t), 6.0f, c, 0.95f * fade);
+    RingAlpha(pet.position, R * (0.45f + 0.7f * t), 2.5f, accent, 0.9f * fade);
+    const float grow = Clamp((t - 0.15f) / 0.7f, 0.0f, 1.0f);
+    if (grow <= 0.0f) return;
+    const float k = grow - 1.0f;
+    const float pop = 1.0f + 2.2f * k * k * k + 1.2f * k * k;  // easeOutBack
+    rigTint_ = gfx::WithAlpha(gfx::Mix(accent, WHITE, grow), Clamp(grow * 1.6f, 0.0f, 1.0f));
+    DrawPet(pet, time, nullptr, std::max(0.1f, pop));
+    rigTint_ = WHITE;
+}
+
+Element WorldRenderer::PlayerBuffElement(const GameSession& session) {
+    if (!session.HasPet()) return Element::Neutral;
+    // A shield keeps the look of the pet that gave it, even after a swap.
+    const StatusEffect* e = session.GetPlayer().Status().Find(StatusType::Shield);
+    if (e != nullptr && e->owner > 0 && session.PetDb() != nullptr) {
+        for (const PetData& p : session.PetDb()->Pets()) {
+            if (p.tag == e->owner) return p.element;
+        }
+    }
+    return session.ActivePet().Data()->element;
+}
+
 void WorldRenderer::DrawOverheadBars(const GameSession& session, const Font* font, float time) {
     const Rectangle near = {view_.x - 100.0f, view_.y - 100.0f, view_.width + 200.0f, view_.height + 200.0f};
     const Player& player = session.GetPlayer();

@@ -23,6 +23,7 @@ enum class CastResult { Cast, NotLearned, OnCooldown, NoTarget, CannotAct, Knock
 //  - move / attack / recall orders are queued until the charge ends (Casting state);
 //  - other skills are refused while charging; the aim is locked when the charge starts.
 inline constexpr float kChargeCancelCooldown = 2.0f;
+inline constexpr float kPassiveAuraSeconds = 0.6f;  // a passive aura on the player is refreshed for this long
 enum class ChargeEvent { None, Fired, Cancelled };
 
 // Turns skill data into actions. Every behaviour (projectile, cone, dash, zone...)

@@ -14,5 +14,9 @@ void ElectricStrike(EffectsSystem&, Vector2 from, Vector2 to, bool ultimate = fa
 void ElementCharge(EffectsSystem&, Element, Vector2, float radius, float dt, float& accumulator);
 void ElementChargeStart(EffectsSystem&, Element, Vector2);
 void DashArrive(EffectsSystem&, Vector2);  // Thunder Dash end flash (visual only)
+// Phase 4F pet swap (systems/PetSwapVfx.cpp)
+void PetRecall(EffectsSystem&, Element, Vector2, float radius);
+void PetRecallTrail(EffectsSystem&, Element, Vector2, float dt, float& accumulator);
+void PetSummon(EffectsSystem&, Element, Vector2, float radius);
 void TidalLaunch(EffectsSystem&, Vector2, float angle);
 }}

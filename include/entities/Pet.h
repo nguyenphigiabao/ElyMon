@@ -27,6 +27,7 @@ public:
     void Init(const PetData* data, const PetRulesConfig& rules, int level = 1);
     const PetData* Data() const { return data_; }
     bool Valid() const { return data_ != nullptr; }
+    int Tag() const { return data_ != nullptr ? data_->tag : 0; }  // species marker on its hits (Phase 4F)
 
     // --- Stats (section 14): Level 1 -> 40 linear towards the Mythical stats, then +25% HP/ATK/DEF by 50.
     float BaseStat(float PetStats::*field) const;
@@ -67,6 +68,11 @@ public:
     float CooldownTotal(SkillSlot slot) const { return cooldownTotals_[static_cast<std::size_t>(slot)]; }
     void StartCooldown(SkillSlot slot, float seconds);
     void TickCooldowns(float dt);
+    // Phase 4F: swap / save restore. Values beyond a skill's own cooldown are the caller's problem.
+    void RestoreCooldowns(const std::array<float, kSkillSlotCount>& remaining,
+                          const std::array<float, kSkillSlotCount>& totals);
+    const std::array<float, kSkillSlotCount>& Cooldowns() const { return cooldowns_; }
+    const std::array<float, kSkillSlotCount>& CooldownTotals() const { return cooldownTotals_; }
 
     // --- Health
     float Hp() const { return hp_; }
@@ -89,6 +95,8 @@ public:
     bool holdPosition = false;  // stay at a commanded spot instead of following
     float attackTimer = 0.0f;
     float castTimer = 0.0f;
+    float emergeTimer = 0.0f;   // Phase 4F: > 0 while the pet forms out of its element ring (does nothing yet)
+    static constexpr float kEmergeSeconds = 0.55f;
     float respawnTimer = 0.0f;
     // Dash
     bool dashing = false;

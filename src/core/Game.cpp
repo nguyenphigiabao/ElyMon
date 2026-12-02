@@ -109,6 +109,7 @@ Game::Game(GameConfig config, LaunchOptions options)
     phase("renderer + VFX atlas");
     for (const auto& [petId, variant] : options_.petVariants) worldRenderer_.SetPetVariant(petId, variant);
     hud_.Init(assets_);
+    petCollection_.Init(assets_);
     inventoryScreen_.Init(assets_);
     craftingMenu_.Init(assets_);
     starterSelect_.Init(assets_, pets_);
@@ -289,6 +290,22 @@ Game::Game(GameConfig config, LaunchOptions options)
     if (options_.openPause && states_.Current() == GameState::Playing) {
         pauseMenu_.Reset();
         states_.Push(GameState::Paused);
+    }
+    if (!options_.ownPets.empty()) {  // Phase 4F screenshots: tamed pets at Level 6 in reserve
+        std::string id;
+        for (const char c : options_.ownPets + ",") {
+            if (c != ',') {
+                id.push_back(c);
+                continue;
+            }
+            session_.DevOwnPet(id, 6);
+            id.clear();
+        }
+    }
+    if (options_.openCollection && states_.Current() == GameState::Playing) {
+        petCollection_.Reset(session_);
+        if (!options_.swapPet.empty()) petCollection_.Select(options_.swapPet);
+        states_.Push(GameState::Collection);
     }
     if (options_.openNewGameConfirm && states_.Current() == GameState::MainMenu) mainMenu_.OpenNewGameConfirm();
     if (options_.vfxLab && !galleryActive_) SetUpVfxLab(options_.vfxLabPet);
@@ -741,6 +758,7 @@ void Game::Update(float dt) {
             }
             if (!labActive_ && input_.IsPressed(Action::PetCollection)) {
                 session_.CancelAim();
+                petCollection_.Reset(session_);
                 states_.Push(GameState::Collection);
                 break;
             }
@@ -862,6 +880,7 @@ void Game::UpdateGameplay(float dt) {
     if (options_.rotateAtFrame >= 0 && frameIndex_ == options_.rotateAtFrame) session_.DevForceShift(world_);
     if (options_.dieAtFrame >= 0 && frameIndex_ == options_.dieAtFrame) session_.DevKillPlayer(true);
     if (options_.saveAtFrame >= 0 && frameIndex_ == options_.saveAtFrame) SaveGameNow(true);
+    if (options_.swapAtFrame > 0 && frameIndex_ == options_.swapAtFrame) session_.EquipPet(options_.swapPet, world_);
     if (session_.PlayerDead() && states_.Current() == GameState::Playing) {
         // Phase 4B: the world stops under the Death Screen (simulation and world sounds).
         session_.CancelAim();
@@ -992,7 +1011,8 @@ void Game::Render(float dt) {
                                                kShort[static_cast<int>(a[4])], kRegion[5], kShort[static_cast<int>(a[5])],
                                                world_.Settled() ? "0" : "yes");
         }
-        hud_.Draw(ctx, session_, info);
+        // The Pet Collection covers the whole screen and shows the pet details itself.
+        if (states_.Current() != GameState::Collection) hud_.Draw(ctx, session_, info);
         if (inventoryOpen_ && states_.Current() == GameState::Playing) {
             const InventoryScreen::Request r = inventoryScreen_.Draw(ctx, input_, session_);
             switch (r.kind) {
@@ -1004,7 +1024,7 @@ void Game::Render(float dt) {
                 case InventoryScreen::Request::Kind::None: break;
             }
         }
-        if (!labActive_) {
+        if (!labActive_ && states_.Current() != GameState::Collection) {
             // Under the resources panel, the FPS badge and the region badge (HUD right column).
             const float W = static_cast<float>(GetScreenWidth());
             const float top = ctx.S(18.0f + 210.0f + 10.0f) + (settings_.showFps ? ctx.S(44.0f) : 0.0f) + ctx.S(36.0f + 18.0f) +
@@ -1078,25 +1098,9 @@ void Game::Render(float dt) {
             break;
         }
         case GameState::Collection: {
-            ui::DimScreen(ctx, 0.55f);
-            const auto& pets = session_.PetCollection();
-            const float w = ctx.S(450), h = ctx.S(125 + 46 * pets.size());
-            const Rectangle panel{(ctx.screenWidth-w)/2, (ctx.screenHeight-h)/2, w, h};
-            ui::DrawPanel(panel, ctx.S(16), ctx.S(2), ui::theme::kPanelSolid);
-            auto line = [&](const std::string& label, float y, float size, Color color) {
-                ui::DrawTextOutlined(*ctx.font, label, {panel.x+ctx.S(24), panel.y+ctx.S(y)},
-                                     ctx.S(size), color, ui::theme::kOutline, ctx.S(1.5f));
-            };
-            line("Pet Collection", 15, 34, ui::theme::kGold);
-            float y = 69;
-            for (const auto& rec : pets) {
-                const PetData* data = session_.PetDb()->Pet(rec.id);
-                const bool active = session_.HasPet() && session_.ActivePet().Data()->id == rec.id;
-                line((data ? data->name : rec.id) + "   Lv " + std::to_string(rec.level) +
-                     (active ? "   (Companion)" : ""), y, 24, ui::theme::kText);
-                y += 46;
-            }
-            line("P / Esc   Close", y + 7, 18, ui::theme::kTextMuted);
+            const PetCollectionScreen::Action action = petCollection_.Draw(ctx, input_, session_);
+            if (action == PetCollectionScreen::Action::Close) pending_ = Command::CloseOverlay;
+            if (action == PetCollectionScreen::Action::Equip) pending_ = Command::EquipPet;
             break;
         }
         case GameState::WorldMap: {
@@ -1159,6 +1163,17 @@ void Game::ExecuteCommand() {
         case Command::TradeLot: {
             const ShopOffer& offer = shopOffers_.at(static_cast<std::size_t>(pendingOffer_));
             if (session_.TradeAtShop(offer, shopMenu_.Side()) == TradeResult::Success) shopMenu_.Confirm(offer);
+            break;
+        }
+        case Command::EquipPet: {
+            const std::string id = petCollection_.SelectedPetId();
+            const PetSwapBlock block = session_.EquipPet(id, world_);
+            if (block == PetSwapBlock::None) {
+                states_.Pop();  // back to the world at once: the new pet is there
+            } else {
+                petCollection_.Refused();
+                audio_.Play(SoundId::Deny, 0.5f);
+            }
             break;
         }
         case Command::OpenCrafting:
@@ -1229,7 +1244,7 @@ bool Game::SavingAllowed() const {
     if (labActive_ || galleryActive_) return false;
     if (!options_.saveDir.empty()) return true;  // test runs with their own folder
     // Dev / automatic runs are throw-away: they never overwrite the player's save.
-    const bool devRun = !options_.quickstartPet.empty() || options_.vfxLab || !options_.screenshotPath.empty() ||
+    const bool devRun = !options_.quickstartPet.empty() || !options_.ownPets.empty() || !options_.swapPet.empty() || options_.vfxLab || !options_.screenshotPath.empty() ||
                         options_.benchFrames > 0 || options_.benchSeconds > 0.0f;
     return !devRun;
 }

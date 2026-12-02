@@ -70,6 +70,7 @@ struct Unit {
     int threat = 0;               // 0 none, 1 player, 2 pet
     float threatTimer = 0.0f;
     float lastPetTouch = -1000.0f;   // UnitSystem clock: the pet damaged / controlled it
+    float activePetTouch = -1000.0f; // Phase 4F: same, but only by the pet that is active now (EXP credit)
     float lastPlayerHit = -1000.0f;
     DamageSource lastHit = DamageSource::Pet;
     bool dormant = false;         // far from the player: no updates at all
@@ -115,20 +116,25 @@ public:
         int species = -1;
         Vector2 position{0.0f, 0.0f};
         DamageSource killer = DamageSource::Pet;
-        bool petHelped = false;     // the pet damaged / controlled it within the assist window
+        bool petHelped = false;     // the active pet damaged / controlled it within the assist window
+        bool reservePetKill = false; // Phase 4F: a leftover attack of a pet that has since been recalled
         bool playerHelped = false;
     };
     std::vector<Death> TakeDeaths();
     float Clock() const { return clock_; }
+    // Phase 4F: the pet that earns EXP now. A change forgets every earlier touch: the new pet only gets
+    // credit for what it does itself.
+    void SetActivePet(int tag);
     void SetAssistWindow(float seconds) { assistWindow_ = seconds; }
 
     void Update(float dt, World& world, CollisionSystem& collision, Player& player, EffectsSystem& effects);
 
     // Final damage = raw x 100 / (100 + Defense) (GAME_DESIGN.md section 17).
     DamageResult Damage(int id, float rawDamage, Color numberColor, EffectsSystem& effects, bool smallNumber = false,
-                        DamageSource source = DamageSource::Pet);
+                        DamageSource source = DamageSource::Pet, int petTag = 0);
     void Knockback(int id, Vector2 direction, float strength);
-    void ApplyStatus(int id, StatusType type, float duration, float strength, float strength2 = 0.0f, int maxStacks = 1);
+    void ApplyStatus(int id, StatusType type, float duration, float strength, float strength2 = 0.0f, int maxStacks = 1,
+                     int petTag = 0);
 
     int UnitAt(Vector2 point, float extraRadius) const;          // -1 when none
     int NearestTo(Vector2 point, float maxDistance, const std::vector<int>& exclude = {}) const;
@@ -144,6 +150,7 @@ private:
     std::vector<Death> deaths_;
     float clock_ = 0.0f;
     float assistWindow_ = 10.0f;
+    int activePet_ = 0;
 };
 
 }  // namespace elymon

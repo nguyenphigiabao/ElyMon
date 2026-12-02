@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <sstream>
 #include <random>
 #include <string>
@@ -3296,6 +3297,244 @@ void TestTaming(const PetDatabase& db) {
     }
 }
 
+void TestPetSwap(const PetDatabase& db) {
+    std::printf("\n== Pet Collection & Swap (Phase 4F) ==\n");
+    GameConfig cfg;
+    LoadGameConfig(Paths::Data("balance.json"), cfg);
+    EquipmentConfig eq;
+    LoadEquipmentConfig(Paths::Data("equipment.json"), eq);
+    WildlifeDatabase wdb;
+    wdb.Load(Paths::Data("wildlife.json"));
+    World world;
+    world.Generate(cfg.world);
+    GameSession session;
+    session.SetWildlife(&wdb);
+    session.Init(cfg, eq, &db, world, nullptr);
+    const auto activeId = [&]() { return session.HasPet() ? session.ActivePet().Data()->id : std::string(); };
+    const auto start = [&]() {
+        session.StartNewRun(world, "red_fox", "Swapper");
+        session.DevClearWildlife();
+        session.DevOwnPet("cheetah", 1);
+        session.DevOwnPet("otter", 6);
+        session.DevAddPetLevels(15);  // the fox: Lv 16
+        for (const SkillSlot s : {SkillSlot::Q, SkillSlot::Q, SkillSlot::E, SkillSlot::F, SkillSlot::R}) session.UpgradeSkill(s);
+    };
+    start();
+
+    // --- Refusals change nothing ---
+    Check(session.EquipPet("pangolin", world) == PetSwapBlock::NotOwned && session.EquipPet("red_fox", world) == PetSwapBlock::AlreadyActive &&
+              session.EquipPet("nothing", world) == PetSwapBlock::NotOwned && activeId() == "red_fox" && session.PetSwitchCooldown() == 0.0f,
+          "unowned / already active / unknown pets are refused without starting the timer");
+
+    // --- Swap keeps HP, ranks, EXP, points and cooldowns; spamming is refused ---
+    session.ActivePet().AddExperience(77);
+    session.ActivePet().TakeDamage(60.0f);
+    session.ActivePet().StartCooldown(SkillSlot::R, 70.0f);
+    const float hp = session.ActivePet().Hp();
+    const int exp = session.ActivePet().Experience(), points = session.ActivePet().AvailableSkillPoints();
+    Check(session.EquipPet("cheetah", world) == PetSwapBlock::None && activeId() == "cheetah" &&
+              session.PetSwitchCooldown() == GameSession::kPetSwitchCooldown,
+          "Equip Pet swaps at once and starts the 15 s cooldown");
+    Check(session.PetCollection().size() == 3, "a swap never adds or loses a pet");
+    CollisionSystem collision;
+    const float gap = Distance(session.ActivePet().position, session.GetPlayer().Position());
+    Check(gap < 200.0f && gap >= session.ActivePet().Radius() + session.GetPlayer().Radius() &&
+              !collision.Overlaps(world, session.ActivePet().position, session.ActivePet().Radius(), 1.0f),
+          "the new pet appears on free ground beside the player");
+    bool refused = true;
+    for (int i = 0; i < 120; ++i) {
+        const float before = session.PetSwitchCooldown();
+        refused = refused && session.EquipPet(i % 2 == 0 ? "red_fox" : "otter", world) == PetSwapBlock::Cooldown &&
+                  session.PetSwitchCooldown() == before && activeId() == "cheetah";
+        session.Update(kStep, {}, world);
+    }
+    Check(refused, "spamming swap during the cooldown changes nothing");
+    Run(session, world, {}, 14.1f);
+    Check(session.PetSwitchCooldown() == 0.0f && session.CanEquipPet("red_fox") == PetSwapBlock::None, "after 15 s of play the swap is ready again");
+    const GameSession::OwnedPetRecord* fox = session.PetRecord("red_fox");
+    Check(fox != nullptr && std::fabs(fox->hp - hp) < 0.01f, "a pet in reserve does not regenerate HP");
+    Check(fox != nullptr && std::fabs(fox->cooldowns[3] - (70.0f - 16.1f)) < 0.2f, "its skill cooldowns keep running with game time");
+    Check(session.EquipPet("red_fox", world) == PetSwapBlock::None, "swap back");
+    const Pet& back = session.ActivePet();
+    Check(back.Level() == 16 && back.Experience() == exp && back.AvailableSkillPoints() == points && back.SkillRank(SkillSlot::Q) == 2 &&
+              back.SkillRank(SkillSlot::E) == 1 && back.SkillRank(SkillSlot::F) == 1 && back.SkillRank(SkillSlot::R) == 1 &&
+              std::fabs(back.Hp() - hp) < 0.01f && std::fabs(back.CooldownRemaining(SkillSlot::R) - 53.9f) < 0.2f &&
+              std::fabs(back.CooldownTotal(SkillSlot::R) - 70.0f) < 0.01f,
+          "level, EXP, ranks, points, HP and the remaining cooldown come back with it");
+
+    // --- Emerging: short, harmless, then fully usable ---
+    Check(session.Skills().CanCast(session.ActivePet(), SkillSlot::Q) == CastResult::CannotAct, "a pet still forming cannot cast");
+    Run(session, world, {}, Pet::kEmergeSeconds + 0.1f);
+    Check(session.Skills().CanCast(session.ActivePet(), SkillSlot::Q) == CastResult::Cast, "...and is usable right after");
+
+    // --- Busy: casting, charging the Ultimate, dashing ---
+    start();
+    session.DevCast(SkillSlot::Q, Add(session.ActivePet().position, {200.0f, 0.0f}));
+    Check(session.EquipPet("cheetah", world) == PetSwapBlock::Busy && activeId() == "red_fox", "no swap while a skill is being cast");
+    Run(session, world, {}, 1.0f);
+    session.DevCast(SkillSlot::R, Add(session.ActivePet().position, {200.0f, 0.0f}));
+    Check(session.ActivePet().Charging() && session.EquipPet("cheetah", world) == PetSwapBlock::Busy &&
+              session.PetSwitchCooldown() == 0.0f && session.ActivePet().Charging(),
+          "no swap while the Ultimate charges; the charge goes on");
+    Run(session, world, {}, 1.5f);
+    session.DevCast(SkillSlot::F, Add(session.ActivePet().position, {200.0f, 0.0f}));
+    Check(session.ActivePet().dashing && session.EquipPet("cheetah", world) == PetSwapBlock::Busy && session.ActivePet().dashing,
+          "no swap during a dash");
+    Run(session, world, {}, 1.5f);
+    Check(session.CanEquipPet("cheetah") == PetSwapBlock::None, "free again when the dash is over");
+
+    // --- Knock-outs, both directions ---
+    start();
+    session.ActivePet().TakeDamage(1.0e6f);
+    Check(session.ActivePet().IsKnockedOut() && session.EquipPet("cheetah", world) == PetSwapBlock::None && activeId() == "cheetah" &&
+              !session.ActivePet().IsKnockedOut(),
+          "a healthy pet can replace a knocked-out one");
+    Check(session.PetRecord("red_fox")->knockedOutFor > 0.0f && session.EquipPet("red_fox", world) == PetSwapBlock::KnockedOut,
+          "the knocked-out pet cannot be equipped");
+    session.ActivePet().TakeDamage(1.0e6f);
+    Check(session.EquipPet("otter", world) == PetSwapBlock::Cooldown, "a second knock-out still waits for the 15 s");
+    Run(session, world, {}, 15.1f);
+    Check(session.EquipPet("otter", world) == PetSwapBlock::None && activeId() == "otter", "...then the next healthy pet is available");
+    Run(session, world, {}, cfg.pets.respawnSeconds);
+    fox = session.PetRecord("red_fox");
+    const float foxMax = session.BuildPet(*fox).MaxHp();
+    Check(fox->knockedOutFor == 0.0f && std::fabs(fox->hp - foxMax) < 0.01f && activeId() == "otter",
+          "the knock-out timer runs in reserve; the pet recovers without taking over");
+
+    // --- Passives follow the active pet only ---
+    start();
+    session.EquipPet("cheetah", world);
+    Run(session, world, {}, Pet::kEmergeSeconds + 0.3f);
+    Check(session.GetPlayer().Status().Has(StatusType::Haste), "Cheetah's passive speeds the player up");
+    Run(session, world, {}, 15.0f);
+    session.EquipPet("red_fox", world);
+    Check(!session.GetPlayer().Status().Has(StatusType::Haste), "its passive ends with the swap");
+    Run(session, world, {}, 2.0f);
+    Check(!session.GetPlayer().Status().Has(StatusType::Haste) && !session.GetPlayer().Status().Has(StatusType::Regeneration),
+          "pets in reserve give no passive");
+
+    // --- Leftover attacks: damage yes, EXP for the wrong pet no ---
+    start();
+    session.DevClearWildlife();
+    UnitSystem& units = const_cast<UnitSystem&>(session.Units());
+    const Vector2 far = Add(session.GetPlayer().Position(), {420.0f, 0.0f});
+    int boar = session.DevSpawnWild("wild_boar", far);
+    const int foxTag = session.ActivePet().Tag();
+    units.ApplyStatus(boar, StatusType::Burn, 6.0f, 4000.0f, 0.0f, 1, foxTag);
+    session.EquipPet("cheetah", world);
+    const int foxExp = session.PetRecord("red_fox")->experience;
+    const int playerExp = session.GetPlayer().Experience(), playerLevel = session.GetPlayer().Level();
+    Run(session, world, {}, 1.5f);
+    Check(!session.Units().IsAlive(boar), "a burn left by the recalled pet still finishes the animal");
+    Check(session.ActivePet().Experience() == 0 && session.ActivePet().Level() == 1, "the new pet gets no EXP for it");
+    Check(session.PetRecord("red_fox")->experience == foxExp, "a pet in reserve gets no combat EXP");
+    Check(session.GetPlayer().Level() > playerLevel || session.GetPlayer().Experience() > playerExp, "the player is rewarded as usual");
+    boar = session.DevSpawnWild("wild_boar", far);
+    session.DevDamageWild(boar, 1.0e6f, false);
+    Check(session.ActivePet().Experience() > 0 || session.ActivePet().Level() > 1, "the active pet earns its own kills");
+
+    start();
+    session.DevClearWildlife();
+    boar = session.DevSpawnWild("wild_boar", far);
+    session.DevDamageWild(boar, 5.0f, false);  // touched by the fox
+    session.EquipPet("otter", world);
+    const int otterLevel = session.ActivePet().Level(), otterExp = session.ActivePet().Experience();
+    session.DevDamageWild(boar, 1.0e6f, true);
+    Check(session.ActivePet().Level() == otterLevel && session.ActivePet().Experience() == otterExp,
+          "the old pet's hits are not an assist for the new one");
+
+    start();
+    session.DevClearWildlife();
+    session.GetPlayer().Status().Apply(StatusType::Shield, 8.0f, 50.0f, 0.0f, 1, false, foxTag);
+    session.EquipPet("cheetah", world);
+    Run(session, world, {}, 0.2f);
+    boar = session.DevSpawnWild("wild_boar", far);
+    session.DevDamageWild(boar, 1.0e6f, true);
+    Check(session.ActivePet().Experience() == 0 && session.GetPlayer().Status().Has(StatusType::Shield),
+          "a shield left by the old pet stays, but is not the new pet's support");
+
+    // --- Apples in flight come back ---
+    start();
+    session.GetPlayer().Items().Add(ItemId::Apple, 5);
+    const int apples = session.GetPlayer().Items().Count(ItemId::Apple);
+    for (int i = 0; i < Inventory::kHotbar; ++i) {
+        if (session.GetPlayer().Items().Slot(i).id == ItemId::AppleCrossbow) session.SelectSlot(i);
+    }
+    GameSession::FrameInput shoot;
+    shoot.usePressed = true;
+    shoot.aimWorld = session.ActivePet().position;
+    session.Update(0.001f, shoot, world);
+    Check(session.GetPlayer().Items().Count(ItemId::Apple) == apples - 1, "an apple flies to the pet");
+    session.EquipPet("cheetah", world);
+    Run(session, world, {}, 1.5f);
+    Check(session.GetPlayer().Items().Count(ItemId::Apple) == apples && session.ActivePet().Experience() == 0,
+          "an apple meant for the recalled pet returns instead of feeding the new one");
+
+    // --- Player death and biome rotation ---
+    start();
+    session.EquipPet("cheetah", world);
+    Run(session, world, {}, 5.0f);
+    const float left = session.PetSwitchCooldown();
+    session.DevKillPlayer();
+    Run(session, world, {}, 3.0f);
+    Check(session.PlayerDead() && session.CanEquipPet("red_fox") == PetSwapBlock::PlayerDead && session.PetSwitchCooldown() == left,
+          "no swap and no timer on the Death Screen");
+    session.Respawn(world);
+    Check(activeId() == "cheetah" && session.PetCollection().size() == 3, "pets survive the player's death");
+    Run(session, world, {}, 15.0f);
+    Check(session.EquipPet("red_fox", world) == PetSwapBlock::None, "swap works again after the respawn");
+    session.DevForceShift(world);
+    Run(session, world, {}, 1.0f);
+    Run(session, world, {}, 14.2f);
+    Check(session.EquipPet("otter", world) == PetSwapBlock::None && activeId() == "otter", "swap works around a biome shift");
+    Run(session, world, {}, 1.0f);
+    Check(!collision.Overlaps(world, session.ActivePet().position, session.ActivePet().Radius(), 4.0f), "...on free ground of the new layout");
+
+    // --- Save v4 and migration of older saves ---
+    start();
+    session.ActivePet().TakeDamage(30.0f);
+    session.ActivePet().StartCooldown(SkillSlot::E, 40.0f);
+    session.EquipPet("cheetah", world);
+    Run(session, world, {}, 4.0f);
+    const nlohmann::json v4 = session.CaptureSave(world);
+    GameSession other;
+    other.SetWildlife(&wdb);
+    other.Init(cfg, eq, &db, world, nullptr);
+    std::string err;
+    Check(other.RestoreSave(v4, world, &err), "v4 save restores: " + err);
+    const GameSession::OwnedPetRecord* r = other.PetRecord("red_fox");
+    Check(other.HasPet() && other.ActivePet().Data()->id == "cheetah" && other.PetCollection().size() == 3 &&
+              std::fabs(other.PetSwitchCooldown() - session.PetSwitchCooldown()) < 0.01f,
+          "Continue keeps the active pet, the collection and the remaining swap cooldown");
+    Check(r != nullptr && r->level == 16 && std::fabs(r->cooldowns[1] - 36.0f) < 0.3f && r->ranks[0] == 2 && r->origin == PetOrigin::Starter &&
+              r->evolution == session.PetRecord("red_fox")->evolution && other.PetRecord("cheetah")->origin == PetOrigin::Tamed,
+          "...and each pet's progress, cooldowns, origin and evolution");
+    nlohmann::json v3 = v4;
+    v3.erase("petSwitchCooldown");
+    for (nlohmann::json* e : {&v3["pet"], &v3["collection"][0], &v3["collection"][1], &v3["collection"][2]}) {
+        for (const char* key : {"cooldowns", "cooldownTotals", "origin", "evolution"}) e->erase(key);
+    }
+    Check(other.RestoreSave(v3, world, &err), "v3 save with several tamed pets restores: " + err);
+    Check(other.PetCollection().size() == 3 && other.PetRecord("red_fox")->level == 16 && other.PetRecord("red_fox")->origin == PetOrigin::Starter &&
+              other.PetRecord("otter")->level == 6 && other.PetSwitchCooldown() == 0.0f &&
+              other.EquipPet("red_fox", world) == PetSwapBlock::None,
+          "...every pet is there and can be equipped at once");
+    const auto rejects = [&](const std::function<void(nlohmann::json&)>& damage) {
+        nlohmann::json bad = v4;
+        damage(bad);
+        const std::string before = other.ActivePet().Data()->id;
+        return !other.RestoreSave(bad, world, &err) && other.ActivePet().Data()->id == before;
+    };
+    Check(rejects([](nlohmann::json& j) { j["collection"][0]["cooldowns"] = {1, 2}; }) &&
+              rejects([](nlohmann::json& j) { j["collection"][1]["origin"] = "bought"; }) &&
+              rejects([](nlohmann::json& j) { j["pet"]["evolution"] = "mythical"; }) &&
+              rejects([](nlohmann::json& j) { j["petSwitchCooldown"] = "soon"; }),
+          "damaged 4F fields are rejected without touching the run");
+    nlohmann::json charge = v4;
+    charge["petSwitchCooldown"] = 9999.0;
+    Check(other.RestoreSave(charge, world, &err) && other.PetSwitchCooldown() == GameSession::kPetSwitchCooldown, "the saved swap cooldown is clamped to 15 s");
+}
+
 int main() {
     TestHexColor();
     TestMoveInput();
@@ -3337,6 +3576,7 @@ int main() {
     TestBuildings(db);
     TestSaveSystem(db);
     TestTaming(db);
+    TestPetSwap(db);
     std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

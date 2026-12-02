@@ -123,7 +123,7 @@ const PetRig* ApprovedPetRig(const std::string& petId) {
 }
 
 void DrawPetRigStill(const AssetManager& assets, const PetRig& rig, Vector2 center, float radius, float angle,
-                     float time, float run, bool headOnly) {
+                     float time, float run, bool headOnly, Color tint) {
     const float R = radius;
     const float k = R / 30.0f;
     const float gait = time * (9.0f + 5.0f * run);
@@ -142,7 +142,7 @@ void DrawPetRigStill(const AssetManager& assets, const PetRig& rig, Vector2 cent
         const float phases[4] = {0.0f, kPi, kPi, 0.0f};
         for (int i = 0; i < 4; ++i) {
             const float step = std::sin(gait + phases[i]) * stride;
-            DrawSprite(get(rig.paw), Add(center, Rot({(slots[i].x + step) * R, slots[i].y * R}, angle)), R, deg, WHITE);
+            DrawSprite(get(rig.paw), Add(center, Rot({(slots[i].x + step) * R, slots[i].y * R}, angle)), R, deg, tint);
         }
     }
     if (rig.tail.Valid() && !headOnly) {
@@ -150,14 +150,14 @@ void DrawPetRigStill(const AssetManager& assets, const PetRig& rig, Vector2 cent
         const int n = std::clamp(rig.tailSegments, 1, 6);
         const float amp = Lerp(rig.motion.tailSwayDeg, rig.motion.tailRunDeg, run) * kDegToRad;
         for (int i = 0; i < n; ++i) segs[i] = std::sin(time * (2.6f + 7.0f * run) - static_cast<float>(i) * 0.7f) * amp;
-        DrawSpriteBent(get(rig.tail), B(rig.tail.pivot), R, angle, segs, n, WHITE);
+        DrawSpriteBent(get(rig.tail), B(rig.tail.pivot), R, angle, segs, n, tint);
     }
-    if (!headOnly) DrawSpriteEx(get(rig.body), B(rig.body.pivot), R, deg, WHITE, 1.0f, sy);
+    if (!headOnly) DrawSpriteEx(get(rig.body), B(rig.body.pivot), R, deg, tint, 1.0f, sy);
     if (rig.wing.Valid() && !headOnly) {
         const float open = rig.motion.wingRestDeg * kDegToRad + 0.04f * std::sin(time * 2.4f) +
                            run * rig.motion.wingFlapDeg * kDegToRad * (0.5f + 0.5f * std::sin(time * 14.0f));
-        DrawSpriteEx(get(rig.wing), B(rig.wing.pivot), R, (angle + open) * kRadToDeg, WHITE, 1.0f, 1.0f, false);
-        DrawSpriteEx(get(rig.wing), B({rig.wing.pivot.x, -rig.wing.pivot.y}), R, (angle - open) * kRadToDeg, WHITE, 1.0f,
+        DrawSpriteEx(get(rig.wing), B(rig.wing.pivot), R, (angle + open) * kRadToDeg, tint, 1.0f, 1.0f, false);
+        DrawSpriteEx(get(rig.wing), B({rig.wing.pivot.x, -rig.wing.pivot.y}), R, (angle - open) * kRadToDeg, tint, 1.0f,
                      1.0f, true);
     }
     Vector2 neck = B(rig.head.pivot);
@@ -170,20 +170,20 @@ void DrawPetRigStill(const AssetManager& assets, const PetRig& rig, Vector2 cent
     auto H = [&](Vector2 art) { return Add(neck, Rot({(art.x - rig.head.pivot.x) * k, (art.y - rig.head.pivot.y) * k}, angle)); };
     if (rig.ear.Valid()) {
         const float fold = rig.motion.earFlattenDeg * run * kDegToRad;
-        DrawSpriteEx(get(rig.ear), H(rig.ear.pivot), R, (angle - fold) * kRadToDeg, WHITE, 1.0f, 1.0f, false);
-        DrawSpriteEx(get(rig.ear), H({rig.ear.pivot.x, -rig.ear.pivot.y}), R, (angle + fold) * kRadToDeg, WHITE, 1.0f,
+        DrawSpriteEx(get(rig.ear), H(rig.ear.pivot), R, (angle - fold) * kRadToDeg, tint, 1.0f, 1.0f, false);
+        DrawSpriteEx(get(rig.ear), H({rig.ear.pivot.x, -rig.ear.pivot.y}), R, (angle + fold) * kRadToDeg, tint, 1.0f,
                      1.0f, true);
     }
-    DrawSprite(get(rig.head), neck, R, deg, WHITE);
+    DrawSprite(get(rig.head), neck, R, deg, tint);
     if (rig.crest.Valid() && rig.motion.crestMode == 0) {
         const float flicker = 1.0f + 0.07f * std::sin(time * 13.0f);
-        DrawSpriteEx(get(rig.crest), H(rig.crest.pivot), R, deg, WHITE, flicker, 1.0f);
+        DrawSpriteEx(get(rig.crest), H(rig.crest.pivot), R, deg, tint, flicker, 1.0f);
     }
     if (rig.eyeOpen.Valid()) {
         const bool blink = std::fmod(time + 0.7f, 3.8f) < 0.13f && rig.eyeClosed.Valid();
         const Sprite& eye = get(blink ? rig.eyeClosed : rig.eyeOpen);
-        DrawSpriteEx(eye, H(rig.eyeOpen.pivot), R, deg, WHITE, 1.0f, 1.0f, false);
-        DrawSpriteEx(eye, H({rig.eyeOpen.pivot.x, -rig.eyeOpen.pivot.y}), R, deg, WHITE, 1.0f, 1.0f, true);
+        DrawSpriteEx(eye, H(rig.eyeOpen.pivot), R, deg, tint, 1.0f, 1.0f, false);
+        DrawSpriteEx(eye, H({rig.eyeOpen.pivot.x, -rig.eyeOpen.pivot.y}), R, deg, tint, 1.0f, 1.0f, true);
     }
 }
 

@@ -1,5 +1,7 @@
 # PROGRESS.md — Tiến độ thực tế ELYMON
 
+**2026-12-02 — Phase 4F (Pet Collection & Swap): chủ dự án đã duyệt và yêu cầu commit.** P hoặc ` mở bộ sưu tập sáu loài, Equip Pet đổi ngay trong thế giới đang chạy, 15 s chờ sau mỗi lần đổi. Mỗi pet giữ cấp, EXP, HP, rank, Skill Point, cooldown và thời gian gục. Save v4 đọc v1–v3; đã đưa bản sao save v3 thật (Red Fox Lv 16 và bốn pet đã thuần hóa) qua game: đổi sang Cheetah, thoát, Continue, Cheetah vẫn đi cùng và cáo giữ nguyên tiến độ. Release/Debug **1159 checks/bản, 0 failures** (+45 `TestPetSwap`). Đã xem màn hình bộ sưu tập (sẵn sàng, đang chờ, gục, chưa có) và cảnh đổi trên màn hình laptop. Chưa nghe âm, chưa chơi tay, chưa đo FPS riêng cho 4F, chưa xem ở cửa sổ nhỏ. [Thiết kế](PET_COLLECTION_DESIGN.md), báo cáo `PHASE_4_PLAN.md` §24.
+
 **Aura nguyên tố của pet đồng hành.** Red Fox có lửa động cạnh đuôi, Cobra có đầu lâu nọc độc xanh lá, Snowy Owl có bông tuyết và mảnh băng, Otter có bọt nước nổi, Pangolin có đá vụn nhấc lên rồi hạ xuống, Cheetah có tia điện lóe hai bên thân. Cả rig SVG và hình pet cổ điển dùng chung cách vẽ aura.
 
 **Review 4E.** Thuần hóa dùng 1–5 phần mỗi lượt và xác suất thành công 50%. Tim lớn dần rồi vỡ nếu thú chạy đi. Khi thành công, aura hiện trong 2,7 giây và P mở danh sách pet đã sở hữu. Chặt cây có dăm gỗ và lá, đào đá có mảnh đá và tia sáng, cho ăn có tim bay. [Chi tiết](TAMING_DESIGN.md).

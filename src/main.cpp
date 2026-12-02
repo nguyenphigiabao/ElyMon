@@ -41,6 +41,8 @@ namespace {
 //   --save-dir <dir>          Demo Save System: use this save folder (dev runs only save with it)
 //   --continue                start by loading the save (Main Menu > Continue)
 //   --save-at-frame <n>       save the run at frame n;  --autosave-seconds <s> auto-save period
+//   --open-collection         open the Pet Collection; --own-pets a,b add tamed pets (Level 6, throw-away runs);
+//   --swap-pet <id> [frame]   select that pet in the collection, or equip it at that frame
 //   --window <w> <h>          start with that window size (UI checks; never below the minimum)
 //   --monitor laptop|primary|N  open the window on that screen (extended desktops; laptop = built-in panel)
 //   --bench-uncapped          no VSync / FPS cap while benchmarking
@@ -167,6 +169,13 @@ elymon::LaunchOptions ParseArgs(int argc, char** argv) {
             options.saveAtFrame = std::atoi(argv[++i]);
         } else if (arg == "--autosave-seconds" && hasValue) {
             options.autosaveSeconds = static_cast<float>(std::atof(argv[++i]));
+        } else if (arg == "--open-collection") {
+            options.openCollection = true;
+        } else if (arg == "--own-pets" && hasValue) {
+            options.ownPets = argv[++i];
+        } else if (arg == "--swap-pet" && hasValue) {
+            options.swapPet = argv[++i];
+            if (i + 1 < argc && argv[i + 1][0] != '-') options.swapAtFrame = std::atoi(argv[++i]);
         } else if (arg == "--open-map") {
             options.openMap = true;
         } else if (arg == "--rotation-interval" && hasValue) {

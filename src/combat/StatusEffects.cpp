@@ -88,7 +88,7 @@ const StatusEffect* StatusEffects::Find(StatusType type) const {
 bool StatusEffects::Has(StatusType type) const { return Find(type) != nullptr; }
 
 void StatusEffects::Apply(StatusType type, float duration, float strength, float strength2, int maxStacks,
-                          bool isBoss) {
+                          bool isBoss, int owner) {
     const StatusRules& rules = Rules();
     if (duration <= 0.0f || type == StatusType::Count) return;
     if (IsHardCrowdControl(type) && isBoss) duration *= (1.0f - rules.bossHardCcReduction);
@@ -101,9 +101,10 @@ void StatusEffects::Apply(StatusType type, float duration, float strength, float
 
     StatusEffect* existing = FindMutable(type);
     if (existing == nullptr) {
-        effects_.push_back(StatusEffect{type, duration, duration, strength, strength2, 1});
+        effects_.push_back(StatusEffect{type, duration, duration, strength, strength2, 1, owner});
         return;
     }
+    existing->owner = owner;
     const bool stacking = type == StatusType::Burn || type == StatusType::Poison || type == StatusType::Inferno;
     if (stacking) {
         existing->stacks = std::min(std::max(1, maxStacks), existing->stacks + 1);
@@ -133,6 +134,7 @@ void StatusEffects::Clear() {
     tickTimer_ = 0.0f;
     pendingDamage_ = 0.0f;
     pendingHeal_ = 0.0f;
+    pendingByOwner_.fill(0.0f);
 }
 
 StatusTick StatusEffects::Update(float dt) {
@@ -144,6 +146,8 @@ StatusTick StatusEffects::Update(float dt) {
             case StatusType::Poison:
                 pendingDamage_ += e.strength * static_cast<float>(e.stacks) * active;
                 pendingSource_ = e.type;
+                pendingByOwner_[static_cast<std::size_t>(e.owner) % pendingByOwner_.size()] +=
+                    e.strength * static_cast<float>(e.stacks) * active;
                 break;
             case StatusType::Regeneration: pendingHeal_ += e.strength * active; break;
             default: break;
@@ -162,10 +166,12 @@ StatusTick StatusEffects::Update(float dt) {
             tick.damage = pendingDamage_;
             tick.heal = pendingHeal_ * HealingMultiplier();
             tick.mainSource = pendingSource_;
+            tick.owner = static_cast<int>(std::max_element(pendingByOwner_.begin(), pendingByOwner_.end()) - pendingByOwner_.begin());
             tick.ready = true;
         }
         pendingDamage_ = 0.0f;
         pendingHeal_ = 0.0f;
+        pendingByOwner_.fill(0.0f);
     }
     return tick;
 }

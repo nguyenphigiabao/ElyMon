@@ -27,6 +27,7 @@
 #include "ui/InventoryScreen.h"
 #include "ui/MainMenu.h"
 #include "ui/PauseMenu.h"
+#include "ui/PetCollectionScreen.h"
 #include "ui/SettingsMenu.h"
 #include "ui/StarterSelect.h"
 #include "world/CameraController.h"
@@ -86,6 +87,10 @@ struct LaunchOptions {
     TradeSide shopPreviewSide = TradeSide::Buy;
     bool openCrafting = false;    // --open-crafting: with --quickstart, open the Crafting screen (screenshots)
     int giveSample = 0;
+    bool openCollection = false;  // --open-collection: opens the Pet Collection (screenshots)
+    std::string ownPets;          // --own-pets a,b: adds tamed pets at Level 6 (throw-away runs, screenshots)
+    std::string swapPet;          // --swap-pet id [frame]: selects it in the collection / equips it at that frame
+    int swapAtFrame = 0;
     std::string tameDemo;         // --tame-demo indicator|trust|foods|bond|spirit (screenshots)
     int holdUseFrom = -1;         // --hold-use FROM TO: dev, hold the left mouse button over these frames,
     int holdUseTo = -1;           // aiming 450 units to the right of the player (bow / tool screenshots)           // --sample-items N: dev, a filled inventory (Lv 6, bow, arrows, drops) for screenshots
@@ -127,6 +132,7 @@ private:
         OpenShop,
         TradeLot,
         CloseOverlay,
+        EquipPet,      // Pet Collection > Equip Pet
         Craft,
         ToMainMenu,
         Respawn,
@@ -198,6 +204,7 @@ private:
     SettingsMenu settingsMenu_;
     CraftingMenu craftingMenu_;
     ShopMenu shopMenu_;
+    PetCollectionScreen petCollection_;
     std::vector<ShopOffer> shopOffers_;
     int pendingOffer_ = -1;
     DeathScreen deathScreen_;

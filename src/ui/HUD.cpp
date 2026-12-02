@@ -635,6 +635,15 @@ void HUD::DrawSkillIcon(const std::string& skillId, Vector2 center, float size, 
 
 void HUD::DrawSkillBar(ui::Context& ctx, const GameSession& session) {
     const Pet& pet = session.ActivePet();
+    if (pet.Data()->id != lastPet_) {
+        lastPet_ = pet.Data()->id;
+        skillFlash_.fill(0.0f);
+        readyFlash_.fill(0.0f);
+        for (int i = 0; i < kSkillSlotCount; ++i) {
+            lastRank_[static_cast<std::size_t>(i + 1)] = pet.SkillRank(static_cast<SkillSlot>(i));
+            lastCooldown_[static_cast<std::size_t>(i + 1)] = pet.CooldownRemaining(static_cast<SkillSlot>(i));
+        }
+    }
     const SkillSystem& skills = session.Skills();
     const Rectangle panel = SkillPanelRect(ctx);
     const float panelR = ctx.S(22.0f);

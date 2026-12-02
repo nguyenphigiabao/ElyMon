@@ -1,5 +1,7 @@
 # HANDOFF.md — ELYMON (handoff entry point)
 
+**2026-12-02 — Phase 4F (Pet Collection & Swap): chủ dự án đã duyệt và yêu cầu commit.** 4D `6c9d1fe`, 4E `f5403b6` đã commit. P hoặc ` mở bộ sưu tập, Equip Pet đổi pet ngay (15 s chờ), mỗi loài một bản ghi tiến độ + cooldown, đòn còn sót của pet cũ gắn `PetData::tag` nên không cộng EXP cho pet mới. Save **v4**, đọc v1–v3. Code: `src/core/PetCollection.cpp`, `ui/PetCollectionScreen`, `src/systems/PetSwapVfx.cpp`. Cờ dev `--open-collection`, `--own-pets a,b`, `--swap-pet id [frame]` (không ghi save thật). Release/Debug **1159 checks/bản**. `docs/PET_COLLECTION_DESIGN.md`, `docs/PHASE_4_PLAN.md` §24.
+
 **2026-12-01 — Phase 4C-3 Save/Load cho bản demo đã triển khai, chờ chơi thử, chưa commit.** 4C-2 đã commit (`d10c820`). Một slot `%LOCALAPPDATA%\ELYMON\slot1.json` (`core/SaveManager`: version + checksum, ghi nguyên tử, `.bak`, file hỏng dời sang `.corrupt.json`); `src/core/SessionSave.cpp` = `GameSession::CaptureSave/RestoreSave`. Auto-save 60 s, Pause Save Game + Save & Return to Menu, Main Menu Continue + cảnh báo New Game, Death Screen tự lưu sau hình phạt. **Lượt dev (`--quickstart`, `--vfx-lab`, `--shot`, `--bench-*`) không ghi save thật; test save luôn dùng `--save-dir <scratchpad>`** (+ `--continue`, `--save-at-frame N`, `--open-pause`, `--confirm-new-game`). Release/Debug **1062 checks/bản**. Chi tiết `docs/SAVE_SYSTEM.md`, `docs/PHASE_4_PLAN.md` §22.
 
 **2026-12-01 — Phase 4C-2 đã triển khai, chờ chơi thử.** 4C-1 đã commit tại `f52c91a`. B mở menu xây gai, tường, cối xay gió và rương. G mở rương 16 ô. Công trình và đồ đã cất được giữ khi người chơi chết hoặc biome xoay. Settings → General có Unlock FPS, áp dụng ngay và ghi vào cài đặt. Chi tiết triển khai và kiểm chứng ở `docs/PHASE_4_PLAN.md` §21. Lưu thế giới qua lần thoát game thuộc 4C-3.
@@ -84,7 +86,7 @@ Game UI text is **English**. Docs and all conversation with the owner are in **V
 ```
 cmake --preset mingw-release          # once (build/release); mingw-debug for build/debug
 cmake --build --preset release
-ctest --preset release                # 1062 checks in tests/test_main.cpp
+ctest --preset release                # 1159 checks in tests/test_main.cpp
 ./build/release/ELYMON.exe
 ```
 Rebuild **both** release and debug after code changes (the owner sometimes runs Debug from VS Code).

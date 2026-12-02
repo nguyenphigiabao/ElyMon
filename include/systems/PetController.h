@@ -31,6 +31,7 @@ public:
 
     // Feedback markers for the renderer.
     Vector2 MarkerPosition() const { return markerPosition_; }
+    void ClearMarker() { markerTime_ = 0.0f; }
     float MarkerTime() const { return markerTime_; }  // > 0 while visible
     bool MarkerIsAttack() const { return markerAttack_; }
 

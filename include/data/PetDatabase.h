@@ -23,6 +23,7 @@ struct PetStats {
 
 // One pet species (data/pets.json). Pets differ only through data; there is a single Pet class.
 struct PetData {
+    int tag = 0;                 // 1-based position in pets.json; identifies the species in combat (Phase 4F)
     std::string id;
     std::string name;
     std::string role;

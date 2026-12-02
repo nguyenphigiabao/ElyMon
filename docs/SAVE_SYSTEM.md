@@ -16,7 +16,7 @@ nên `core/SaveManager` là module mới, dùng lại nlohmann JSON và cách gh
 ## 2. Định dạng
 
 ```json
-{ "format": "elymon-save", "version": 3, "savedAt": "2026-12-02 11:38:02",
+{ "format": "elymon-save", "version": 4, "savedAt": "2026-12-02 11:38:02",
   "checksum": "<FNV-1a 64 của data>", "data": { ... } }
 ```
 
@@ -27,8 +27,9 @@ nên `core/SaveManager` là module mới, dùng lại nlohmann JSON và cách gh
 | `world` | `seed`, `rotationIndex`, `phase` (calm/warning/shifting), `secondsToShift`, `discovered` (bitmask biome), `explored` (sương mù World Map, run-length) |
 | `player` | `name`, `level`, `experience`, `hp`, `x`, `y`, `gold`, `selectedSlot`, `deaths`, `dead` |
 | `inventory` | `[ô, "item", số lượng]` cho 33 ô (hotbar 0–8 + ba lô 9–32). Công cụ nằm trong túi = trang bị |
-| `pet` | `id`, `level`, `experience`, `hp`, `ranks` [Q,E,F,R], `knockedOutFor` (hoặc `null`) |
+| `pet` | `id`, `level`, `experience`, `hp`, `ranks` [Q,E,F,R], `knockedOutFor` (hoặc `null`). Từ v4 thêm `cooldowns` [4], `cooldownTotals` [4], `origin` (`starter`/`tamed`), `evolution` (`basic`/`awakened`) |
 | `collection` | Từ v3, mỗi loài đã sở hữu có một bản ghi cùng các thuộc tính của `pet`. Pet đồng hành được đồng bộ khi lưu. Với v1/v2, dùng bản ghi pet đồng hành để khởi tạo bộ sưu tập. |
+| `petSwitchCooldown` | Từ v4: số giây còn lại trước khi đổi pet tiếp (0–15, giá trị lớn hơn bị kẹp về 15) |
 | `buildings` | `id`, `kind`, `x`, `y`, `hp`; Windmill thêm `millSeconds`; Chest thêm `contents` |
 | `bags` | túi đồ trên đất: `x`, `y`, `life`, `items` |
 | `death` | chỉ khi `dead`: báo cáo Death Screen (đồ đã mất — chỉ để hiển thị, không bao giờ trả lại) |
@@ -49,7 +50,8 @@ Skill Points không lưu riêng: = điểm theo level − rank đã nâng (tính
   đồng hồ xoay biome tiếp tục từ thời gian còn lại.
 - Lưu giữa lúc đang xoay biome: index đã tăng → load vào bố cục đích, trạng thái calm, đếm lại 12 phút. Lưu trong
   phút cảnh báo: load với thời gian còn lại, cảnh báo bật lại ngay frame đầu (bố cục chuẩn bị lại trên luồng phụ).
-- Thú hoang, tài nguyên đang cạn, hạt/animation, cooldown skill, status không lưu: thú sinh lại mới theo bố cục.
+- Cooldown skill của pet được lưu từ v4. Khi lưu giữa lúc tụ R, lượt tụ được ghi như bị ngắt.
+- Thú hoang, tài nguyên đang cạn, hạt/animation, status không lưu: thú sinh lại mới theo bố cục.
 - Lượt dev (`--quickstart`, `--vfx-lab`, `--shot`, `--bench-*`) **không bao giờ ghi save thật**; Save Game bị khoá
   với tooltip "Saving is off in this test run.". Muốn test save trong lượt dev: `--save-dir <thư mục>`.
 
@@ -58,7 +60,7 @@ Skill Points không lưu riêng: = điểm theo level − rank đã nâng (tính
 - Ghi nguyên tử: viết `slot1.json.tmp` → đọc lại so từng byte → file chính hiện tại (nếu còn hợp lệ) chép sang
   `.bak` → `MoveFileExW(REPLACE_EXISTING | WRITE_THROUGH)` thay file chính. Mất điện giữa chừng không bao giờ để
   lại file chính dở dang.
-- Kiểm tra khi load: JSON hợp lệ, `format`, `version` (1–3), checksum. Checksum sai (file
+- Kiểm tra khi load: JSON hợp lệ, `format`, `version` (1–4), checksum. Checksum sai (file
   hỏng hoặc bị sửa tay) → dời sang `slot1.corrupt.json`, nạp `.bak` + thông báo trong game. Không có backup hợp lệ
   → thông báo ở Main Menu, Continue khoá.
 - Kiểm tra nội dung trước khi áp dụng (`GameSession::RestoreSave`): đọc hết vào biến tạm, chỉ áp dụng khi toàn bộ
@@ -85,8 +87,9 @@ Skill Points không lưu riêng: = điểm theo level − rank đã nâng (tính
 ## 6. Hạn chế còn tồn tại
 
 - Một slot, không có màn chọn slot / tên save / thời gian chơi.
-- Không lưu: trạng thái từng con thú, node tài nguyên đang cạn/hồi, tên đang bay, cooldown skill pet, status,
+- Không lưu: trạng thái từng con thú, node tài nguyên đang cạn/hồi, tên đang bay, status,
   thời gian bảo vệ sau hồi sinh. Mỗi lần load thú hoang sinh lại đầy đủ (có thể "farm" tổ bằng cách load lại).
 - Ghi save chạy trên main thread (file ~2–3 KB). Chưa đo riêng thời gian ghi và thời gian Continue; load khi có
   công trình hoặc bố cục ≠ 0 dựng lại sinh thái của bố cục đó (một lần BuildEcology đồng bộ, có thể khựng ngắn).
+- 4F ghi v4: các khoá mới đều tùy chọn khi đọc. Thiếu thì cooldown = 0, pet đầu bộ sưu tập là starter, các pet khác là tamed, `petSwitchCooldown` = 0. Bản cũ hơn từ chối v4 và dời file sang bên (không xóa), nên thử migration phải dùng bản sao.
 - 4D ghi v2 để bản demo cũ nhận diện save có thể chứa `healing_salve`. Save v1 dùng cùng cấu trúc Gold và ô đồ, đọc trực tiếp.

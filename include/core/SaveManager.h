@@ -14,7 +14,7 @@ namespace elymon {
 
 class SaveManager {
 public:
-    static constexpr int kFormatVersion = 3;  // Adds taming foods and pet collection (Phase 4E).
+    static constexpr int kFormatVersion = 4;  // Adds pet swap cooldown, per-pet skill cooldowns and origin (Phase 4F).
     static constexpr const char* kFormatTag = "elymon-save";
 
     enum class LoadStatus { Ok, RestoredFromBackup, Missing, Corrupt, Incompatible };

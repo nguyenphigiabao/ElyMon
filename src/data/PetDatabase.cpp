@@ -272,6 +272,7 @@ bool PetDatabase::LoadPets(const std::string& path) {
             continue;
         }
         petIndex_[p.id] = pets_.size();
+        p.tag = static_cast<int>(pets_.size()) + 1;
         pets_.push_back(std::move(p));
     }
     return true;

@@ -10,6 +10,7 @@ namespace elymon {
 // Built from skill data (SkillSystem::Payload) so behaviours stay reusable.
 struct HitPayload {
     Element element = Element::Neutral;
+    int petTag = 0;  // Phase 4F: which pet species dealt it (Pet::Tag), 0 = the active pet
     float damage = 0.0f;
     float burnDps = 0.0f;
     float burnDuration = 0.0f;

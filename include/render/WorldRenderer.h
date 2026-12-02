@@ -131,6 +131,9 @@ private:
     std::vector<WildDraw> wild_;
     Color rigTint_ = WHITE;   // multiplies every rig part (wild animals fading in / out, stone / ice tints)
     Rectangle view_{0.0f, 0.0f, 0.0f, 0.0f};
+    // Phase 4F: the active pet, forming out of its element ring right after a swap, and the recalled one fading.
+    void DrawActivePet(const GameSession& session, float time);
+    static Element PlayerBuffElement(const GameSession& session);
     void DrawPet(const Pet& pet, float time, PetAnimState* anim = nullptr, float scaleMul = 1.0f);
     void DrawRiggedPet(const Pet& pet, const PetRig& rig, float time, PetAnimState& state, float scaleMul);
     void DrawPetAura(const Pet& pet, Vector2 ground, float radius, float time);

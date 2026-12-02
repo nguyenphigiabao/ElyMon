@@ -248,6 +248,30 @@ Buffer TameBond(Rng& rng) {
     return b;
 }
 
+// Pet swap (4F): the old pet dissolves - a falling airy shimmer drawn towards the player.
+Buffer PetRecall(Rng& rng) {
+    Buffer b = Make(0.6f);
+    Noise(b, rng, 0.0f, 0.5f, 0.3f, {0.02f, 0.12f, 0.2f}, Filter::BandPass, 5200.0f, 1300.0f, 1.5f);
+    Tone(b, 0.0f, 0.4f, 988.0f, 494.0f, 0.26f, {0.01f, 0.08f, 0.18f}, Wave::Triangle, 9.0f, 0.015f);
+    Echo(b, 0.08f, 0.22f, 0.18f);
+    FadeOut(b, 0.12f);
+    Normalize(b, 0.42f);
+    return b;
+}
+
+// ...and the new one rises: a soft whoosh into two bright rising notes.
+Buffer PetSummon(Rng& rng) {
+    Buffer b = Make(0.95f);
+    Noise(b, rng, 0.0f, 0.45f, 0.28f, {0.18f, 0.08f, 0.18f}, Filter::BandPass, 900.0f, 4600.0f, 1.3f);
+    Tone(b, 0.16f, 0.4f, 587.33f, 587.33f, 0.28f, {0.01f, 0.08f, 0.2f}, Wave::Triangle);
+    Tone(b, 0.28f, 0.6f, 880.0f, 880.0f, 0.32f, {0.01f, 0.1f, 0.3f}, Wave::Triangle);
+    Tone(b, 0.28f, 0.3f, 146.8f, 110.0f, 0.3f, {0.005f, 0.03f, 0.12f}, Wave::Sine);
+    Echo(b, 0.12f, 0.25f, 0.22f);
+    FadeOut(b, 0.2f);
+    Normalize(b, 0.5f);
+    return b;
+}
+
 }  // namespace
 
 std::vector<SkillSoundRecipe> WildlifeSoundRecipes() {
@@ -273,6 +297,8 @@ std::vector<SkillSoundRecipe> WildlifeSoundRecipes() {
         {"tame/wrong", [](Rng& rng, int) { return TameWrong(rng); }, 1},
         {"tame/milestone", [](Rng& rng, int) { return TameMilestone(rng); }, 1},
         {"tame/bond", [](Rng& rng, int) { return TameBond(rng); }, 1},
+        {"pet/recall", [](Rng& rng, int) { return PetRecall(rng); }, 1},
+        {"pet/summon", [](Rng& rng, int) { return PetSummon(rng); }, 1},
     };
 }
 

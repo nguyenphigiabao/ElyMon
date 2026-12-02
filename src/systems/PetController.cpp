@@ -163,6 +163,7 @@ void PetController::UpdateDash(Pet& pet, float dt, World& world, CollisionSystem
             z.remaining = z.duration;
             z.tickInterval = 0.5f;
             z.tick.element = z.element;
+            z.tick.petTag = pet.dashPayload.petTag;
             z.tick.damage = pet.dashTrailDps * z.tickInterval;
             z.small = true;
             combat.AddZone(z);
@@ -219,6 +220,11 @@ bool PetController::Update(Pet& pet, float dt, World& world, CollisionSystem& co
     }
 
     const StatusTick tick = pet.status.Update(dt);
+    if (pet.emergeTimer > 0.0f) {  // Phase 4F: still forming, just equipped
+        pet.emergeTimer = std::max(0.0f, pet.emergeTimer - dt);
+        pet.velocity = {0.0f, 0.0f};
+        return false;
+    }
     if (tick.ready && tick.heal > 0.0f) pet.Heal(tick.heal);
     skills.UpdatePassiveAura(pet, player);
     pet.sidestepTimer = std::max(0.0f, pet.sidestepTimer - dt);

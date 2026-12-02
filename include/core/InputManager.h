@@ -31,7 +31,7 @@ enum class Action {
     SelectSlot8,      // 8
     SelectSlot9,      // 9
     Statistics,       // TAB: Inventory (its Statistics tab shows the old tables)
-    PetCollection,    // P
+    PetCollection,    // P / `
     Crafting,         // C
     WorldMap,         // M
     Interact,         // G opens nearby chests

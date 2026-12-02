@@ -47,6 +47,7 @@ void Pet::Init(const PetData* data, const PetRulesConfig& rules, int level) {
     targetUnit = -1;
     attackTimer = 0.0f;
     castTimer = 0.0f;
+    emergeTimer = 0.0f;
     respawnTimer = 0.0f;
     dashing = false;
     stuckTimer = 0.0f;
@@ -197,6 +198,14 @@ void Pet::TickCooldowns(float dt) {
     for (float& c : cooldowns_) c = std::max(0.0f, c - dt);
 }
 
+void Pet::RestoreCooldowns(const std::array<float, kSkillSlotCount>& remaining,
+                           const std::array<float, kSkillSlotCount>& totals) {
+    for (std::size_t i = 0; i < cooldowns_.size(); ++i) {
+        cooldowns_[i] = std::max(0.0f, remaining[i]);
+        cooldownTotals_[i] = std::max(cooldowns_[i], totals[i]);
+    }
+}
+
 float Pet::Heal(float amount) {
     if (amount <= 0.0f || IsKnockedOut()) return 0.0f;
     const float before = hp_;
@@ -222,6 +231,7 @@ void Pet::KnockOut(float respawnSeconds) {
     dashing = false;
     velocity = {0.0f, 0.0f};
     castTimer = 0.0f;
+    emergeTimer = 0.0f;
     attackAnim = castAnim = 0.0f;
     status.Clear();
 }

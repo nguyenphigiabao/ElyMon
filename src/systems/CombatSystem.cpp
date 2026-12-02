@@ -91,6 +91,16 @@ void CombatSystem::Clear() {
     zones_.clear();
 }
 
+int CombatSystem::CancelPetApples() {
+    int count = 0;
+    for (Projectile& p : projectiles_) {
+        if (!p.alive || !p.homingPet) continue;
+        p.alive = false;
+        ++count;
+    }
+    return count;
+}
+
 void CombatSystem::RemapProps(const std::vector<int>& remap) {
     if (remap.empty()) return;
     for (GroundZone& z : zones_) {
@@ -110,29 +120,29 @@ void CombatSystem::ApplyHit(int unitId, const HitPayload& h, Vector2 from, UnitS
     const Vector2 target = u->position;
     if (h.damage > 0.0f) {
         const Color number = MixColor(Color{255, 255, 255, 255}, ElementColor(h.element), 0.35f);
-        units.Damage(unitId, h.damage, number, effects);
+        units.Damage(unitId, h.damage, number, effects, false, DamageSource::Pet, h.petTag);
         if (!units.IsAlive(unitId)) return;
     }
-    if (h.burnDps > 0.0f && h.burnDuration > 0.0f) units.ApplyStatus(unitId, StatusType::Burn, h.burnDuration, h.burnDps, 0.0f, h.burnStacks);
+    if (h.burnDps > 0.0f && h.burnDuration > 0.0f) units.ApplyStatus(unitId, StatusType::Burn, h.burnDuration, h.burnDps, 0.0f, h.burnStacks, h.petTag);
     if (h.infernoDps > 0.0f && h.infernoDuration > 0.0f) {
-        units.ApplyStatus(unitId, StatusType::Inferno, h.infernoDuration, h.infernoDps);
+        units.ApplyStatus(unitId, StatusType::Inferno, h.infernoDuration, h.infernoDps, 0.0f, 1, h.petTag);
     }
     if (h.poisonDps > 0.0f && h.poisonDuration > 0.0f) {
-        units.ApplyStatus(unitId, StatusType::Poison, h.poisonDuration, h.poisonDps, 0.0f, h.poisonStacks);
+        units.ApplyStatus(unitId, StatusType::Poison, h.poisonDuration, h.poisonDps, 0.0f, h.poisonStacks, h.petTag);
     }
     if (h.slowPct > 0.0f && h.slowDuration > 0.0f) {
         const bool chilled = u->status.Has(StatusType::Chill);
-        units.ApplyStatus(unitId, StatusType::Chill, h.slowDuration, h.slowPct);
+        units.ApplyStatus(unitId, StatusType::Chill, h.slowDuration, h.slowPct, 0.0f, 1, h.petTag);
         if (h.element == Element::Ice) {
             Unit* iced = units.Get(unitId);
             iced->iceChillVisual = std::max(iced->iceChillVisual, h.slowDuration);
             if (!chilled) vfx::ChillOn(effects, target, u->radius, h.brittleIceSound);
         }
     }
-    if (h.stunDuration > 0.0f) units.ApplyStatus(unitId, StatusType::Shock, h.stunDuration, 1.0f);
+    if (h.stunDuration > 0.0f) units.ApplyStatus(unitId, StatusType::Shock, h.stunDuration, 1.0f, 0.0f, 1, h.petTag);
     if (h.freezeDuration > 0.0f) {
         const bool frozen = u->status.Has(StatusType::Freeze);
-        units.ApplyStatus(unitId, StatusType::Freeze, h.freezeDuration, 1.0f);
+        units.ApplyStatus(unitId, StatusType::Freeze, h.freezeDuration, 1.0f, 0.0f, 1, h.petTag);
         if (!frozen && u->status.Has(StatusType::Freeze)) {
             units.Get(unitId)->brittleFreezeSound = h.brittleIceSound;
             vfx::FreezeOn(effects, target, u->radius, h.brittleIceSound);
@@ -140,13 +150,13 @@ void CombatSystem::ApplyHit(int unitId, const HitPayload& h, Vector2 from, UnitS
     }
     if (h.petrifyDuration > 0.0f) {
         const bool petrified = u->status.Has(StatusType::Petrify);  // a refresh does not re-form the stone
-        units.ApplyStatus(unitId, StatusType::Petrify, h.petrifyDuration, 1.0f);
+        units.ApplyStatus(unitId, StatusType::Petrify, h.petrifyDuration, 1.0f, 0.0f, 1, h.petTag);
         const Unit* stone = units.Get(unitId);
         if (!petrified && stone != nullptr && stone->status.Has(StatusType::Petrify)) {
             vfx::PetrifyOn(effects, stone->position, stone->radius);
         }
     }
-    if (h.decayDuration > 0.0f) units.ApplyStatus(unitId, StatusType::Decay, h.decayDuration, h.decayHealPct, h.decayDefPct);
+    if (h.decayDuration > 0.0f) units.ApplyStatus(unitId, StatusType::Decay, h.decayDuration, h.decayHealPct, h.decayDefPct, 1, h.petTag);
     if (h.knockback > 0.0f) units.Knockback(unitId, Sub(target, from), h.knockback);
 }
 
@@ -189,6 +199,7 @@ void CombatSystem::Explode(const Projectile& p, const World& world, UnitSystem& 
         z.duration = z.remaining = p.groundDuration;
         z.tickInterval = z.tickTimer = p.groundTickInterval;
         z.tick.element = Element::Fire;
+        z.tick.petTag = p.payload.petTag;
         z.tick.damage = p.groundDps * z.tickInterval;
         z.tick.infernoDps = p.payload.infernoDps;
         z.tick.infernoDuration = 0.6f; // entrants ignite; initial hits keep their full 7s
@@ -444,6 +455,7 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
         }
         if (z.remaining <= 0.0f && z.endFreeze > 0.0f) {
             HitPayload freeze;
+            freeze.petTag = z.tick.petTag;
             freeze.element = z.element;
             freeze.freezeDuration = z.endFreeze;
             const int frozen = HitCircle(z.position, z.radius, freeze, units, effects);

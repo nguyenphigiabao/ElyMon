@@ -82,6 +82,12 @@ int UnitSystem::AddUnit(const Unit& unit) {
     return u.id;
 }
 
+void UnitSystem::SetActivePet(int tag) {
+    if (tag == activePet_) return;
+    activePet_ = tag;
+    for (Unit& u : units_) u.activePetTouch = -1000.0f;
+}
+
 std::vector<UnitSystem::Death> UnitSystem::TakeDeaths() {
     std::vector<Death> out;
     out.swap(deaths_);
@@ -128,7 +134,7 @@ void UnitSystem::Update(float dt, World& world, CollisionSystem& collision, Play
             u.brittleFreezeSound = false;
         }
         if (tick.ready && tick.damage > 0.0f) {
-            Damage(u.id, tick.damage, StatusColor(tick.mainSource), effects, true);
+            Damage(u.id, tick.damage, StatusColor(tick.mainSource), effects, true, DamageSource::Pet, tick.owner);
             if (tick.mainSource == StatusType::Burn || tick.mainSource == StatusType::Inferno) vfx::BurnTick(effects, u.position);
             if (tick.mainSource == StatusType::Poison) {
                 const StatusEffect* poison = u.status.Find(StatusType::Poison);
@@ -187,14 +193,16 @@ void UnitSystem::Update(float dt, World& world, CollisionSystem& collision, Play
 }
 
 DamageResult UnitSystem::Damage(int id, float rawDamage, Color numberColor, EffectsSystem& effects, bool smallNumber,
-                                DamageSource source) {
+                                DamageSource source, int petTag) {
     DamageResult result;
     Unit* u = Get(id);
     if (u == nullptr || !u->alive || rawDamage <= 0.0f) return result;
+    const bool activePet = petTag == 0 || petTag == activePet_;
     if (u->kind == UnitKind::Wild) {
         u->lastHit = source;
         if (source == DamageSource::Pet) {
             u->lastPetTouch = clock_;
+            if (activePet) u->activePetTouch = clock_;
         } else {
             u->lastPlayerHit = clock_;
         }
@@ -222,7 +230,8 @@ DamageResult UnitSystem::Damage(int id, float rawDamage, Color numberColor, Effe
         d.species = u->species;
         d.position = u->position;
         d.killer = source;
-        d.petHelped = clock_ - u->lastPetTouch <= assistWindow_;
+        d.petHelped = clock_ - u->activePetTouch <= assistWindow_;
+        d.reservePetKill = source == DamageSource::Pet && !activePet;
         d.playerHelped = clock_ - u->lastPlayerHit <= assistWindow_;
         deaths_.push_back(d);
         BurstStyle puff;
@@ -264,14 +273,16 @@ void UnitSystem::Knockback(int id, Vector2 direction, float strength) {
     u->wobble = 1.0f;
 }
 
-void UnitSystem::ApplyStatus(int id, StatusType type, float duration, float strength, float strength2, int maxStacks) {
+void UnitSystem::ApplyStatus(int id, StatusType type, float duration, float strength, float strength2, int maxStacks,
+                             int petTag) {
     Unit* u = Get(id);
     if (u == nullptr || !u->alive) return;
     if (u->kind == UnitKind::Wild) {
         u->lastPetTouch = clock_;  // crowd control by the pet counts as an assist
+        if (petTag == 0 || petTag == activePet_) u->activePetTouch = clock_;
         u->dormant = false;
     }
-    u->status.Apply(type, duration, strength, strength2, maxStacks, u->isBoss);
+    u->status.Apply(type, duration, strength, strength2, maxStacks, u->isBoss, petTag != 0 ? petTag : activePet_);
 }
 
 int UnitSystem::UnitAt(Vector2 point, float extraRadius) const {

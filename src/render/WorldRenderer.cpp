@@ -321,13 +321,13 @@ void WorldRenderer::Render(const World& world, const CameraController& camera, c
         view_ = view;
         DrawUnits(*scene.session, time);
         if (scene.session->HasPet() && !scene.session->ActivePet().IsKnockedOut()) {
-            DrawPet(scene.session->ActivePet(), time);
+            DrawActivePet(*scene.session, time);
         }
     }
     if (player != nullptr) {
         DrawPlayer(*player, scene.item, scene.toolTier, scene.session);
         DrawStatusVisuals(player->Status(), player->Position(), player->Radius(), time, false,
-                          scene.session && scene.session->HasPet() ? scene.session->ActivePet().Data()->element : Element::Neutral);
+                          scene.session != nullptr ? PlayerBuffElement(*scene.session) : Element::Neutral);
     }
     if (scene.session != nullptr) DrawProjectiles(*scene.session, time);
     if (scene.effects != nullptr) {

@@ -977,3 +977,11 @@ Trong lần xoay biome, thú đã nhận thức ăn ở gần người chơi có
 Release và Debug đạt 1.113 kiểm tra mỗi bản. Các ca thuần hóa bao phủ sáu loài, chọn mục tiêu, sai thức ăn, nhai, Trust, nhận pet, tải lại, save cũ và cho cùng một con cáo ăn qua lần xoay biome. Đã xem ảnh game trên màn hình laptop với chỉ báo, Trust, túi đồ, Shop, Elemental Bond và dạng Spirit. Giá mới, thời gian thuần hóa ngoài tự nhiên và chất lượng năm âm hiệu chờ đánh giá khi chơi.
 
 Đã kiểm tra lại ảnh sau lần chỉnh cuối. Khi cáo nhai phần Berries thứ ba, hình hiển thị một thanh Trust 50% và quả đang bay. Cảnh xem trước chỉ báo với một con cáo, chạy Release không giới hạn FPS trên laptop, đạt trung bình 973,5 FPS trong 120 khung hình được đo. Lượt đo này chỉ đại diện cho cảnh xem trước đó.
+
+## 24. Phase 4F — Pet Collection & Swap (2026-12-02, đã duyệt)
+
+Phạm vi và luật ở [PET_COLLECTION_DESIGN.md](PET_COLLECTION_DESIGN.md). Tóm tắt: màn hình P/` sáu thẻ, Equip Pet với 15 s chờ, thu/gọi theo nguyên tố, tiến độ và cooldown riêng từng pet, đòn còn sót gắn nhãn loài, save v4.
+
+Kiểm chứng: Release và Debug **1159 checks/bản, 0 failures** (+45 `TestPetSwap`: từ chối giữ nguyên trạng thái và đồng hồ, spam, HP/EXP/rank/Skill Point/cooldown qua lại, KO hai chiều, đang dùng skill, tụ R và lướt, nội tại trước/sau, EXP từ đòn còn sót, hỗ trợ, khiên, táo đang bay, chết và hồi sinh, xoay biome, save v4, v3 nhiều pet, trường hỏng). Chạy game với bản sao save v3 của chủ dự án; mã băm save thật giống hệt trước và sau. Ảnh: `outputs/4f/`.
+
+Chưa làm: nghe hai âm, chơi tay phiên dài, xem ở cửa sổ nhỏ (cờ `--window 1280 720` không đổi cỡ ảnh chụp trên màn hình laptop), đo FPS trước/sau.

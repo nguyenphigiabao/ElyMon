@@ -30,6 +30,10 @@ namespace elymon {
 
 class World;
 
+// Why a pet cannot be equipped right now (Phase 4F).
+enum class PetSwapBlock { None, PlayerDead, NotOwned, AlreadyActive, KnockedOut, Cooldown, Busy };
+enum class PetOrigin { Starter, Tamed };
+
 enum class CastMode { Indicator, Instant };  // Settings: Quick Cast with Indicator / Instant Quick Cast
 
 // Everything that belongs to one play-through: the player, their tools and items,
@@ -181,9 +185,35 @@ public:
         float hp = 1.0f;
         std::array<int, kSkillSlotCount> ranks{};
         float knockedOutFor = 0.0f;
+        // Phase 4F (save v4)
+        std::array<float, kSkillSlotCount> cooldowns{};
+        std::array<float, kSkillSlotCount> cooldownTotals{};
+        PetOrigin origin = PetOrigin::Tamed;
+        EvolutionStage evolution = EvolutionStage::Basic;  // real Mythical evolution is Phase 5
     };
     const std::vector<OwnedPetRecord>& PetCollection() const { SyncActivePetToCollection(); return petCollection_; }
     bool OwnsPetSpecies(const std::string& petId) const;
+    // --- Phase 4F: Pet Collection & Swap (src/core/PetCollection.cpp, docs/PET_COLLECTION_DESIGN.md) ---
+    static constexpr float kPetSwitchCooldown = 15.0f;
+    const OwnedPetRecord* PetRecord(const std::string& petId) const;  // null = not owned
+    Pet BuildPet(const OwnedPetRecord& record) const;                 // the pet a record describes (stats, ranks...)
+    PetSwapBlock CanEquipPet(const std::string& petId) const;
+    std::string PetSwapMessage(PetSwapBlock block, const std::string& petId) const;
+    // Swaps the active pet. Anything but None means nothing changed (no timer either).
+    PetSwapBlock EquipPet(const std::string& petId, World& world);
+    float PetSwitchCooldown() const { return switchCooldown_; }
+    struct PetSwapVisual {  // the recalled pet fading out (drawing only)
+        std::string petId;  // empty = nothing to draw
+        Element element = Element::Neutral;
+        Vector2 from{0.0f, 0.0f};
+        float facing = 0.0f;
+        float timer = 0.0f;
+        float duration = 0.5f;
+        float fxAccum = 0.0f;
+    };
+    const PetSwapVisual& SwapVisual() const { return petSwap_; }
+    void DevOwnPet(const std::string& petId, int level);  // tests / screenshots: adds a tamed pet
+
     const Unit* NearbyTameable(float maxRange = kTameIndicatorRange) const;
 
     struct BondVisual {
@@ -284,6 +314,9 @@ private:
     void FeedTarget(Unit& unit, const WildSpecies& species, ItemId heldItem);
     void CompleteElementalBond(Unit& unit, const WildSpecies& species, World& world);
     void SyncActivePetToCollection() const;
+    OwnedPetRecord* FindRecord(const std::string& petId) const;
+    Vector2 FindPetSpot(float radius, const World& world);
+    void UpdateReservePets(float dt);
     void HandlePetInput(const FrameInput& input);
     void TryCast(SkillSlot slot, Vector2 aim);
     void FeedPet();
@@ -326,6 +359,8 @@ private:
     WildlifeSystem wildlife_;
     Pet pet_;
     mutable std::vector<OwnedPetRecord> petCollection_;
+    float switchCooldown_ = 0.0f;
+    PetSwapVisual petSwap_;
     std::vector<BondVisual> bondVisuals_;
     std::vector<FoodToss> foodTosses_;
     bool dead_ = false;

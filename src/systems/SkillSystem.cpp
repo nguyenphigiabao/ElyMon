@@ -76,6 +76,7 @@ const SkillData* SkillSystem::Passive(const Pet& pet) const {
 HitPayload SkillSystem::Payload(const SkillData& s, int r, const Pet& pet) const {
     HitPayload h;
     h.element = s.element;
+    h.petTag = pet.Tag();
     h.brittleIceSound = s.id == "ice_shard" || s.id == "frost_wind" || s.id == "glacial_bloom";
     const float atk = pet.Attack();
     h.damage = s.Get("damage", r) + s.Get("attackScaling", r) * atk;
@@ -113,6 +114,7 @@ HitPayload SkillSystem::BasicPayload(const Pet& pet) const {
     HitPayload h;
     const SkillData* basic = BasicAttack(pet);
     h.element = basic != nullptr ? basic->element : Element::Neutral;
+    h.petTag = pet.Tag();
     h.damage = pet.Attack();
     const SkillData* passive = Passive(pet);
     if (passive != nullptr && passive->passive == PassiveEffect::OnHitStatus) {
@@ -152,7 +154,7 @@ CastResult SkillSystem::CanCast(const Pet& pet, SkillSlot slot) const {
     if (pet.SkillRank(slot) <= 0) return CastResult::NotLearned;
     if (pet.Charging()) return CastResult::Charging;
     if (pet.CooldownRemaining(slot) > 0.0f) return CastResult::OnCooldown;
-    if (!pet.status.CanCast() || pet.dashing) return CastResult::CannotAct;
+    if (!pet.status.CanCast() || pet.dashing || pet.emergeTimer > 0.0f) return CastResult::CannotAct;
     return CastResult::Cast;
 }
 
@@ -371,6 +373,7 @@ CastResult SkillSystem::Execute(Pet& pet, const SkillData& s, int r, Vector2 aim
                 z.tickInterval = s.Get("tickInterval", r, 0.5f);
                 z.tickTimer = z.mistDelay;
                 z.tick.element = Element::Ice;
+                z.tick.petTag = pet.Tag();
                 z.tick.brittleIceSound = true;
                 z.tick.slowPct = s.Get("slowPct", r) / 100.0f;
                 z.tick.slowDuration = s.Get("slowDuration", r, 0.6f);
@@ -391,6 +394,7 @@ CastResult SkillSystem::Execute(Pet& pet, const SkillData& s, int r, Vector2 aim
             z.tickInterval = s.Get("tickInterval", r, 0.5f);
             z.tickTimer = z.tickInterval;  // the burst already hit this frame
             z.tick.element = s.element;
+            z.tick.petTag = pet.Tag();
             z.tick.damage = s.Get("tickDamage", r) * z.tickInterval;
             z.visual = 2;
             combat.AddZone(z);
@@ -467,7 +471,7 @@ CastResult SkillSystem::Execute(Pet& pet, const SkillData& s, int r, Vector2 aim
             if (heal > 0) { pet.Heal(heal); vfx::WaterHeal(effects, pet.position, pet.Radius()); }
             if (Distance(player.Position(), pet.position) <= s.Get("radius", r, 450.0f)) {
                 if (heal > 0) { player.Heal(heal); vfx::WaterHeal(effects, player.Position(), player.Radius()); }
-                player.Status().Apply(StatusType::Shield, duration, amount);
+                player.Status().Apply(StatusType::Shield, duration, amount, 0.0f, 1, false, pet.Tag());
                 effects.Text({player.Position().x, player.Position().y - 46.0f},
                              "Shield " + std::to_string(static_cast<int>(amount)), kShieldText, 22.0f, 1.1f);
                 if(water)vfx::ElementBuff(effects,Element::Water,player.Position(),player.Radius());
@@ -481,8 +485,8 @@ CastResult SkillSystem::Execute(Pet& pet, const SkillData& s, int r, Vector2 aim
         case SkillBehavior::SelfBuff: {
             const float duration = s.Get("duration", r, 4.0f);
             if (s.id == "earth_armor" && Distance(player.Position(), pet.position) <= s.Get("radius", r, 450)) {
-                player.Status().Apply(StatusType::Shield, duration, s.Get("shield", r));
-                player.Status().Apply(StatusType::Fortify, duration, s.Get("defenseBonus", r));
+                player.Status().Apply(StatusType::Shield, duration, s.Get("shield", r), 0.0f, 1, false, pet.Tag());
+                player.Status().Apply(StatusType::Fortify, duration, s.Get("defenseBonus", r), 0.0f, 1, false, pet.Tag());
                 vfx::ElementBuff(effects, Element::Earth, player.Position(), player.Radius());
             }
             if (s.Has("shield")) pet.status.Apply(StatusType::Shield, duration, s.Get("shield", r));
@@ -585,8 +589,8 @@ void SkillSystem::UpdatePassiveAura(const Pet& pet, Player& player) const {
     switch (passive->passive) {
         case PassiveEffect::PlayerRegen:
             if (!player.IsFullHealth()) {
-                player.Status().Apply(StatusType::Regeneration, 0.6f,
-                                      passive->Get("regenPerSecond", 0) + passive->Get("regenPerLevel", 0) * lv);
+                player.Status().Apply(StatusType::Regeneration, kPassiveAuraSeconds,
+                                      passive->Get("regenPerSecond", 0) + passive->Get("regenPerLevel", 0) * lv, 0.0f, 1, false, pet.Tag());
             }
             break;
         case PassiveEffect::PlayerDefense:
@@ -594,11 +598,11 @@ void SkillSystem::UpdatePassiveAura(const Pet& pet, Player& player) const {
             if (const auto* fortify = player.Status().Find(StatusType::Fortify)) {
                 if (fortify->strength > passive->Get("defenseBonus", 0) + passive->Get("defensePerLevel", 0) * lv) break;
             }
-            player.Status().Apply(StatusType::Fortify, 0.6f,
-                                  passive->Get("defenseBonus", 0) + passive->Get("defensePerLevel", 0) * lv);
+            player.Status().Apply(StatusType::Fortify, kPassiveAuraSeconds,
+                                  passive->Get("defenseBonus", 0) + passive->Get("defensePerLevel", 0) * lv, 0.0f, 1, false, pet.Tag());
             break;
         case PassiveEffect::PlayerHaste:
-            player.Status().Apply(StatusType::Haste, 0.6f, passive->Get("hastePct", 0) / 100.0f);
+            player.Status().Apply(StatusType::Haste, kPassiveAuraSeconds, passive->Get("hastePct", 0) / 100.0f, 0.0f, 1, false, pet.Tag());
             break;
         default: break;
     }

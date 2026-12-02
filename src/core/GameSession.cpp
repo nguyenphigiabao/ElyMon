@@ -103,6 +103,9 @@ void GameSession::StartNewRun(World& world, const std::string& starterPetId, con
     UpdateExploration(world);
     pet_ = Pet{};
     petCollection_.clear();
+    switchCooldown_ = 0.0f;
+    petSwap_ = PetSwapVisual{};
+    petController_.ClearMarker();
     bondVisuals_.clear();
     foodTosses_.clear();
     const PetData* data = (petDb_ != nullptr && !starterPetId.empty()) ? petDb_->Pet(starterPetId) : nullptr;
@@ -111,6 +114,7 @@ void GameSession::StartNewRun(World& world, const std::string& starterPetId, con
         petController_.PlaceNear(pet_, player_, world);
         SyncActivePetToCollection();
     }
+    units_.SetActivePet(pet_.Tag());
 }
 
 void GameSession::Play(SoundId sound, float volume) {
@@ -493,6 +497,7 @@ void GameSession::Update(float dt, const FrameInput& input, World& world) {
             Deny(pet_.Data()->name + "'s Ultimate was interrupted.", 1.0f);
         }
     }
+    UpdateReservePets(dt);
     if (wildlife_.Enabled()) {
         WildlifeSystem::Context wc;
         wc.world = &world;
@@ -516,9 +521,11 @@ void GameSession::Update(float dt, const FrameInput& input, World& world) {
     // Phase 4B: the pet supporting the player (heal, shield, buff) counts towards kill assists.
     {
         const StatusEffects& st = player_.Status();
-        if (pet_.Valid() && (st.Has(StatusType::Shield) || st.Has(StatusType::Regeneration) || st.Has(StatusType::Fortify) ||
-                             st.Has(StatusType::Haste) || st.Has(StatusType::Overcharge))) {
-            lastPetSupport_ = units_.Clock();
+        for (const StatusType type : {StatusType::Shield, StatusType::Regeneration, StatusType::Fortify, StatusType::Haste,
+                                      StatusType::Overcharge}) {
+            const StatusEffect* e = st.Find(type);
+            // Phase 4F: a buff left behind by a recalled pet is not the new pet's support.
+            if (pet_.Valid() && e != nullptr && (e->owner == 0 || e->owner == pet_.Tag())) lastPetSupport_ = units_.Clock();
         }
     }
     HandleWildDeaths();
@@ -536,7 +543,8 @@ void GameSession::Update(float dt, const FrameInput& input, World& world) {
             // Only the timed skill buff (a shield) has an end cue on the player. The passive aura
             // (Fortify / Haste / Regeneration) comes and goes with distance and stays silent;
             // the skill that grants the shield already plays its own start effect.
-            const bool ally = player_.Status().Has(StatusType::Shield);
+            const StatusEffect* shield = player_.Status().Find(StatusType::Shield);
+            const bool ally = shield != nullptr && (shield->owner == 0 || shield->owner == pet_.Tag());
             if (elementPetBuff_ && !buff && !pet_.IsKnockedOut()) {
                 vfx::ElementBuff(effects_, e, pet_.position, pet_.Radius(), true);
             }
@@ -966,7 +974,9 @@ void GameSession::RewardKill(const UnitSystem::Death& death) {
     // assist window). Never both for one animal.
     if (!pet_.Valid() || pet_.IsKnockedOut()) return;
     const float window = wildlife_.Database() != nullptr ? wildlife_.Database()->Rules().assistWindow : 10.0f;
-    const bool petKill = death.killer == DamageSource::Pet;
+    // Phase 4F: a burn, pool or projectile of a recalled pet still kills, but neither pet earns that kill
+    // (a pet in reserve gets no combat EXP); the active pet can still earn the assist it worked for.
+    const bool petKill = death.killer == DamageSource::Pet && !death.reservePetKill;
     const bool assist = !petKill && (death.petHelped || units_.Clock() - lastPetSupport_ <= window);
     if (!petKill && !assist) return;
     const int amount = static_cast<int>(std::lround(static_cast<float>(s->exp) * (petKill ? rules.petKillExp : rules.petAssistExp)));
@@ -1442,30 +1452,6 @@ Color ElementBondColor(Element e) {
 }
 }  // namespace
 
-void GameSession::SyncActivePetToCollection() const {
-    if (!pet_.Valid() || pet_.Data() == nullptr) return;
-    const std::string& id = pet_.Data()->id;
-    OwnedPetRecord* found = nullptr;
-    for (OwnedPetRecord& r : petCollection_) {
-        if (r.id == id) {
-            found = &r;
-            break;
-        }
-    }
-    if (found == nullptr) {
-        petCollection_.push_back(OwnedPetRecord{});
-        found = &petCollection_.back();
-        found->id = id;
-    }
-    found->level = pet_.Level();
-    found->experience = pet_.Experience();
-    found->hp = pet_.Hp();
-    for (int i = 0; i < kSkillSlotCount; ++i) {
-        found->ranks[static_cast<std::size_t>(i)] = pet_.SkillRank(static_cast<SkillSlot>(i));
-    }
-    found->knockedOutFor = pet_.IsKnockedOut() ? std::max(0.05f, pet_.respawnTimer) : 0.0f;
-}
-
 bool GameSession::OwnsPetSpecies(const std::string& petId) const {
     if (petId.empty()) return false;
     if (pet_.Valid() && pet_.Data() != nullptr && pet_.Data()->id == petId) return true;
@@ -1514,6 +1500,7 @@ void GameSession::CompleteElementalBond(Unit& unit, const WildSpecies& species, 
         pet_.state = PetState::Follow;
         petController_.PlaceNear(pet_, player_, world);
         pet_.position = unit.position;
+        units_.SetActivePet(pet_.Tag());
     }
     notifications_.Push("You've just tamed " + petData->name + "!, press P to see the collection", kGoodText, 6.0f);
 

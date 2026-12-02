@@ -81,6 +81,8 @@ public:
     CombatEvents Update(float dt, const World& world, UnitSystem& units, const Pet* pet, EffectsSystem& effects);
 
     void Fire(const Projectile& projectile) { projectiles_.push_back(projectile); }
+    // Phase 4F: the pet was recalled; apples still flying to it are removed. Returns how many.
+    int CancelPetApples();
     void AddZone(const GroundZone& zone) { zones_.push_back(zone); }
 
     // Damage, statuses and knockback on one unit (shared by every behaviour).

@@ -185,3 +185,7 @@ Chưa có (D3, D4: chờ chủ dự án nghe bản tổng hợp trước). Khi t
 27 recipe/81 biến thể nguyên bản trong ElementAudio.cpp: water11,earth9,lightning7. Noise/bọt/vụn đá/static/sấm tổng hợp riêng cho ELYMON; không tải/trích âm ngoài, URL/license tải không áp dụng. WAV mẫu trong outputs/d5bcd/audio. Kiểm tra finite/peak/RMS đạt; chờ chủ dự án nghe duyệt.
 
 **Chốt review 2026-11-29:** chủ dự án đã duyệt bản cuối và yêu cầu commit. D5-B/C/D (Otter/Pangolin/Cheetah, VFX/SFX/Ultimate), hỗ trợ hồi máu/khiên/DEF, HUD khiên bo tròn liền HP và R Pangolin choáng1/1,2/1,4s được duyệt để ghi Git. Release/Debug581 checks/bản,0 failures. Các dòng chờ review/chưa commit phía dưới là lịch sử; không tự mở D6/D7.
+
+## Phase 4F — 2026-12-02
+
+Hai recipe nguyên bản `pet/recall`, `pet/summon` trong `src/systems/WildlifeAudio.cpp`, cao độ theo hệ của pet. Không thêm file CC0. Chờ nghe.

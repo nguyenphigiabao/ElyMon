@@ -100,6 +100,63 @@ const char* PhaseName(GameSession::ShiftPhase phase) {
     return "calm";
 }
 
+json RecordToJson(const GameSession::OwnedPetRecord& r) {
+    json e;
+    e["id"] = r.id;
+    e["level"] = r.level;
+    e["experience"] = r.experience;
+    e["hp"] = r.hp;
+    e["ranks"] = r.ranks;
+    e["knockedOutFor"] = r.knockedOutFor;
+    // Phase 4F (v4)
+    e["cooldowns"] = r.cooldowns;
+    e["cooldownTotals"] = r.cooldownTotals;
+    e["origin"] = r.origin == PetOrigin::Starter ? "starter" : "tamed";
+    e["evolution"] = r.evolution == EvolutionStage::Basic ? "basic" : "awakened";
+    return e;
+}
+
+// One pet of any save version: v1-v3 have no cooldowns / origin / evolution.
+GameSession::OwnedPetRecord RecordFromJson(const json& e, const PetDatabase* db, int maxLevel, PetOrigin defaultOrigin) {
+    GameSession::OwnedPetRecord rec;
+    rec.id = Str(e, "id");
+    Require(db != nullptr && db->Pet(rec.id) != nullptr, "unknown pet '" + rec.id + "'");
+    rec.level = Int(e, "level");
+    Require(rec.level >= 1 && rec.level <= maxLevel, "pet level out of range");
+    rec.experience = std::max(0, Int(e, "experience"));
+    rec.hp = std::max(0.0f, Num(e, "hp"));
+    rec.knockedOutFor = std::max(0.0f, Num(e, "knockedOutFor"));
+    const json& r = Field(e, "ranks");
+    Require(r.is_array() && r.size() == static_cast<std::size_t>(kSkillSlotCount), "pet ranks have the wrong shape");
+    for (std::size_t i = 0; i < static_cast<std::size_t>(kSkillSlotCount); ++i) {
+        Require(r[i].is_number_integer(), "pet rank is not a number");
+        rec.ranks[i] = std::clamp(r[i].get<int>(), 0, 10);
+    }
+    const auto seconds = [&e](const char* key, std::array<float, kSkillSlotCount>& out) {
+        const auto it = e.find(key);
+        if (it == e.end()) return;
+        Require(it->is_array() && it->size() == out.size(), std::string("pet ") + key + " have the wrong shape");
+        for (std::size_t i = 0; i < out.size(); ++i) {
+            Require((*it)[i].is_number() && std::isfinite((*it)[i].get<double>()), std::string("pet ") + key + " are not numbers");
+            out[i] = std::clamp((*it)[i].get<float>(), 0.0f, 600.0f);
+        }
+    };
+    seconds("cooldowns", rec.cooldowns);
+    seconds("cooldownTotals", rec.cooldownTotals);
+    rec.origin = defaultOrigin;
+    if (e.find("origin") != e.end()) {
+        const std::string o = Str(e, "origin");
+        Require(o == "starter" || o == "tamed", "unknown pet origin '" + o + "'");
+        rec.origin = o == "starter" ? PetOrigin::Starter : PetOrigin::Tamed;
+    }
+    if (e.find("evolution") != e.end()) {
+        const std::string v = Str(e, "evolution");
+        Require(v == "basic" || v == "awakened", "unknown pet evolution '" + v + "'");
+        rec.evolution = v == "basic" ? EvolutionStage::Basic : EvolutionStage::Awakened;
+    }
+    return rec;
+}
+
 bool InBounds(const World& world, Vector2 p) {
     const Rectangle b = world.Bounds();
     return std::isfinite(p.x) && std::isfinite(p.y) && p.x >= b.x && p.y >= b.y && p.x <= b.x + b.width && p.y <= b.y + b.height;
@@ -142,6 +199,8 @@ json GameSession::CaptureSave(const World& world) const {
     runs.push_back(run);
     w["explored"] = {{"cols", exploreCols_}, {"rows", exploreRows_}, {"runs", std::move(runs)}};
 
+    d["petSwitchCooldown"] = switchCooldown_;  // Phase 4F (v4)
+
     json& p = d["player"];
     p["name"] = player_.Name();
     p["level"] = player_.Level();
@@ -158,13 +217,7 @@ json GameSession::CaptureSave(const World& world) const {
 
     if (pet_.Valid()) {
         json& q = d["pet"];
-        q["id"] = pet_.Data()->id;
-        q["level"] = pet_.Level();
-        q["experience"] = pet_.Experience();
-        q["hp"] = pet_.Hp();
-        q["ranks"] = json::array();
-        for (int i = 0; i < kSkillSlotCount; ++i) q["ranks"].push_back(pet_.SkillRank(static_cast<SkillSlot>(i)));
-        q["knockedOutFor"] = pet_.IsKnockedOut() ? std::max(0.05f, pet_.respawnTimer) : 0.0f;
+        q = RecordToJson(*PetRecord(pet_.Data()->id));
     } else {
         d["pet"] = nullptr;
     }
@@ -172,17 +225,7 @@ json GameSession::CaptureSave(const World& world) const {
     // Phase 4E: owned pets (active + tamed collection). Always unique by species id.
     SyncActivePetToCollection();
     json collection = json::array();
-    for (const OwnedPetRecord& r : petCollection_) {
-        json entry;
-        entry["id"] = r.id;
-        entry["level"] = r.level;
-        entry["experience"] = r.experience;
-        entry["hp"] = r.hp;
-        entry["ranks"] = json::array();
-        for (int i = 0; i < kSkillSlotCount; ++i) entry["ranks"].push_back(r.ranks[static_cast<std::size_t>(i)]);
-        entry["knockedOutFor"] = r.knockedOutFor;
-        collection.push_back(std::move(entry));
-    }
+    for (const OwnedPetRecord& r : petCollection_) collection.push_back(RecordToJson(r));
     d["collection"] = std::move(collection);
 
     json buildings = json::array();
@@ -233,9 +276,8 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
     bool dead = false;
     Inventory items;
     std::string petId;
-    int petLevel = 1, petExp = 0;
-    float petHp = 1.0f, petKo = 0.0f;
-    std::array<int, kSkillSlotCount> ranks{};
+    OwnedPetRecord active;
+    float switchCooldown = 0.0f;
     std::vector<OwnedPetRecord> collection;
     bool hasCollection = false;
     std::vector<Building> buildings;
@@ -297,19 +339,8 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
 
         const json& q = Field(data, "pet");
         if (!q.is_null()) {
-            petId = Str(q, "id");
-            Require(petDb_ != nullptr && petDb_->Pet(petId) != nullptr, "unknown pet '" + petId + "'");
-            petLevel = Int(q, "level");
-            Require(petLevel >= 1 && petLevel <= config_.pets.maxLevel, "pet level out of range");
-            petExp = Int(q, "experience");
-            petHp = Num(q, "hp");
-            petKo = std::max(0.0f, Num(q, "knockedOutFor"));
-            const json& r = Field(q, "ranks");
-            Require(r.is_array() && r.size() == static_cast<std::size_t>(kSkillSlotCount), "pet ranks have the wrong shape");
-            for (int i = 0; i < kSkillSlotCount; ++i) {
-                Require(r[static_cast<std::size_t>(i)].is_number_integer(), "pet rank is not a number");
-                ranks[static_cast<std::size_t>(i)] = std::clamp(r[static_cast<std::size_t>(i)].get<int>(), 0, 10);
-            }
+            active = RecordFromJson(q, petDb_, config_.pets.maxLevel, PetOrigin::Starter);
+            petId = active.id;
         }
 
         if (const auto col = data.find("collection"); col != data.end()) {
@@ -317,23 +348,16 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
             Require(col->is_array(), "pet collection is not a list");
             std::set<std::string> seenPets;
             for (const json& e : *col) {
-                OwnedPetRecord rec;
-                rec.id = Str(e, "id");
-                Require(petDb_ != nullptr && petDb_->Pet(rec.id) != nullptr, "unknown collection pet '" + rec.id + "'");
+                // Before v4 the first entry is the starter (4E always listed it first), the rest were tamed.
+                OwnedPetRecord rec = RecordFromJson(e, petDb_, config_.pets.maxLevel,
+                                                    collection.empty() ? PetOrigin::Starter : PetOrigin::Tamed);
                 Require(seenPets.insert(rec.id).second, "duplicate pet in collection: " + rec.id);
-                rec.level = Int(e, "level");
-                Require(rec.level >= 1 && rec.level <= config_.pets.maxLevel, "collection pet level out of range");
-                rec.experience = std::max(0, Int(e, "experience"));
-                rec.hp = std::max(0.0f, Num(e, "hp"));
-                rec.knockedOutFor = std::max(0.0f, Num(e, "knockedOutFor"));
-                const json& r = Field(e, "ranks");
-                Require(r.is_array() && r.size() == static_cast<std::size_t>(kSkillSlotCount), "collection pet ranks have the wrong shape");
-                for (int i = 0; i < kSkillSlotCount; ++i) {
-                    Require(r[static_cast<std::size_t>(i)].is_number_integer(), "collection pet rank is not a number");
-                    rec.ranks[static_cast<std::size_t>(i)] = std::clamp(r[static_cast<std::size_t>(i)].get<int>(), 0, 10);
-                }
                 collection.push_back(std::move(rec));
             }
+        }
+
+        if (data.find("petSwitchCooldown") != data.end()) {
+            switchCooldown = std::clamp(Num(data, "petSwitchCooldown"), 0.0f, kPetSwitchCooldown);
         }
 
         const json& bs = Field(data, "buildings");
@@ -444,15 +468,19 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
     UpdateExploration(world);
 
     if (pet_.Valid()) {
-        pet_.SetLevel(petLevel);
-        const int dropped = pet_.RestoreProgress(petExp, ranks, petHp, petKo);
-        (void)dropped;  // ranks above what the level allows are not given back as points either
+        // Ranks above what the level allows are dropped, not given back as points.
+        pet_ = BuildPet(active);
         petController_.PlaceNear(pet_, player_, world);
     }
-    if (hasCollection) {
-        petCollection_ = std::move(collection);
-    }
+    if (hasCollection) petCollection_ = std::move(collection);
+    // The active pet is always listed (v1/v2 and the first pet of a run have no collection yet).
     SyncActivePetToCollection();
+    if (pet_.Valid() && !hasCollection) FindRecord(petId)->origin = active.origin;
+    for (OwnedPetRecord& r : petCollection_) {
+        if (r.level >= config_.pets.awakenedLevel) r.evolution = EvolutionStage::Awakened;
+    }
+    units_.SetActivePet(pet_.Tag());
+    switchCooldown_ = switchCooldown;
 
     deaths_ = deaths;
     dead_ = dead;

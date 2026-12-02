@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <vector>
 
@@ -40,6 +41,7 @@ struct StatusEffect {
     float strength = 0.0f;   // dps per stack, slow/haste fraction, DEF bonus, shield HP, regen per second...
     float strength2 = 0.0f;  // Decay: defense reduction fraction
     int stacks = 1;
+    int owner = 0;           // Phase 4F: Pet::Tag of the pet that applied it last, 0 = unknown / the active pet
 };
 
 struct StatusRules {
@@ -56,6 +58,7 @@ struct StatusTick {
     float damage = 0.0f;
     float heal = 0.0f;
     StatusType mainSource = StatusType::Burn;
+    int owner = 0;       // the pet behind most of the damage (see StatusEffect::owner)
     bool ready = false;  // true every tickInterval while there is something to report
 };
 
@@ -64,7 +67,7 @@ public:
     // Adds or refreshes an effect. Stacking effects (Burn, Poison) gain a stack up to
     // maxStacks; others keep the stronger value and the longer duration.
     void Apply(StatusType type, float duration, float strength, float strength2 = 0.0f, int maxStacks = 1,
-               bool isBoss = false);
+               bool isBoss = false, int owner = 0);
     void Remove(StatusType type);
     void Clear();
 
@@ -96,6 +99,7 @@ private:
     float pendingDamage_ = 0.0f;
     float pendingHeal_ = 0.0f;
     StatusType pendingSource_ = StatusType::Burn;
+    std::array<float, 8> pendingByOwner_{};
 };
 
 }  // namespace elymon
