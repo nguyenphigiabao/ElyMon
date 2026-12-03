@@ -24,6 +24,11 @@ void IceSlam(EffectsSystem& fx, Vector2 at, float radius);                // fro
 void Breath(EffectsSystem& fx, Vector2 from, float angle, float range, float spread, int count);
 void Frost(EffectsSystem& fx, Vector2 at, float radius);                  // rime decal
 void Furrow(EffectsSystem& fx, Vector2 at, float angle);                  // churned snow behind a burrowing mound
+// Shadow Woods
+void Shadow(EffectsSystem& fx, Vector2 at, float radius, int count, float direction = 0.0f, float spread = 6.2831853f);  // dark violet smoke
+void Spores(EffectsSystem& fx, Vector2 at, float radius, int count, Color glow);  // spore mist + glowing motes
+void Gloomwave(EffectsSystem& fx, Vector2 at, float radius);              // a dark ring rolling out on the ground
+void WebSnare(EffectsSystem& fx, Vector2 at);                             // silk strands round a snared target
 }  // namespace bossvfx
 
 }  // namespace elymon

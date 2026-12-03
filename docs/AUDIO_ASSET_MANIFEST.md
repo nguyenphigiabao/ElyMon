@@ -201,3 +201,7 @@ Review 2026-12-03 (Snow Burrow của Rimefang): thêm 3 recipe `boss/wolf_dig` (
 25 recipe nguyên bản `boss/*` mới trong `src/systems/BossAudio.cpp`: ice_crack, ice_shatter, snow_thud, snow_scoop, snow_throw, paws, wolf_snarl, wolf_howl, wolf_lunge, bite, wolf_hurt, wolf_die, frost_wind, frost_awaken, dragon_roar, dragon_growl, dragon_inhale, frost_breath, wings, dragon_dive, dragon_crash, claw, tail, dragon_hurt, dragon_die. Không thêm file CC0. Bên triển khai chưa nghe; chờ chủ dự án.
 
 Review 2026-12-03 (Snow Burrow của Rimefang): thêm 3 recipe `boss/wolf_dig` (cào tuyết), `boss/snow_rumble` (ầm ầm dưới tuyết, phát lặp khi ụ chạy), `boss/wolf_erupt` (phá tuyết vọt lên). `boss/wolf_lunge` giờ chỉ dùng khi bắt đầu Circle. Chưa nghe.
+
+## Phase 4G (Shadow Woods) — 2026-12-03
+
+27 recipe nguyên bản `boss/*` mới trong `src/systems/BossAudio.cpp`: dusk_howl, dusk_growl, dusk_hurt, dusk_die, shadow_sink, shadow_rise, rend, web_shoot, web_snare, shade_split, shade_pop, reveal, king_roar, king_growl, king_hurt, king_die, fungal_awaken, spore_burst, ring_grow, mycelium_rumble, sprout, nest_break, sporeling_pop, sporeling_swell, lash, spore_spiral (một số có 2 biến thể). Không thêm file CC0. Bên triển khai chưa nghe; chờ chủ dự án.

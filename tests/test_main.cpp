@@ -3534,6 +3534,302 @@ void TestTundraBosses(const PetDatabase& db) {
     Check(find(dragon) == nullptr && session.NearbyShrine(world) == dragon, "the altar can be used again");
 }
 
+void TestShadowBosses(const PetDatabase& db) {
+    std::printf("[shadow bosses]\n");
+    BossDatabase bdb;
+    Check(bdb.Load(Paths::Data("bosses.json")) && bdb.Errors().empty(), "bosses.json loads cleanly with the Shadow Woods bosses");
+    const int dusk = bdb.IndexOf("duskweaver"), king = bdb.IndexOf("mycelium_king");
+    Check(dusk >= 0 && king >= 0, "Shadow Woods has Duskweaver and the Mycelium King");
+    if (dusk < 0 || king < 0) return;
+    const BossDef& wd = bdb.Bosses()[static_cast<std::size_t>(dusk)];
+    const BossDef& kd = bdb.Bosses()[static_cast<std::size_t>(king)];
+    Check(wd.biome == Biome::ShadowWoods && kd.biome == Biome::ShadowWoods && wd.tier == BossTier::Sub && wd.level == 20 &&
+              kd.tier == BossTier::Main && kd.level == 40 && kd.artRadius > wd.artRadius * 1.4f,
+          "Shadow tiers, levels, and the King is far bigger");
+    Check(BossSystem::SummonItem(kd) == ItemId::DuskSpore && GetItemInfo(ItemId::DuskSpore).name == std::string("Dusk Spore") &&
+              std::any_of(wd.drops.begin(), wd.drops.end(), [](const BossDrop& d) { return d.item == ItemId::DuskSpore; }),
+          "Duskweaver drops the Dusk Spore that wakes the King");
+    bool windups = true;
+    for (const BossDef* d : {&wd, &kd})
+        for (const BossMove& m : d->moves) windups = windups && (m.id == "gloom" || m.id == "cloud" || m.windup >= 0.55f);
+    Check(windups && wd.moves.size() >= 4 && kd.moves.size() >= 6 && kd.nodes == 3 && kd.nodeRing > 0.0f,
+          "Shadow attacks are telegraphed for at least 0.55 s; the King has three spore nests");
+
+    GameConfig cfg;
+    LoadGameConfig(Paths::Data("balance.json"), cfg);
+    cfg.world.rotation.enabled = true;
+    World world;
+    world.Generate(cfg.world);
+    const Terrain& t = world.GetTerrain();
+    GameSession session;
+    session.SetBosses(&bdb);
+    session.Init(cfg, EquipmentConfig::Defaults(), &db, world, nullptr);
+    session.StartNewRun(world, "snowy_owl");
+    const BossSystem& bosses = session.Bosses();
+    auto find = [&](int def) -> const Boss* {
+        for (const Boss& b : bosses.Bosses())
+            if (b.def == def) return &b;
+        return nullptr;
+    };
+    auto count = [&](ItemId id) { return session.GetPlayer().Items().Count(id); };
+    auto fight = [&](float seconds, auto&& each) {
+        for (int i = 0; i < static_cast<int>(seconds * 60.0f); ++i) {
+            session.GetPlayer().Heal(1000.0f);
+            session.Update(1.0f / 60.0f, {}, world);
+            if (session.PlayerDead()) session.Respawn(world);
+            each();
+        }
+    };
+    std::vector<std::string> seen;
+    auto saw = [&](const char* m) { return std::find(seen.begin(), seen.end(), m) != seen.end(); };
+
+    // --- Duskweaver ---
+    Run(session, world, {}, 1.0f);
+    Check(find(dusk) != nullptr && find(king) == nullptr, "Duskweaver prowls the Shadow Woods; the King sleeps until called");
+    if (find(dusk) == nullptr) return;
+    const Unit* u = session.Units().Get(find(dusk)->unit);
+    Check(t.BiomeWeight(u->position, Biome::ShadowWoods) > 0.5f, "its lair is in the Shadow Woods");
+    session.GetPlayer().SetLevel(30);
+    session.DevTeleport(Add(u->position, {430.0f, 0.0f}), world);
+    Run(session, world, {}, 0.5f);
+    Check(find(dusk) != nullptr && find(dusk)->engaged, "coming close starts the fight");
+
+    // Shadow step: it sinks into a dark spot, moves unseen and bursts out next to its prey.
+    for (int i = 0; i < 60 * 6 && find(dusk) != nullptr && find(dusk)->state != BossState::Hunt; ++i) fight(1.0f / 60.0f, [] {});
+    session.DevForceBossMove("step");
+    bool sank = false, sawRise = false;
+    float hiddenTaken = 1.0f;
+    std::size_t glooms = 0;
+    fight(5.0f, [&] {
+        const Boss* b = find(dusk);
+        if (b == nullptr) return;
+        if (!b->move.empty()) seen.push_back(b->move);
+        if (b->burrowed) {
+            sank = true;
+            hiddenTaken = std::min(hiddenTaken, session.Units().Get(b->unit)->damageTaken);
+        }
+        std::size_t g = 0;
+        for (const BossPatch& p : bosses.Patches()) g += p.look == BossPatch::Look::Gloom ? 1 : 0;
+        glooms = std::max(glooms, g);
+        for (const BossStrike& s : bosses.Strikes()) sawRise = sawRise || (s.look == StrikeLook::ShadowRise && s.delayTotal >= 0.5f);
+    });
+    Check(sank && hiddenTaken <= wd.airborneTaken + 0.01f, "in the shadows it is out of reach (a fifth of the damage)");
+    Check(glooms >= 2 && sawRise, "it leaves a dark spot behind, opens one by its prey and a ring warns where it rises");
+    Check(find(dusk) != nullptr && !find(dusk)->burrowed, "it is back out of the shadows afterwards");
+
+    auto waitHunt = [&](int def) {
+        for (int i = 0; i < 60 * 6 && find(def) != nullptr && find(def)->state != BossState::Hunt; ++i) fight(1.0f / 60.0f, [] {});
+    };
+    // Web: a fan of lanes, silk globs that root what they hit.
+    waitHunt(dusk);
+    session.DevForceBossMove("web");
+    std::size_t lanes = 0;
+    bool webShot = false, rooted = false;
+    fight(3.0f, [&] {
+        const Boss* b = find(dusk);
+        if (b != nullptr && !b->move.empty()) seen.push_back(b->move);
+        std::size_t l = 0;
+        for (const BossStrike& s : bosses.Strikes()) l += s.look == StrikeLook::WebLine && !s.fired ? 1 : 0;
+        lanes = std::max(lanes, l);
+        for (const BossShot& s : bosses.Shots()) webShot = webShot || s.look == BossShot::Look::Web;
+        rooted = rooted || session.GetPlayer().Status().Has(StatusType::Root);
+    });
+    Check(lanes >= 5 && webShot && rooted, "web: five lanes warn first, the silk roots the player");
+
+    waitHunt(dusk);
+    session.DevForceBossMove("rend");
+    int rends = 0;
+    fight(2.5f, [&] {
+        const Boss* b = find(dusk);
+        if (b != nullptr && !b->move.empty()) seen.push_back(b->move);
+        int r = 0;
+        for (const BossStrike& s : bosses.Strikes()) r += s.look == StrikeLook::Rend ? 1 : 0;
+        rends = std::max(rends, r);
+    });
+    Check(rends >= 2, "rend: two claw swipes, left then right");
+
+    // Shadow split: shades circle the prey with it; a hit on the real one reveals it.
+    for (int i = 0; i < 60 * 4 && find(dusk) != nullptr && find(dusk)->state != BossState::Hunt; ++i) fight(1.0f / 60.0f, [] {});
+    session.DevForceBossMove("split");
+    int shades = 0;
+    bool shadesSafe = true, hit = false, revealed = false, shadesGone = false;
+    float revealFor = 0.0f, revealTaken = 0.0f;
+    fight(6.0f, [&] {
+        const Boss* b = find(dusk);
+        if (b == nullptr) return;
+        if (!b->move.empty()) seen.push_back(b->move);
+        int n = 0;
+        for (const BossMinion& m : b->minions) {
+            if (m.kind != BossMinion::Kind::Shade) continue;
+            ++n;
+            const Unit* q = session.Units().Get(m.unit);
+            shadesSafe = shadesSafe && q != nullptr && q->kind == UnitKind::BossPart && q->ownerUnit == -1;
+        }
+        shades = std::max(shades, n);
+        if (n >= 2 && !hit && b->state == BossState::Act && b->move == "split") {
+            session.DevDamageBoss("duskweaver", 100.0f, false);
+            hit = true;
+        }
+        if (b->state == BossState::Stagger && b->move == "split") {
+            if (!revealed) shadesGone = b->minions.empty();
+            revealed = true;
+            revealFor += 1.0f / 60.0f;
+            revealTaken = std::max(revealTaken, session.Units().Get(b->unit)->damageTaken);
+        }
+    });
+    Check(shades >= wd.moves[3].count && shadesSafe, "split: shades appear, and a hit on a shade is not a hit on Duskweaver");
+    Check(revealed && shadesGone && revealFor >= 2.0f && revealTaken >= 1.3f, "hitting the real one: shades vanish, REVEALED for 2 s+ at x1.3");
+    Check(saw("step") && saw("web") && saw("rend") && saw("split"), "step, web, rend and split all run");
+
+    // Enraged: one more shade.
+    for (int i = 0; i < 60 * 4 && find(dusk) != nullptr && find(dusk)->state == BossState::Stagger; ++i) fight(1.0f / 60.0f, [] {});
+    session.DevDamageBoss("duskweaver", wd.hp * 0.7f * (1.0f + wd.defense / 100.0f), false);
+    u = session.Units().Get(find(dusk)->unit);
+    session.DevTeleport(Add(u->position, {380.0f, 0.0f}), world);
+    fight(1.5f, [] {});
+    Check(find(dusk) != nullptr && find(dusk)->enraged, "below 40 % Duskweaver is enraged");
+    for (int i = 0; i < 60 * 4 && find(dusk) != nullptr && find(dusk)->state != BossState::Hunt; ++i) fight(1.0f / 60.0f, [] {});
+    session.DevForceBossMove("split");
+    int rageShades = 0;
+    fight(3.0f, [&] {
+        const Boss* b = find(dusk);
+        if (b != nullptr) rageShades = std::max(rageShades, static_cast<int>(b->minions.size()));
+    });
+    Check(rageShades == wd.moves[3].count + 1, "enraged it splits into one more shade");
+    const int gold = session.GetPlayer().Items().gold;
+    session.DevDamageBoss("duskweaver", 1.0e6f, false);
+    Check(count(ItemId::DuskSpore) == 1 && session.GetPlayer().Items().gold == gold + wd.gold && bosses.Defeats(dusk) == 1,
+          "defeat: Dusk Spore and Gold");
+    Run(session, world, {}, 3.0f);
+
+    // --- Mycelium King ---
+    Vector2 ring{0.0f, 0.0f};
+    Check(bosses.Shrine(world, Biome::ShadowWoods, ring) && t.BiomeWeight(ring, Biome::ShadowWoods) > 0.5f, "the Fungal Ring grows in the Shadow Woods");
+    session.DevTeleport(Add(ring, {0.0f, 150.0f}), world);
+    Check(session.NearbyShrine(world) == king, "the Fungal Ring is in reach");
+    session.GetPlayer().Items().Remove(ItemId::DuskSpore, 1);
+    session.GetPlayer().Items().Add(ItemId::RimeCrystal, 1);
+    Check(!session.OfferSummonItem(world) && find(king) == nullptr && count(ItemId::RimeCrystal) == 1, "a Rime Crystal does not wake the King");
+    session.GetPlayer().Items().Add(ItemId::DuskSpore, 2);
+    Check(session.OfferSummonItem(world) && find(king) != nullptr && count(ItemId::DuskSpore) == 1, "one Dusk Spore wakes the Mycelium King");
+    Run(session, world, {}, 0.1f);
+    const Boss* kb = find(king);
+    Check(kb->state == BossState::Emerge && kb->nodes.size() == 3, "it rises out of the ring, three spore nests round the arena");
+    {
+        bool placed = true, sealed = true;
+        for (int id : kb->nodes) {
+            const Unit* n = session.Units().Get(id);
+            placed = placed && n != nullptr && std::fabs(Distance(n->position, kb->home) - bosses.ArenaRadius() * kd.nodeRing) < 140.0f;
+            sealed = sealed && n != nullptr && n->damageTaken == 0.0f;
+        }
+        Check(placed && sealed, "the nests stand on a ring inside the arena and cannot be hurt while it rises");
+    }
+    {
+        const nlohmann::json mid = session.CaptureSave(world);
+        World world2;
+        world2.Generate(cfg.world);
+        GameSession other;
+        other.SetBosses(&bdb);
+        other.Init(cfg, EquipmentConfig::Defaults(), &db, world2, nullptr);
+        std::string error;
+        Check(other.RestoreSave(mid, world2, &error) && other.GetPlayer().Items().Count(ItemId::DuskSpore) == 2 &&
+                  other.Bosses().Defeats(dusk) == 1,
+              "save during the fight: the Dusk Spore is given back " + error);
+    }
+    Run(session, world, {}, 3.6f);
+    Check(find(king)->state != BossState::Emerge, "it roars and the fight starts");
+    session.DevTeleport(Add(ring, {0.0f, 480.0f}), world);
+    auto dealt = [&](float raw) {
+        const float before = session.Units().Get(find(king)->unit)->hp;
+        session.DevDamageBoss("mycelium_king", raw, false);
+        return before - session.Units().Get(find(king)->unit)->hp;
+    };
+    const float plain = 500.0f * 100.0f / (100.0f + kd.defense);
+    Check(std::fabs(dealt(500.0f) - plain * (1.0f - kd.armor)) < 1.0f, "while the nests stand the King shrugs most damage off");
+    session.DevDamageBoss("mycelium_king", 1.0e6f, true);
+    Run(session, world, {}, 0.1f);
+    Check(find(king)->exposed > 0.0f && find(king)->state == BossState::Stagger, "every nest broken: the King wilts, gills exposed");
+    Check(std::fabs(dealt(500.0f) - plain * kd.exposedBonus) < 1.0f, "exposed gills: bonus damage");
+    fight(kd.exposedSeconds + 1.5f, [] {});
+    {
+        const Boss* b = find(king);
+        int alive = 0;
+        for (int id : b->nodes) {
+            const Unit* n = session.Units().Get(id);
+            alive += n != nullptr && n->alive ? 1 : 0;
+        }
+        Check(b->exposed <= 0.0f && b->state != BossState::Stagger && alive == 3, "it recovers and three new nests sprout");
+    }
+    // Every move, phases.
+    for (int i = 0; i < 60 * 8 && find(king) != nullptr && find(king)->state != BossState::Hunt; ++i) fight(1.0f / 60.0f, [] {});
+    session.DevDamageBoss("mycelium_king", kd.hp * 0.38f * (1.0f + kd.defense / 100.0f) / (1.0f - kd.armor), false);
+    for (int i = 0; i < 60 * 3 && find(king) != nullptr && find(king)->phase < 2; ++i) fight(1.0f / 60.0f, [] {});
+    Check(find(king)->phase == 2, "phase 2 below 66 %");
+    seen.clear();
+    bool sawPods = false, sawCloud = false, sawRing = false, sawVein = false, sawSprout = false, kingSank = false;
+    bool sporelings = false, sporelingBurst = false;
+    std::size_t spores = 0;
+    for (const char* move : {"lash", "spores", "ring", "shift", "swarm", "spiral"}) {
+        if (move == std::string("spiral")) {  // phase 3 first
+            for (int i = 0; i < 60 * 8 && find(king) != nullptr && find(king)->state != BossState::Hunt; ++i) fight(1.0f / 60.0f, [] {});
+            session.DevDamageBoss("mycelium_king", kd.hp * 0.36f * (1.0f + kd.defense / 100.0f) / (1.0f - kd.armor), false);
+            for (int i = 0; i < 60 * 3 && find(king) != nullptr && find(king)->phase < 3; ++i) fight(1.0f / 60.0f, [] {});
+        }
+        session.DevForceBossMove(move);
+        fight(move == std::string("swarm") ? 9.0f : 4.5f, [&] {
+            const Boss* b = find(king);
+            if (b == nullptr) return;
+            if (!b->move.empty()) seen.push_back(b->move);
+            kingSank = kingSank || b->burrowed;
+            for (const BossMinion& m : b->minions) sporelings = sporelings || m.kind == BossMinion::Kind::Sporeling;
+            for (const BossStrike& s : bosses.Strikes()) {
+                sawRing = sawRing || (s.look == StrikeLook::FungalRing && s.delayTotal >= 0.5f);
+                sawVein = sawVein || s.look == StrikeLook::Vein;
+                sawSprout = sawSprout || (s.look == StrikeLook::Sprout && s.delayTotal >= 0.5f);
+                sporelingBurst = sporelingBurst || (s.look == StrikeLook::SporePop && s.minion >= 0);
+            }
+            std::size_t n = 0;
+            for (const BossShot& s : bosses.Shots()) {
+                sawPods = sawPods || s.look == BossShot::Look::SporePod;
+                n += s.look == BossShot::Look::Spore ? 1 : 0;
+            }
+            spores = std::max(spores, n);
+            for (const BossPatch& p : bosses.Patches()) sawCloud = sawCloud || p.look == BossPatch::Look::Spores;
+        });
+        if (find(king) == nullptr) break;
+    }
+    Check(find(king) != nullptr && saw("lash") && saw("spores") && saw("ring") && saw("shift") && saw("swarm") && saw("spiral"),
+          "lash, spores, ring, shift, swarm and spiral all run");
+    Check(sawPods && sawCloud && sawRing, "spore pods and the fungal ring are telegraphed and leave toxic clouds");
+    Check(kingSank && sawVein && sawSprout, "shift: it sinks, a vein of light runs to a nest and it bursts out there");
+    Check(sporelings && sporelingBurst, "swarm: sporelings waddle out of the nests and burst");
+    Check(spores >= 20, "spiral: arms of spores whirl out");
+    Check(find(king) != nullptr && find(king)->phase == 3, "phase 3 below 33 %");
+    // Toxic spores hurt the player standing in them.
+    for (const BossPatch& p : bosses.Patches()) {
+        if (p.look != BossPatch::Look::Spores) continue;
+        session.GetPlayer().Heal(1000.0f);
+        session.DevTeleport(p.position, world);
+        const float hp = session.GetPlayer().Hp();
+        Run(session, world, {}, 1.0f);
+        Check(session.GetPlayer().Hp() < hp, "standing in the spore cloud hurts");
+        break;
+    }
+    // Leaving the arena: it sinks back into the ring.
+    session.DevTeleport(Add(ring, {0.0f, 1500.0f}), world);
+    Run(session, world, {}, 10.0f);
+    Check(find(king) == nullptr && !bosses.Engaged(), "leaving the arena: the King leaves too");
+    session.DevTeleport(Add(ring, {0.0f, 200.0f}), world);
+    const int cores = count(ItemId::BossCore);
+    if (count(ItemId::DuskSpore) == 0) session.GetPlayer().Items().Add(ItemId::DuskSpore, 1);
+    Check(session.OfferSummonItem(world), "called again");
+    fight(4.0f, [] {});
+    session.DevDamageBoss("mycelium_king", 1.0e6f, false);
+    Check(count(ItemId::BossCore) == cores + 1 && bosses.Defeats(king) == 1, "defeat: one Boss Core");
+    Run(session, world, {}, 5.0f);
+    Check(find(king) == nullptr && session.NearbyShrine(world) == king, "the Fungal Ring can be used again");
+}
+
 void TestTaming(const PetDatabase& db) {
     std::printf("\n== Taming & Elemental Bond (Phase 4E) ==\n");
     GameConfig cfg;
@@ -4068,6 +4364,7 @@ int main() {
     TestBosses(db);
     TestStamina();
     TestTundraBosses(db);
+    TestShadowBosses(db);
     std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

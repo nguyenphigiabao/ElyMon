@@ -64,13 +64,40 @@ Thưởng: 850 EXP, 160 Gold, 3 Shard, 4 Hide, 3 Fang, **1 Rime Crystal**.
 
 Thưởng: 3200 EXP, 550 Gold, 10 Shard, 60 Stone, 6 Chitin, **1 Boss Core**.
 
+## Duskweaver (Sub, Lv 20, Shadow Woods)
+Theo ảnh lineup: sói bóng tối bị tha hoá, lông tím sẫm dựng gai, xoắn ốc tím phát sáng trên vai, sừng cong, mắt tím. 6200 HP, DEF 18, tốc độ 205. Lang thang ở vùng đang là Shadow Woods, luật ổ/sinh lại như Rimefang.
+
+| Đòn | Cảnh báo | Nội dung |
+|---|---|---|
+| Rend | quạt 0,55 s | Hai vuốt liên tiếp (trái rồi phải, cách 0,32 s), 46 mỗi vuốt, đẩy lùi |
+| Web | 5 làn 0,75 s | Phun 5 cục tơ theo hình quạt (dưới 40 %: 7 cục, quạt rộng hơn), 30 sát thương, **trói chân 0,9 s** |
+| Shadow Step | vòng 0,9 s | Chìm vào **đốm tối** dưới chân (để lại đốm), đi trong bóng tối (chỉ thấy đốm đen + hai mắt tím, nhận 20 % sát thương), trồi lên từ đốm tối gần con mồi nhất (hoặc mở đốm mới cạnh con mồi), vòng cảnh báo rồi cắn 62. Đốm tối tồn tại 12 s, đứng trong đó bị 8 sát thương/nhịp |
+| Shadow Split | mỗi cú vồ 0,7 s | Tách thành Duskweaver thật + **2 bóng** (dưới 40 %: 3) chạy vòng quanh con mồi, rồi lần lượt vồ (52) theo thứ tự ngẫu nhiên. Bóng hơi trong, nhấp nháy và **không có bóng đổ**: đó là dấu để nhận ra con thật. Đánh bóng không mất máu boss. **Đánh trúng con thật → REVEALED!**: mọi bóng tan, boss choáng 2,6 s (2,2 s khi điên), nhận ×1,3 |
+
+Phản công: cửa sổ REVEALED trong Split, khoảng hồi đòn sau Rend/Web/Step. Khoảng cách không an toàn vì Web và Step đều đuổi được người chơi đứng xa. Dưới 40 % HP: nhanh hơn, thêm tơ, thêm bóng, đi bóng tối nhanh hơn.
+
+Thưởng: 900 EXP, 170 Gold, 3 Shard, 3 Hide, 4 Silk, **1 Dusk Spore**.
+
+## Mycelium King (Main, Lv 40, Shadow Woods)
+Theo ảnh lineup: vua nấm khổng lồ, mũ nấm tím phát sáng có đốm và vương miện nấm gai, mặt thú dưới vành mũ (mắt xanh chanh, nanh), xúc tu sợi nấm. 25 000 HP, DEF 32, chậm (70). **Fungal Ring** cố định trong Shadow Woods (vòng nấm quanh bệ đá, minimap ghi chữ tím). Bấm **G** dâng 1 Dusk Spore; vua nấm trồi lên từ vòng nấm. Bãi đấu viền bằng nấm phát sáng; rời bãi thì vua chìm xuống.
+
+- **Điểm yếu:** 3 **ổ bào tử** mọc quanh bãi đấu (vòng 62 % bán kính bãi), nối với vua bằng mạch sáng. Còn ổ thì vua chỉ nhận **40 %** sát thương. Phá cả 3 ổ (1400 HP/ổ) → **WILTED!**: mũ ngửa ra, mang lộ 8 s, nhận ×1,6. Hết cửa sổ thì 3 ổ mới mọc ở chỗ khác.
+- **Giai đoạn 1:** Lash (quất xúc tu hình quạt, 88), Spores (ném 3 túi bào tử bay vòng cung, có vòng báo, nổ thành **mây độc**), Ring (vòng nấm mọc quanh con mồi, 80, để lại mây độc; giai đoạn 2+ thêm vòng thứ hai), Shift (chìm xuống, **mạch sáng** chạy dưới đất tới ổ gần con mồi nhất rồi trồi lên ở đó, 90).
+- **Giai đoạn 2 (66 %):** thêm Swarm: mỗi ổ còn sống nhả một **sporeling** (220 HP) lạch bạch đuổi theo, tới gần thì phồng lên 0,7 s rồi nổ 48 + mây độc. Đánh chết sporeling trước khi nổ thì không sao.
+- **Giai đoạn 3 (33 %):** thêm Spiral: đứng yên xoay mũ, phun 2 nhánh xoắn bào tử (giai đoạn 3: 3 nhánh), mỗi viên 34. Mọi đòn ra nhanh hơn.
+- **Mây độc** (patch Spores): 10 sát thương/nhịp khi đứng trong, tan sau 6 s; mây gần nhau gộp lại thay vì chồng.
+
+Thưởng: 3400 EXP, 600 Gold, 10 Shard, 5 Glow Grub, 4 Chitin, **1 Boss Core**.
+
 ## Save
-Format **v5**: khoá tuỳ chọn `bosses` (thời gian sinh lại, số lần hạ, Main Boss đang được triệu hồi). Lưu giữa trận Main Boss rồi Continue thì được trả lại Heartseed. Đọc v1–v4.
+Format **v5**: khoá tuỳ chọn `bosses` (thời gian sinh lại, số lần hạ, Main Boss đang được triệu hồi). Lưu giữa trận Main Boss rồi Continue thì được trả lại vật phẩm đã dâng (Heartseed, Rime Crystal, Dusk Spore). Đọc v1–v4.
 
 ## Code
-`data/bosses.json` → `data/BossDatabase`; `systems/BossSystem` (khung) + `systems/VerdantBosses` (AI Verdant, điều phối theo id) + `systems/TundraBosses` (AI Tundra + dáng sói/rồng); `BossVfx`, `BossAudio` (20 + 28 recipe); `core/BossActions` (nối vào GameSession); `gfx/BossArt` + `render/BossRenderer`; SVG `assets/svg/bosses/`, sinh bằng `tools/gen_boss_verdant_svg.py` và `tools/gen_boss_tundra_svg.py`.
+`data/bosses.json` → `data/BossDatabase`; `systems/BossSystem` (khung) + `systems/VerdantBosses` (AI Verdant, điều phối theo id) + `systems/TundraBosses` (AI Tundra + dáng sói/rồng) + `systems/ShadowBosses` (AI Shadow + dáng sói bóng/vua nấm); `BossVfx`, `BossAudio` (20 + 28 + 27 recipe); `core/BossActions` (nối vào GameSession); `gfx/BossArt` + `render/BossRenderer`; SVG `assets/svg/bosses/`, sinh bằng `tools/gen_boss_verdant_svg.py`, `tools/gen_boss_tundra_svg.py` và `tools/gen_boss_shadow_svg.py`.
+
+Khung boss thêm cho Shadow: **minion** (`BossMinion`: bóng của Duskweaver, sporeling; là `Unit` BossPart không phải điểm yếu, `ownerUnit = -1`, nên đánh chúng không tính là đánh boss), strike gắn minion (`BossStrike::minion`, huỷ khi minion mất), ổ điểm yếu đặt cố định quanh bãi (`nodeRing`), đạn tơ trói chân (`BossShot::root`), patch Gloom/Spores.
 
 Chữ và âm riêng từng boss nằm trong `bosses.json` (`summon`, `shrine`, `openText`, `exposedLabel`, `exposedMessage`, `nodeLabel`, `nodeMessage`, `roarSound`, `hurtSound`, `dieSound`, `airborneTaken`), nên biome sau chỉ thêm dữ liệu + file AI. Save vẫn v5 (dữ liệu boss khoá theo id).
 
 ## Thử nhanh
-**Boss Test:** chỉ `--spawn-boss <id>` (không `--quickstart`) thì mở màn hình chọn pet có tiêu đề "Boss Test: <tên boss>", chọn xong vào đấu ngay; không ghi save thật; `--pick-at N` tự chọn ở frame N (chụp ảnh). Có `--quickstart <pet>` thì bỏ qua bước chọn. `--spawn-boss brambleback|ancient_treant|rimefang|frostwing_dragon` (player luôn Lv 50 + đồ mẫu, pet luôn Lv 40 và nâng đủ skill), `--boss-move <id>`, `--boss-hit <frame> <damage>` (-1 = phá điểm yếu), `--view arena0` (đền Verdant), `--view arena1` (Frost Altar), `--sprint` (giữ chạy nhanh để chụp thanh stamina).
+**Boss Test:** chỉ `--spawn-boss <id>` (không `--quickstart`) thì mở màn hình chọn pet có tiêu đề "Boss Test: <tên boss>", chọn xong vào đấu ngay; không ghi save thật; `--pick-at N` tự chọn ở frame N (chụp ảnh). Có `--quickstart <pet>` thì bỏ qua bước chọn. `--spawn-boss brambleback|ancient_treant|rimefang|frostwing_dragon|duskweaver|mycelium_king` (player luôn Lv 50 + đồ mẫu, pet luôn Lv 40 và nâng đủ skill), `--boss-move <id>`, `--boss-hit <frame> <damage>` (-1 = phá điểm yếu), `--view arena0` (đền Verdant), `--view arena1` (Frost Altar), `--view arena2` (Fungal Ring), `--sprint` (giữ chạy nhanh để chụp thanh stamina).

@@ -29,6 +29,7 @@ struct Unit;
 struct Boss;
 struct BossDef;
 struct BossStrike;
+struct BossPose;
 struct WildSpecies;
 struct Projectile;
 struct GroundZone;
@@ -144,6 +145,13 @@ private:
     void DrawFrostwing(const Boss& boss, const BossDef& def, const Unit& unit, float time);
     void DrawIceSpike(Vector2 at, float size, float k, float seed, float alpha);
     void DrawSnowHeap(Vector2 at, float facing, float size, float wobble, float time, float alpha);  // lumpy heap of snow
+    void DrawDuskweaver(const Boss& boss, const BossDef& def, const Unit& unit, const GameSession& session, float time);
+    // One Duskweaver body (the real one or a shade): pose, place, colour, how solid it is.
+    void DrawDuskRig(const Boss& boss, const BossDef& def, const BossPose& pose, Vector2 at, float facing, Color tint,
+                     float alpha, float hitFlash, float time, bool shade);
+    void DrawMyceliumKing(const Boss& boss, const BossDef& def, const Unit& unit, const GameSession& session, float time);
+    void DrawShadowExtras(const Boss& boss, const BossDef& def, const GameSession& session, float time);  // nests, sporelings
+    void DrawGlowShroom(Vector2 at, float size, float k, float seed, float alpha, float time);  // upright, never rotated
     void DrawBossShots(const GameSession& session, float time);
     void DrawBossBars(const GameSession& session, const Font* font);
     struct BoarSprites {
@@ -164,6 +172,17 @@ private:
                      head = kInvalidSprite, wing = kInvalidSprite, tail = kInvalidSprite, tailTip = kInvalidSprite,
                      leg = kInvalidSprite;
     } dragon_;
+    struct DuskSprites {
+        SpriteHandle body = kInvalidSprite, crest = kInvalidSprite, mane = kInvalidSprite, head = kInvalidSprite,
+                     ear = kInvalidSprite, paw = kInvalidSprite, tail = kInvalidSprite;
+    } dusk_;
+    struct KingSprites {
+        SpriteHandle cap = kInvalidSprite, crown = kInvalidSprite, gills = kInvalidSprite, face = kInvalidSprite,
+                     tendril = kInvalidSprite, base = kInvalidSprite;
+    } king_;
+    SpriteHandle bossNest_ = kInvalidSprite, bossNestBroken_ = kInvalidSprite, bossSporeling_ = kInvalidSprite,
+                 bossPod_ = kInvalidSprite, bossShroom_ = kInvalidSprite, bossFungalRing_ = kInvalidSprite,
+                 bossGloom_ = kInvalidSprite, bossCloud_ = kInvalidSprite, bossWeb_ = kInvalidSprite;
     SpriteHandle bossBramble_ = kInvalidSprite, bossSpike_ = kInvalidSprite, bossLog_ = kInvalidSprite,
                  bossLeaf_ = kInvalidSprite, bossShrine_ = kInvalidSprite;
     SpriteHandle bossIceSpike_ = kInvalidSprite, bossFrost_ = kInvalidSprite, bossSnowball_ = kInvalidSprite,

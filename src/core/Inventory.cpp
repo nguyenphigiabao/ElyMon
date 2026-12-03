@@ -57,6 +57,8 @@ std::array<ItemInfo, kItemCount>& Table() {
             ItemCategory::Special, 10);
         set(ItemId::RimeCrystal, "rime_crystal", "Rime Crystal", "Never-melting ice torn from Rimefang's back. Offer it at the Frost Altar in the Frozen Tundra to call the Frostwing Dragon.",
             ItemCategory::Special, 10);
+        set(ItemId::DuskSpore, "dusk_spore", "Dusk Spore", "A pulsing spore sac torn from Duskweaver's mane. Offer it at the Fungal Ring in the Shadow Woods to wake the Mycelium King.",
+            ItemCategory::Special, 10);
         return t;
     }();
     return table;

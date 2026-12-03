@@ -375,4 +375,138 @@ void Breath(EffectsSystem& fx, Vector2 from, float angle, float range, float spr
     fx.Emit(g, from, count / 2 + 1);
 }
 
+// ---------------------------------------------------------------------------------------------
+// Shadow Woods
+// ---------------------------------------------------------------------------------------------
+void Shadow(EffectsSystem& fx, Vector2 at, float radius, int count, float direction, float spread) {
+    VfxSpec s;
+    s.sprite = VfxSprite::Smoke;
+    s.layer = VfxLayer::Over;
+    s.color0 = Color{92, 58, 138, 255};
+    s.color1 = Color{56, 34, 92, 255};
+    s.color2 = Color{30, 20, 52, 255};
+    s.alpha0 = 0.0f;
+    s.alpha1 = 0.78f;
+    s.alpha2 = 0.0f;
+    s.sizeMin = 14.0f;
+    s.sizeMax = 28.0f;
+    s.sizeEnd = 1.9f;
+    s.popIn = 0.08f;
+    s.speedMin = radius * 0.6f;
+    s.speedMax = radius * 1.8f;
+    s.direction = direction;
+    s.spread = spread;
+    s.lifeMin = 0.5f;
+    s.lifeMax = 1.0f;
+    s.drag = 3.0f;
+    s.gravity = -20.0f;
+    s.spinMin = -1.0f;
+    s.spinMax = 1.0f;
+    s.spawnRadius = radius * 0.3f;
+    s.essential = true;
+    fx.Emit(s, at, count);
+    VfxSpec g;  // violet sparks in the smoke
+    g.sprite = VfxSprite::SoftGlow;
+    g.blend = VfxBlend::Additive;
+    g.color0 = g.color1 = Color{200, 130, 255, 255};
+    g.color2 = Color{120, 70, 220, 255};
+    g.alpha0 = 0.9f;
+    g.alpha1 = 0.5f;
+    g.sizeMin = 3.0f;
+    g.sizeMax = 7.0f;
+    g.sizeEnd = 0.3f;
+    g.speedMin = radius * 0.8f;
+    g.speedMax = radius * 2.4f;
+    g.direction = direction;
+    g.spread = spread;
+    g.lifeMin = 0.4f;
+    g.lifeMax = 0.8f;
+    g.drag = 2.6f;
+    g.spawnRadius = radius * 0.3f;
+    fx.Emit(g, at, count / 2 + 1);
+}
+
+void Spores(EffectsSystem& fx, Vector2 at, float radius, int count, Color glow) {
+    VfxSpec s;
+    s.sprite = VfxSprite::Mist;
+    s.layer = VfxLayer::Over;
+    s.color0 = Color{170, 120, 220, 255};
+    s.color1 = Color{128, 168, 92, 255};
+    s.color2 = Color{90, 70, 120, 255};
+    s.alpha0 = 0.0f;
+    s.alpha1 = 0.6f;
+    s.alpha2 = 0.0f;
+    s.sizeMin = 16.0f;
+    s.sizeMax = 30.0f;
+    s.sizeEnd = 1.8f;
+    s.speedMin = radius * 0.5f;
+    s.speedMax = radius * 1.5f;
+    s.lifeMin = 0.7f;
+    s.lifeMax = 1.3f;
+    s.drag = 2.4f;
+    s.gravity = -12.0f;
+    s.spinMin = 0.1f;
+    s.spinMax = 0.4f;
+    s.spawnRadius = radius * 0.35f;
+    s.essential = true;
+    fx.Emit(s, at, count / 2 + 1);
+    VfxSpec m;  // glowing spore specks drifting up
+    m.sprite = VfxSprite::SoftGlow;
+    m.blend = VfxBlend::Additive;
+    m.color0 = m.color1 = glow;
+    m.color2 = Color{170, 255, 140, 255};
+    m.alpha0 = 0.0f;
+    m.alpha1 = 0.9f;
+    m.sizeMin = 3.0f;
+    m.sizeMax = 7.0f;
+    m.sizeEnd = 0.5f;
+    m.speedMin = radius * 0.6f;
+    m.speedMax = radius * 2.0f;
+    m.lifeMin = 0.8f;
+    m.lifeMax = 1.6f;
+    m.drag = 2.2f;
+    m.gravity = -40.0f;
+    m.spawnRadius = radius * 0.4f;
+    fx.Emit(m, at, count);
+}
+
+void Gloomwave(EffectsSystem& fx, Vector2 at, float radius) {
+    VfxShockwave w;
+    w.position = at;
+    w.radiusStart = radius * 0.3f;
+    w.radiusEnd = radius * 1.2f;
+    w.thickness = 24.0f;
+    w.color = Color{70, 40, 110, 255};
+    w.alpha = 0.7f;
+    w.life = w.maxLife = 0.45f;
+    fx.Shockwave(w);
+    VfxShockwave g = w;
+    g.color = Color{190, 120, 255, 255};
+    g.blend = VfxBlend::Additive;
+    g.thickness = 10.0f;
+    g.alpha = 0.55f;
+    fx.Shockwave(g);
+}
+
+void WebSnare(EffectsSystem& fx, Vector2 at) {
+    VfxSpec s;
+    s.sprite = VfxSprite::Spark;
+    s.color0 = s.color1 = Color{240, 236, 255, 255};
+    s.color2 = Color{190, 170, 230, 255};
+    s.alpha0 = 0.9f;
+    s.alpha1 = 0.7f;
+    s.sizeMin = 3.0f;
+    s.sizeMax = 5.0f;
+    s.speedMin = 120.0f;
+    s.speedMax = 260.0f;
+    s.lifeMin = 0.25f;
+    s.lifeMax = 0.45f;
+    s.drag = 5.0f;
+    s.alignToVelocity = true;
+    s.stretch = 0.12f;
+    s.spawnRadius = 10.0f;
+    s.essential = true;
+    fx.Emit(s, at, 12);
+}
+
 }  // namespace elymon::bossvfx

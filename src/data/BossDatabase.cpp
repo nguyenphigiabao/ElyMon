@@ -92,6 +92,7 @@ bool BossDatabase::Load(const std::string& path) {
             d.exposedSeconds = Num(n, "exposedSeconds", d.exposedSeconds);
             d.exposedBonus = Num(n, "exposedBonus", d.exposedBonus);
             d.airborneTaken = Num(n, "airborneTaken", d.airborneTaken);
+            d.nodeRing = Num(n, "nodeRing", 0.0f);
             if (n.contains("summon")) {
                 d.summonItem = ItemFromKey(Str(n, "summon"));
                 if (d.summonItem == ItemId::None) errors_.push_back(d.id + ": unknown summon item '" + Str(n, "summon") + "'");

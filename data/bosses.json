@@ -82,6 +82,43 @@
         {"id": "nova",    "damage": 84, "windup": 1.2,  "recover": 1.2, "cooldown": 13.0, "range": 760, "width": 140, "count": 3, "slow": 0.4},
         {"id": "frost",   "damage": 7,  "radius": 90, "duration": 7.0, "slow": 0.45}
       ]
+    },
+    {
+      "id": "duskweaver", "name": "Duskweaver", "title": "Shade Wolf of the Shadow Woods", "biome": "ShadowWoods", "tier": "sub", "level": 20,
+      "hp": 6200, "defense": 18, "speed": 205, "radius": 84, "artRadius": 106,
+      "detect": 600, "leash": 1500, "enrageAt": 0.4,
+      "openText": "REVEALED!", "exposedMessage": "You found the real Duskweaver! Strike now!", "airborneTaken": 0.2,
+      "roarSound": "boss/dusk_howl", "hurtSound": "boss/dusk_hurt", "dieSound": "boss/dusk_die",
+      "exp": 900, "petExp": 900, "gold": 170, "shards": 3, "bossCores": 0,
+      "drops": [ {"item": "dusk_spore", "count": 1}, {"item": "hide", "count": 3}, {"item": "silk", "count": 4} ],
+      "moves": [
+        {"id": "rend",  "damage": 46, "windup": 0.55, "recover": 0.6,  "cooldown": 1.8,  "range": 260, "spread": 130},
+        {"id": "web",   "damage": 30, "windup": 0.75, "recover": 0.6,  "cooldown": 5.5,  "range": 820, "radius": 18, "count": 5, "speed": 620, "spread": 50, "root": 0.9},
+        {"id": "step",  "damage": 62, "windup": 0.6,  "recover": 0.9,  "cooldown": 6.0,  "range": 1400, "radius": 150, "duration": 0.9},
+        {"id": "split", "damage": 52, "windup": 0.7,  "recover": 0.5,  "cooldown": 13.0, "range": 900, "radius": 140, "count": 2, "duration": 2.2, "speed": 360},
+        {"id": "gloom", "damage": 8,  "radius": 95, "duration": 12.0}
+      ]
+    },
+    {
+      "id": "mycelium_king", "name": "Mycelium King", "title": "Sovereign of the Fungal Woods", "biome": "ShadowWoods", "tier": "main", "level": 40,
+      "hp": 25000, "defense": 32, "speed": 70, "radius": 140, "artRadius": 165,
+      "detect": 1200, "leash": 780, "enrageAt": 0.33,
+      "summon": "dusk_spore", "shrine": "Fungal Ring",
+      "openText": "WILTED!", "exposedLabel": "GILLS EXPOSED", "exposedMessage": "Every nest is gone! The King's gills are exposed!",
+      "nodeLabel": "Spore nests", "nodeMessage": "Spore nest destroyed!",
+      "roarSound": "boss/king_roar", "hurtSound": "boss/king_hurt", "dieSound": "boss/king_die",
+      "nodes": 3, "nodeHp": 1400, "armor": 0.6, "nodeRing": 0.62, "exposedSeconds": 8.0, "exposedBonus": 1.6, "airborneTaken": 0.15,
+      "exp": 3400, "petExp": 3400, "gold": 600, "shards": 10, "bossCores": 1,
+      "drops": [ {"item": "glow_grub", "count": 5}, {"item": "chitin", "count": 4} ],
+      "moves": [
+        {"id": "lash",   "damage": 88, "windup": 0.8,  "recover": 0.7, "cooldown": 2.4,  "range": 360, "spread": 140},
+        {"id": "spores", "damage": 60, "windup": 0.9,  "recover": 0.8, "cooldown": 6.5,  "range": 950, "radius": 110, "count": 3},
+        {"id": "ring",   "damage": 80, "windup": 1.3,  "recover": 0.9, "cooldown": 10.0, "range": 900, "radius": 270},
+        {"id": "shift",  "damage": 90, "windup": 0.8,  "recover": 0.8, "cooldown": 9.0,  "range": 2000, "radius": 210, "duration": 1.0},
+        {"id": "swarm",  "damage": 48, "windup": 1.0,  "recover": 0.8, "cooldown": 14.0, "range": 1400, "radius": 120, "count": 3, "speed": 210, "duration": 6.0},
+        {"id": "spiral", "damage": 34, "windup": 1.0,  "recover": 1.2, "cooldown": 12.0, "range": 900, "radius": 20, "count": 30, "speed": 300, "duration": 2.6},
+        {"id": "cloud",  "damage": 10, "radius": 105, "duration": 6.0}
+      ]
     }
   ]
 }

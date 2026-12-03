@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -78 80 96" data-units="4" data-pivot="0 10">
+  <!-- Shadow Woods - glowing mushroom (rings, arena edge). -->
+  <path d="M -10.8,10 C -12.0,-25.0 -7.2,-42.5 -6.0,-46.0 L 6.0,-46.0 C 7.2,-42.5 12.0,-25.0 10.8,10 Z" fill="#D9C8E8" stroke="#1A1230" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M -8.4,8 C -9.6,-25.0 -6.0,-39.0 -2.4,-44.6 L 0.0,8 Z" fill="#F4ECFA" opacity="0.8"/>
+  <path d="M -30.0,-42.4 C -31.2,-67.6 -12.0,-77.2 0.0,-77.2 C 12.0,-77.2 31.2,-67.6 30.0,-42.4 C 18.0,-37.6 -18.0,-37.6 -30.0,-42.4 Z" fill="#7C44C8" stroke="#1A1230" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M -25.2,-47.2 C -25.2,-64.0 -9.6,-72.4 2.4,-72.4 C -6.0,-64.0 -14.4,-53.2 -25.2,-47.2 Z" fill="#B585F2" opacity="0.8"/>
+  <ellipse cx="-6.3" cy="-55.6" rx="4.2" ry="3.3" fill="#F3DCFF"/>
+  <ellipse cx="-15.4" cy="-61.6" rx="3.7" ry="2.9" fill="#F3DCFF"/>
+  <ellipse cx="-15.9" cy="-61.1" rx="3.1" ry="2.5" fill="#F3DCFF"/>
+  <path d="M -27.6,-41.8 C -18.0,-38.2 18.0,-38.2 27.6,-41.8" fill="none" stroke="#D9A8FF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+</svg>

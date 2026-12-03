@@ -595,6 +595,325 @@ Buffer Hit(Rng& rng) {
     return b;
 }
 
+// ---------------------------------------------------------------------------------------------
+// Shadow Woods: Duskweaver (a hollow, breathy shade wolf) and the Mycelium King (wet, rumbling fungus)
+// ---------------------------------------------------------------------------------------------
+Buffer DuskHowl(Rng& rng) {
+    const float length = 2.6f;
+    Buffer b = Make(length);
+    Tone(b, 0.0f, 0.6f, 220.0f, 380.0f, 0.4f, {0.15f, 0.3f, 0.2f}, Wave::Triangle, 4.5f, 0.03f);
+    Tone(b, 0.5f, 1.6f, 380.0f, 290.0f, 0.45f, {0.05f, 1.0f, 0.6f}, Wave::Triangle, 4.0f, 0.035f);
+    Tone(b, 0.5f, 1.6f, 392.0f, 300.0f, 0.25f, {0.05f, 1.0f, 0.6f}, Wave::Saw, 4.3f, 0.03f);  // a second, detuned voice: hollow
+    Noise(b, rng, 0.0f, 2.2f, 0.32f, {0.3f, 1.2f, 0.6f}, Filter::BandPass, 700.0f, 500.0f, 1.6f);  // breath
+    LowPass(b, 2600.0f);
+    Echo(b, 0.31f, 0.5f, 0.45f);
+    FadeOut(b, 0.6f);
+    Normalize(b, 0.72f);
+    return b;
+}
+
+Buffer DuskGrowl(Rng& rng) {
+    Buffer b = Make(0.8f);
+    Tone(b, 0.0f, 0.6f, 110.0f, 92.0f, 0.5f, {0.04f, 0.3f, 0.2f}, Wave::Saw, 24.0f, 0.08f);
+    Noise(b, rng, 0.0f, 0.6f, 0.35f, {0.05f, 0.25f, 0.2f}, Filter::BandPass, 500.0f, 380.0f, 1.4f);
+    Tremolo(b, 0.0f, 0.7f, 26.0f, 0.5f);
+    LowPass(b, 1800.0f);
+    FadeOut(b, 0.2f);
+    Normalize(b, 0.6f);
+    return b;
+}
+
+Buffer DuskHurt(Rng& rng) {
+    Buffer b = Make(0.8f);
+    Tone(b, 0.0f, 0.55f, 560.0f, 240.0f, 0.45f, {0.01f, 0.15f, 0.25f}, Wave::Triangle, 8.0f, 0.04f);
+    Tone(b, 0.0f, 0.5f, 150.0f, 96.0f, 0.4f, {0.01f, 0.12f, 0.2f}, Wave::Saw, 16.0f, 0.07f);
+    Noise(b, rng, 0.0f, 0.5f, 0.3f, {0.01f, 0.1f, 0.2f}, Filter::BandPass, 1200.0f, 600.0f, 1.3f);
+    LowPass(b, 3200.0f);
+    Echo(b, 0.14f, 0.3f, 0.25f);
+    FadeOut(b, 0.18f);
+    Normalize(b, 0.62f);
+    return b;
+}
+
+Buffer DuskDie(Rng& rng) {
+    const float length = 2.6f;
+    Buffer b = Make(length);
+    Tone(b, 0.0f, 1.6f, 420.0f, 120.0f, 0.45f, {0.05f, 0.6f, 0.6f}, Wave::Triangle, 5.0f, 0.04f);
+    Noise(b, rng, 0.2f, 2.0f, 0.4f, {0.4f, 0.8f, 0.7f}, Filter::LowPass, 1800.0f, 300.0f, 0.9f);  // it scatters into smoke
+    Echo(b, 0.29f, 0.45f, 0.4f);
+    FadeOut(b, 0.6f);
+    Normalize(b, 0.7f);
+    return b;
+}
+
+// Melting into the shadows: a falling whoosh with a soft suck at the end.
+Buffer ShadowSink(Rng& rng) {
+    Buffer b = Make(0.9f);
+    Noise(b, rng, 0.0f, 0.7f, 0.55f, {0.05f, 0.2f, 0.3f}, Filter::BandPass, 1800.0f, 260.0f, 1.6f);
+    Tone(b, 0.0f, 0.6f, 240.0f, 70.0f, 0.4f, {0.02f, 0.2f, 0.25f}, Wave::Sine);
+    Echo(b, 0.12f, 0.35f, 0.3f);
+    FadeOut(b, 0.2f);
+    Normalize(b, 0.6f);
+    return b;
+}
+
+// Bursting out of a dark spot: a rising rush and a thump.
+Buffer ShadowRise(Rng& rng) {
+    Buffer b = Make(1.0f);
+    Noise(b, rng, 0.0f, 0.45f, 0.6f, {0.25f, 0.05f, 0.1f}, Filter::BandPass, 220.0f, 2200.0f, 1.4f);
+    Tone(b, 0.38f, 0.4f, 120.0f, 40.0f, 0.85f, {0.002f, 0.04f, 0.2f}, Wave::Sine);
+    Noise(b, rng, 0.38f, 0.5f, 0.45f, {0.003f, 0.05f, 0.25f}, Filter::LowPass, 1600.0f, 300.0f, 0.9f);
+    Tone(b, 0.4f, 0.4f, 160.0f, 110.0f, 0.35f, {0.02f, 0.15f, 0.2f}, Wave::Saw, 18.0f, 0.06f);
+    Echo(b, 0.13f, 0.3f, 0.25f);
+    FadeOut(b, 0.2f);
+    Normalize(b, 0.75f);
+    return b;
+}
+
+// Claws through the air.
+Buffer Rend(Rng& rng) {
+    Buffer b = Make(0.45f);
+    Noise(b, rng, 0.0f, 0.18f, 0.55f, {0.01f, 0.03f, 0.08f}, Filter::BandPass, 900.0f, 4200.0f, 1.3f);
+    Crackle(b, rng, 0.06f, 0.14f, 160.0f, 0.4f, 0.006f, 3400.0f, 0.5f);
+    Tone(b, 0.08f, 0.2f, 140.0f, 60.0f, 0.5f, {0.002f, 0.02f, 0.1f}, Wave::Sine);
+    FadeOut(b, 0.1f);
+    Normalize(b, 0.66f);
+    return b;
+}
+
+// A spray of silk: sticky, stringy flicks.
+Buffer WebShoot(Rng& rng) {
+    Buffer b = Make(0.6f);
+    for (int i = 0; i < 5; ++i) {
+        const float at = 0.03f * static_cast<float>(i);
+        Noise(b, rng, at, 0.2f, 0.3f, {0.002f, 0.02f, 0.1f}, Filter::BandPass, rng.Range(1800.0f, 3200.0f), rng.Range(600.0f, 1000.0f), 2.5f);
+    }
+    Tone(b, 0.0f, 0.25f, 900.0f, 300.0f, 0.18f, {0.005f, 0.05f, 0.1f}, Wave::Triangle);
+    FadeOut(b, 0.12f);
+    Normalize(b, 0.58f);
+    return b;
+}
+
+Buffer WebSnare(Rng& rng) {
+    Buffer b = Make(0.5f);
+    Crackle(b, rng, 0.0f, 0.3f, 220.0f, 0.5f, 0.01f, 1600.0f, 0.6f);
+    Noise(b, rng, 0.0f, 0.25f, 0.35f, {0.002f, 0.05f, 0.1f}, Filter::LowPass, 2200.0f, 700.0f, 1.2f);
+    Tone(b, 0.0f, 0.2f, 400.0f, 260.0f, 0.2f, {0.002f, 0.05f, 0.08f}, Wave::Triangle);
+    FadeOut(b, 0.1f);
+    Normalize(b, 0.6f);
+    return b;
+}
+
+// Splitting into shades: a chord of breathy voices spreading apart.
+Buffer ShadeSplit(Rng& rng) {
+    const float length = 1.3f;
+    Buffer b = Make(length);
+    const float notes[3] = {196.0f, 233.1f, 277.2f};
+    for (int i = 0; i < 3; ++i) {
+        Tone(b, 0.0f, 1.0f, notes[i], notes[i] * (i == 1 ? 1.0f : i == 0 ? 0.94f : 1.06f), 0.2f, {0.05f, 0.5f, 0.4f}, Wave::Triangle, 5.0f, 0.03f);
+    }
+    Noise(b, rng, 0.0f, 0.9f, 0.4f, {0.02f, 0.3f, 0.4f}, Filter::BandPass, 300.0f, 2400.0f, 1.2f);
+    Echo(b, 0.18f, 0.4f, 0.4f);
+    FadeOut(b, 0.3f);
+    Normalize(b, 0.66f);
+    return b;
+}
+
+Buffer ShadePop(Rng& rng) {
+    Buffer b = Make(0.5f);
+    Noise(b, rng, 0.0f, 0.3f, 0.5f, {0.005f, 0.05f, 0.15f}, Filter::BandPass, 1400.0f, 300.0f, 1.2f);
+    Tone(b, 0.0f, 0.2f, 520.0f, 180.0f, 0.3f, {0.002f, 0.04f, 0.1f}, Wave::Sine);
+    Echo(b, 0.09f, 0.3f, 0.25f);
+    FadeOut(b, 0.12f);
+    Normalize(b, 0.55f);
+    return b;
+}
+
+// Found out: a sharp crack of light and a yelp.
+Buffer Reveal(Rng& rng) {
+    Buffer b = Make(1.0f);
+    Tone(b, 0.0f, 0.5f, 1320.0f, 1320.0f, 0.25f, {0.002f, 0.1f, 0.3f}, Wave::Triangle);
+    Tone(b, 0.0f, 0.5f, 1760.0f, 1760.0f, 0.18f, {0.002f, 0.1f, 0.3f}, Wave::Triangle);
+    Noise(b, rng, 0.0f, 0.3f, 0.5f, {0.002f, 0.04f, 0.12f}, Filter::HighPass, 2500.0f, 5000.0f, 0.8f);
+    Tone(b, 0.1f, 0.45f, 700.0f, 300.0f, 0.35f, {0.01f, 0.1f, 0.2f}, Wave::Triangle, 9.0f, 0.04f);
+    Echo(b, 0.17f, 0.35f, 0.3f);
+    FadeOut(b, 0.25f);
+    Normalize(b, 0.7f);
+    return b;
+}
+
+// The Mycelium King: a deep, wet, many-voiced bellow.
+Buffer KingRoar(Rng& rng) {
+    const float length = 2.4f;
+    Buffer b = Make(length);
+    Tone(b, 0.0f, 2.0f, 70.0f, 52.0f, 0.6f, {0.15f, 1.0f, 0.6f}, Wave::Saw, 5.0f, 0.05f);
+    Tone(b, 0.1f, 1.8f, 104.0f, 80.0f, 0.35f, {0.2f, 0.9f, 0.5f}, Wave::Saw, 6.5f, 0.06f);
+    Noise(b, rng, 0.0f, 2.0f, 0.45f, {0.15f, 1.0f, 0.6f}, Filter::BandPass, 450.0f, 300.0f, 1.3f);
+    Bubbles(b, rng, 0.2f, 1.6f, 22.0f, 0.25f, 180.0f, 520.0f);
+    Tremolo(b, 0.0f, length, 13.0f, 0.4f);
+    LowPass(b, 2200.0f);
+    Echo(b, 0.2f, 0.4f, 0.35f);
+    FadeOut(b, 0.5f);
+    Normalize(b, 0.8f);
+    return b;
+}
+
+Buffer KingGrowl(Rng& rng) {
+    Buffer b = Make(1.0f);
+    Tone(b, 0.0f, 0.8f, 82.0f, 66.0f, 0.55f, {0.06f, 0.4f, 0.3f}, Wave::Saw, 9.0f, 0.06f);
+    Bubbles(b, rng, 0.0f, 0.7f, 18.0f, 0.25f, 160.0f, 420.0f);
+    Noise(b, rng, 0.0f, 0.7f, 0.3f, {0.05f, 0.3f, 0.3f}, Filter::BandPass, 380.0f, 260.0f, 1.3f);
+    LowPass(b, 1800.0f);
+    FadeOut(b, 0.25f);
+    Normalize(b, 0.62f);
+    return b;
+}
+
+Buffer KingHurt(Rng& rng) {
+    Buffer b = Make(1.1f);
+    Tone(b, 0.0f, 0.8f, 160.0f, 70.0f, 0.5f, {0.02f, 0.3f, 0.3f}, Wave::Saw, 7.0f, 0.07f);
+    Bubbles(b, rng, 0.0f, 0.8f, 30.0f, 0.3f, 200.0f, 600.0f);
+    Noise(b, rng, 0.0f, 0.6f, 0.3f, {0.02f, 0.2f, 0.25f}, Filter::BandPass, 700.0f, 300.0f, 1.2f);
+    LowPass(b, 2400.0f);
+    Echo(b, 0.15f, 0.3f, 0.25f);
+    FadeOut(b, 0.3f);
+    Normalize(b, 0.66f);
+    return b;
+}
+
+Buffer KingDie(Rng& rng) {
+    const float length = 4.0f;
+    Buffer b = Make(length);
+    Tone(b, 0.0f, 2.6f, 90.0f, 34.0f, 0.6f, {0.1f, 1.2f, 1.0f}, Wave::Saw, 4.0f, 0.06f);
+    Bubbles(b, rng, 0.3f, 2.6f, 26.0f, 0.3f, 120.0f, 480.0f);
+    Noise(b, rng, 0.5f, 3.0f, 0.45f, {0.6f, 1.0f, 1.0f}, Filter::LowPass, 1400.0f, 200.0f, 0.9f);  // collapsing into spore dust
+    Crackle(b, rng, 0.8f, 2.4f, 50.0f, 0.3f, 0.02f, 900.0f, 0.6f);
+    Echo(b, 0.27f, 0.45f, 0.4f);
+    FadeOut(b, 0.8f);
+    Normalize(b, 0.8f);
+    return b;
+}
+
+// The fungal ring wakes: a low swell, then glassy chimes like glowing caps opening.
+Buffer FungalAwaken(Rng& rng) {
+    const float length = 3.6f;
+    Buffer b = Make(length);
+    Tone(b, 0.0f, 3.0f, 48.0f, 62.0f, 0.5f, {0.8f, 1.4f, 0.8f}, Wave::Sine);
+    Noise(b, rng, 0.0f, 3.0f, 0.4f, {0.7f, 1.4f, 0.8f}, Filter::LowPass, 300.0f, 900.0f, 1.0f);
+    Bubbles(b, rng, 0.6f, 2.4f, 16.0f, 0.25f, 150.0f, 500.0f);
+    const float notes[4] = {311.1f, 369.99f, 415.3f, 554.4f};
+    for (int i = 0; i < 4; ++i) Tone(b, 0.6f + 0.5f * static_cast<float>(i), 1.4f, notes[i], notes[i], 0.1f, {0.03f, 0.2f, 0.6f}, Wave::Triangle);
+    Echo(b, 0.27f, 0.4f, 0.35f);
+    FadeOut(b, 0.6f);
+    Normalize(b, 0.75f);
+    return b;
+}
+
+// A spore pod bursting: a wet pop and a hiss of spores.
+Buffer SporeBurst(Rng& rng) {
+    Buffer b = Make(0.8f);
+    Tone(b, 0.0f, 0.12f, 260.0f, 90.0f, 0.6f, {0.002f, 0.02f, 0.06f}, Wave::Sine);
+    Noise(b, rng, 0.0f, 0.7f, 0.5f, {0.005f, 0.1f, 0.35f}, Filter::BandPass, 2600.0f, 1200.0f, 0.9f);
+    Bubbles(b, rng, 0.0f, 0.3f, 40.0f, 0.3f, 300.0f, 900.0f);
+    FadeOut(b, 0.25f);
+    Normalize(b, 0.64f);
+    return b;
+}
+
+// Mushrooms pushing up out of the ground, quickly, one after another.
+Buffer RingGrow(Rng& rng) {
+    Buffer b = Make(1.4f);
+    for (int i = 0; i < 9; ++i) {
+        const float at = 0.12f * static_cast<float>(i);
+        Tone(b, at, 0.16f, rng.Range(160.0f, 240.0f), rng.Range(320.0f, 440.0f), 0.25f, {0.01f, 0.04f, 0.08f}, Wave::Sine);
+        Noise(b, rng, at, 0.1f, 0.15f, {0.005f, 0.02f, 0.05f}, Filter::LowPass, 900.0f, 400.0f, 0.8f);
+    }
+    Tone(b, 0.0f, 1.3f, 60.0f, 70.0f, 0.3f, {0.3f, 0.6f, 0.4f}, Wave::Sine);
+    FadeOut(b, 0.2f);
+    Normalize(b, 0.6f);
+    return b;
+}
+
+// The mycelium carries the King under the ground.
+Buffer MyceliumRumble(Rng& rng) {
+    const float length = 1.8f;
+    Buffer b = Make(length);
+    Tone(b, 0.0f, 1.6f, 44.0f, 38.0f, 0.7f, {0.2f, 0.9f, 0.5f}, Wave::Sine);
+    Noise(b, rng, 0.0f, 1.6f, 0.5f, {0.2f, 0.9f, 0.5f}, Filter::LowPass, 500.0f, 260.0f, 0.9f);
+    Crackle(b, rng, 0.0f, 1.5f, 70.0f, 0.3f, 0.015f, 700.0f, 0.6f);
+    Tremolo(b, 0.0f, length, 7.0f, 0.4f);
+    FadeOut(b, 0.4f);
+    Normalize(b, 0.7f);
+    return b;
+}
+
+// Rising beside a nest: soil and roots torn, a heavy thump.
+Buffer Sprout(Rng& rng) {
+    Buffer b = Make(1.1f);
+    Tone(b, 0.0f, 0.5f, 96.0f, 34.0f, 0.9f, {0.002f, 0.05f, 0.3f}, Wave::Sine);
+    Noise(b, rng, 0.0f, 0.7f, 0.6f, {0.003f, 0.08f, 0.35f}, Filter::LowPass, 1800.0f, 300.0f, 0.9f);
+    Crackle(b, rng, 0.02f, 0.5f, 90.0f, 0.45f, 0.02f, 900.0f, 0.6f);
+    Bubbles(b, rng, 0.05f, 0.5f, 30.0f, 0.25f, 200.0f, 700.0f);
+    Echo(b, 0.12f, 0.25f, 0.2f);
+    FadeOut(b, 0.3f);
+    Normalize(b, 0.8f);
+    return b;
+}
+
+Buffer NestBreak(Rng& rng) {
+    Buffer b = Make(1.0f);
+    Tone(b, 0.0f, 0.3f, 300.0f, 90.0f, 0.5f, {0.002f, 0.04f, 0.15f}, Wave::Sine);
+    Noise(b, rng, 0.0f, 0.8f, 0.55f, {0.003f, 0.1f, 0.4f}, Filter::BandPass, 2200.0f, 800.0f, 0.9f);
+    Bubbles(b, rng, 0.0f, 0.5f, 50.0f, 0.35f, 300.0f, 1000.0f);
+    Tone(b, 0.05f, 0.6f, 830.0f, 520.0f, 0.12f, {0.01f, 0.1f, 0.3f}, Wave::Triangle);
+    Echo(b, 0.14f, 0.3f, 0.25f);
+    FadeOut(b, 0.3f);
+    Normalize(b, 0.7f);
+    return b;
+}
+
+Buffer SporelingPop(Rng& rng) {
+    Buffer b = Make(0.4f);
+    Tone(b, 0.0f, 0.1f, 520.0f, 200.0f, 0.5f, {0.002f, 0.02f, 0.05f}, Wave::Sine);
+    Noise(b, rng, 0.0f, 0.3f, 0.35f, {0.003f, 0.05f, 0.12f}, Filter::BandPass, 2400.0f, 1200.0f, 0.9f);
+    FadeOut(b, 0.1f);
+    Normalize(b, 0.52f);
+    return b;
+}
+
+// A sporeling swells before it bursts: a rising squeaky inflate.
+Buffer SporelingSwell(Rng& rng) {
+    Buffer b = Make(0.75f);
+    Tone(b, 0.0f, 0.7f, 180.0f, 520.0f, 0.35f, {0.05f, 0.5f, 0.15f}, Wave::Triangle, 11.0f, 0.05f);
+    Bubbles(b, rng, 0.0f, 0.6f, 20.0f, 0.2f, 300.0f, 800.0f);
+    FadeOut(b, 0.1f);
+    Normalize(b, 0.5f);
+    return b;
+}
+
+// Tendrils whipping through the air.
+Buffer Lash(Rng& rng) {
+    Buffer b = Make(0.6f);
+    Noise(b, rng, 0.0f, 0.3f, 0.6f, {0.04f, 0.04f, 0.1f}, Filter::BandPass, 500.0f, 2600.0f, 1.0f);
+    Tone(b, 0.18f, 0.3f, 120.0f, 46.0f, 0.7f, {0.003f, 0.03f, 0.14f}, Wave::Sine);
+    Bubbles(b, rng, 0.18f, 0.2f, 40.0f, 0.2f, 200.0f, 600.0f);
+    FadeOut(b, 0.12f);
+    Normalize(b, 0.7f);
+    return b;
+}
+
+// The cap spinning: a whirring hum and a stream of soft puffs.
+Buffer SporeSpiral(Rng& rng) {
+    const float length = 2.8f;
+    Buffer b = Make(length);
+    Tone(b, 0.0f, 2.6f, 90.0f, 140.0f, 0.4f, {0.2f, 2.0f, 0.4f}, Wave::Triangle, 6.0f, 0.04f);
+    Noise(b, rng, 0.0f, 2.6f, 0.4f, {0.2f, 2.0f, 0.4f}, Filter::BandPass, 900.0f, 1600.0f, 1.4f);
+    Tremolo(b, 0.0f, length, 9.0f, 0.6f);
+    FadeOut(b, 0.4f);
+    Normalize(b, 0.64f);
+    return b;
+}
+
 }  // namespace
 
 std::vector<SkillSoundRecipe> BossSoundRecipes() {
@@ -647,6 +966,32 @@ std::vector<SkillSoundRecipe> BossSoundRecipes() {
         {"boss/tail", [](Rng& r, int) { return Tail(r); }, 1},
         {"boss/dragon_hurt", [](Rng& r, int) { return DragonHurt(r); }, 1},
         {"boss/dragon_die", [](Rng& r, int) { return DragonDie(r); }, 1},
+        {"boss/dusk_howl", [](Rng& r, int) { return DuskHowl(r); }, 1},
+        {"boss/dusk_growl", [](Rng& r, int) { return DuskGrowl(r); }, 2},
+        {"boss/dusk_hurt", [](Rng& r, int) { return DuskHurt(r); }, 1},
+        {"boss/dusk_die", [](Rng& r, int) { return DuskDie(r); }, 1},
+        {"boss/shadow_sink", [](Rng& r, int) { return ShadowSink(r); }, 1},
+        {"boss/shadow_rise", [](Rng& r, int) { return ShadowRise(r); }, 1},
+        {"boss/rend", [](Rng& r, int) { return Rend(r); }, 2},
+        {"boss/web_shoot", [](Rng& r, int) { return WebShoot(r); }, 1},
+        {"boss/web_snare", [](Rng& r, int) { return WebSnare(r); }, 1},
+        {"boss/shade_split", [](Rng& r, int) { return ShadeSplit(r); }, 1},
+        {"boss/shade_pop", [](Rng& r, int) { return ShadePop(r); }, 2},
+        {"boss/reveal", [](Rng& r, int) { return Reveal(r); }, 1},
+        {"boss/king_roar", [](Rng& r, int) { return KingRoar(r); }, 1},
+        {"boss/king_growl", [](Rng& r, int) { return KingGrowl(r); }, 2},
+        {"boss/king_hurt", [](Rng& r, int) { return KingHurt(r); }, 1},
+        {"boss/king_die", [](Rng& r, int) { return KingDie(r); }, 1},
+        {"boss/fungal_awaken", [](Rng& r, int) { return FungalAwaken(r); }, 1},
+        {"boss/spore_burst", [](Rng& r, int) { return SporeBurst(r); }, 2},
+        {"boss/ring_grow", [](Rng& r, int) { return RingGrow(r); }, 1},
+        {"boss/mycelium_rumble", [](Rng& r, int) { return MyceliumRumble(r); }, 1},
+        {"boss/sprout", [](Rng& r, int) { return Sprout(r); }, 1},
+        {"boss/nest_break", [](Rng& r, int) { return NestBreak(r); }, 1},
+        {"boss/sporeling_pop", [](Rng& r, int) { return SporelingPop(r); }, 2},
+        {"boss/sporeling_swell", [](Rng& r, int) { return SporelingSwell(r); }, 2},
+        {"boss/lash", [](Rng& r, int) { return Lash(r); }, 2},
+        {"boss/spore_spiral", [](Rng& r, int) { return SporeSpiral(r); }, 1},
     };
 }
 

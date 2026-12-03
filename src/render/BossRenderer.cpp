@@ -26,6 +26,7 @@ constexpr Color kSpiritGlow{150, 255, 120, 255};
 constexpr Color kAmberGlow{255, 190, 80, 255};
 constexpr Color kFrostGlow{150, 228, 255, 255};
 constexpr Color kFrostCrack{120, 180, 230, 255};
+constexpr Color kSporeGlow{196, 120, 255, 255};
 
 float Hash(float n) {
     const float s = std::sin(n * 127.1f) * 43758.5453f;
@@ -93,6 +94,19 @@ void WorldRenderer::InitBossArt(const AssetManager& assets) {
     bossSnowball_ = find("tundra", "snowball");
     bossIcicle_ = find("tundra", "icicle");
     bossAltar_ = find("tundra", "shrine");
+    dusk_ = {find("duskweaver", "body"), find("duskweaver", "crest"), find("duskweaver", "mane"), find("duskweaver", "head"),
+             find("duskweaver", "ear"),  find("duskweaver", "hoof"),  find("duskweaver", "tail")};
+    king_ = {find("mycelium_king", "cap"),  find("mycelium_king", "crown"),   find("mycelium_king", "gills"),
+             find("mycelium_king", "face"), find("mycelium_king", "tendril"), find("mycelium_king", "base")};
+    bossNest_ = find("shadow", "nest");
+    bossNestBroken_ = find("shadow", "nest_broken");
+    bossSporeling_ = find("shadow", "sporeling");
+    bossPod_ = find("shadow", "spore_pod");
+    bossShroom_ = find("shadow", "mushroom");
+    bossFungalRing_ = find("shadow", "shrine");
+    bossGloom_ = find("shadow", "gloom");
+    bossCloud_ = find("shadow", "spore_cloud");
+    bossWeb_ = find("shadow", "web");
 }
 
 // An ice spike bursting out of the ground (upright, never rotated). k = 0 hidden .. 1 fully out.
@@ -152,13 +166,15 @@ void WorldRenderer::DrawBossGround(const GameSession& session, const World& worl
         const float fade = Clamp(terrain.BiomeWeight(at, defs[i].biome) * 1.4f - 0.2f, 0.0f, 1.0f);
         if (fade <= 0.02f) continue;
         const bool ice = defs[i].biome == Biome::FrozenTundra;
+        const bool shadow = defs[i].biome == Biome::ShadowWoods;
         DrawShadow({at.x + 8.0f, at.y + 14.0f}, 190.0f, 0.3f * fade);
-        DrawSprite(assets_->Get(ice ? bossAltar_ : bossShrine_), at, 160.0f, 0.0f, Tinted(awake ? Color{170, 170, 160, 255} : WHITE, fade));
+        DrawSprite(assets_->Get(ice ? bossAltar_ : shadow ? bossFungalRing_ : bossShrine_), at, 160.0f, 0.0f,
+                   Tinted(awake ? Color{170, 170, 160, 255} : WHITE, fade));
         if (!awake) {
             const float pulse = 0.5f + 0.5f * std::sin(time * 1.8f);
             BeginBlendMode(BLEND_ADDITIVE);
             DrawSprite(assets_->Get(softGlow_), at, 120.0f + 14.0f * pulse, 0.0f,
-                       gfx::WithAlpha(ice ? kFrostGlow : kSpiritGlow, (0.16f + 0.16f * pulse) * fade));
+                       gfx::WithAlpha(ice ? kFrostGlow : shadow ? kSporeGlow : kSpiritGlow, (0.16f + 0.16f * pulse) * fade));
             EndBlendMode();
         }
     }
@@ -172,9 +188,11 @@ void WorldRenderer::DrawBossGround(const GameSession& session, const World& worl
         if (b.state == BossState::Dying) grow = Clamp((b.stateLength - b.stateTime) / 1.2f, 0.0f, 1.0f);
         const float r = bosses.ArenaRadius();
         const bool ice = d->biome == Biome::FrozenTundra;  // a ring of ice spikes instead of roots
-        DrawRing(b.home, r - 7.0f, r + 7.0f, 0.0f, 360.0f, 120, gfx::WithAlpha(ice ? Color{40, 72, 112, 255} : Color{66, 48, 34, 255}, 0.45f * grow));
+        const bool shadow = d->biome == Biome::ShadowWoods;  // a ring of glowing mushrooms
+        const Color rim = ice ? Color{40, 72, 112, 255} : shadow ? Color{48, 30, 78, 255} : Color{66, 48, 34, 255};
+        DrawRing(b.home, r - 7.0f, r + 7.0f, 0.0f, 360.0f, 120, gfx::WithAlpha(rim, 0.45f * grow));
         DrawRing(b.home, r - 2.5f, r + 2.5f, 0.0f, 360.0f, 120,
-                 gfx::WithAlpha(ice ? kFrostGlow : kSpiritGlow, (0.35f + 0.12f * std::sin(time * 2.4f)) * grow));
+                 gfx::WithAlpha(ice ? kFrostGlow : shadow ? kSporeGlow : kSpiritGlow, (0.35f + 0.12f * std::sin(time * 2.4f)) * grow));
         const int n = 84;
         for (int i = 0; i < n; ++i) {
             const float fi = static_cast<float>(i);
@@ -182,6 +200,7 @@ void WorldRenderer::DrawBossGround(const GameSession& session, const World& worl
             if (!CheckCollisionCircleRec(p, 70.0f, view_) || terrain.Free(p) < 4.0f) continue;
             const float k = PopOut(grow * 1.8f - 0.8f * Hash(fi));
             if (ice) DrawIceSpike(p, 40.0f + 22.0f * Hash(fi * 1.3f), k, fi, 1.0f);
+            else if (shadow) DrawGlowShroom(p, 96.0f + 60.0f * Hash(fi * 1.3f), k, fi, 1.0f, time);
             else DrawRootSpike(p, 44.0f + 22.0f * Hash(fi * 1.3f), k, fi, 1.0f);
         }
     }
@@ -191,6 +210,28 @@ void WorldRenderer::DrawBossGround(const GameSession& session, const World& worl
         if (!CheckCollisionCircleRec(p.position, p.radius * 1.4f, view_)) continue;
         const float k = PopOut(p.age / 0.25f);
         const float fade = Clamp((p.life - p.age) / 0.7f, 0.0f, 1.0f);
+        if (p.look == BossPatch::Look::Gloom) {  // a pool of shadow on the ground
+            DrawSprite(assets_->Get(bossGloom_), p.position, p.radius * 1.2f * k, p.rotation * kRadToDeg + time * 6.0f, Tinted(WHITE, 0.85f * fade));
+            BeginBlendMode(BLEND_ADDITIVE);
+            DrawSprite(assets_->Get(softGlow_), p.position, p.radius * 0.7f, 0.0f,
+                       gfx::WithAlpha(kSporeGlow, (0.05f + 0.04f * std::sin(time * 2.0f + p.rotation)) * fade));
+            EndBlendMode();
+            continue;
+        }
+        if (p.look == BossPatch::Look::Spores) {  // a drifting cloud of toxic spores
+            const float breath = 1.0f + 0.05f * std::sin(time * 2.2f + p.rotation);
+            DrawSprite(assets_->Get(bossCloud_), p.position, p.radius * 1.2f * k * breath, p.rotation * kRadToDeg + time * 9.0f,
+                       Tinted(WHITE, 0.7f * fade));
+            BeginBlendMode(BLEND_ADDITIVE);
+            for (int i = 0; i < 4; ++i) {  // glowing motes drifting up through it
+                const float fi = static_cast<float>(i);
+                const float t = std::fmod(time * 0.5f + fi * 0.25f + p.rotation, 1.0f);
+                const Vector2 q{p.position.x + std::cos(fi * 2.4f + p.rotation) * p.radius * 0.6f, p.position.y + p.radius * (0.4f - 0.9f * t)};
+                DrawSprite(assets_->Get(softGlow_), q, 16.0f, 0.0f, gfx::WithAlpha(Color{200, 255, 140, 255}, 0.5f * std::sin(kPi * t) * fade));
+            }
+            EndBlendMode();
+            continue;
+        }
         if (p.look == BossPatch::Look::Frost) {  // a flat slick of ice, glinting
             DrawSprite(assets_->Get(bossFrost_), p.position, p.radius * 1.1f * k, p.rotation * kRadToDeg, Tinted(WHITE, 0.78f * fade));
             BeginBlendMode(BLEND_ADDITIVE);
@@ -211,6 +252,24 @@ void WorldRenderer::DrawBossStrike(const BossStrike& s, float time) {
     const float reach = std::max(s.radius, s.length) + 120.0f;
     if (!s.live || !CheckCollisionCircleRec(s.position, reach, view_)) return;
     if (!s.fired) {
+        if (s.look == StrikeLook::Vein) {  // a vein of light crawls under the ground to where the King will burst out
+            const float t = Clamp(1.0f - s.delay / std::max(0.01f, s.delayTotal), 0.0f, 1.0f);
+            const Vector2 f = FromAngle(s.angle), n{-f.y, f.x};
+            const int seg = std::max(6, static_cast<int>(s.length * t / 50.0f));
+            Vector2 prev = s.position;
+            BeginBlendMode(BLEND_ADDITIVE);
+            for (int i = 1; i <= seg; ++i) {
+                const float k = static_cast<float>(i) / static_cast<float>(seg);
+                const float x = s.length * t * k;
+                const Vector2 q = Add(Add(s.position, Scale(f, x)), Scale(n, std::sin(x * 0.03f + s.seed) * 22.0f));
+                DrawLineEx(prev, q, 7.0f, gfx::WithAlpha(kSporeGlow, 0.5f));
+                DrawLineEx(prev, q, 2.5f, gfx::WithAlpha(Color{250, 230, 255, 255}, 0.6f));
+                prev = q;
+            }
+            DrawSprite(assets_->Get(softGlow_), prev, 40.0f, 0.0f, gfx::WithAlpha(kSporeGlow, 0.6f));
+            EndBlendMode();
+            return;
+        }
         if (s.quiet) return;
         const float t = Clamp(1.0f - s.delay / std::max(0.01f, s.delayTotal), 0.0f, 1.0f);
         const float pulse = 0.78f + 0.22f * std::sin(time * 20.0f);
@@ -231,6 +290,30 @@ void WorldRenderer::DrawBossStrike(const BossStrike& s, float time) {
                         const float a = s.seed + kTau * static_cast<float>(i) / 7.0f;
                         const Vector2 q = Add(s.position, Scale(FromAngle(a), s.radius * (0.45f + 0.4f * t)));
                         DrawLineEx(s.position, q, 2.0f + 2.5f * t, gfx::WithAlpha(kFrostCrack, 0.6f * t * in));
+                    }
+                }
+                if (s.look == StrikeLook::ShadowRise || s.look == StrikeLook::Pounce) {  // the shadow pools where it will strike
+                    DrawSprite(assets_->Get(bossGloom_), s.position, s.radius * 1.1f * (0.4f + 0.6f * t), time * 30.0f,
+                               Tinted(WHITE, 0.55f * in));
+                }
+                if (s.look == StrikeLook::SporePop || s.look == StrikeLook::Sprout || s.look == StrikeLook::FungalRing) {
+                    // hyphae spread through the soil, glowing
+                    BeginBlendMode(BLEND_ADDITIVE);
+                    for (int i = 0; i < 8; ++i) {
+                        const float a = s.seed + kTau * static_cast<float>(i) / 8.0f;
+                        const Vector2 m = Add(s.position, Scale(FromAngle(a + 0.25f), s.radius * 0.45f * t));
+                        const Vector2 q = Add(s.position, Scale(FromAngle(a), s.radius * 0.92f * t));
+                        DrawLineEx(s.position, m, 3.0f, gfx::WithAlpha(kSporeGlow, 0.5f * in));
+                        DrawLineEx(m, q, 2.5f, gfx::WithAlpha(kSporeGlow, 0.4f * in));
+                    }
+                    EndBlendMode();
+                    if (s.look == StrikeLook::FungalRing) {  // mushrooms push up round the rim
+                        const int n = std::max(10, static_cast<int>(s.radius * kTau / 80.0f));
+                        for (int i = 0; i < n; ++i) {
+                            const float fi = static_cast<float>(i);
+                            const Vector2 q = Add(s.position, Scale(FromAngle(kTau * fi / static_cast<float>(n) + s.seed), s.radius - 10.0f));
+                            DrawGlowShroom(q, 70.0f + 30.0f * Hash(fi + s.seed), 0.5f * t * in, fi + s.seed, 1.0f, time);
+                        }
                     }
                 }
                 if (s.look == StrikeLook::RootSpike || s.look == StrikeLook::Grasp) {  // soil heaves where roots come up
@@ -336,6 +419,13 @@ void WorldRenderer::DrawBossStrike(const BossStrike& s, float time) {
             const Vector2 q = Add(s.position, Scale(FromAngle(kTau * fi / static_cast<float>(n)), at));
             if (CheckCollisionCircleRec(q, 90.0f, view_)) DrawIceSpike(q, 52.0f + 22.0f * Hash(fi), k, fi + s.seed, 1.0f);
         }
+    } else if (s.look == StrikeLook::FungalRing) {
+        const int n = std::max(10, static_cast<int>(s.radius * kTau / 80.0f));
+        for (int i = 0; i < n; ++i) {
+            const float fi = static_cast<float>(i);
+            const Vector2 q = Add(s.position, Scale(FromAngle(kTau * fi / static_cast<float>(n) + s.seed), s.radius - 10.0f));
+            if (CheckCollisionCircleRec(q, 90.0f, view_)) DrawGlowShroom(q, 110.0f + 50.0f * Hash(fi + s.seed), k, fi + s.seed, 1.0f, time);
+        }
     } else if (s.look == StrikeLook::RootRing) {
         const float mid = (s.radius + s.inner) * 0.5f;
         const int n = std::max(8, static_cast<int>(mid * kTau / 92.0f));
@@ -354,8 +444,11 @@ void WorldRenderer::DrawBosses(const GameSession& session, float time) {
         const BossDef* d = bosses.DefOf(b);
         const Unit* u = session.Units().Get(b.unit);
         if (d == nullptr || u == nullptr) continue;
+        if (d->biome == Biome::ShadowWoods) DrawShadowExtras(b, *d, session, time);
         if (view_.width > 0.0f && !CheckCollisionCircleRec(u->position, d->artRadius * 3.0f, view_)) continue;
         if (d->id == "ancient_treant") DrawTreant(b, *d, *u, session, time);
+        else if (d->id == "duskweaver") DrawDuskweaver(b, *d, *u, session, time);
+        else if (d->id == "mycelium_king") DrawMyceliumKing(b, *d, *u, session, time);
         else if (d->id == "rimefang") DrawRimefang(b, *d, *u, time);
         else if (d->id == "frostwing_dragon") DrawFrostwing(b, *d, *u, time);
         else DrawBrambleback(b, *d, *u, time);
@@ -721,6 +814,294 @@ void WorldRenderer::DrawFrostwing(const Boss& b, const BossDef& d, const Unit& u
     }
 }
 
+// A glowing mushroom pushing up out of the ground (upright, never rotated). k = 0 hidden .. 1 fully up.
+void WorldRenderer::DrawGlowShroom(Vector2 at, float size, float k, float seed, float alpha, float time) {
+    if (k <= 0.02f || alpha <= 0.01f) return;
+    const float lean = (Hash(seed) - 0.5f) * 14.0f + 2.0f * std::sin(time * 1.3f + seed);
+    DrawShadow({at.x + 3.0f, at.y + 3.0f}, size * 0.3f, 0.25f * alpha);
+    DrawSpriteEx(assets_->Get(bossShroom_), at, size, lean, Tinted(WHITE, alpha), 0.75f + 0.25f * k, k, Hash(seed * 1.9f) > 0.5f);
+    BeginBlendMode(BLEND_ADDITIVE);
+    DrawSprite(assets_->Get(softGlow_), {at.x, at.y - size * 0.55f * k}, size * 0.42f, 0.0f,
+               gfx::WithAlpha(kSporeGlow, (0.12f + 0.06f * std::sin(time * 2.0f + seed * 3.0f)) * alpha * k));
+    EndBlendMode();
+}
+
+// Spore nests of the Mycelium King (fixed round the arena, veins of light running to the King) and the
+// minions of both Shadow bosses. Drawn even when the boss itself is off screen.
+void WorldRenderer::DrawShadowExtras(const Boss& b, const BossDef& d, const GameSession& session, float time) {
+    const Unit* body = session.Units().Get(b.unit);
+    const bool dying = b.state == BossState::Dying;
+    const float fadeOut = dying ? Clamp((b.stateLength - b.stateTime) / 1.2f, 0.0f, 1.0f) : 1.0f;
+    for (std::size_t i = 0; i < b.nodes.size(); ++i) {
+        const Unit* n = session.Units().Get(b.nodes[i]);
+        if (n == nullptr || n->kind != UnitKind::BossPart || n->ownerUnit != b.unit) continue;
+        if (!CheckCollisionCircleRec(n->position, n->radius * 3.0f, view_)) continue;
+        const bool up = n->alive && !dying;
+        const float fi = static_cast<float>(i);
+        const float grow = PopOut(b.regrow / 0.6f - 0.12f * fi);
+        const float size = n->radius * 2.1f;
+        if (up && body != nullptr && b.state != BossState::Emerge && !b.burrowed) {  // a vein of light to the King
+            const Vector2 to = body->position;
+            const Vector2 dir = Sub(to, n->position);
+            const float len = Length(dir);
+            if (len > 1.0f) {
+                const Vector2 f = Scale(dir, 1.0f / len), nn{-f.y, f.x};
+                Vector2 prev = n->position;
+                const int seg = std::max(4, static_cast<int>(len / 60.0f));
+                BeginBlendMode(BLEND_ADDITIVE);
+                for (int k = 1; k <= seg; ++k) {
+                    const float t = static_cast<float>(k) / static_cast<float>(seg);
+                    const float wig = std::sin(t * 9.0f + fi * 2.0f) * 18.0f * std::sin(kPi * t);
+                    const Vector2 q = Add(Add(n->position, Scale(f, len * t)), Scale(nn, wig));
+                    const float pulse = 0.5f + 0.5f * std::sin(time * 4.0f - t * 8.0f + fi);
+                    DrawLineEx(prev, q, 5.0f, gfx::WithAlpha(kSporeGlow, (0.12f + 0.16f * pulse) * grow));
+                    prev = q;
+                }
+                EndBlendMode();
+            }
+        }
+        const float pulse = up ? 1.0f + 0.04f * std::sin(time * 3.0f + fi * 2.0f) : 1.0f;
+        DrawShadow({n->position.x + 6.0f, n->position.y + 10.0f}, size * 0.62f, 0.3f * fadeOut);
+        DrawSpriteEx(assets_->Get(up ? bossNest_ : bossNestBroken_), n->position, size, 0.0f, Tinted(WHITE, fadeOut),
+                     pulse * (up ? grow : 1.0f), pulse * (up ? grow : 1.0f));
+        if (up) {
+            BeginBlendMode(BLEND_ADDITIVE);
+            DrawSprite(assets_->Get(softGlow_), {n->position.x, n->position.y - size * 0.3f}, size * 0.7f * grow, 0.0f,
+                       gfx::WithAlpha(kSporeGlow, (0.22f + 0.5f * n->hitFlash + 0.08f * std::sin(time * 3.0f + fi)) * fadeOut));
+            if (n->hitFlash > 0.0f) {
+                DrawSpriteEx(assets_->Get(bossNest_), n->position, size, 0.0f, gfx::WithAlpha(Color{120, 100, 140, 255}, 0.7f * n->hitFlash),
+                             pulse * grow, pulse * grow);
+            }
+            EndBlendMode();
+        }
+    }
+
+    for (const BossMinion& m : b.minions) {
+        const Unit* n = session.Units().Get(m.unit);
+        if (n == nullptr || !n->alive || !CheckCollisionCircleRec(n->position, d.artRadius * 2.0f, view_)) continue;
+        const float in = Clamp(m.age / 0.35f, 0.0f, 1.0f);
+        if (m.kind == BossMinion::Kind::Shade) {
+            // A shade: Duskweaver's body made of shadow. No ground shadow and a faint flicker: the tell.
+            BossPose pose = b.pose;
+            pose.walk = m.walk;
+            pose.moving = 1.0f;
+            pose.sink = 0.0f;
+            pose.crouch = m.step >= 1 ? 0.6f : pose.crouch;
+            const float flicker = 0.84f + 0.08f * std::sin(time * 13.0f + m.angle * 5.0f);
+            DrawDuskRig(b, d, pose, n->position, n->facing, Color{196, 176, 236, 255}, in * flicker, n->hitFlash, time, true);
+            continue;
+        }
+        // Sporeling: waddles, then swells up and bursts.
+        const float swell = m.step >= 1 ? Clamp(m.age > 0.0f ? 1.0f - std::max(0.0f, m.timer) / 0.7f : 0.0f, 0.0f, 1.0f) : 0.0f;
+        const float hop = std::fabs(std::sin(m.walk * 3.0f)) * 6.0f * (1.0f - swell);
+        const float size = n->radius * 4.4f * PopOut(m.age / 0.4f) * (1.0f + 0.35f * swell + 0.05f * swell * std::sin(time * 40.0f));
+        DrawShadow({n->position.x + 3.0f, n->position.y + 6.0f}, n->radius * 1.1f, 0.3f);
+        const float tilt = 10.0f * std::sin(m.walk * 3.0f) * (1.0f - swell);
+        DrawSpriteEx(assets_->Get(bossSporeling_), {n->position.x, n->position.y - hop}, size, tilt, WHITE, 1.0f, 1.0f, n->facing > kPi * 0.5f || n->facing < -kPi * 0.5f);
+        BeginBlendMode(BLEND_ADDITIVE);
+        DrawSprite(assets_->Get(softGlow_), {n->position.x, n->position.y - size * 0.25f}, size * (0.4f + 0.4f * swell), 0.0f,
+                   gfx::WithAlpha(kSporeGlow, 0.18f + 0.5f * swell + 0.6f * n->hitFlash));
+        EndBlendMode();
+    }
+}
+
+void WorldRenderer::DrawDuskRig(const Boss& b, const BossDef& d, const BossPose& p, Vector2 pos, float facingIn, Color tintIn,
+                                float alpha, float hitFlash, float time, bool shade) {
+    if (alpha <= 0.01f) return;
+    const float R = d.artRadius * (1.0f - 0.05f * p.crouch);
+    const float unit = R / 120.0f;
+    const float facing = facingIn + p.lean + 0.03f * std::sin(p.walk * 2.4f) * p.moving;
+    const float deg = facing * kRadToDeg;
+    const float bob = std::fabs(std::sin(p.walk * 2.4f)) * 6.0f * p.moving;
+    const float sinkDrop = 18.0f * p.sink;
+    auto at = [&](float x, float y) {
+        const Vector2 r = Rotate({x * unit, y * unit}, facing);
+        return Vector2{pos.x + r.x, pos.y + r.y - bob + sinkDrop};
+    };
+    const Color tint = Tinted(tintIn, alpha);
+    if (!shade) {
+        DrawShadow({pos.x + 10.0f, pos.y + 16.0f}, R * 1.35f, 0.34f * alpha);
+        DrawShadow(Add(pos, Add(Scale(FromAngle(facing), R * 0.7f), {8.0f, 14.0f})), R * 0.8f, 0.26f * alpha);
+    } else {  // shades trail smoke instead
+        BeginBlendMode(BLEND_ADDITIVE);
+        DrawSprite(assets_->Get(softGlow_), at(-40.0f, 0.0f), R * 1.2f, 0.0f, gfx::WithAlpha(Color{120, 60, 200, 255}, 0.12f * alpha));
+        EndBlendMode();
+    }
+    const Sprite& paw = assets_->Get(dusk_.paw);
+    const float feet[4][2] = {{30.0f, -54.0f}, {30.0f, 54.0f}, {-112.0f, -58.0f}, {-112.0f, 58.0f}};
+    for (int i = 0; i < 4; ++i) {
+        const float ph = p.walk * 2.4f + (i < 2 ? 0.0f : kPi) + (feet[i][1] > 0.0f ? 0.4f : 0.0f);
+        const float swing = std::sin(ph) * 30.0f * p.moving - 10.0f * p.crouch * (i < 2 ? -1.0f : 1.0f);
+        const Vector2 r = Rotate({(feet[i][0] + swing) * unit, feet[i][1] * unit * (1.0f + 0.1f * p.crouch)}, facing);
+        DrawSpriteEx(paw, Add(Add(pos, r), {0.0f, sinkDrop}), R, deg, tint, 1.0f, 1.0f, feet[i][1] > 0.0f);
+    }
+    DrawSprite(assets_->Get(dusk_.tail), at(-150.0f, 0.0f), R, deg + p.tail * kRadToDeg + 4.0f * std::sin(time * 3.3f), tint);
+    const float breathe = 1.0f + 0.014f * std::sin(time * 2.6f);
+    const float squashX = 1.0f - 0.04f * p.crouch, squashY = (1.0f + 0.05f * p.crouch) * breathe;
+    DrawSpriteEx(assets_->Get(dusk_.body), at(0.0f, 0.0f), R, deg, tint, squashX, squashY);
+    const float bristle = 1.0f + 0.05f * p.roar + 0.025f * std::sin(time * 34.0f) * p.shake + (b.enraged ? 0.05f : 0.0f);
+    DrawSpriteEx(assets_->Get(dusk_.crest), at(0.0f, 0.0f), R, deg, tint, bristle, bristle * breathe);
+
+    const float headAngle = facing + p.head;
+    const float headDeg = headAngle * kRadToDeg;
+    const Vector2 neck = at(46.0f + p.headReach * 120.0f - 12.0f * p.crouch, 0.0f);
+    auto onHead = [&](float x, float y) { return Add(neck, Rotate({(x - 8.0f) * unit, y * unit}, headAngle)); };
+    const float ruff = 1.0f + 0.05f * p.roar + 0.03f * std::sin(time * 5.0f);
+    DrawSpriteEx(assets_->Get(dusk_.mane), at(34.0f, 0.0f), R, deg + 0.6f * p.head * kRadToDeg + 6.0f * std::sin(time * 1.9f), tint, ruff, ruff);
+    const float flick = std::sin(time * 2.7f) * 5.0f - 14.0f * p.roar + (b.state == BossState::Windup ? -12.0f : 0.0f);
+    DrawSpriteEx(assets_->Get(dusk_.ear), onHead(-6.0f, -44.0f), R, headDeg - 150.0f - flick, tint, 1.0f, 1.0f, false);
+    DrawSpriteEx(assets_->Get(dusk_.ear), onHead(-6.0f, 44.0f), R, headDeg + 150.0f + flick, tint, 1.0f, 1.0f, true);
+    const float snap = 1.0f + 0.06f * p.breath;
+    DrawSpriteEx(assets_->Get(dusk_.head), neck, R, headDeg, tint, snap, 1.0f);
+
+    BeginBlendMode(BLEND_ADDITIVE);
+    const Color glow = b.enraged ? Color{236, 150, 255, 255} : kSporeGlow;
+    DrawSprite(assets_->Get(softGlow_), at(6.0f, -40.0f), R * 0.34f, 0.0f, gfx::WithAlpha(glow, (0.25f + 0.3f * p.core) * alpha));
+    DrawSprite(assets_->Get(softGlow_), at(6.0f, 40.0f), R * 0.34f, 0.0f, gfx::WithAlpha(glow, (0.25f + 0.3f * p.core) * alpha));
+    for (float s : {-1.0f, 1.0f}) {
+        DrawSprite(assets_->Get(softGlow_), onHead(70.0f, 22.0f * s), R * 0.14f, 0.0f, gfx::WithAlpha(glow, (0.5f + 0.4f * p.core) * alpha));
+    }
+    if (p.breath > 0.05f) {  // silk gathering in the jaws
+        DrawSprite(assets_->Get(softGlow_), onHead(130.0f, 0.0f), R * (0.12f + 0.16f * p.breath), 0.0f,
+                   gfx::WithAlpha(Color{240, 228, 255, 255}, 0.5f * p.breath * alpha));
+    }
+    if (hitFlash > 0.0f) {
+        const Color f = gfx::WithAlpha(Color{130, 110, 150, 255}, 0.75f * hitFlash * alpha);
+        DrawSpriteEx(assets_->Get(dusk_.body), at(0.0f, 0.0f), R, deg, f, squashX, squashY);
+        DrawSpriteEx(assets_->Get(dusk_.head), neck, R, headDeg, f, snap, 1.0f);
+    }
+    EndBlendMode();
+
+    if (!shade && b.state == BossState::Stagger) {  // revealed: violet sparks circle the head
+        for (int i = 0; i < 5; ++i) {
+            const float a = time * 4.0f + kTau * static_cast<float>(i) / 5.0f;
+            const Vector2 q = Add(onHead(60.0f, 0.0f), {std::cos(a) * R * 0.55f, std::sin(a) * R * 0.22f - R * 0.55f});
+            gfx::FillCircleOutlined(q, 8.0f, 2.5f, i % 2 == 0 ? Color{255, 226, 120, 255} : Color{214, 160, 255, 255}, Color{26, 18, 48, 255});
+        }
+    }
+}
+
+void WorldRenderer::DrawDuskweaver(const Boss& b, const BossDef& d, const Unit& u, const GameSession& session, float time) {
+    (void)session;
+    const BossPose& p = b.pose;
+    BossBody look = BodyLook(b, u, time);
+    const Vector2 o = Add(u.position, look.jitter);
+    // The dark spot it sinks into / rises from.
+    const float spot = b.burrowed ? 1.0f : p.sink;
+    if (spot > 0.02f) {
+        const float size = d.artRadius * (0.7f + 0.5f * spot);
+        DrawSprite(assets_->Get(bossGloom_), u.position, size * 1.2f, time * 20.0f, Tinted(WHITE, 0.9f * spot * look.alpha));
+    }
+    if (b.burrowed) {
+        // Travelling through the shadows: only the spot, two eyes and a trail of smoke show.
+        const Vector2 f = FromAngle(u.facing), n{-f.y, f.x};
+        BeginBlendMode(BLEND_ADDITIVE);
+        DrawSprite(assets_->Get(softGlow_), u.position, d.artRadius * 1.1f, 0.0f, gfx::WithAlpha(Color{120, 60, 200, 255}, 0.2f * look.alpha));
+        for (float s : {-1.0f, 1.0f}) {
+            const Vector2 e = Add(Add(u.position, Scale(f, d.artRadius * 0.35f)), Scale(n, s * d.artRadius * 0.16f));
+            DrawSprite(assets_->Get(softGlow_), e, d.artRadius * 0.16f, 0.0f, gfx::WithAlpha(kSporeGlow, 0.9f * look.alpha));
+            DrawCircleV(e, 4.0f, gfx::WithAlpha(Color{250, 236, 255, 255}, look.alpha));
+        }
+        EndBlendMode();
+        return;
+    }
+    DrawDuskRig(b, d, p, o, u.facing, look.tint, look.alpha * (1.0f - 0.92f * p.sink) * look.scale, u.hitFlash, time, false);
+}
+
+void WorldRenderer::DrawMyceliumKing(const Boss& b, const BossDef& d, const Unit& u, const GameSession& session, float time) {
+    (void)session;
+    const BossPose& p = b.pose;
+    BossBody look = BodyLook(b, u, time);
+    const float rise = 1.0f - p.sink;
+    // The mound of mycelium it rises from / sinks into (and travels under while burrowed).
+    if (p.sink > 0.02f || b.burrowed) {
+        const float k = b.burrowed ? 1.0f : p.sink;
+        const float wob = 1.0f + 0.06f * std::sin(time * 14.0f);
+        DrawShadow({u.position.x + 6.0f, u.position.y + 10.0f}, d.artRadius * 0.9f * k, 0.35f * look.alpha);
+        DrawSpriteEx(assets_->Get(bossNest_), u.position, d.artRadius * 1.25f * k, 0.0f, Tinted(WHITE, look.alpha), wob, wob);
+        BeginBlendMode(BLEND_ADDITIVE);
+        DrawSprite(assets_->Get(softGlow_), u.position, d.artRadius * 1.1f * k, 0.0f, gfx::WithAlpha(kSporeGlow, 0.25f * k * look.alpha));
+        EndBlendMode();
+    }
+    if (b.burrowed || rise <= 0.03f) return;
+    look.alpha *= Clamp(rise / 0.25f, 0.0f, 1.0f);
+    const float R = d.artRadius * look.scale * (0.45f + 0.55f * rise) * (1.0f - 0.04f * p.crouch);
+    const float unit = R / 120.0f;
+    const float facing = u.facing + p.lean;
+    const float deg = facing * kRadToDeg;
+    const Vector2 o = Add(u.position, look.jitter);
+    auto at = [&](float x, float y) { return Add(o, Rotate({x * unit, y * unit}, facing)); };
+    const Color tint = Tinted(look.tint, look.alpha);
+    DrawShadow({u.position.x + 16.0f, u.position.y + 26.0f}, R * 1.6f, 0.42f * look.alpha);
+
+    // Hyphae mass and stem, turning slowly.
+    DrawSpriteEx(assets_->Get(king_.base), o, R, -p.tail * 4.0f, tint, 1.0f, 1.0f);
+
+    // Tendrils writhing out from under the cap: three tapering segments each.
+    const float roots[6] = {0.75f, -0.75f, 1.65f, -1.65f, 2.55f, -2.55f};
+    for (int i = 0; i < 6; ++i) {
+        const float fi = static_cast<float>(i);
+        const float curl = roots[i] > 0.0f ? 1.0f : -1.0f;  // each tendril curls round towards the back
+        float ang = facing + roots[i] + 0.12f * std::sin(p.wing + fi * 1.7f) + (i < 2 ? p.lean * 1.5f : 0.0f);
+        Vector2 joint = at(std::cos(roots[i]) * 100.0f, std::sin(roots[i]) * 100.0f);
+        const float scales[2] = {0.78f, 0.56f};
+        for (int k = 0; k < 2; ++k) {
+            const float fk = static_cast<float>(k);
+            ang += curl * 0.35f * fk + 0.3f * std::sin(p.wing * 1.3f + fi * 1.1f - fk * 0.9f) * (0.6f + 0.4f * p.moving);
+            DrawSpriteEx(assets_->Get(king_.tendril), joint, R, ang * kRadToDeg, tint, scales[k] * (0.9f + 0.1f * p.crouch), scales[k],
+                         roots[i] > 0.0f);
+            joint = Add(joint, Rotate({112.0f * unit * scales[k], 0.0f}, ang));
+        }
+    }
+
+    // The beast face under the front of the cap, then the cap: tipped back when it wilts (gills bare).
+    const float headAngle = facing + p.head;
+    const Vector2 faceAt = at(112.0f + 40.0f * p.headReach - 18.0f * p.crouch, 0.0f);
+    DrawSpriteEx(assets_->Get(king_.face), faceAt, R, headAngle * kRadToDeg, tint, 1.0f + 0.05f * p.roar, 1.0f);
+    const float tip = Clamp(p.cap, -0.3f, 1.0f);
+    if (tip > 0.02f) {
+        DrawSpriteEx(assets_->Get(king_.gills), at(18.0f * tip, 0.0f), R, deg + p.tail * kRadToDeg * 0.2f, tint, 0.94f, 0.94f);
+    }
+    const float breathe = 1.0f + 0.015f * std::sin(time * 1.3f);
+    const float capX = (1.0f - 0.42f * std::max(0.0f, tip)) * breathe * (1.0f + 0.05f * std::max(0.0f, -tip));
+    const float capY = breathe * (1.0f + 0.03f * p.crouch) * (1.0f + 0.05f * std::max(0.0f, -tip));
+    const Vector2 capAt = Add(at(-70.0f * std::max(0.0f, tip), 0.0f), {0.0f, -16.0f * unit * (1.0f - p.crouch * 0.5f)});
+    // Draw the cap squashed along the facing (tipping back) but still spinning: the spin goes into the art, the
+    // squash into a facing-aligned scale.
+    DrawSpriteEx(assets_->Get(king_.cap), capAt, R, deg, tint, capX, capY);
+    BeginBlendMode(BLEND_ADDITIVE);
+    for (int i = 0; i < 7; ++i) {  // the spots glow and turn with the cap
+        const float fi = static_cast<float>(i);
+        const float a = p.tail + kTau * fi / 7.0f;
+        const Vector2 q = Add(capAt, Rotate({std::cos(a) * 92.0f * unit * capX, std::sin(a) * 92.0f * unit * capY}, facing));
+        DrawSprite(assets_->Get(softGlow_), q, R * 0.13f, 0.0f, gfx::WithAlpha(kSporeGlow, (0.25f + 0.35f * p.core) * look.alpha));
+    }
+    EndBlendMode();
+    DrawSpriteEx(assets_->Get(king_.crown), Add(capAt, Rotate({-10.0f * unit * tip, 0.0f}, facing)), R, -p.tail * kRadToDeg * 0.6f, tint,
+                 capX, capY);
+
+    BeginBlendMode(BLEND_ADDITIVE);
+    DrawSprite(assets_->Get(softGlow_), capAt, R * (0.7f + 0.3f * p.core), 0.0f, gfx::WithAlpha(kSporeGlow, (0.1f + 0.22f * p.core) * look.alpha));
+    const Color eyes = b.phase >= 3 ? Color{230, 255, 120, 255} : Color{190, 250, 140, 255};
+    for (float s : {-1.0f, 1.0f}) {
+        const Vector2 e = Add(faceAt, Rotate({70.0f * unit, 24.0f * s * unit}, headAngle));
+        DrawSprite(assets_->Get(softGlow_), e, R * 0.12f, 0.0f, gfx::WithAlpha(eyes, (0.5f + 0.4f * p.core) * look.alpha));
+    }
+    if (u.hitFlash > 0.0f) {
+        const Color f = gfx::WithAlpha(Color{120, 100, 140, 255}, 0.7f * u.hitFlash * look.alpha);
+        DrawSpriteEx(assets_->Get(king_.cap), capAt, R, deg, f, capX, capY);
+    }
+    EndBlendMode();
+    if (b.exposed > 0.0f) {  // "hit me now": rings close on the bare gills
+        const Vector2 c = at(18.0f, 0.0f);
+        for (int i = 0; i < 2; ++i) {
+            const float t = std::fmod(time * 0.9f + 0.5f * static_cast<float>(i), 1.0f);
+            const float r = R * (1.0f - 0.65f * t);
+            DrawRing(c, r - 4.0f, r, 0.0f, 360.0f, 64, gfx::WithAlpha(Color{230, 190, 255, 255}, 0.8f * t));
+        }
+    }
+}
+
 void WorldRenderer::DrawBossShots(const GameSession& session, float time) {
     for (const BossShot& s : session.Bosses().Shots()) {
         if (s.age < 0.0f || !CheckCollisionCircleRec(s.position, 260.0f, view_)) continue;
@@ -738,6 +1119,38 @@ void WorldRenderer::DrawBossShots(const GameSession& session, float time) {
             const float grow = 1.0f + 0.3f * std::sin(kPi * t);
             DrawShadow({s.position.x + 5.0f, s.position.y + 7.0f}, s.radius * 1.3f, 0.2f + 0.15f * t);
             DrawSprite(assets_->Get(bossSnowball_), {s.position.x, s.position.y - height}, s.radius * 1.15f * grow, s.spin * s.age * kRadToDeg, WHITE);
+            continue;
+        }
+        if (s.look == BossShot::Look::SporePod) {  // lobbed high, lands on its mark
+            const float t = Clamp(s.age / s.life, 0.0f, 1.0f);
+            const float height = std::sin(kPi * t) * 210.0f;
+            const float grow = 1.0f + 0.3f * std::sin(kPi * t);
+            DrawShadow({s.position.x + 5.0f, s.position.y + 7.0f}, s.radius * 1.3f, 0.2f + 0.15f * t);
+            const Vector2 q{s.position.x, s.position.y - height};
+            DrawSprite(assets_->Get(bossPod_), q, s.radius * 4.0f * grow, s.spin * s.age * kRadToDeg, WHITE);
+            BeginBlendMode(BLEND_ADDITIVE);
+            DrawSprite(assets_->Get(softGlow_), q, s.radius * 2.2f, 0.0f, gfx::WithAlpha(kSporeGlow, 0.3f));
+            EndBlendMode();
+            continue;
+        }
+        if (s.look == BossShot::Look::Spore) {  // a glowing spore ball
+            const float out = Clamp((s.life - s.age) / 0.2f, 0.0f, 1.0f) * Clamp(s.age / 0.08f, 0.0f, 1.0f);
+            const float wob = 1.0f + 0.12f * std::sin(time * 18.0f + s.spin);
+            BeginBlendMode(BLEND_ADDITIVE);
+            DrawSprite(assets_->Get(softGlow_), s.position, s.radius * 2.6f * wob, 0.0f, gfx::WithAlpha(kSporeGlow, 0.45f * out));
+            EndBlendMode();
+            gfx::FillCircleOutlined(s.position, s.radius * 0.8f * wob, 3.0f, gfx::WithAlpha(Color{150, 84, 220, 255}, out),
+                                    gfx::WithAlpha(Color{40, 18, 70, 255}, out));
+            DrawCircleV({s.position.x - s.radius * 0.2f, s.position.y - s.radius * 0.2f}, s.radius * 0.35f,
+                        gfx::WithAlpha(Color{214, 255, 150, 255}, out));
+            continue;
+        }
+        if (s.look == BossShot::Look::Web) {  // a glob of silk trailing strands back to the jaws
+            const float a = std::atan2(s.velocity.y, s.velocity.x);
+            const float out = Clamp((s.life - s.age) / 0.2f, 0.0f, 1.0f);
+            DrawLineEx(s.from, s.position, 2.0f, gfx::WithAlpha(Color{230, 222, 245, 255}, 0.35f * out));
+            DrawShadow({s.position.x + 4.0f, s.position.y + 10.0f}, s.radius * 1.1f, 0.2f * out);
+            DrawSprite(assets_->Get(bossWeb_), s.position, s.radius * 7.0f, a * kRadToDeg + 12.0f * std::sin(time * 20.0f + s.spin), Tinted(WHITE, out));
             continue;
         }
         if (s.look == BossShot::Look::Icicle) {  // drops straight down onto its mark

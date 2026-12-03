@@ -7,7 +7,7 @@
 
 namespace elymon {
 
-// The minds of the bosses (one set per biome: src/systems/VerdantBosses.cpp).
+// The minds of the bosses (one set per biome: src/systems/VerdantBosses.cpp, TundraBosses.cpp, ShadowBosses.cpp).
 struct BossBrain {
     using Ctx = BossSystem::Context;
     using Rep = BossSystem::Report;
@@ -30,6 +30,15 @@ private:
     static void DragonRelease(BossSystem& s, Boss& b, int slot, const Ctx& ctx);
     static void DragonFlight(BossSystem& s, Boss& b, int slot, float dt, const Ctx& ctx, Rep& report);
     static void TundraPose(BossSystem& s, Boss& b, float dt, const Ctx& ctx);
+    static void Duskweaver(BossSystem& s, Boss& b, int slot, float dt, const Ctx& ctx, Rep& report);
+    static void BeginShadeMove(BossSystem& s, Boss& b, int slot, const std::string& move, const Ctx& ctx);
+    static void ShadeAct(BossSystem& s, Boss& b, int slot, float dt, const Ctx& ctx, Rep& report);
+    static void MyceliumKing(BossSystem& s, Boss& b, int slot, float dt, const Ctx& ctx, Rep& report);
+    static void BeginKingMove(BossSystem& s, Boss& b, int slot, const std::string& move, const Ctx& ctx);
+    static void KingRelease(BossSystem& s, Boss& b, int slot, const Ctx& ctx);
+    static void KingAct(BossSystem& s, Boss& b, int slot, float dt, const Ctx& ctx, Rep& report);
+    static void UpdateSporelings(BossSystem& s, Boss& b, int slot, float dt, const Ctx& ctx);
+    static void ShadowPose(BossSystem& s, Boss& b, float dt, const Ctx& ctx);
     static Vector2 Target(const Unit& u, const Ctx& ctx);
     static std::string Pick(BossSystem& s, Boss& b, std::initializer_list<const char*> moves, float distance);
     static void Walk(Boss& b, Unit& u, Vector2 to, float speed, float turn, float dt, const Ctx& ctx);

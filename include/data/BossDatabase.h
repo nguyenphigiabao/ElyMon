@@ -61,6 +61,7 @@ struct BossDef {
     float exposedSeconds = 8.0f;
     float exposedBonus = 1.5f;
     float airborneTaken = 0.3f;     // share of damage taken while flying (Frostwing Dragon)
+    float nodeRing = 0.0f;          // > 0: the weak points stand round the arena at this share of its radius (Mycelium King nests)
     // Presentation (bosses.json): offering, words for its openings, sound names.
     ItemId summonItem = ItemId::None;  // Main Boss: offered at its shrine
     std::string shrineName = "Shrine";

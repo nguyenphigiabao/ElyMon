@@ -29,6 +29,7 @@
     {"id": "desert_egg", "name": "Desert Egg", "category": "Food", "stack": 50, "description": "Warm dune egg. Eat for a small heal or tame a Wild Cobra."},
     {"id": "heartseed", "name": "Heartseed", "category": "Special", "stack": 10, "description": "A seed that beats like a heart. Offer it at the shrine in the Verdant Forest to wake the Ancient Treant."},
     {"id": "rime_crystal", "name": "Rime Crystal", "category": "Special", "stack": 10, "description": "Never-melting ice torn from Rimefang's back. Offer it at the Frost Altar in the Frozen Tundra to call the Frostwing Dragon."},
+    {"id": "dusk_spore", "name": "Dusk Spore", "category": "Special", "stack": 10, "description": "A pulsing spore sac torn from Duskweaver's mane. Offer it at the Fungal Ring in the Shadow Woods to wake the Mycelium King."},
     {"id": "cactus_fruit", "name": "Cactus Fruit", "category": "Food", "stack": 50, "description": "Juicy cactus fruit. Eat for a small heal or tame a Wild Cobra."}
   ]
 }

@@ -22,14 +22,16 @@ class EffectsSystem;
 // arrows hit it like any target; this system spawns it, runs its brain and owns its attacks:
 //   BossStrike  a telegraphed area (circle, lane, cone, ring) that hits once when its delay ends
 //   BossShot    something in flight (thrown log, thorn quill, razor leaf)
-//   BossPatch   ground that stays (brambles)
-// Brains live in src/systems/VerdantBosses.cpp and TundraBosses.cpp (one file per biome).
+//   BossPatch   ground that stays (brambles, ice, gloom, spore clouds)
+//   BossMinion  a helper unit of the boss (Duskweaver's shades, the Mycelium King's sporelings)
+// Brains live in src/systems/VerdantBosses.cpp, TundraBosses.cpp and ShadowBosses.cpp (one file per biome).
 enum class BossState : unsigned char { Idle, Emerge, Hunt, Windup, Act, Recover, Stagger, Return, Dying };
 const char* BossStateName(BossState state);
 
 enum class StrikeShape : unsigned char { Circle, Lane, Cone, Ring };
 enum class StrikeLook : unsigned char { Slam, Gore, Charge, RootSpike, RootLine, Grasp, RootRing, Log,
-                                       IcePillar, Hail, Snowball, FrostCone, Bite, Dive, Crash, Claw, Tail, FrostRing, Erupt };
+                                       IcePillar, Hail, Snowball, FrostCone, Bite, Dive, Crash, Claw, Tail, FrostRing, Erupt,
+                                       Rend, WebLine, ShadowRise, Pounce, Lash, SporePop, FungalRing, Vein, Sprout };
 
 struct BossStrike {
     StrikeShape shape = StrikeShape::Circle;
@@ -57,10 +59,11 @@ struct BossStrike {
     bool live = true;
     float seed = 0.0f;        // art variation
     int group = 0;            // > 0: strikes of one attack hurt each target once (a lane of spikes)
+    int minion = -1;          // unit that delivers it (a shade, a sporeling): cancelled when that one is gone
 };
 
 struct BossShot {
-    enum class Look : unsigned char { Log, Quill, Leaf, Snowball, Icicle, Shard };
+    enum class Look : unsigned char { Log, Quill, Leaf, Snowball, Icicle, Shard, Web, SporePod, Spore };
     Look look = Look::Log;
     Vector2 from{0.0f, 0.0f}, to{0.0f, 0.0f};  // Log: an arc that lands on a strike
     Vector2 position{0.0f, 0.0f};
@@ -69,12 +72,13 @@ struct BossShot {
     float life = 1.0f;
     float radius = 16.0f;
     float damage = 0.0f;
+    float root = 0.0f;        // Web: holds what it hits in place
     float spin = 0.0f;
     int boss = -1;
 };
 
 struct BossPatch {
-    enum class Look : unsigned char { Bramble, Frost };
+    enum class Look : unsigned char { Bramble, Frost, Gloom, Spores };
     Look look = Look::Bramble;
     Vector2 position{0.0f, 0.0f};
     float radius = 70.0f;
@@ -105,6 +109,21 @@ struct BossPose {
     float wingSpread = 0.0f;  // 0 folded .. 1 spread wide
     float tail = 0.0f;        // tail swing (radians)
     float breath = 0.0f;      // 0..1 jaws open / breath pouring out
+    float cap = 0.0f;         // Mycelium King: cap tipped back (gills showing) 0..1
+    float sink = 0.0f;        // 0 standing .. 1 gone into the ground / the shadows
+};
+
+// A helper unit driven by its boss (UnitKind::BossPart, not a weak point): a Duskweaver shade or a sporeling.
+struct BossMinion {
+    enum class Kind : unsigned char { Shade, Sporeling };
+    Kind kind = Kind::Shade;
+    int unit = -1;
+    float angle = 0.0f;       // shade: place on the circle round the prey
+    float timer = 0.0f;       // seconds until it pounces / swells (< 0: done)
+    float age = 0.0f;
+    int step = 0;             // 0 moving, 1 winding up, 2 striking
+    Vector2 to{0.0f, 0.0f};   // where it strikes
+    float walk = 0.0f;        // gait phase (drawing)
 };
 
 struct Boss {
@@ -138,6 +157,9 @@ struct Boss {
     bool burrowed = false;           // Rimefang under the snow: only a moving mound, takes little damage
     float altitude = 0.0f;           // 0 ground .. 1 high (drawing)
     Vector2 orbit{0.0f, 0.0f};       // centre of a flight / circling run
+    std::vector<BossMinion> minions; // shades, sporelings
+    float regrow = 99.0f;            // seconds since the weak points last grew back (drawing)
+    float clock = 0.0f;              // UnitSystem clock when the running move began (who hit it since)
     BossPose pose;
 };
 
@@ -220,7 +242,9 @@ private:
     bool HitPet(Vector2 from, float damage, float push, float root, const Context& ctx);
     void HitBuildings(Vector2 at, float radius, float damage, const Context& ctx);
     void FireStrike(BossStrike& s, const Context& ctx, Report& report);
-    void AddPatch(int slot, Vector2 at, float radius);
+    void AddPatch(int slot, Vector2 at, float radius, const char* kind = nullptr);
+    int AddMinion(Boss& b, BossMinion::Kind kind, Vector2 at, float hp, float radius, UnitSystem& units);
+    void DropMinion(Boss& b, std::size_t index, UnitSystem& units, EffectsSystem& fx, bool pop);
     void CancelStrikes(int slot);
     void BreakNode(Boss& b, int nodeUnit, const Context& ctx);
     void SetState(Boss& b, BossState state, float length);

@@ -17,6 +17,7 @@ enum class ItemId : std::uint8_t {
     Berries, Fish, FrostBerry, GlowGrub, DesertEgg, CactusFruit,
     Heartseed,  // Phase 4G: wakes the Ancient Treant
     RimeCrystal,  // calls the Frostwing Dragon
+    DuskSpore,    // wakes the Mycelium King
     Count
 };
 constexpr int kItemCount = static_cast<int>(ItemId::Count);
