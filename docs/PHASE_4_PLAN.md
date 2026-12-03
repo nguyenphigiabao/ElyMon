@@ -995,3 +995,21 @@ Thay đổi đi kèm: bãi boss được dọn trống (ít hơn tối đa 4 % c
 Kiểm chứng: Release và Debug **1212 checks/bản, 0 failures** (+53). Đã xem ảnh trên màn hình laptop: hai boss, làn lao, vòng gai, quét, dậm, làn rễ, log, grasp, vòng nở, fury với lá bay, lộ tim, chết, đền, thanh máu, bản đồ; khoảng 670–930 FPS không giới hạn khi đánh boss. Ảnh: `outputs/4g/`.
 
 Chưa làm: nghe âm, chơi tay trọn trận (độ khó chưa đánh giá), xem cảnh Quills đang bay và dấu Brambleback trên bản đồ, 5 biome còn lại.
+
+## 26. Stamina + Phase 4G Frozen Tundra (2026-12-03, chờ chơi thử, chưa commit)
+
+Chủ dự án duyệt hai boss Verdant (commit `ab77472`), thấy "player đánh với boss ko thở nổi, ko thể đi bộ để né chiêu", yêu cầu thêm stamina (chạy nhanh, cấp càng cao càng hao chậm) và làm boss cho biome tiếp theo. Biome tiếp theo theo thứ tự yêu cầu 4G và ảnh lineup là Frozen Tundra.
+
+**Stamina:** Shift khi di chuyển chạy ×1,5; 100 stamina, hao 24/s ở Lv 1, giảm 1,5 %/cấp, sàn 40 %; hồi 22/s sau 0,8 s; cạn thì hụt hơi tới 25. Thanh vàng dưới HP, gợi ý "Shift Sprint" trên thanh phím, bụi chân khi chạy (bụi tuyết ở Tundra). Code: `Player` (`Stamina`, `IsSprinting`, `IsWinded`, `StaminaDrain`), `InputManager` `Action::Sprint`, `config.player`. Cờ dev `--sprint`.
+
+**Boss Tundra:** Rimefang (Sub Lv 20, sói băng: Snow Burrow, Bite, Snowball, Circle khi điên) và Frostwing Dragon (Main Lv 40, gọi bằng Rime Crystal tại Frost Altar; 3 giai đoạn; bay thì chỉ nhận 30 %, Dive đâm đất làm lộ tim băng 4,5 s ×1,6). Chi tiết bảng đòn và thưởng ở [BOSS_DESIGN.md](BOSS_DESIGN.md).
+
+Khung boss mở rộng để biome sau chỉ thêm dữ liệu + file AI: chữ/âm/vật phẩm gọi boss đọc từ `bosses.json`; strike mới (cột băng, mưa băng, cục tuyết, quạt hơi lạnh, cắn, bổ nhào, đâm đất, vuốt, đuôi, vòng băng), strike có `chill` gây Chill 2 s cho người chơi và pet, vết băng (patch Frost) làm mới thay vì chồng, boss có trạng thái bay (`airborne`, `altitude`). Vật phẩm mới Rime Crystal. Save vẫn v5. 25 âm tổng hợp mới, 3 bộ SVG mới (`tools/gen_boss_tundra_svg.py`).
+
+Kiểm chứng: Release và Debug **1260 checks/bản, 0 failures** (+48: `TestStamina`, `TestTundraBosses`). Đã xem ảnh trên màn hình laptop (`outputs/4g_tundra/`): sói lao + vệt băng + quạt cắn, cục tuyết, rồng hạ cánh, thở băng, mưa băng khi bay, khoá làn Dive, GROUNDED + tim lộ, làn cột băng, vòng Nova, Frost Altar, thanh stamina. FPS không giới hạn khi đánh rồng ~800–890.
+
+Chưa làm: nghe âm (bên triển khai không nghe được), chơi tay trọn trận (độ khó và cảm giác chạy chưa đánh giá), bốn biome còn lại. Mọi số liệu là số thử.
+
+**Review (2026-12-03): thay Lunge của Rimefang.** Chủ dự án thấy cú lao giống húc của Brambleback, muốn chiêu mới nhưng vẫn có lúc boss choáng để phản công. Chiêu mới **Snow Burrow**: đào 0,8 s, chui xuống thành ụ tuyết có tinh thể trên lưng nhô lên, đuổi theo con mồi 330/s, quay chậm, tối đa 2,6 s; dưới tuyết chỉ nhận 20 %. Ụ dừng, vòng cảnh báo 0,6 s, vọt lên cắn 66 + làm chậm, rồi **STUCK!** 2,3 s (×1,3); đâm cây/đá/nước/công trình dưới tuyết thì kẹt 3,2 s. Khi điên: ụ nhanh hơn, vòng to hơn, hất 5 cục tuyết, kẹt 1,9 s. Circle giờ kết bằng một lần chui ngắn. Vệt băng làm chậm chỉ còn ở Circle. Thêm `Boss::burrowed`, `StrikeLook::Erupt`, `bossvfx::Furrow`, 3 âm `boss/wolf_dig`, `boss/snow_rumble`, `boss/wolf_erupt`. Release/Debug **1264 checks/bản, 0 failures**. Đã xem ảnh trên màn hình laptop (rừng và Tundra): ụ tuyết + vây băng + rãnh tuyết, vòng cảnh báo, sói kẹt nửa thân + STUCK!. Âm chưa nghe.
+
+**Review 2 (2026-12-03):** chủ dự án thấy sói tự kẹt cả khi đã cắn trúng là "tự huỷ". Nay chỉ kẹt khi vòng nổ **không trúng người chơi**; trúng thì sói rũ tuyết (Recover 0,6 s) rồi đánh tiếp. `BossStrike::hitPlayer` ghi lại đòn nào đã trúng; bước trồi lên chờ đòn nổ xong mới quyết định. Trúng pet không tính. Release/Debug **1265 checks/bản, 0 failures**. Đã xem ảnh cảnh trúng: sói không kẹt, chuyển ngay sang cắn.

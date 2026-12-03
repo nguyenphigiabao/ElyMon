@@ -3051,6 +3051,48 @@ void TestSaveSystem(PetDatabase& db) {
     fs::remove_all(dir, ec);
 }
 
+void TestStamina() {
+    std::printf("[stamina]\n");
+    const ProgressionConfig prog;
+    const PlayerConfig pc;
+    Player p;
+    p.Reset(pc, prog, {0.0f, 0.0f});
+    Check(p.Stamina() == pc.staminaMax && !p.IsSprinting(), "starts full, walking");
+    const float dt = 1.0f / 60.0f;
+    for (int i = 0; i < 60; ++i) p.Update(dt, {1.0f, 0.0f}, {500.0f, 0.0f}, true);
+    Check(p.IsSprinting() && p.Velocity().x > pc.moveSpeed * 1.3f, "Shift while moving sprints faster than walking");
+    Check(std::fabs(p.Stamina() - (pc.staminaMax - pc.staminaDrain)) < 0.6f, "one second of sprint at Lv 1 costs the base drain");
+    Player still;
+    still.Reset(pc, prog, {0.0f, 0.0f});
+    for (int i = 0; i < 60; ++i) still.Update(dt, {0.0f, 0.0f}, {500.0f, 0.0f}, true);
+    Check(!still.IsSprinting() && still.Stamina() == pc.staminaMax, "Shift while standing costs nothing");
+    // Level lowers the drain, never below the floor.
+    Player lv20, lv40, lv50;
+    lv20.Reset(pc, prog, {0.0f, 0.0f}); lv20.SetLevel(20);
+    lv40.Reset(pc, prog, {0.0f, 0.0f}); lv40.SetLevel(40);
+    lv50.Reset(pc, prog, {0.0f, 0.0f}); lv50.SetLevel(50);
+    Check(p.StaminaDrain() > lv20.StaminaDrain() && lv20.StaminaDrain() > lv40.StaminaDrain(), "higher level drains stamina more slowly");
+    Check(lv50.StaminaDrain() >= pc.staminaDrain * pc.staminaDrainFloor - 0.01f, "drain never falls below its floor");
+    // Run dry -> winded, walking speed, refills after the delay, sprint again only past the recover mark.
+    for (int i = 0; i < 60 * 8 && !p.IsWinded(); ++i) p.Update(dt, {1.0f, 0.0f}, {500.0f, 0.0f}, true);
+    Check(p.Stamina() == 0.0f || p.IsWinded(), "a long sprint runs stamina dry");
+    Check(p.IsWinded() && !p.IsSprinting(), "out of stamina: winded, back to walking");
+    for (int i = 0; i < 30; ++i) p.Update(dt, {1.0f, 0.0f}, {500.0f, 0.0f}, true);
+    Check(p.Velocity().x < pc.moveSpeed * 1.05f, "winded player moves at walking speed");
+    for (int i = 0; i < 60 * 3; ++i) p.Update(dt, {1.0f, 0.0f}, {500.0f, 0.0f}, false);
+    Check(p.Stamina() > pc.staminaRecover && !p.IsWinded(), "stamina refills while not sprinting and the winded state ends");
+    for (int i = 0; i < 60 * 10; ++i) p.Update(dt, {0.0f, 0.0f}, {500.0f, 0.0f}, false);
+    Check(p.Stamina() == pc.staminaMax, "refills to full and stops there");
+    float tired = 0.0f;
+    for (int i = 0; i < 30; ++i) p.Update(dt, {1.0f, 0.0f}, {500.0f, 0.0f}, true);
+    tired = p.Stamina();
+    p.Revive();
+    Check(tired < pc.staminaMax && p.Stamina() == pc.staminaMax && !p.IsWinded(), "respawn refills stamina");
+    GameConfig cfg;
+    Check(LoadGameConfig(Paths::Data("balance.json"), cfg) && cfg.player.sprintMultiplier > 1.0f && cfg.player.staminaDrain > 0.0f,
+          "balance.json sets sprint and stamina");
+}
+
 void TestBosses(const PetDatabase& db) {
     std::printf("[bosses]\n");
     BossDatabase bdb;
@@ -3249,6 +3291,247 @@ void TestBosses(const PetDatabase& db) {
     session.DevJumpRotation(world, 1);
     Check(bosses.Shrine(world, Biome::VerdantForest, shrine) && t.BiomeWeight(shrine, Biome::VerdantForest) > 0.5f,
           "after a biome shift the shrine stands in Verdant's new region");
+}
+
+void TestTundraBosses(const PetDatabase& db) {
+    std::printf("[tundra bosses]\n");
+    BossDatabase bdb;
+    Check(bdb.Load(Paths::Data("bosses.json")) && bdb.Errors().empty(), "bosses.json loads cleanly with the Tundra bosses");
+    const int wolf = bdb.IndexOf("rimefang"), dragon = bdb.IndexOf("frostwing_dragon"), treant = bdb.IndexOf("ancient_treant");
+    Check(wolf >= 0 && dragon >= 0, "Frozen Tundra has Rimefang and the Frostwing Dragon");
+    if (wolf < 0 || dragon < 0 || treant < 0) return;
+    const BossDef& wd = bdb.Bosses()[static_cast<std::size_t>(wolf)];
+    const BossDef& dd = bdb.Bosses()[static_cast<std::size_t>(dragon)];
+    const BossDef& td = bdb.Bosses()[static_cast<std::size_t>(treant)];
+    Check(wd.biome == Biome::FrozenTundra && dd.biome == Biome::FrozenTundra && wd.tier == BossTier::Sub && wd.level == 20 &&
+              dd.tier == BossTier::Main && dd.level == 40,
+          "Tundra tiers and recommended levels");
+    Check(BossSystem::SummonItem(dd) == ItemId::RimeCrystal && BossSystem::SummonItem(td) == ItemId::Heartseed &&
+              BossSystem::SummonItem(wd) == ItemId::None,
+          "each Main Boss asks for its own offering");
+    Check(GetItemInfo(ItemId::RimeCrystal).name == std::string("Rime Crystal") &&
+              std::any_of(wd.drops.begin(), wd.drops.end(), [](const BossDrop& d) { return d.item == ItemId::RimeCrystal; }),
+          "Rimefang drops the Rime Crystal");
+    bool windups = true;
+    for (const BossDef* d : {&wd, &dd})
+        for (const BossMove& m : d->moves) windups = windups && (m.id == "frost" || m.windup >= 0.55f);
+    Check(windups && wd.moves.size() >= 4 && dd.moves.size() >= 7, "Tundra attacks are telegraphed for at least 0.55 s");
+
+    GameConfig cfg;
+    LoadGameConfig(Paths::Data("balance.json"), cfg);
+    cfg.world.rotation.enabled = true;
+    World world;
+    world.Generate(cfg.world);
+    const Terrain& t = world.GetTerrain();
+    GameSession session;
+    session.SetBosses(&bdb);
+    session.Init(cfg, EquipmentConfig::Defaults(), &db, world, nullptr);
+    session.StartNewRun(world, "snowy_owl");
+    const BossSystem& bosses = session.Bosses();
+    auto find = [&](int def) -> const Boss* {
+        for (const Boss& b : bosses.Bosses())
+            if (b.def == def) return &b;
+        return nullptr;
+    };
+    auto count = [&](ItemId id) { return session.GetPlayer().Items().Count(id); };
+    auto fight = [&](float seconds, auto&& each) {
+        for (int i = 0; i < static_cast<int>(seconds * 60.0f); ++i) {
+            session.GetPlayer().Heal(1000.0f);
+            session.Update(1.0f / 60.0f, {}, world);
+            if (session.PlayerDead()) session.Respawn(world);
+            each();
+        }
+    };
+
+    // --- Rimefang ---
+    Run(session, world, {}, 1.0f);
+    Check(find(wolf) != nullptr && find(dragon) == nullptr, "Rimefang roams the Tundra; the dragon only comes when called");
+    if (find(wolf) == nullptr) return;
+    const Unit* u = session.Units().Get(find(wolf)->unit);
+    Check(t.BiomeWeight(u->position, Biome::FrozenTundra) > 0.5f, "its lair is in the Frozen Tundra");
+    session.GetPlayer().SetLevel(30);
+    session.DevTeleport(Add(u->position, {430.0f, 0.0f}), world);
+    Run(session, world, {}, 0.5f);
+    Check(find(wolf) != nullptr && find(wolf)->engaged, "coming close starts the fight");
+    bool sawTelegraph = false, sawMound = false, sawErupt = false, moundMoved = false, sawPlayerChilled = false;
+    float hiddenTaken = 1.0f, stuckTaken = 0.0f, stuckFor = 0.0f, longestStuck = 0.0f;
+    Vector2 moundFrom{0.0f, 0.0f};
+    std::vector<std::string> seen;
+    bool caughtLanding = false, stuckAfterHit = false, dodged = false;
+    int round = 0;
+    for (const char* move : {"burrow", "bite", "snowball", "burrow"}) {
+        ++round;
+        session.DevForceBossMove(move);
+        bool erupted = false;
+        fight(7.0f, [&] {
+            const Boss* b = find(wolf);
+            if (b == nullptr) return;
+            const Unit* q = session.Units().Get(b->unit);
+            if (!b->move.empty()) seen.push_back(b->move);
+            // First burrow: the player stands still and is caught. Last one: the player steps out of the ring.
+            for (const BossStrike& s : bosses.Strikes()) {
+                if (s.look != StrikeLook::Erupt) continue;
+                if (s.fired) erupted = true;
+                if (round == 4 && !s.fired && !dodged && q != nullptr) {
+                    session.DevTeleport(Add(q->position, {0.0f, 520.0f}), world);
+                    dodged = true;
+                }
+            }
+            if (round == 1) {
+                caughtLanding = caughtLanding || (b->state == BossState::Recover && b->move == "burrow_land");
+                stuckAfterHit = stuckAfterHit || (erupted && b->state == BossState::Stagger);
+            }
+            if (b->burrowed && q != nullptr) {
+                if (!sawMound) moundFrom = q->position;
+                sawMound = true;
+                hiddenTaken = std::min(hiddenTaken, q->damageTaken);
+                moundMoved = moundMoved || Distance(moundFrom, q->position) > 60.0f;
+            }
+            const bool stuck = b->state == BossState::Stagger && b->move == "burrow";
+            stuckFor = stuck ? stuckFor + 1.0f / 60.0f : 0.0f;
+            longestStuck = std::max(longestStuck, stuckFor);
+            if (stuck && q != nullptr) stuckTaken = std::max(stuckTaken, q->damageTaken);
+            for (const BossStrike& s : bosses.Strikes()) {
+                sawTelegraph = sawTelegraph || (s.boss >= 0 && s.delayTotal >= 0.5f);
+                sawErupt = sawErupt || (s.look == StrikeLook::Erupt && s.delayTotal >= 0.5f);
+            }
+            sawPlayerChilled = sawPlayerChilled || session.GetPlayer().Status().Has(StatusType::Chill);
+        });
+    }
+    auto saw = [&](const char* m) { return std::find(seen.begin(), seen.end(), m) != seen.end(); };
+    Check(saw("burrow") && saw("bite") && saw("snowball") && sawTelegraph, "it burrows, bites and throws snowballs, telegraphed");
+    Check(sawMound && moundMoved && hiddenTaken <= 0.25f, "under the snow it hunts as a moving mound and takes little damage");
+    Check(sawErupt && sawPlayerChilled, "it bursts out where a ring warns first, and the burst chills");
+    Check(caughtLanding && !stuckAfterHit, "a burst that catches the player is not punished: it lands clean");
+    Check(dodged && longestStuck >= 1.8f && stuckTaken >= 1.3f, "a burst that misses leaves it stuck in the snow: a counter window, x1.3");
+    Check(find(wolf) != nullptr && !find(wolf)->burrowed, "it is back above the snow afterwards");
+    // Enraged: the circling run.
+    session.DevDamageBoss("rimefang", wd.hp * 0.7f * (1.0f + wd.defense / 100.0f), false);
+    u = session.Units().Get(find(wolf)->unit);
+    session.DevTeleport(Add(u->position, {380.0f, 0.0f}), world);
+    Run(session, world, {}, 0.3f);
+    fight(1.5f, [] {});
+    Check(find(wolf) != nullptr && find(wolf)->enraged, "below 40 % Rimefang is enraged");
+    session.DevForceBossMove("circle");
+    bool circled = false, sawFrost = false, burrowAfter = false;
+    fight(4.0f, [&] {
+        const Boss* b = find(wolf);
+        circled = circled || (b != nullptr && b->move == "circle" && b->state == BossState::Act);
+        burrowAfter = burrowAfter || (circled && b != nullptr && b->burrowed);
+        for (const BossPatch& p : bosses.Patches()) sawFrost = sawFrost || p.look == BossPatch::Look::Frost;
+    });
+    Check(circled && find(wolf) != nullptr, "enraged it runs a circle round its prey");
+    Check(sawFrost && burrowAfter, "the circling run leaves ice in its tracks and ends with a dive into the snow");
+    // Standing on the ice slows.
+    for (const BossPatch& p : bosses.Patches()) {
+        if (p.look != BossPatch::Look::Frost) continue;
+        session.DevTeleport(p.position, world);
+        Run(session, world, {}, 0.4f);
+        Check(session.GetPlayer().Status().Has(StatusType::Chill), "the ice slick slows the player");
+        break;
+    }
+    const int gold = session.GetPlayer().Items().gold;
+    session.DevDamageBoss("rimefang", 1.0e6f, false);
+    Check(count(ItemId::RimeCrystal) == 1 && session.GetPlayer().Items().gold == gold + wd.gold && bosses.Defeats(wolf) == 1,
+          "defeat: Rime Crystal and Gold");
+    Run(session, world, {}, 3.0f);
+
+    // --- Frostwing Dragon ---
+    Vector2 altar{0.0f, 0.0f};
+    Check(bosses.Shrine(world, Biome::FrozenTundra, altar) && t.BiomeWeight(altar, Biome::FrozenTundra) > 0.5f, "the Frost Altar stands in the Tundra");
+    session.DevTeleport(Add(altar, {0.0f, 150.0f}), world);
+    Check(session.NearbyShrine(world) == dragon, "the altar is in reach");
+    session.GetPlayer().Items().Remove(ItemId::RimeCrystal, 1);
+    session.GetPlayer().Items().Add(ItemId::Heartseed, 1);
+    Check(!session.OfferSummonItem(world) && find(dragon) == nullptr && count(ItemId::Heartseed) == 1, "a Heartseed does not call the dragon");
+    session.GetPlayer().Items().Add(ItemId::RimeCrystal, 2);
+    Check(session.OfferSummonItem(world) && find(dragon) != nullptr && count(ItemId::RimeCrystal) == 1, "one Rime Crystal calls the Frostwing Dragon");
+    Run(session, world, {}, 0.1f);
+    Check(find(dragon)->airborne && find(dragon)->state == BossState::Emerge, "it glides down out of the sky");
+    {
+        const nlohmann::json mid = session.CaptureSave(world);
+        World world2;
+        world2.Generate(cfg.world);
+        GameSession other;
+        other.SetBosses(&bdb);
+        other.Init(cfg, EquipmentConfig::Defaults(), &db, world2, nullptr);
+        std::string error;
+        Check(other.RestoreSave(mid, world2, &error) && other.GetPlayer().Items().Count(ItemId::RimeCrystal) == 2 &&
+                  other.Bosses().Defeats(wolf) == 1,
+              "save during the fight: the Rime Crystal is given back " + error);
+    }
+    Run(session, world, {}, 3.6f);
+    Check(!find(dragon)->airborne && find(dragon)->state != BossState::Emerge, "it lands and the fight starts");
+    session.DevTeleport(Add(altar, {0.0f, 480.0f}), world);
+    auto dealt = [&](float raw) {
+        const float before = session.Units().Get(find(dragon)->unit)->hp;
+        session.DevDamageBoss("frostwing_dragon", raw, false);
+        return before - session.Units().Get(find(dragon)->unit)->hp;
+    };
+    const float plain = 500.0f * 100.0f / (100.0f + dd.defense);
+    Check(std::fabs(dealt(500.0f) - plain) < 1.0f, "on the ground it takes full damage");
+    // Dive: in the air it is hard to hurt; the crash grounds it and opens its heart.
+    session.DevForceBossMove("dive");
+    float air = -1.0f;
+    bool crashed = false;
+    for (int i = 0; i < 60 * 8 && !crashed; ++i) {
+        session.GetPlayer().Heal(1000.0f);
+        session.Update(1.0f / 60.0f, {}, world);
+        if (session.PlayerDead()) session.Respawn(world);
+        const Boss* b = find(dragon);
+        if (b == nullptr) break;
+        if (air < 0.0f && b->airborne && b->move == "dive" && b->step >= 1) air = dealt(500.0f);
+        crashed = b->exposed > 0.0f && b->state == BossState::Stagger;
+    }
+    Check(air > 0.0f && std::fabs(air - plain * dd.airborneTaken) < 1.0f, "airborne it takes only a share of the damage");
+    Check(crashed && !find(dragon)->airborne, "the dive ends in a crash: grounded, heart exposed");
+    Run(session, world, {}, 0.1f);
+    Check(crashed && std::fabs(dealt(500.0f) - plain * dd.exposedBonus) < 1.0f, "exposed heart: bonus damage");
+    fight(dd.exposedSeconds + 1.5f, [] {});
+    Check(find(dragon) != nullptr && find(dragon)->exposed <= 0.0f && find(dragon)->state != BossState::Stagger, "it gets back up when the window ends");
+    // Phases and every move without a crash.
+    for (int i = 0; i < 60 * 8 && find(dragon) != nullptr && find(dragon)->state != BossState::Hunt; ++i) fight(1.0f / 60.0f, [] {});
+    session.DevDamageBoss("frostwing_dragon", dd.hp * 0.38f * (1.0f + dd.defense / 100.0f), false);
+    for (int i = 0; i < 60 * 3 && find(dragon) != nullptr && find(dragon)->phase < 2; ++i) fight(1.0f / 60.0f, [] {});
+    Check(find(dragon)->phase == 2, "phase 2 below 66 %");
+    seen.clear();
+    bool sawHail = false, sawPillar = false, sawCone = false;
+    for (const char* move : {"claw", "breath", "pillars", "hail", "tail", "nova", "dive"}) {
+        if (move == std::string("nova")) {  // phase 3 first, hit while it stands on the ground (no bonus, no air)
+            for (int i = 0; i < 60 * 8 && find(dragon) != nullptr && find(dragon)->state != BossState::Hunt; ++i) fight(1.0f / 60.0f, [] {});
+            session.DevDamageBoss("frostwing_dragon", dd.hp * 0.36f * (1.0f + dd.defense / 100.0f), false);
+            for (int i = 0; i < 60 * 3 && find(dragon) != nullptr && find(dragon)->phase < 3; ++i) fight(1.0f / 60.0f, [] {});
+        }
+        session.DevForceBossMove(move);
+        fight(move == std::string("hail") || move == std::string("dive") ? 7.0f : 3.5f, [&] {
+            const Boss* b = find(dragon);
+            if (b != nullptr && !b->move.empty()) seen.push_back(b->move);
+            for (const BossStrike& s : bosses.Strikes()) {
+                sawHail = sawHail || s.look == StrikeLook::Hail;
+                sawPillar = sawPillar || s.look == StrikeLook::IcePillar;
+                sawCone = sawCone || s.look == StrikeLook::FrostCone;
+            }
+        });
+        if (find(dragon) == nullptr) break;
+    }
+    Check(find(dragon) != nullptr && saw("claw") && saw("breath") && saw("pillars") && saw("hail") && saw("nova") && saw("dive"),
+          "claw, breath, pillars, hail, nova and dive all run");
+    Check(sawHail && sawPillar && sawCone, "hail, ice pillars and the breath fan are telegraphed");
+    Check(find(dragon) != nullptr && find(dragon)->phase == 3, "phase 3 below 33 %");
+    // Leaving the arena: it flies off.
+    session.DevTeleport(Add(altar, {0.0f, 1500.0f}), world);
+    Run(session, world, {}, 10.0f);
+    Check(find(dragon) == nullptr && !bosses.Engaged(), "leaving the arena: the dragon leaves too");
+    // Defeat.
+    session.DevTeleport(Add(altar, {0.0f, 200.0f}), world);
+    const int cores = count(ItemId::BossCore);
+    if (count(ItemId::RimeCrystal) == 0) session.GetPlayer().Items().Add(ItemId::RimeCrystal, 1);  // a fall in the fights above empties the bag
+    Check(session.OfferSummonItem(world), "called again");
+    fight(4.0f, [] {});
+    session.DevDamageBoss("frostwing_dragon", 1.0e6f, false);
+    Check(count(ItemId::BossCore) == cores + 1 && bosses.Defeats(dragon) == 1, "defeat: one Boss Core");
+    Run(session, world, {}, 5.0f);
+    Check(find(dragon) == nullptr && session.NearbyShrine(world) == dragon, "the altar can be used again");
 }
 
 void TestTaming(const PetDatabase& db) {
@@ -3783,6 +4066,8 @@ int main() {
     TestTaming(db);
     TestPetSwap(db);
     TestBosses(db);
+    TestStamina();
+    TestTundraBosses(db);
     std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

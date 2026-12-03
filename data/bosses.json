@@ -13,6 +13,8 @@
       "id": "brambleback", "name": "Brambleback", "title": "Thorn-Backed Boar", "biome": "VerdantForest", "tier": "sub", "level": 20,
       "hp": 6000, "defense": 20, "speed": 175, "radius": 92, "artRadius": 108,
       "detect": 560, "leash": 1500, "enrageAt": 0.4,
+      "openText": "DAZED!", "exposedMessage": "",
+      "roarSound": "boss/boar_roar", "hurtSound": "boss/boar_hurt", "dieSound": "boss/boar_die",
       "exp": 800, "petExp": 800, "gold": 150, "shards": 3, "bossCores": 0,
       "drops": [ {"item": "heartseed", "count": 1}, {"item": "hide", "count": 4}, {"item": "fang", "count": 2} ],
       "moves": [
@@ -27,6 +29,10 @@
       "id": "ancient_treant", "name": "Ancient Treant", "title": "Guardian of the Verdant Forest", "biome": "VerdantForest", "tier": "main", "level": 40,
       "hp": 24000, "defense": 35, "speed": 58, "radius": 138, "artRadius": 156,
       "detect": 1200, "leash": 780, "enrageAt": 0.33,
+      "summon": "heartseed", "shrine": "shrine",
+      "openText": "EXPOSED!", "exposedLabel": "HEART EXPOSED", "exposedMessage": "The heart is exposed! Strike now!",
+      "nodeLabel": "Resin nodes", "nodeMessage": "Resin node broken!",
+      "roarSound": "boss/treant_roar", "hurtSound": "boss/treant_hurt", "dieSound": "boss/treant_die",
       "exp": 3000, "petExp": 3000, "gold": 500, "shards": 10, "bossCores": 1,
       "drops": [ {"item": "wood", "count": 60} ],
       "nodes": 3, "nodeHp": 1500, "armor": 0.55, "exposedSeconds": 8.0, "exposedBonus": 1.5,
@@ -38,6 +44,43 @@
         {"id": "grasp",   "damage": 46,  "windup": 1.1,  "recover": 0.7, "cooldown": 9.0, "range": 900, "radius": 112, "root": 1.4},
         {"id": "ring",    "damage": 84,  "windup": 1.2,  "recover": 1.1, "cooldown": 11.0, "range": 720, "width": 150, "count": 3},
         {"id": "fury",    "damage": 58,  "windup": 1.1,  "recover": 1.4, "cooldown": 13.0, "range": 780, "radius": 22, "count": 14, "speed": 340}
+      ]
+    },
+    {
+      "id": "rimefang", "name": "Rimefang", "title": "Frost Wolf of the Tundra", "biome": "FrozenTundra", "tier": "sub", "level": 20,
+      "hp": 6400, "defense": 20, "speed": 215, "radius": 82, "artRadius": 104,
+      "detect": 600, "leash": 1500, "enrageAt": 0.4,
+      "openText": "STUCK!", "exposedMessage": "", "airborneTaken": 0.2,
+      "roarSound": "boss/wolf_howl", "hurtSound": "boss/wolf_hurt", "dieSound": "boss/wolf_die",
+      "exp": 850, "petExp": 850, "gold": 160, "shards": 3, "bossCores": 0,
+      "drops": [ {"item": "rime_crystal", "count": 1}, {"item": "hide", "count": 4}, {"item": "fang", "count": 3} ],
+      "moves": [
+        {"id": "burrow",   "damage": 66, "windup": 0.8,  "recover": 0.6,  "cooldown": 6.5,  "range": 1100, "speed": 330, "duration": 2.6, "radius": 140, "slow": 0.4},
+        {"id": "bite",     "damage": 50, "windup": 0.55, "recover": 0.55, "cooldown": 1.7,  "range": 245, "spread": 110},
+        {"id": "snowball", "damage": 44, "windup": 0.85, "recover": 0.7,  "cooldown": 5.5,  "range": 820, "radius": 96, "count": 3, "slow": 0.4},
+        {"id": "circle",   "damage": 56, "windup": 0.9,  "recover": 1.6,  "cooldown": 10.0, "range": 700, "radius": 330, "duration": 1.6, "speed": 820},
+        {"id": "frost",    "damage": 6,  "radius": 74, "duration": 6.0, "slow": 0.45}
+      ]
+    },
+    {
+      "id": "frostwing_dragon", "name": "Frostwing Dragon", "title": "Crystal Wings of the Tundra", "biome": "FrozenTundra", "tier": "main", "level": 40,
+      "hp": 26000, "defense": 35, "speed": 95, "radius": 132, "artRadius": 160,
+      "detect": 1200, "leash": 780, "enrageAt": 0.33,
+      "summon": "rime_crystal", "shrine": "Frost Altar",
+      "openText": "GROUNDED!", "exposedLabel": "FROZEN HEART EXPOSED", "exposedMessage": "The dragon crashed! Its frozen heart is exposed!",
+      "roarSound": "boss/dragon_roar", "hurtSound": "boss/dragon_hurt", "dieSound": "boss/dragon_die",
+      "airborneTaken": 0.3, "exposedSeconds": 4.5, "exposedBonus": 1.6,
+      "exp": 3200, "petExp": 3200, "gold": 550, "shards": 10, "bossCores": 1,
+      "drops": [ {"item": "stone", "count": 60}, {"item": "chitin", "count": 6} ],
+      "moves": [
+        {"id": "claw",    "damage": 92, "windup": 0.75, "recover": 0.7, "cooldown": 2.2,  "range": 330, "spread": 120},
+        {"id": "tail",    "damage": 80, "windup": 0.9,  "recover": 0.8, "cooldown": 5.5,  "range": 410, "spread": 170},
+        {"id": "breath",  "damage": 26, "windup": 1.1,  "recover": 1.5, "cooldown": 8.0,  "range": 620, "spread": 70, "count": 5, "slow": 0.45},
+        {"id": "pillars", "damage": 78, "windup": 0.95, "recover": 0.9, "cooldown": 6.5,  "range": 900, "width": 64, "count": 1, "slow": 0.35},
+        {"id": "dive",    "damage": 112, "windup": 1.0, "recover": 1.0, "cooldown": 11.0, "range": 1100, "width": 120, "radius": 210, "speed": 1500},
+        {"id": "hail",    "damage": 64, "windup": 1.0,  "recover": 1.0, "cooldown": 12.0, "range": 1400, "radius": 92, "duration": 3.4},
+        {"id": "nova",    "damage": 84, "windup": 1.2,  "recover": 1.2, "cooldown": 13.0, "range": 760, "width": 140, "count": 3, "slow": 0.4},
+        {"id": "frost",   "damage": 7,  "radius": 90, "duration": 7.0, "slow": 0.45}
       ]
     }
   ]

@@ -193,3 +193,11 @@ Hai recipe nguyên bản `pet/recall`, `pet/summon` trong `src/systems/WildlifeA
 ## Phase 4G (Verdant) — 2026-12-02
 
 20 recipe nguyên bản `boss/*` trong `src/systems/BossAudio.cpp` (gầm, húc, lao, gai, rễ, gỗ va, thức tỉnh, chết…). Không thêm file CC0. Bên triển khai chưa nghe; chờ chủ dự án.
+
+Review 2026-12-03 (Snow Burrow của Rimefang): thêm 3 recipe `boss/wolf_dig` (cào tuyết), `boss/snow_rumble` (ầm ầm dưới tuyết, phát lặp khi ụ chạy), `boss/wolf_erupt` (phá tuyết vọt lên). `boss/wolf_lunge` giờ chỉ dùng khi bắt đầu Circle. Chưa nghe.
+
+## Phase 4G (Frozen Tundra) — 2026-12-03
+
+25 recipe nguyên bản `boss/*` mới trong `src/systems/BossAudio.cpp`: ice_crack, ice_shatter, snow_thud, snow_scoop, snow_throw, paws, wolf_snarl, wolf_howl, wolf_lunge, bite, wolf_hurt, wolf_die, frost_wind, frost_awaken, dragon_roar, dragon_growl, dragon_inhale, frost_breath, wings, dragon_dive, dragon_crash, claw, tail, dragon_hurt, dragon_die. Không thêm file CC0. Bên triển khai chưa nghe; chờ chủ dự án.
+
+Review 2026-12-03 (Snow Burrow của Rimefang): thêm 3 recipe `boss/wolf_dig` (cào tuyết), `boss/snow_rumble` (ầm ầm dưới tuyết, phát lặp khi ụ chạy), `boss/wolf_erupt` (phá tuyết vọt lên). `boss/wolf_lunge` giờ chỉ dùng khi bắt đầu Circle. Chưa nghe.

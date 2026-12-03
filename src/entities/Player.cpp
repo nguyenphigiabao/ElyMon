@@ -11,6 +11,11 @@ using namespace elymon::math;
 
 void Player::Reset(const PlayerConfig& config, const ProgressionConfig& progression, Vector2 spawn) {
     progression_ = progression;
+    sprint_ = config;
+    stamina_ = config.staminaMax;
+    restTimer_ = 0.0f;
+    sprinting_ = false;
+    winded_ = false;
     name_ = config.defaultName;
     radius_ = config.radius;
     moveSpeed_ = config.moveSpeed;
@@ -35,9 +40,31 @@ void Player::Reset(const PlayerConfig& config, const ProgressionConfig& progress
     moveBlend_ = 0.0f;
 }
 
-void Player::Update(float dt, Vector2 moveInput, Vector2 aimWorld) {
+float Player::StaminaDrain() const {
+    const float share = 1.0f - sprint_.staminaDrainPerLevel * static_cast<float>(level_ - 1);
+    return sprint_.staminaDrain * std::max(sprint_.staminaDrainFloor, share);
+}
+
+void Player::Update(float dt, Vector2 moveInput, Vector2 aimWorld, bool sprint) {
+    // Sprint: Shift while moving, as long as stamina lasts. Running dry leaves the player winded until
+    // the bar refills to `staminaRecover`, so tapping Shift cannot stretch the last drop.
+    const bool moving = LengthSq(moveInput) > 0.01f;
+    if (winded_ && stamina_ >= sprint_.staminaRecover) winded_ = false;
+    sprinting_ = sprint && moving && !winded_ && stamina_ > 0.0f && sprint_.sprintMultiplier > 1.0f;
+    if (sprinting_) {
+        stamina_ = std::max(0.0f, stamina_ - StaminaDrain() * dt);
+        restTimer_ = 0.0f;
+        if (stamina_ <= 0.0f) {
+            winded_ = true;
+            sprinting_ = false;
+        }
+    } else {
+        restTimer_ += dt;
+        if (restTimer_ >= sprint_.staminaRegenDelay) stamina_ = std::min(sprint_.staminaMax, stamina_ + sprint_.staminaRegen * dt);
+    }
+
     // Smoothly accelerate towards the desired velocity (frame-rate independent).
-    const Vector2 desired = Scale(moveInput, MoveSpeed());
+    const Vector2 desired = Scale(moveInput, MoveSpeed() * (sprinting_ ? sprint_.sprintMultiplier : 1.0f));
     velocity_ = Lerp(velocity_, desired, ExpSmoothing(acceleration_, dt));
     if (LengthSq(moveInput) <= 0.0f && LengthSq(velocity_) < 4.0f) velocity_ = {0.0f, 0.0f};
 
@@ -98,6 +125,7 @@ float Player::TakeDamage(float rawDamage, bool lethal) {
 
 void Player::Revive() {
     status_.Clear();
+    RefillStamina();
     hp_ = MaxHp();
     velocity_ = {0.0f, 0.0f};
     swingTime_ = 0.0f;

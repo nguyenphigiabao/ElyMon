@@ -23,6 +23,7 @@ InputManager::InputManager() {
     SetBindings(Action::PetSkill3, {Key(KEY_F)});
     SetBindings(Action::PetUltimate, {Key(KEY_R)});
     SetBindings(Action::RecallPet, {Key(KEY_SPACE)});
+    SetBindings(Action::Sprint, {Key(KEY_LEFT_SHIFT), Key(KEY_RIGHT_SHIFT)});
     SetBindings(Action::SelectSword, {Key(KEY_ONE)});
     SetBindings(Action::SelectAxe, {Key(KEY_TWO)});
     SetBindings(Action::SelectPickaxe, {Key(KEY_THREE)});

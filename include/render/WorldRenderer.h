@@ -140,6 +140,10 @@ private:
     void DrawBosses(const GameSession& session, float time);
     void DrawBrambleback(const Boss& boss, const BossDef& def, const Unit& unit, float time);
     void DrawTreant(const Boss& boss, const BossDef& def, const Unit& unit, const GameSession& session, float time);
+    void DrawRimefang(const Boss& boss, const BossDef& def, const Unit& unit, float time);
+    void DrawFrostwing(const Boss& boss, const BossDef& def, const Unit& unit, float time);
+    void DrawIceSpike(Vector2 at, float size, float k, float seed, float alpha);
+    void DrawSnowHeap(Vector2 at, float facing, float size, float wobble, float time, float alpha);  // lumpy heap of snow
     void DrawBossShots(const GameSession& session, float time);
     void DrawBossBars(const GameSession& session, const Font* font);
     struct BoarSprites {
@@ -151,8 +155,19 @@ private:
                      fist = kInvalidSprite, head = kInvalidSprite, antler = kInvalidSprite, root = kInvalidSprite,
                      node = kInvalidSprite, nodeBroken = kInvalidSprite;
     } treant_;
+    struct WolfSprites {
+        SpriteHandle body = kInvalidSprite, crest = kInvalidSprite, mane = kInvalidSprite, head = kInvalidSprite,
+                     ear = kInvalidSprite, paw = kInvalidSprite, tail = kInvalidSprite;
+    } wolf_;
+    struct DragonSprites {
+        SpriteHandle body = kInvalidSprite, crest = kInvalidSprite, core = kInvalidSprite, neck = kInvalidSprite,
+                     head = kInvalidSprite, wing = kInvalidSprite, tail = kInvalidSprite, tailTip = kInvalidSprite,
+                     leg = kInvalidSprite;
+    } dragon_;
     SpriteHandle bossBramble_ = kInvalidSprite, bossSpike_ = kInvalidSprite, bossLog_ = kInvalidSprite,
                  bossLeaf_ = kInvalidSprite, bossShrine_ = kInvalidSprite;
+    SpriteHandle bossIceSpike_ = kInvalidSprite, bossFrost_ = kInvalidSprite, bossSnowball_ = kInvalidSprite,
+                 bossIcicle_ = kInvalidSprite, bossAltar_ = kInvalidSprite;
     Color rigTint_ = WHITE;   // multiplies every rig part (wild animals fading in / out, stone / ice tints)
     Rectangle view_{0.0f, 0.0f, 0.0f, 0.0f};
     // Phase 4F: the active pet, forming out of its element ring right after a swap, and the recalled one fading.

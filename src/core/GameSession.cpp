@@ -447,6 +447,39 @@ void GameSession::DevJumpRotation(World& world, int index) {
     bosses_.OnShiftEnd(BossContext(&world));
 }
 
+void GameSession::SprintDust(float dt, const World& world) {
+    // Small puffs kicked up behind the feet while sprinting (visual only).
+    if (!player_.IsSprinting()) {
+        sprintDust_ = 0.0f;
+        return;
+    }
+    sprintDust_ -= dt;
+    if (sprintDust_ > 0.0f) return;
+    sprintDust_ = 0.09f;
+    const Vector2 v = player_.Velocity();
+    if (LengthSq(v) < 100.0f) return;
+    const float back = std::atan2(-v.y, -v.x);
+    VfxSpec dust;
+    const Biome biome = world.BiomeAt(player_.Position());
+    dust.sprite = biome == Biome::FrozenTundra ? VfxSprite::IceMist : VfxSprite::Dust;  // the dust puff is warm-toned: snow uses the white mist
+    dust.layer = VfxLayer::Under;
+    dust.color0 = biome == Biome::FrozenTundra ? Color{236, 244, 252, 255} : biome == Biome::GoldenDunes ? Color{232, 204, 150, 255} : Color{196, 176, 140, 255};
+    dust.color1 = dust.color0;
+    dust.color2 = dust.color0;
+    dust.alpha0 = 0.55f;
+    dust.alpha1 = 0.35f;
+    dust.sizeMin = 7.0f;
+    dust.sizeMax = 11.0f;
+    dust.sizeEnd = 1.8f;
+    dust.direction = back;
+    dust.spread = 0.9f;
+    dust.speedMin = 30.0f;
+    dust.speedMax = 70.0f;
+    dust.lifeMin = 0.3f;
+    dust.lifeMax = 0.45f;
+    effects_.Emit(dust, Add(player_.Position(), Scale(FromAngle(back), player_.Radius() * 0.6f)), 2);
+}
+
 void GameSession::SilenceWorld() {
     if (audio_ != nullptr) audio_->StopWorld();
     soundLoops_.clear();
@@ -466,7 +499,8 @@ void GameSession::Update(float dt, const FrameInput& input, World& world) {
     protection_ = std::max(0.0f, protection_ - dt);
     if (input.selectItem >= 0 && input.selectItem < kHotbarSlotCount) SelectSlot(input.selectItem);
 
-    player_.Update(dt, input.move, input.aimWorld);
+    player_.Update(dt, input.move, input.aimWorld, input.sprint);
+    SprintDust(dt, world);
     Vector2 position = player_.Position();
     lastCollision_ = collision_.ResolveCircle(world, position, player_.Radius());
     player_.SetPosition(position);

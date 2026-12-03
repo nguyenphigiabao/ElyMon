@@ -867,6 +867,7 @@ void Game::UpdateGameplay(float dt) {
 
     frame.commandPressed = input_.IsPressed(Action::CommandPet) && !overHud;
     frame.recallPressed = input_.IsPressed(Action::RecallPet);
+    frame.sprint = input_.IsDown(Action::Sprint) || options_.sprint;
     frame.allowTaming = !labActive_ && !inventoryOpen_ && buildMode_ == BuildMode::Closed;
     const Action skillKeys[kSkillSlotCount] = {Action::PetSkill1, Action::PetSkill2, Action::PetSkill3, Action::PetUltimate};
     for (int i = 0; i < kSkillSlotCount; ++i) {

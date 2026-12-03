@@ -91,6 +91,20 @@ bool BossDatabase::Load(const std::string& path) {
             d.armor = Num(n, "armor", 0.0f);
             d.exposedSeconds = Num(n, "exposedSeconds", d.exposedSeconds);
             d.exposedBonus = Num(n, "exposedBonus", d.exposedBonus);
+            d.airborneTaken = Num(n, "airborneTaken", d.airborneTaken);
+            if (n.contains("summon")) {
+                d.summonItem = ItemFromKey(Str(n, "summon"));
+                if (d.summonItem == ItemId::None) errors_.push_back(d.id + ": unknown summon item '" + Str(n, "summon") + "'");
+            }
+            d.shrineName = Str(n, "shrine", d.shrineName);
+            d.openText = Str(n, "openText", d.openText);
+            d.exposedLabel = Str(n, "exposedLabel", d.exposedLabel);
+            d.exposedMessage = Str(n, "exposedMessage", d.exposedMessage);
+            d.nodeLabel = Str(n, "nodeLabel", d.nodeLabel);
+            d.nodeMessage = Str(n, "nodeMessage", d.nodeMessage);
+            d.roarSound = Str(n, "roarSound", "boss/boar_roar");
+            d.hurtSound = Str(n, "hurtSound", "boss/boar_hurt");
+            d.dieSound = Str(n, "dieSound", "boss/boar_die");
             if (n.contains("drops")) {
                 for (const json& x : n.at("drops")) {
                     BossDrop drop{ItemFromKey(Str(x, "item")), Int(x, "count", 1)};

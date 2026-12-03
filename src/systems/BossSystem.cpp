@@ -100,7 +100,7 @@ bool BossSystem::MainActive() const {
     return false;
 }
 
-ItemId BossSystem::SummonItem(const BossDef& def) { return def.id == "ancient_treant" ? ItemId::Heartseed : ItemId::None; }
+ItemId BossSystem::SummonItem(const BossDef& def) { return def.summonItem; }
 
 void BossSystem::Reset(UnitSystem* units) {
     if (units != nullptr) {
@@ -229,7 +229,7 @@ bool BossSystem::Summon(int def, const Context& ctx) {
     const Vector2 to = Sub(ctx.player->Position(), at);
     u->facing = std::atan2(to.y, to.x);
     u->damageTaken = 0.0f;
-    ctx.effects->Sound("boss/awaken", at, 5, 1.0f);
+    ctx.effects->Sound(d->biome == Biome::FrozenTundra ? "boss/frost_awaken" : "boss/awaken", at, 5, 1.0f);
     pending_.push_back({Event::Kind::Engaged, def, 0});
     return true;
 }
@@ -268,7 +268,7 @@ void BossSystem::PlaceNodes(Boss& b, UnitSystem& units, bool create) {
         n->position = Add(center, Scale(Rotate(NodeOffset(static_cast<int>(i)), facing + b.pose.lean), d->artRadius));
         n->home = n->position;
         n->facing = facing;
-        n->damageTaken = b.state == BossState::Emerge ? 0.0f : 1.0f;
+        n->damageTaken = b.state == BossState::Emerge ? 0.0f : b.airborne ? d->airborneTaken : 1.0f;
     }
 }
 
@@ -368,12 +368,15 @@ void BossSystem::UpdateBoss(Boss& b, int slot, float dt, const Context& ctx, Rep
             // The bark closes over the heart and the resin swells again.
             PlaceNodes(b, *ctx.units, true);
             SetState(b, BossState::Recover, 0.8f);
-            ctx.effects->Sound("boss/treant_roar", u->position, 5, 0.8f);
+            ctx.effects->Sound(d.roarSound.c_str(), u->position, 5, 0.8f);
+        } else if (b.exposed <= 0.0f && b.state == BossState::Stagger) {
+            b.stateLength = std::min(b.stateLength, b.stateTime);  // the opening ends with the timer
         }
         u = ctx.units->Get(b.unit);  // new nodes may move the unit array
     }
     const bool nodesUp = !b.nodes.empty() && b.nodesBroken < static_cast<int>(b.nodes.size());
     u->damageTaken = b.state == BossState::Emerge    ? 0.0f
+                     : b.airborne || b.burrowed      ? d.airborneTaken
                      : b.state == BossState::Return  ? 0.25f
                      : b.exposed > 0.0f              ? d.exposedBonus
                      : b.state == BossState::Stagger ? 1.3f
@@ -394,7 +397,7 @@ void BossSystem::UpdateBoss(Boss& b, int slot, float dt, const Context& ctx, Rep
     PlaceNodes(b, *ctx.units, false);
 
     // Nobody stands inside a giant: the body gently pushes the player and the pet aside.
-    if (b.state == BossState::Emerge && b.stateTime < 1.2f) return;
+    if ((b.state == BossState::Emerge && b.stateTime < 1.2f) || b.airborne || b.burrowed) return;
     const float core = u->radius * 0.86f;
     const Vector2 center = u->position;
     const float facing = u->facing;
@@ -475,8 +478,18 @@ void BossSystem::CancelStrikes(int slot) {
 void BossSystem::AddPatch(int slot, Vector2 at, float radius) {
     const BossDef* d = slot >= 0 && slot < static_cast<int>(bosses_.size()) ? DefOf(bosses_[static_cast<std::size_t>(slot)]) : nullptr;
     const BossMove* m = d != nullptr ? d->Move("bramble") : nullptr;
+    const bool frost = m == nullptr && d != nullptr && d->Move("frost") != nullptr;
+    if (frost) m = d->Move("frost");
     if (m == nullptr) return;
+    // Slicks of ice do not stack into one deadly carpet: a new one close to an old one refreshes it.
+    for (BossPatch& old : patches_) {
+        if (frost && old.boss == slot && Distance(old.position, at) < radius * 0.7f) {
+            old.age = std::min(old.age, 0.3f);
+            return;
+        }
+    }
     BossPatch p;
+    p.look = frost ? BossPatch::Look::Frost : BossPatch::Look::Bramble;
     p.position = at;
     p.radius = radius;
     p.life = m->duration;
@@ -523,8 +536,69 @@ void BossSystem::FireStrike(BossStrike& s, const Context& ctx, Report& report) {
             fx.Shake(0.2f);
             break;
         }
+        case StrikeLook::IcePillar:
+            bossvfx::IceBurst(fx, s.position, s.radius, 14);
+            fx.Sound("boss/ice_crack", s.position, 4, 1.0f, 0.06f);
+            break;
+        case StrikeLook::Hail:
+            bossvfx::IceBurst(fx, s.position, s.radius, 12);
+            bossvfx::Snow(fx, s.position, s.radius * 0.8f, 10);
+            fx.Sound("boss/ice_shatter", s.position, 4, 0.9f, 0.08f);
+            break;
+        case StrikeLook::Snowball:
+            bossvfx::Snow(fx, s.position, s.radius, 22);
+            bossvfx::IceBurst(fx, s.position, s.radius * 0.6f, 5);
+            fx.Sound("boss/snow_thud", s.position, 4, 1.0f, 0.06f);
+            break;
+        case StrikeLook::FrostCone: {
+            const Vector2 tip = Add(s.position, Scale(FromAngle(s.angle), s.radius * 0.55f));
+            bossvfx::Snow(fx, tip, s.radius * 0.35f, 16);
+            fx.Shake(0.15f);
+            break;
+        }
+        case StrikeLook::Bite: {
+            const Vector2 tip = Add(s.position, Scale(FromAngle(s.angle), s.radius * 0.6f));
+            bossvfx::Snow(fx, tip, s.radius * 0.3f, 10);
+            bossvfx::IceBurst(fx, tip, 40.0f, 5);
+            fx.Sound("boss/bite", s.position, 4, 1.0f, 0.05f);
+            fx.Shake(0.2f);
+            break;
+        }
+        case StrikeLook::Erupt:  // Rimefang bursts out of the snow
+            bossvfx::Frost(fx, s.position, s.radius * 1.05f);
+            bossvfx::Snow(fx, s.position, s.radius * 0.9f, 26);
+            bossvfx::IceBurst(fx, s.position, s.radius * 0.8f, 8);
+            fx.Sound("boss/wolf_erupt", s.position, 5, 1.0f);
+            fx.Shake(0.4f);
+            break;
+        case StrikeLook::Crash:
+            bossvfx::IceSlam(fx, s.position, s.radius);
+            fx.Sound("boss/dragon_crash", s.position, 5, 1.0f);
+            break;
+        case StrikeLook::Claw:
+        case StrikeLook::Tail: {
+            const Vector2 tip = Add(s.position, Scale(FromAngle(s.angle), s.radius * 0.6f));
+            bossvfx::Snow(fx, tip, s.radius * 0.35f, 14, s.angle, 1.8f);
+            bossvfx::IceBurst(fx, tip, 50.0f, 6);
+            fx.Sound(s.look == StrikeLook::Claw ? "boss/claw" : "boss/tail", s.position, 4, 1.0f, 0.05f);
+            fx.Shake(0.25f);
+            break;
+        }
+        case StrikeLook::FrostRing: {
+            const float mid = (s.radius + s.inner) * 0.5f;
+            const int n = static_cast<int>(mid * kTau / 150.0f);
+            for (int i = 0; i < n; ++i) {
+                const Vector2 at = Add(s.position, Scale(FromAngle(kTau * static_cast<float>(i) / static_cast<float>(n)), mid));
+                bossvfx::IceBurst(fx, at, 30.0f, 2);
+                bossvfx::Snow(fx, at, 30.0f, 2);
+            }
+            fx.Sound("boss/ice_shatter", s.position, 5, 1.0f, 0.05f);
+            fx.Shake(0.3f);
+            break;
+        }
         case StrikeLook::Charge:
-        case StrikeLook::RootLine: break;  // telegraph only
+        case StrikeLook::RootLine:
+        case StrikeLook::Dive: break;  // telegraph only
     }
     if (s.patch > 0.0f) AddPatch(s.boss, s.position, s.patch);
     const BossDef* d = s.boss >= 0 && s.boss < static_cast<int>(bosses_.size()) ? DefOf(bosses_[static_cast<std::size_t>(s.boss)]) : nullptr;
@@ -532,10 +606,13 @@ void BossSystem::FireStrike(BossStrike& s, const Context& ctx, Report& report) {
     if ((s.group == 0 || s.group != groupHitPlayer_) && Inside(s, ctx.player->Position(), ctx.player->Radius()) &&
         HitPlayer(*d, s.position, s.damage, s.push, s.root, ctx, report)) {
         groupHitPlayer_ = s.group;
+        s.hitPlayer = true;
+        if (s.chill > 0.0f) ctx.player->Status().Apply(StatusType::Chill, 2.0f, s.chill);
     }
     if ((s.group == 0 || s.group != groupHitPet_) && ctx.pet != nullptr && Inside(s, ctx.pet->position, ctx.pet->Radius()) &&
         HitPet(s.position, s.damage, s.push, s.root, ctx)) {
         groupHitPet_ = s.group;
+        if (s.chill > 0.0f && !ctx.pet->IsKnockedOut()) ctx.pet->status.Apply(StatusType::Chill, 2.0f, s.chill);
     }
     if (s.shape == StrikeShape::Circle) HitBuildings(s.position, s.radius, s.damage, ctx);
     if (s.shape == StrikeShape::Cone) HitBuildings(Add(s.position, Scale(FromAngle(s.angle), s.radius * 0.6f)), s.radius * 0.45f, s.damage, ctx);
@@ -554,7 +631,7 @@ void BossSystem::UpdateStrikes(float dt, const Context& ctx, Report& report) {
 void BossSystem::UpdateShots(float dt, const Context& ctx, Report& report) {
     for (BossShot& s : shots_) {
         s.age += dt;
-        if (s.look == BossShot::Look::Log) {
+        if (s.look == BossShot::Look::Log || s.look == BossShot::Look::Snowball || s.look == BossShot::Look::Icicle) {
             s.position = Lerp(s.from, s.to, Clamp(s.age / s.life, 0.0f, 1.0f));
             continue;  // the strike at its landing spot does the damage
         }
@@ -604,6 +681,7 @@ void BossSystem::BreakNode(Boss& b, int nodeUnit, const Context& ctx) {
     ctx.effects->Sound("boss/crack", at, 5, 1.0f);
     ++b.nodesBroken;
     pending_.push_back({Event::Kind::NodeBroken, b.def, static_cast<int>(b.nodes.size()) - b.nodesBroken});
+    (void)d;
     if (b.nodesBroken < static_cast<int>(b.nodes.size())) return;
     // Every node is open: the bark splits, the giant slumps and its heart lies bare.
     CancelStrikes(static_cast<int>(&b - bosses_.data()));
@@ -613,7 +691,7 @@ void BossSystem::BreakNode(Boss& b, int nodeUnit, const Context& ctx) {
     if (const Unit* u = ctx.units->Get(b.unit)) {
         bossvfx::Roar(*ctx.effects, u->position, u->radius, Color{150, 255, 120, 255});
         bossvfx::Leaves(*ctx.effects, u->position, u->radius, 40);
-        ctx.effects->Sound("boss/treant_hurt", u->position, 5, 1.0f);
+        ctx.effects->Sound(d.hurtSound.c_str(), u->position, 5, 1.0f);
     }
     pending_.push_back({Event::Kind::Exposed, b.def, 0});
 }
@@ -647,7 +725,8 @@ int BossSystem::OnDeath(const UnitSystem::Death& death, const Context& ctx) {
                        patches_.end());
         respawn_[static_cast<std::size_t>(def)] = d.tier == BossTier::Sub ? db_->Rules().subRespawn : 0.0f;
         ++defeats_[static_cast<std::size_t>(def)];
-        ctx.effects->Sound(d.tier == BossTier::Main ? "boss/treant_die" : "boss/boar_die", death.position, 5, 1.0f);
+        ctx.effects->Sound(d.dieSound.c_str(), death.position, 5, 1.0f);
+        b.airborne = b.burrowed = false;
         ctx.effects->Shake(0.6f);
         return def;
     }
@@ -655,11 +734,19 @@ int BossSystem::OnDeath(const UnitSystem::Death& death, const Context& ctx) {
 }
 
 void BossSystem::Withdraw(Boss& b, const Context& ctx, Report& report) {
+    const BossDef* d = DefOf(b);
     if (const Unit* u = ctx.units->Get(b.unit)) {
-        bossvfx::Dust(*ctx.effects, u->position, u->radius, 40);
-        bossvfx::Leaves(*ctx.effects, u->position, u->radius, 50);
-        ctx.effects->Sound("boss/roots", u->position, 5, 1.0f);
+        if (d != nullptr && d->biome == Biome::FrozenTundra) {
+            bossvfx::Snow(*ctx.effects, u->position, u->radius, 50);
+            bossvfx::Motes(*ctx.effects, u->position, u->radius, 30, Color{140, 230, 255, 255});
+            ctx.effects->Sound("boss/frost_wind", u->position, 5, 1.0f);
+        } else {
+            bossvfx::Dust(*ctx.effects, u->position, u->radius, 40);
+            bossvfx::Leaves(*ctx.effects, u->position, u->radius, 50);
+            ctx.effects->Sound("boss/roots", u->position, 5, 1.0f);
+        }
     }
+    b.airborne = b.burrowed = false;
     report.events.push_back({Event::Kind::Withdrew, b.def, 0});
     Remove(b, *ctx.units);
 }

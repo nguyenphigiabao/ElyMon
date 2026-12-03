@@ -55,6 +55,9 @@ void RegisterBossArt(AssetManager& assets, const std::string& assetRoot) {
         {"brambleback", {"body", "mane", "head", "ear", "hoof", "tail"}, 8.0f},
         {"ancient_treant", {"body", "core", "pad", "arm", "fist", "head", "antler", "root", "node", "node_broken"}, 9.0f},
         {"verdant", {"bramble", "root_spike", "log", "leaf_blade", "shrine"}, 6.0f},
+        {"rimefang", {"body", "crest", "mane", "head", "ear", "hoof", "tail"}, 8.0f},
+        {"frostwing_dragon", {"body", "crest", "core", "neck", "head", "wing", "tail", "tail_tip", "leg"}, 8.0f},
+        {"tundra", {"ice_spike", "frost_patch", "snowball", "icicle", "shrine"}, 6.0f},
     };
     for (const Set& s : sets) {
         for (const char* part : s.parts) {
@@ -63,6 +66,7 @@ void RegisterBossArt(AssetManager& assets, const std::string& assetRoot) {
         }
     }
     RegisterPart(assets, root + "svg/bosses/verdant/heartseed.svg", ItemSpriteId(ItemId::Heartseed), 6.0f, 16.0f);
+    RegisterPart(assets, root + "svg/bosses/tundra/rime_crystal.svg", ItemSpriteId(ItemId::RimeCrystal), 6.0f, 16.0f);
 }
 
 }  // namespace elymon

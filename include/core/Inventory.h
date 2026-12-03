@@ -16,6 +16,7 @@ enum class ItemId : std::uint8_t {
     Meat, Hide, Fang, Feather, Silk, Chitin, Shell, Ember, HealingSalve,
     Berries, Fish, FrostBerry, GlowGrub, DesertEgg, CactusFruit,
     Heartseed,  // Phase 4G: wakes the Ancient Treant
+    RimeCrystal,  // calls the Frostwing Dragon
     Count
 };
 constexpr int kItemCount = static_cast<int>(ItemId::Count);

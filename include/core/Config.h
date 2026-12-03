@@ -44,6 +44,15 @@ struct PlayerConfig {
     float acceleration = 16.0f;
     float baseMaxHp = 100.0f;
     int startLevel = 1;
+    // Sprint (Shift) and stamina. The drain per second shrinks with the player's level.
+    float sprintMultiplier = 1.5f;
+    float staminaMax = 100.0f;
+    float staminaDrain = 24.0f;          // per second at Lv 1
+    float staminaDrainPerLevel = 0.015f; // share of the Lv 1 drain saved per level above 1
+    float staminaDrainFloor = 0.4f;      // the drain never falls below this share
+    float staminaRegen = 22.0f;          // per second once resting
+    float staminaRegenDelay = 0.8f;      // seconds after sprinting before it refills
+    float staminaRecover = 25.0f;        // after running dry, sprint again from this much
 };
 
 struct PropRange {

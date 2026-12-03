@@ -23,12 +23,13 @@ class EffectsSystem;
 //   BossStrike  a telegraphed area (circle, lane, cone, ring) that hits once when its delay ends
 //   BossShot    something in flight (thrown log, thorn quill, razor leaf)
 //   BossPatch   ground that stays (brambles)
-// Brains live in src/systems/VerdantBosses.cpp (one file per biome).
+// Brains live in src/systems/VerdantBosses.cpp and TundraBosses.cpp (one file per biome).
 enum class BossState : unsigned char { Idle, Emerge, Hunt, Windup, Act, Recover, Stagger, Return, Dying };
 const char* BossStateName(BossState state);
 
 enum class StrikeShape : unsigned char { Circle, Lane, Cone, Ring };
-enum class StrikeLook : unsigned char { Slam, Gore, Charge, RootSpike, RootLine, Grasp, RootRing, Log };
+enum class StrikeLook : unsigned char { Slam, Gore, Charge, RootSpike, RootLine, Grasp, RootRing, Log,
+                                       IcePillar, Hail, Snowball, FrostCone, Bite, Dive, Crash, Claw, Tail, FrostRing, Erupt };
 
 struct BossStrike {
     StrikeShape shape = StrikeShape::Circle;
@@ -46,18 +47,20 @@ struct BossStrike {
     float damage = 0.0f;      // 0 = telegraph only
     float push = 0.0f;
     float root = 0.0f;
-    float patch = 0.0f;       // > 0: leaves a bramble patch of this radius
+    float patch = 0.0f;       // > 0: leaves a bramble / frost patch of this radius
+    float chill = 0.0f;       // > 0: slows what it hits by this much for 2 s (frost)
     int boss = -1;            // owner slot
     bool bound = true;        // cancelled when the boss is staggered or dies
     bool quiet = false;       // no telegraph of its own (a lane already shows it)
     bool fired = false;
+    bool hitPlayer = false;   // it fired and struck the player
     bool live = true;
     float seed = 0.0f;        // art variation
     int group = 0;            // > 0: strikes of one attack hurt each target once (a lane of spikes)
 };
 
 struct BossShot {
-    enum class Look : unsigned char { Log, Quill, Leaf };
+    enum class Look : unsigned char { Log, Quill, Leaf, Snowball, Icicle, Shard };
     Look look = Look::Log;
     Vector2 from{0.0f, 0.0f}, to{0.0f, 0.0f};  // Log: an arc that lands on a strike
     Vector2 position{0.0f, 0.0f};
@@ -71,6 +74,8 @@ struct BossShot {
 };
 
 struct BossPatch {
+    enum class Look : unsigned char { Bramble, Frost };
+    Look look = Look::Bramble;
     Vector2 position{0.0f, 0.0f};
     float radius = 70.0f;
     float age = 0.0f;
@@ -96,6 +101,10 @@ struct BossPose {
     std::array<float, 2> armReach{0.0f, 0.0f};   // extra length (0..1)
     std::array<float, 2> armLift{0.0f, 0.0f};    // 0 ground .. 1 raised high
     float core = 0.0f;        // glow of the heart / spirals 0..1
+    float wing = 0.0f;        // wing beat phase
+    float wingSpread = 0.0f;  // 0 folded .. 1 spread wide
+    float tail = 0.0f;        // tail swing (radians)
+    float breath = 0.0f;      // 0..1 jaws open / breath pouring out
 };
 
 struct Boss {
@@ -125,6 +134,10 @@ struct Boss {
     float exposedTotal = 1.0f;
     int arm = 0;                     // arm used by the running move (0 left, 1 right, 2 both)
     std::string lastMove;
+    bool airborne = false;           // Frostwing Dragon in the air: out of reach, takes little damage
+    bool burrowed = false;           // Rimefang under the snow: only a moving mound, takes little damage
+    float altitude = 0.0f;           // 0 ground .. 1 high (drawing)
+    Vector2 orbit{0.0f, 0.0f};       // centre of a flight / circling run
     BossPose pose;
 };
 

@@ -237,7 +237,8 @@ bool Minimap::DrawWorldMap(ui::Context& ctx, const World& world, const GameSessi
         for (const BossDef& d : session.Bosses().Database()->Bosses()) {
             Vector2 at;
             if (d.tier == BossTier::Main && session.Discovered(d.biome) && session.Bosses().Shrine(world, d.biome, at)) {
-                mark(at, Color{150, 255, 120, 255}, "Shrine of the " + d.name);
+                mark(at, d.biome == Biome::FrozenTundra ? Color{150, 228, 255, 255} : Color{150, 255, 120, 255},
+                     (d.shrineName == "shrine" ? std::string("Shrine") : d.shrineName) + " of the " + d.name);
             }
         }
         for (const Boss& b : session.Bosses().Bosses()) {

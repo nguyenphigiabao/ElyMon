@@ -49,6 +49,7 @@ public:
         int selectItem = -1;         // hotbar slot (0-8, keys 1-9) chosen this frame, or -1
         bool commandPressed = false; // right mouse button
         bool recallPressed = false;  // Space
+        bool sprint = false;         // Shift held
         std::array<bool, kSkillSlotCount> skillPressed{};
         std::array<bool, kSkillSlotCount> skillReleased{};
         bool cancelBowDraw = false;  // building and storage consume the mouse
@@ -336,6 +337,7 @@ private:
     void FeedPet();
     void Deny(const std::string& message, float cooldown = 1.2f);
     void Play(SoundId sound, float volume = 1.0f);
+    void SprintDust(float dt, const World& world);
     void UpdateSoundLoops(float dt);
     void UpdateExploration(const World& world);
     void UpdateRotation(float dt, World& world);
@@ -399,6 +401,7 @@ private:
     int aimingSlot_ = -1;
     Vector2 aimPoint_{0.0f, 0.0f};
     float denyCooldown_ = 0.0f;
+    float sprintDust_ = 0.0f;
     std::string lastDeny_;
     float appleCooldown_ = 0.0f;
     float feederCooldown_ = 0.0f;

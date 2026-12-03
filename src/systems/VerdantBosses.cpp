@@ -114,6 +114,8 @@ std::string BossBrain::Pick(BossSystem& s, Boss& b, std::initializer_list<const 
 void BossBrain::Think(BossSystem& s, Boss& b, int slot, float dt, const Ctx& ctx, Rep& report) {
     const BossDef& d = *s.DefOf(b);
     if (d.id == "ancient_treant") Treant(s, b, slot, dt, ctx, report);
+    else if (d.id == "rimefang") Rimefang(s, b, slot, dt, ctx, report);
+    else if (d.id == "frostwing_dragon") Frostwing(s, b, slot, dt, ctx, report);
     else Brambleback(s, b, slot, dt, ctx, report);
 }
 
@@ -681,6 +683,10 @@ void BossBrain::Treant(BossSystem& s, Boss& b, int slot, float dt, const Ctx& ct
 // ---------------------------------------------------------------------------------------------
 void BossBrain::Pose(BossSystem& s, Boss& b, float dt, const Ctx& ctx) {
     const BossDef& d = *s.DefOf(b);
+    if (d.biome == Biome::FrozenTundra) {
+        TundraPose(s, b, dt, ctx);
+        return;
+    }
     const Unit* u = ctx.units->Get(b.unit);
     if (u == nullptr) return;
     BossPose& p = b.pose;
@@ -850,15 +856,20 @@ void BossBrain::Dying(BossSystem& s, Boss& b, float dt, const Ctx& ctx) {
     if (b.dropTimer > (main ? 0.16f : 0.22f)) {
         b.dropTimer = 0.0f;
         const Vector2 at = Add(u->position, Scale(FromAngle(s.Rand(0.0f, kTau)), s.Rand(0.0f, u->radius)));
-        bossvfx::Leaves(fx, at, 40.0f, 8);
-        bossvfx::Motes(fx, at, 50.0f, 5, kSpirit);
-        if (main) bossvfx::Splinters(fx, at, 5, 260.0f);
+        const bool ice = d.biome == Biome::FrozenTundra;
+        if (ice) bossvfx::IceBurst(fx, at, 50.0f, 6);
+        else bossvfx::Leaves(fx, at, 40.0f, 8);
+        bossvfx::Motes(fx, at, 50.0f, 5, ice ? Color{140, 230, 255, 255} : kSpirit);
+        if (main && !ice) bossvfx::Splinters(fx, at, 5, 260.0f);
     }
     if (b.step != 99 && b.stateTime > b.stateLength - 0.5f) {  // the spirit lets go
         b.step = 99;
-        bossvfx::Roar(fx, u->position, u->radius, kSpirit);
-        bossvfx::Leaves(fx, u->position, u->radius, main ? 90 : 46);
-        bossvfx::Motes(fx, u->position, u->radius * 1.4f, main ? 70 : 34, kSpirit);
+        const bool ice = d.biome == Biome::FrozenTundra;
+        const Color spirit = ice ? Color{140, 230, 255, 255} : kSpirit;
+        bossvfx::Roar(fx, u->position, u->radius, spirit);
+        if (ice) bossvfx::IceBurst(fx, u->position, u->radius, main ? 60 : 30);
+        else bossvfx::Leaves(fx, u->position, u->radius, main ? 90 : 46);
+        bossvfx::Motes(fx, u->position, u->radius * 1.4f, main ? 70 : 34, spirit);
         bossvfx::Dust(fx, u->position, u->radius, main ? 40 : 22);
         fx.Sound("boss/slam", u->position, 5, 0.9f);
     }

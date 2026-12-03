@@ -105,6 +105,7 @@ struct LaunchOptions {
     std::string spawnWild;
     std::string spawnBoss;  // Phase 4G: --spawn-boss <id>
     std::string bossMove;   // --boss-move <id>: its first move
+    bool sprint = false;    // --sprint: hold Shift (screenshots)
     int bossHitFrame = -1;  // --boss-hit <frame> <damage>: damages the boss (-1 = breaks its weak points)
     float bossHitDamage = 0.0f;
     int dieAtFrame = -1;

@@ -21,6 +21,7 @@ enum class Action {
     PetSkill3,        // F
     PetUltimate,      // R
     RecallPet,        // Space
+    Sprint,           // Shift (held)
     SelectSword,      // 1
     SelectAxe,        // 2
     SelectPickaxe,    // 3

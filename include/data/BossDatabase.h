@@ -60,6 +60,16 @@ struct BossDef {
     float armor = 0.0f;
     float exposedSeconds = 8.0f;
     float exposedBonus = 1.5f;
+    float airborneTaken = 0.3f;     // share of damage taken while flying (Frostwing Dragon)
+    // Presentation (bosses.json): offering, words for its openings, sound names.
+    ItemId summonItem = ItemId::None;  // Main Boss: offered at its shrine
+    std::string shrineName = "Shrine";
+    std::string openText = "DAZED!";            // over the body while staggered
+    std::string exposedLabel = "HEART EXPOSED"; // HUD while the opening lasts
+    std::string exposedMessage = "The heart is exposed! Strike now!";
+    std::string nodeLabel = "Weak points";
+    std::string nodeMessage = "Weak point broken!";
+    std::string roarSound, hurtSound, dieSound;
     std::vector<BossMove> moves;
     const BossMove* Move(const std::string& moveId) const;
 };

@@ -252,6 +252,339 @@ Buffer TreantDie(Rng& rng) {
     return b;
 }
 
+// ---------------------------------------------------------------------------------------------
+// Frozen Tundra: Rimefang (frost wolf) and the Frostwing Dragon.
+// ---------------------------------------------------------------------------------------------
+// Ice shards: bright glassy grains over a short thump.
+Buffer IceCrack(Rng& rng) {
+    Buffer b = Make(0.6f);
+    Tone(b, 0.0f, 0.2f, 140.0f, 60.0f, 0.55f, {0.002f, 0.02f, 0.08f}, Wave::Sine);
+    Crackle(b, rng, 0.0f, 0.3f, 140.0f, 0.5f, 0.008f, 4200.0f, 0.5f);
+    Noise(b, rng, 0.0f, 0.2f, 0.35f, {0.001f, 0.02f, 0.07f}, Filter::HighPass, 3000.0f, 5200.0f, 0.9f);
+    FadeOut(b, 0.12f);
+    Normalize(b, 0.62f);
+    return b;
+}
+
+Buffer IceShatter(Rng& rng) {
+    Buffer b = Make(0.9f);
+    Tone(b, 0.0f, 0.3f, 120.0f, 46.0f, 0.6f, {0.002f, 0.03f, 0.12f}, Wave::Sine);
+    Noise(b, rng, 0.0f, 0.35f, 0.5f, {0.001f, 0.03f, 0.12f}, Filter::HighPass, 2400.0f, 6000.0f, 1.0f);
+    Crackle(b, rng, 0.02f, 0.6f, 110.0f, 0.55f, 0.012f, 5200.0f, 0.6f);
+    Echo(b, 0.09f, 0.2f, 0.18f);
+    FadeOut(b, 0.2f);
+    Normalize(b, 0.7f);
+    return b;
+}
+
+Buffer SnowThud(Rng& rng) {
+    Buffer b = Make(0.5f);
+    Tone(b, 0.0f, 0.25f, 110.0f, 48.0f, 0.7f, {0.002f, 0.02f, 0.1f}, Wave::Sine);
+    Noise(b, rng, 0.0f, 0.3f, 0.6f, {0.002f, 0.04f, 0.12f}, Filter::LowPass, 1600.0f, 380.0f, 0.7f);
+    Crackle(b, rng, 0.03f, 0.25f, 60.0f, 0.25f, 0.01f, 3600.0f, 0.5f);
+    FadeOut(b, 0.1f);
+    Normalize(b, 0.62f);
+    return b;
+}
+
+Buffer SnowScoop(Rng& rng) {
+    Buffer b = Make(0.55f);
+    Noise(b, rng, 0.0f, 0.45f, 0.5f, {0.06f, 0.2f, 0.15f}, Filter::BandPass, 900.0f, 2400.0f, 0.8f);
+    Crackle(b, rng, 0.0f, 0.45f, 70.0f, 0.25f, 0.01f, 2600.0f, 0.6f);
+    FadeOut(b, 0.1f);
+    Normalize(b, 0.5f);
+    return b;
+}
+
+Buffer SnowThrow(Rng& rng) {
+    Buffer b = Make(0.45f);
+    Noise(b, rng, 0.0f, 0.35f, 0.55f, {0.02f, 0.05f, 0.12f}, Filter::BandPass, 500.0f, 2600.0f, 1.2f);
+    Tone(b, 0.0f, 0.2f, 150.0f, 90.0f, 0.3f, {0.01f, 0.03f, 0.08f}, Wave::Saw, 18.0f, 0.06f);
+    LowPass(b, 3200.0f);
+    FadeOut(b, 0.08f);
+    Normalize(b, 0.55f);
+    return b;
+}
+
+// Big paws on packed snow.
+Buffer Paws(Rng& rng) {
+    Buffer b = Make(0.28f);
+    Tone(b, 0.0f, 0.12f, 90.0f, 46.0f, 0.5f, {0.002f, 0.01f, 0.05f}, Wave::Sine);
+    Crackle(b, rng, 0.0f, 0.16f, 120.0f, 0.4f, 0.008f, 2800.0f, 0.5f);
+    FadeOut(b, 0.06f);
+    Normalize(b, 0.45f);
+    return b;
+}
+
+// Wolf voice: a growled snarl, a long howl, a yelp of pain, a dying whine.
+Buffer WolfSnarl(Rng& rng) {
+    Buffer b = Make(0.8f);
+    Tone(b, 0.0f, 0.7f, 150.0f, 120.0f, 0.5f, {0.04f, 0.4f, 0.2f}, Wave::Saw, 9.0f, 0.06f);
+    Tone(b, 0.0f, 0.6f, 300.0f, 260.0f, 0.18f, {0.04f, 0.3f, 0.2f}, Wave::Saw, 13.0f, 0.08f);
+    Noise(b, rng, 0.0f, 0.7f, 0.4f, {0.04f, 0.4f, 0.2f}, Filter::BandPass, 800.0f, 600.0f, 1.4f);
+    Tremolo(b, 0.0f, 0.8f, 26.0f, 0.55f);
+    LowPass(b, 2400.0f);
+    FadeOut(b, 0.15f);
+    Normalize(b, 0.62f);
+    return b;
+}
+
+Buffer WolfHowl(Rng& rng) {
+    const float length = 2.4f;
+    Buffer b = Make(length);
+    Tone(b, 0.0f, 0.5f, 300.0f, 520.0f, 0.45f, {0.12f, 0.3f, 0.2f}, Wave::Triangle, 5.0f, 0.02f);
+    Tone(b, 0.4f, 1.5f, 520.0f, 420.0f, 0.5f, {0.05f, 1.0f, 0.5f}, Wave::Triangle, 5.5f, 0.025f);
+    Tone(b, 0.0f, 1.9f, 1040.0f, 840.0f, 0.12f, {0.15f, 1.2f, 0.5f}, Wave::Sine, 5.5f, 0.025f);
+    Noise(b, rng, 0.0f, 1.9f, 0.18f, {0.2f, 1.2f, 0.5f}, Filter::BandPass, 1400.0f, 1100.0f, 1.2f);
+    Echo(b, 0.24f, 0.4f, 0.35f);
+    FadeOut(b, 0.5f);
+    Normalize(b, 0.72f);
+    return b;
+}
+
+Buffer WolfLunge(Rng& rng) {
+    Buffer b = Make(0.7f);
+    Noise(b, rng, 0.0f, 0.5f, 0.6f, {0.02f, 0.1f, 0.2f}, Filter::BandPass, 400.0f, 2400.0f, 1.2f);  // rush of air
+    Tone(b, 0.0f, 0.35f, 200.0f, 140.0f, 0.4f, {0.01f, 0.15f, 0.12f}, Wave::Saw, 22.0f, 0.06f);
+    Crackle(b, rng, 0.0f, 0.4f, 90.0f, 0.3f, 0.008f, 3000.0f, 0.5f);
+    LowPass(b, 3400.0f);
+    FadeOut(b, 0.15f);
+    Normalize(b, 0.66f);
+    return b;
+}
+
+// Snow Burrow: frantic digging, a muffled rumble under the snow, then the burst out of it.
+Buffer WolfDig(Rng& rng) {
+    const float length = 0.95f;
+    Buffer b = Make(length);
+    for (int i = 0; i < 7; ++i) {
+        const float at = 0.02f + 0.125f * static_cast<float>(i) + rng.Range(-0.015f, 0.015f);
+        Noise(b, rng, at, 0.11f, 0.55f, {0.005f, 0.03f, 0.06f}, Filter::BandPass, 1300.0f, 700.0f, 0.9f);
+        Crackle(b, rng, at, 0.1f, 140.0f, 0.3f, 0.006f, 3000.0f, 0.5f);
+    }
+    Tone(b, 0.0f, length, 70.0f, 60.0f, 0.2f, {0.1f, 0.6f, 0.2f}, Wave::Sine);
+    LowPass(b, 3600.0f);
+    FadeOut(b, 0.12f);
+    Normalize(b, 0.58f);
+    return b;
+}
+
+Buffer SnowRumble(Rng& rng) {
+    const float length = 0.6f;
+    Buffer b = Make(length);
+    Noise(b, rng, 0.0f, length, 0.6f, {0.08f, 0.3f, 0.2f}, Filter::LowPass, 420.0f, 260.0f, 1.0f);
+    Tone(b, 0.0f, length, 52.0f, 46.0f, 0.45f, {0.08f, 0.3f, 0.2f}, Wave::Sine);
+    Crackle(b, rng, 0.0f, length, 40.0f, 0.18f, 0.01f, 1500.0f, 0.5f);
+    Tremolo(b, 0.0f, length, 11.0f, 0.4f);
+    FadeOut(b, 0.15f);
+    Normalize(b, 0.5f);
+    return b;
+}
+
+Buffer WolfErupt(Rng& rng) {
+    Buffer b = Make(1.1f);
+    Tone(b, 0.0f, 0.4f, 120.0f, 40.0f, 0.8f, {0.002f, 0.05f, 0.3f}, Wave::Sine);                          // the ground gives
+    Noise(b, rng, 0.0f, 0.6f, 0.7f, {0.003f, 0.08f, 0.4f}, Filter::BandPass, 600.0f, 2600.0f, 0.9f);       // spray of snow
+    Crackle(b, rng, 0.02f, 0.7f, 120.0f, 0.5f, 0.012f, 4600.0f, 0.6f);                                     // crust breaking
+    Tone(b, 0.08f, 0.5f, 190.0f, 130.0f, 0.4f, {0.02f, 0.25f, 0.2f}, Wave::Saw, 10.0f, 0.06f);            // snarl
+    Echo(b, 0.11f, 0.25f, 0.2f);
+    LowPass(b, 5200.0f);
+    FadeOut(b, 0.25f);
+    Normalize(b, 0.74f);
+    return b;
+}
+
+Buffer Bite(Rng& rng) {
+    Buffer b = Make(0.4f);
+    Noise(b, rng, 0.0f, 0.12f, 0.5f, {0.01f, 0.02f, 0.05f}, Filter::BandPass, 900.0f, 2400.0f, 1.0f);
+    Tone(b, 0.06f, 0.18f, 160.0f, 60.0f, 0.7f, {0.002f, 0.02f, 0.08f}, Wave::Sine);  // jaws snap shut
+    Crackle(b, rng, 0.06f, 0.15f, 120.0f, 0.4f, 0.006f, 3200.0f, 0.5f);
+    FadeOut(b, 0.08f);
+    Normalize(b, 0.68f);
+    return b;
+}
+
+Buffer WolfHurt(Rng& rng) {
+    Buffer b = Make(0.7f);
+    Tone(b, 0.0f, 0.5f, 620.0f, 300.0f, 0.5f, {0.01f, 0.15f, 0.2f}, Wave::Triangle, 7.0f, 0.03f);
+    Tone(b, 0.0f, 0.4f, 180.0f, 110.0f, 0.4f, {0.01f, 0.1f, 0.2f}, Wave::Saw, 14.0f, 0.06f);
+    Noise(b, rng, 0.0f, 0.4f, 0.25f, {0.01f, 0.1f, 0.15f}, Filter::BandPass, 1500.0f, 900.0f, 1.2f);
+    LowPass(b, 3600.0f);
+    FadeOut(b, 0.15f);
+    Normalize(b, 0.66f);
+    return b;
+}
+
+Buffer WolfDie(Rng& rng) {
+    const float length = 2.4f;
+    Buffer b = Make(length);
+    Tone(b, 0.0f, 1.6f, 520.0f, 240.0f, 0.45f, {0.05f, 0.7f, 0.6f}, Wave::Triangle, 5.0f, 0.03f);
+    Tone(b, 0.0f, 1.2f, 150.0f, 70.0f, 0.35f, {0.05f, 0.5f, 0.5f}, Wave::Saw, 9.0f, 0.05f);
+    Noise(b, rng, 1.2f, 1.0f, 0.35f, {0.1f, 0.4f, 0.5f}, Filter::HighPass, 2600.0f, 5200.0f, 0.7f);  // frost settles
+    Crackle(b, rng, 1.2f, 1.0f, 50.0f, 0.3f, 0.01f, 4800.0f, 0.5f);
+    LowPass(b, 4200.0f);
+    Echo(b, 0.2f, 0.3f, 0.25f);
+    FadeOut(b, 0.5f);
+    Normalize(b, 0.75f);
+    return b;
+}
+
+// Wind howling over the ice (a boss leaving, the altar waking).
+Buffer FrostWind(Rng& rng) {
+    const float length = 2.0f;
+    Buffer b = Make(length);
+    Noise(b, rng, 0.0f, 1.8f, 0.6f, {0.4f, 0.8f, 0.6f}, Filter::BandPass, 500.0f, 1500.0f, 2.5f);
+    Noise(b, rng, 0.2f, 1.6f, 0.3f, {0.3f, 0.7f, 0.5f}, Filter::BandPass, 1800.0f, 900.0f, 3.0f);
+    Crackle(b, rng, 0.3f, 1.4f, 40.0f, 0.2f, 0.01f, 5000.0f, 0.5f);
+    FadeOut(b, 0.4f);
+    Normalize(b, 0.6f);
+    return b;
+}
+
+Buffer FrostAwaken(Rng& rng) {
+    const float length = 3.6f;
+    Buffer b = Make(length);
+    Noise(b, rng, 0.0f, 3.0f, 0.55f, {0.6f, 1.6f, 0.8f}, Filter::BandPass, 400.0f, 1600.0f, 2.2f);
+    Tone(b, 0.0f, 3.0f, 55.0f, 70.0f, 0.4f, {0.8f, 1.4f, 0.8f}, Wave::Sine);
+    const float notes[4] = {440.0f, 554.4f, 659.3f, 880.0f};
+    for (int i = 0; i < 4; ++i) Tone(b, 0.5f + 0.5f * static_cast<float>(i), 1.4f, notes[i], notes[i], 0.12f, {0.02f, 0.2f, 0.6f}, Wave::Triangle);
+    Crackle(b, rng, 1.0f, 2.2f, 60.0f, 0.3f, 0.008f, 5200.0f, 0.5f);
+    Echo(b, 0.27f, 0.4f, 0.35f);
+    FadeOut(b, 0.6f);
+    Normalize(b, 0.75f);
+    return b;
+}
+
+// Dragon voice.
+Buffer DragonRoar(Rng& rng) {
+    const float length = 2.2f;
+    Buffer b = Make(length);
+    Tone(b, 0.0f, 1.8f, 90.0f, 62.0f, 0.55f, {0.08f, 0.9f, 0.6f}, Wave::Saw, 6.0f, 0.05f);
+    Tone(b, 0.0f, 1.5f, 220.0f, 160.0f, 0.25f, {0.08f, 0.7f, 0.5f}, Wave::Saw, 9.0f, 0.07f);
+    Tone(b, 0.1f, 1.2f, 880.0f, 640.0f, 0.08f, {0.1f, 0.6f, 0.4f}, Wave::Triangle, 7.0f, 0.03f);  // crystal ring in the throat
+    Noise(b, rng, 0.0f, 1.8f, 0.55f, {0.08f, 0.9f, 0.6f}, Filter::BandPass, 700.0f, 400.0f, 1.0f);
+    Tremolo(b, 0.0f, length, 24.0f, 0.45f);
+    LowPass(b, 2800.0f);
+    Echo(b, 0.17f, 0.35f, 0.3f);
+    FadeOut(b, 0.4f);
+    Normalize(b, 0.82f);
+    return b;
+}
+
+Buffer DragonGrowl(Rng& rng) {
+    Buffer b = Make(0.8f);
+    Tone(b, 0.0f, 0.7f, 80.0f, 70.0f, 0.55f, {0.05f, 0.35f, 0.25f}, Wave::Saw, 7.0f, 0.05f);
+    Noise(b, rng, 0.0f, 0.7f, 0.35f, {0.05f, 0.35f, 0.25f}, Filter::BandPass, 500.0f, 380.0f, 1.2f);
+    Tremolo(b, 0.0f, 0.8f, 20.0f, 0.5f);
+    LowPass(b, 2000.0f);
+    FadeOut(b, 0.15f);
+    Normalize(b, 0.6f);
+    return b;
+}
+
+Buffer DragonInhale(Rng& rng) {
+    Buffer b = Make(1.2f);
+    Noise(b, rng, 0.0f, 1.1f, 0.55f, {0.6f, 0.3f, 0.1f}, Filter::BandPass, 300.0f, 1800.0f, 1.6f);
+    Tone(b, 0.2f, 0.9f, 300.0f, 900.0f, 0.12f, {0.5f, 0.3f, 0.1f}, Wave::Triangle);
+    FadeOut(b, 0.05f);
+    Normalize(b, 0.6f);
+    return b;
+}
+
+Buffer FrostBreath(Rng& rng) {
+    const float length = 1.9f;
+    Buffer b = Make(length);
+    Noise(b, rng, 0.0f, 1.7f, 0.7f, {0.05f, 1.3f, 0.3f}, Filter::BandPass, 2600.0f, 1400.0f, 0.9f);
+    Noise(b, rng, 0.0f, 1.7f, 0.4f, {0.05f, 1.3f, 0.3f}, Filter::LowPass, 700.0f, 500.0f, 0.8f);
+    Crackle(b, rng, 0.1f, 1.6f, 130.0f, 0.35f, 0.008f, 5000.0f, 0.5f);
+    Tremolo(b, 0.0f, length, 9.0f, 0.25f);
+    FadeOut(b, 0.3f);
+    Normalize(b, 0.72f);
+    return b;
+}
+
+Buffer Wings(Rng& rng) {
+    Buffer b = Make(1.0f);
+    for (int i = 0; i < 3; ++i) {
+        const float at = 0.3f * static_cast<float>(i);
+        Noise(b, rng, at, 0.28f, 0.65f, {0.06f, 0.05f, 0.12f}, Filter::LowPass, 900.0f, 260.0f, 0.8f);
+        Tone(b, at + 0.04f, 0.2f, 70.0f, 44.0f, 0.4f, {0.02f, 0.03f, 0.1f}, Wave::Sine);
+    }
+    FadeOut(b, 0.15f);
+    Normalize(b, 0.66f);
+    return b;
+}
+
+Buffer DragonDive(Rng& rng) {
+    Buffer b = Make(1.0f);
+    Noise(b, rng, 0.0f, 0.9f, 0.7f, {0.2f, 0.4f, 0.2f}, Filter::BandPass, 600.0f, 2600.0f, 1.8f);
+    Tone(b, 0.0f, 0.8f, 520.0f, 220.0f, 0.18f, {0.2f, 0.3f, 0.2f}, Wave::Triangle, 6.0f, 0.03f);
+    FadeOut(b, 0.15f);
+    Normalize(b, 0.7f);
+    return b;
+}
+
+Buffer DragonCrash(Rng& rng) {
+    const float length = 1.4f;
+    Buffer b = Make(length);
+    Tone(b, 0.0f, 0.6f, 70.0f, 28.0f, 1.0f, {0.002f, 0.06f, 0.3f}, Wave::Sine);
+    Noise(b, rng, 0.0f, 0.5f, 0.6f, {0.002f, 0.05f, 0.25f}, Filter::LowPass, 1200.0f, 240.0f, 0.8f);
+    Noise(b, rng, 0.02f, 0.6f, 0.4f, {0.002f, 0.05f, 0.25f}, Filter::HighPass, 2600.0f, 6000.0f, 1.0f);
+    Crackle(b, rng, 0.02f, 0.9f, 120.0f, 0.5f, 0.012f, 4800.0f, 0.6f);
+    Echo(b, 0.12f, 0.25f, 0.2f);
+    FadeOut(b, 0.3f);
+    Normalize(b, 0.85f);
+    return b;
+}
+
+Buffer Claw(Rng& rng) {
+    Buffer b = Make(0.5f);
+    Noise(b, rng, 0.0f, 0.2f, 0.55f, {0.02f, 0.03f, 0.08f}, Filter::BandPass, 900.0f, 3600.0f, 1.2f);
+    Crackle(b, rng, 0.08f, 0.22f, 150.0f, 0.4f, 0.006f, 4200.0f, 0.5f);
+    Tone(b, 0.08f, 0.2f, 120.0f, 50.0f, 0.5f, {0.002f, 0.02f, 0.1f}, Wave::Sine);
+    FadeOut(b, 0.1f);
+    Normalize(b, 0.66f);
+    return b;
+}
+
+Buffer Tail(Rng& rng) {
+    Buffer b = Make(0.7f);
+    Noise(b, rng, 0.0f, 0.4f, 0.6f, {0.08f, 0.1f, 0.15f}, Filter::BandPass, 300.0f, 1500.0f, 1.0f);
+    Tone(b, 0.25f, 0.3f, 110.0f, 40.0f, 0.7f, {0.002f, 0.03f, 0.14f}, Wave::Sine);
+    Crackle(b, rng, 0.25f, 0.3f, 100.0f, 0.4f, 0.01f, 4400.0f, 0.5f);
+    FadeOut(b, 0.12f);
+    Normalize(b, 0.7f);
+    return b;
+}
+
+Buffer DragonHurt(Rng& rng) {
+    Buffer b = Make(1.1f);
+    Tone(b, 0.0f, 0.8f, 260.0f, 120.0f, 0.5f, {0.02f, 0.3f, 0.3f}, Wave::Saw, 10.0f, 0.06f);
+    Tone(b, 0.0f, 0.7f, 990.0f, 700.0f, 0.12f, {0.02f, 0.3f, 0.3f}, Wave::Triangle, 7.0f, 0.03f);
+    Noise(b, rng, 0.0f, 0.6f, 0.35f, {0.02f, 0.2f, 0.3f}, Filter::BandPass, 1100.0f, 600.0f, 1.2f);
+    LowPass(b, 3200.0f);
+    Echo(b, 0.13f, 0.25f, 0.2f);
+    FadeOut(b, 0.2f);
+    Normalize(b, 0.72f);
+    return b;
+}
+
+Buffer DragonDie(Rng& rng) {
+    const float length = 4.2f;
+    Buffer b = Make(length);
+    Tone(b, 0.0f, 2.6f, 120.0f, 40.0f, 0.55f, {0.1f, 1.2f, 1.0f}, Wave::Saw, 5.0f, 0.05f);
+    Noise(b, rng, 0.0f, 2.4f, 0.4f, {0.1f, 1.1f, 1.0f}, Filter::BandPass, 600.0f, 240.0f, 1.0f);
+    Tone(b, 2.4f, 1.0f, 66.0f, 26.0f, 0.95f, {0.003f, 0.08f, 0.4f}, Wave::Sine);  // the body hits the ice
+    Crackle(b, rng, 2.4f, 1.6f, 140.0f, 0.5f, 0.01f, 5200.0f, 0.6f);
+    const float notes[3] = {659.3f, 830.6f, 987.8f};
+    for (int i = 0; i < 3; ++i) Tone(b, 2.6f + 0.16f * static_cast<float>(i), 1.3f, notes[i], notes[i], 0.13f, {0.05f, 0.3f, 0.6f}, Wave::Triangle);
+    LowPass(b, 5000.0f);
+    Echo(b, 0.23f, 0.35f, 0.3f);
+    FadeOut(b, 0.6f);
+    Normalize(b, 0.85f);
+    return b;
+}
+
 // A boss blow lands on someone.
 Buffer Hit(Rng& rng) {
     Buffer b = Make(0.35f);
@@ -286,6 +619,34 @@ std::vector<SkillSoundRecipe> BossSoundRecipes() {
         {"boss/crack", [](Rng& r, int) { return Crack(r); }, 1},
         {"boss/treant_die", [](Rng& r, int) { return TreantDie(r); }, 1},
         {"boss/hit", [](Rng& r, int) { return Hit(r); }, 1},
+        {"boss/ice_crack", [](Rng& r, int) { return IceCrack(r); }, 2},
+        {"boss/ice_shatter", [](Rng& r, int) { return IceShatter(r); }, 2},
+        {"boss/snow_thud", [](Rng& r, int) { return SnowThud(r); }, 2},
+        {"boss/snow_scoop", [](Rng& r, int) { return SnowScoop(r); }, 1},
+        {"boss/snow_throw", [](Rng& r, int) { return SnowThrow(r); }, 1},
+        {"boss/paws", [](Rng& r, int) { return Paws(r); }, 2},
+        {"boss/wolf_snarl", [](Rng& r, int) { return WolfSnarl(r); }, 2},
+        {"boss/wolf_howl", [](Rng& r, int) { return WolfHowl(r); }, 1},
+        {"boss/wolf_lunge", [](Rng& r, int) { return WolfLunge(r); }, 1},
+        {"boss/wolf_dig", [](Rng& r, int) { return WolfDig(r); }, 1},
+        {"boss/snow_rumble", [](Rng& r, int) { return SnowRumble(r); }, 2},
+        {"boss/wolf_erupt", [](Rng& r, int) { return WolfErupt(r); }, 1},
+        {"boss/bite", [](Rng& r, int) { return Bite(r); }, 2},
+        {"boss/wolf_hurt", [](Rng& r, int) { return WolfHurt(r); }, 1},
+        {"boss/wolf_die", [](Rng& r, int) { return WolfDie(r); }, 1},
+        {"boss/frost_wind", [](Rng& r, int) { return FrostWind(r); }, 1},
+        {"boss/frost_awaken", [](Rng& r, int) { return FrostAwaken(r); }, 1},
+        {"boss/dragon_roar", [](Rng& r, int) { return DragonRoar(r); }, 1},
+        {"boss/dragon_growl", [](Rng& r, int) { return DragonGrowl(r); }, 2},
+        {"boss/dragon_inhale", [](Rng& r, int) { return DragonInhale(r); }, 1},
+        {"boss/frost_breath", [](Rng& r, int) { return FrostBreath(r); }, 1},
+        {"boss/wings", [](Rng& r, int) { return Wings(r); }, 1},
+        {"boss/dragon_dive", [](Rng& r, int) { return DragonDive(r); }, 1},
+        {"boss/dragon_crash", [](Rng& r, int) { return DragonCrash(r); }, 1},
+        {"boss/claw", [](Rng& r, int) { return Claw(r); }, 2},
+        {"boss/tail", [](Rng& r, int) { return Tail(r); }, 1},
+        {"boss/dragon_hurt", [](Rng& r, int) { return DragonHurt(r); }, 1},
+        {"boss/dragon_die", [](Rng& r, int) { return DragonDie(r); }, 1},
     };
 }
 

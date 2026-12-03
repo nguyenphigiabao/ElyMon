@@ -273,13 +273,13 @@ void HUD::DrawBossBar(ui::Context& ctx, const GameSession& session, float topY) 
     const float ly = bar.y + h + ctx.S(20.0f);
     if (b->exposed > 0.0f) {
         const float bw = ctx.S(220.0f);
-        text("HEART EXPOSED", {cx, ly}, 18.0f, Color{206, 255, 140, 255});
+        text(d->exposedLabel, {cx, ly}, 18.0f, Color{206, 255, 140, 255});
         DrawRectangleRounded({cx - bw * 0.5f, ly + ctx.S(12.0f), bw, ctx.S(6.0f)}, 1.0f, 8, gfx::WithAlpha(theme::kOutline, alpha));
         DrawRectangleRounded({cx - bw * 0.5f, ly + ctx.S(12.0f), std::max(1.0f, bw * b->exposed / std::max(0.1f, b->exposedTotal)), ctx.S(6.0f)}, 1.0f, 8,
                              gfx::WithAlpha(Color{170, 255, 120, 255}, alpha));
     } else if (!b->nodes.empty()) {
         const int n = static_cast<int>(b->nodes.size());
-        text("Resin nodes", {cx - ctx.S(52.0f), ly}, 16.0f, theme::kTextMuted);
+        text(d->nodeLabel, {cx - ctx.S(52.0f), ly}, 16.0f, theme::kTextMuted);
         for (int i = 0; i < n; ++i) {
             const Unit* node = session.Units().Get(b->nodes[static_cast<std::size_t>(i)]);
             const bool up = node != nullptr && node->alive;
@@ -328,6 +328,21 @@ void HUD::DrawPlayerPanel(ui::Context& ctx, const GameSession& session) {
                   static_cast<int>(player.MaxHp() + 0.5f));
     const float ratio = player.MaxHp() > 0.0f ? player.Hp() / player.MaxHp() : 0.0f;
     ui::DrawBar(ctx, hp, ratio, theme::kHpFill, theme::kHpBack, hpText + (player.Status().ShieldAmount() > 0 ? " +" + std::to_string(static_cast<int>(std::ceil(player.Status().ShieldAmount()))) + " Shield" : std::string{}), 16.0f, player.Status().ShieldAmount() / std::max(1.0f, player.MaxHp()));
+
+    // Stamina: a thin bar under HP. Amber when winded (no sprint until it refills a little).
+    const Rectangle st{hp.x + ctx.S(2.0f), hp.y + hp.height + ctx.S(7.0f), hp.width - ctx.S(4.0f), ctx.S(9.0f)};
+    const float sr = player.MaxStamina() > 0.0f ? Clamp(player.Stamina() / player.MaxStamina(), 0.0f, 1.0f) : 0.0f;
+    const float rr = st.height * 0.5f;
+    DrawRectangleRounded({st.x - ctx.S(2.0f), st.y - ctx.S(2.0f), st.width + ctx.S(4.0f), st.height + ctx.S(4.0f)}, 1.0f, 8, theme::kOutline);
+    DrawRectangleRounded(st, 1.0f, 8, Color{38, 44, 36, 255});
+    if (sr > 0.0f) {
+        const float pulse = player.IsWinded() ? 0.75f + 0.25f * std::sin(static_cast<float>(GetTime()) * 9.0f) : 1.0f;
+        const Color fill = player.IsWinded() ? Color{232, 138, 52, 255} : Color{246, 206, 72, 255};
+        const Rectangle f{st.x, st.y, std::max(st.height, st.width * sr), st.height};
+        DrawRectangleRounded(f, 1.0f, 8, gfx::WithAlpha(fill, pulse));
+        DrawRectangleRounded({f.x + rr * 0.5f, f.y + ctx.S(1.5f), std::max(0.0f, f.width - rr), st.height * 0.32f}, 1.0f, 6,
+                             gfx::WithAlpha(WHITE, 0.35f * pulse));
+    }
 }
 
 void HUD::DrawResources(ui::Context& ctx, const GameSession& session, const HudInfo& info) {
@@ -976,7 +991,7 @@ void HUD::DrawNotifications(ui::Context& ctx, const GameSession& session, float 
 
 void HUD::DrawControlsHint(ui::Context& ctx, float alpha) {
     const char* hint =
-        "WASD Move   LMB Use   1-9 Items   RMB Command Pet   Space Recall   Q/E/F Skills   Ctrl+Q/E/F Rank Up   "
+        "WASD Move   Shift Sprint   LMB Use   1-9 Items   RMB Command Pet   Space Recall   Q/E/F Skills   Ctrl+Q/E/F Rank Up   "
         "B Build   C Crafting   M Map   Tab Inventory";
     const float W = static_cast<float>(ctx.screenWidth);
     float size = ctx.S(20.0f);

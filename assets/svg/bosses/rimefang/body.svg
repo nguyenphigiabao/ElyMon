@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-172 -96 240 192" data-units="4" data-pivot="0 0">
+  <!-- Rimefang - shaggy frost wolf torso with a glowing rune. -->
+  <defs>
+    <path id="sil" d="M 54.0,0.0 L 52.0,-22.0 L 44.0,-40.0 L 39.0,-60.0 L 30.0,-60.0 L 20.0,-75.0 L 6.0,-70.0 L -6.0,-80.0 L -22.0,-70.0 L -34.0,-78.0 L -50.0,-66.0 L -62.0,-78.0 L -78.0,-70.0 L -89.0,-78.0 L -104.0,-66.0 L -113.0,-70.0 L -126.0,-54.0 L -131.0,-54.0 L -140.0,-34.0 L -142.0,-34.0 L -148.0,-14.0 L -152.0,0.0 L -148.0,14.0 L -142.0,34.0 L -140.0,34.0 L -131.0,54.0 L -126.0,54.0 L -113.0,70.0 L -104.0,66.0 L -89.0,78.0 L -78.0,70.0 L -62.0,78.0 L -50.0,66.0 L -34.0,78.0 L -22.0,70.0 L -6.0,80.0 L 6.0,70.0 L 20.0,75.0 L 30.0,60.0 L 39.0,60.0 L 44.0,40.0 L 52.0,22.0 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#93A6BE"/>
+  <g clip-path="url(#clip)">
+  <ellipse cx="-50.0" cy="-66.0" rx="120.0" ry="26.0" fill="#5E7190"/>
+  <ellipse cx="-46.0" cy="-76.0" rx="110.0" ry="14.0" fill="#3E4D68"/>
+  <path d="M -136,-36 q -8,-12 -18,-18" fill="none" stroke="#5E7190" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M -118,-42 q -8,-12 -18,-18" fill="none" stroke="#5E7190" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M -100,-48 q -8,-12 -18,-18" fill="none" stroke="#5E7190" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M -82,-36 q -8,-12 -18,-18" fill="none" stroke="#5E7190" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M -64,-42 q -8,-12 -18,-18" fill="none" stroke="#5E7190" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M -46,-48 q -8,-12 -18,-18" fill="none" stroke="#5E7190" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M -28,-36 q -8,-12 -18,-18" fill="none" stroke="#5E7190" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M -10,-42 q -8,-12 -18,-18" fill="none" stroke="#5E7190" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 8,-48 q -8,-12 -18,-18" fill="none" stroke="#5E7190" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 26,-36 q -8,-12 -18,-18" fill="none" stroke="#5E7190" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M -120,-30 C -96,-50 -60,-48 -40,-28" fill="none" stroke="#3E4D68" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M -112,-40 L -92,-30 L -78,-44 L -60,-36" fill="none" stroke="#18324E" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M -112,-40 L -92,-30 L -78,-44 L -60,-36" fill="none" stroke="#6FE3FF" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M -112,-40 L -92,-30 L -78,-44 L -60,-36" fill="none" stroke="#E6FCFF" stroke-width="1.575" stroke-linecap="round" stroke-linejoin="round"/>
+  <ellipse cx="-50.0" cy="66.0" rx="120.0" ry="26.0" fill="#5E7190"/>
+  <ellipse cx="-46.0" cy="76.0" rx="110.0" ry="14.0" fill="#3E4D68"/>
+  <path d="M -136,36 q -8,12 -18,18" fill="none" stroke="#5E7190" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M -118,42 q -8,12 -18,18" fill="none" stroke="#5E7190" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M -100,48 q -8,12 -18,18" fill="none" stroke="#5E7190" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M -82,36 q -8,12 -18,18" fill="none" stroke="#5E7190" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M -64,42 q -8,12 -18,18" fill="none" stroke="#5E7190" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M -46,48 q -8,12 -18,18" fill="none" stroke="#5E7190" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M -28,36 q -8,12 -18,18" fill="none" stroke="#5E7190" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M -10,42 q -8,12 -18,18" fill="none" stroke="#5E7190" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 8,48 q -8,12 -18,18" fill="none" stroke="#5E7190" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 26,36 q -8,12 -18,18" fill="none" stroke="#5E7190" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M -120,30 C -96,50 -60,48 -40,28" fill="none" stroke="#3E4D68" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M -112,40 L -92,30 L -78,44 L -60,36" fill="none" stroke="#18324E" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M -112,40 L -92,30 L -78,44 L -60,36" fill="none" stroke="#6FE3FF" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M -112,40 L -92,30 L -78,44 L -60,36" fill="none" stroke="#E6FCFF" stroke-width="1.575" stroke-linecap="round" stroke-linejoin="round"/>
+  <ellipse cx="-40.0" cy="0.0" rx="150.0" ry="30.0" fill="#D3DEEB"/>
+  <ellipse cx="-40.0" cy="0.0" rx="120.0" ry="14.0" fill="#F2F7FC"/>
+  <ellipse cx="36.0" cy="0.0" rx="22.0" ry="44.0" fill="#5E7190" opacity="0.5"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="10"/>
+</svg>

@@ -49,9 +49,11 @@ void GameSession::UpdateBosses(float dt, World& world) {
                 notifications_.Push(d->name + (d->tier == BossTier::Main ? " grows furious!" : " is enraged!"), kBossWarn, 3.5f);
                 break;
             case BossSystem::Event::Kind::NodeBroken:
-                if (e.value > 0) notifications_.Push("Resin node broken!   " + std::to_string(e.value) + " left", kBossGold, 2.5f);
+                if (e.value > 0) notifications_.Push(d->nodeMessage + "   " + std::to_string(e.value) + " left", kBossGold, 2.5f);
                 break;
-            case BossSystem::Event::Kind::Exposed: notifications_.Push("The heart is exposed! Strike now!", kBossGreen, 4.0f); break;
+            case BossSystem::Event::Kind::Exposed:
+                if (!d->exposedMessage.empty()) notifications_.Push(d->exposedMessage, kBossGreen, 4.0f);
+                break;
             case BossSystem::Event::Kind::Withdrew:
                 notifications_.Push(d->tier == BossTier::Main ? "The " + d->name + " sleeps again." : d->name + " went back to its lair.",
                                     Color{220, 226, 206, 255}, 4.0f);
@@ -72,7 +74,7 @@ bool GameSession::OfferSummonItem(World& world) {
     const ItemId item = BossSystem::SummonItem(*d);
     const std::string name = GetItemInfo(item).name;
     if (!player_.Items().Has(item)) {
-        Deny("The shrine asks for a " + name + ".", 2.0f);
+        Deny("The " + d->shrineName + " asks for a " + name + ".", 2.0f);
         return false;
     }
     if (!bosses_.Summon(def, BossContext(&world))) return false;

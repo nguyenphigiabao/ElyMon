@@ -156,6 +156,14 @@ bool LoadGameConfig(const std::string& path, GameConfig& config) {
     Read(p, "acceleration", config.player.acceleration);
     Read(p, "baseMaxHp", config.player.baseMaxHp);
     Read(p, "startLevel", config.player.startLevel);
+    Read(p, "sprintMultiplier", config.player.sprintMultiplier);
+    Read(p, "staminaMax", config.player.staminaMax);
+    Read(p, "staminaDrain", config.player.staminaDrain);
+    Read(p, "staminaDrainPerLevel", config.player.staminaDrainPerLevel);
+    Read(p, "staminaDrainFloor", config.player.staminaDrainFloor);
+    Read(p, "staminaRegen", config.player.staminaRegen);
+    Read(p, "staminaRegenDelay", config.player.staminaRegenDelay);
+    Read(p, "staminaRecover", config.player.staminaRecover);
 
     const json& wo = Child(root, "world");
     Read(wo, "width", config.world.width);
@@ -350,6 +358,14 @@ void ValidateGameConfig(GameConfig& config) {
     p.acceleration = std::max(0.5f, p.acceleration);
     p.baseMaxHp = std::max(1.0f, p.baseMaxHp);
     p.startLevel = std::clamp(p.startLevel, 1, 50);
+    p.sprintMultiplier = std::clamp(p.sprintMultiplier, 1.0f, 3.0f);
+    p.staminaMax = std::max(1.0f, p.staminaMax);
+    p.staminaDrain = std::max(0.0f, p.staminaDrain);
+    p.staminaDrainPerLevel = std::clamp(p.staminaDrainPerLevel, 0.0f, 0.1f);
+    p.staminaDrainFloor = std::clamp(p.staminaDrainFloor, 0.05f, 1.0f);
+    p.staminaRegen = std::max(0.0f, p.staminaRegen);
+    p.staminaRegenDelay = std::max(0.0f, p.staminaRegenDelay);
+    p.staminaRecover = std::clamp(p.staminaRecover, 0.0f, p.staminaMax);
     if (p.defaultName.empty()) p.defaultName = "Explorer";
 
     WorldConfig& wo = config.world;

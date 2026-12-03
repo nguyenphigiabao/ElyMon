@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-110 -104 220 208" data-units="4" data-pivot="0 0">
+  <!-- Tundra - frozen slick (slows). -->
+  <path d="M 94.0,-16.7 Q 100.4,0.0 94.5,16.9 Q 88.6,33.8 81.2,50.8 Q 73.8,67.9 57.0,78.7 Q 40.3,89.6 20.2,92.0 Q 0.0,94.4 -17.5,86.1 Q -35.0,77.7 -51.2,69.8 Q -67.4,62.0 -78.6,48.1 Q -89.7,34.2 -99.1,17.1 Q -108.6,0.0 -101.8,-18.1 Q -95.0,-36.2 -83.0,-50.8 Q -71.1,-65.4 -55.3,-76.5 Q -39.4,-87.6 -19.7,-86.5 Q -0.0,-85.5 19.8,-86.6 Q 39.5,-87.8 56.1,-77.3 Q 72.7,-66.8 80.1,-50.1 Q 87.6,-33.4 94.0,-16.7 Z" fill="#BFE6F7" stroke="#4A9FD4" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity="0.9"/>
+  <path d="M 60.4,-22.2 Q 63.2,-8.0 62.7,7.1 Q 62.2,22.2 47.8,30.8 Q 33.5,39.3 19.8,46.5 Q 6.2,53.6 -10.2,54.3 Q -26.5,54.9 -43.8,51.3 Q -61.1,47.7 -68.8,33.7 Q -76.4,19.8 -81.9,5.9 Q -87.4,-8.0 -80.2,-21.2 Q -73.0,-34.3 -63.6,-45.3 Q -54.3,-56.2 -40.9,-65.6 Q -27.6,-74.9 -10.2,-74.0 Q 7.1,-73.0 23.3,-67.5 Q 39.5,-61.9 48.6,-49.1 Q 57.7,-36.3 60.4,-22.2 Z" fill="#DDF4FD" opacity="0.9"/>
+  <path d="M -60,-10 L -20,4 L 10,-14 L 50,6 M -20,4 L -6,40 M 10,-14 L 20,-50" fill="none" stroke="#4A9FD4" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M -56.0,-32.0 L -56.0,-45.6 L -50.0,-54.0 L -44.0,-45.6 L -44.0,-32.0 Z" fill="#8ED8F5" stroke="#1B2C4A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M -49.8,-32.0 L -50.0,-54.0 L -44.0,-45.6 L -44.0,-32.0 Z" fill="#4A9FD4"/>
+  <path d="M -54.6,-33.3 L -54.6,-44.8 L -50.7,-50.9 L -50.7,-33.8 Z" fill="#E4F8FF" opacity="0.75"/>
+  <path d="M -53.6,-35.5 L -53.6,-42.1 L -52.2,-40.8 L -52.2,-36.0 Z" fill="#FFFFFF" opacity="0.85"/>
+  <path d="M 34.0,-22.0 L 34.0,-35.6 L 40.0,-44.0 L 46.0,-35.6 L 46.0,-22.0 Z" fill="#8ED8F5" stroke="#1B2C4A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 40.2,-22.0 L 40.0,-44.0 L 46.0,-35.6 L 46.0,-22.0 Z" fill="#4A9FD4"/>
+  <path d="M 35.4,-23.3 L 35.4,-34.8 L 39.3,-40.9 L 39.3,-23.8 Z" fill="#E4F8FF" opacity="0.75"/>
+  <path d="M 36.4,-25.5 L 36.4,-32.1 L 37.8,-30.8 L 37.8,-26.0 Z" fill="#FFFFFF" opacity="0.85"/>
+  <path d="M -36.0,52.0 L -36.0,38.4 L -30.0,30.0 L -24.0,38.4 L -24.0,52.0 Z" fill="#8ED8F5" stroke="#1B2C4A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M -29.8,52.0 L -30.0,30.0 L -24.0,38.4 L -24.0,52.0 Z" fill="#4A9FD4"/>
+  <path d="M -34.6,50.7 L -34.6,39.2 L -30.7,33.1 L -30.7,50.2 Z" fill="#E4F8FF" opacity="0.75"/>
+  <path d="M -33.6,48.5 L -33.6,41.9 L -32.2,43.2 L -32.2,48.0 Z" fill="#FFFFFF" opacity="0.85"/>
+  <path d="M 46.0,48.0 L 46.0,34.4 L 52.0,26.0 L 58.0,34.4 L 58.0,48.0 Z" fill="#8ED8F5" stroke="#1B2C4A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 52.2,48.0 L 52.0,26.0 L 58.0,34.4 L 58.0,48.0 Z" fill="#4A9FD4"/>
+  <path d="M 47.4,46.7 L 47.4,35.2 L 51.3,29.1 L 51.3,46.2 Z" fill="#E4F8FF" opacity="0.75"/>
+  <path d="M 48.4,44.5 L 48.4,37.9 L 49.8,39.2 L 49.8,44.0 Z" fill="#FFFFFF" opacity="0.85"/>
+  <path d="M -6.0,8.0 L -6.0,-5.6 L 0.0,-14.0 L 6.0,-5.6 L 6.0,8.0 Z" fill="#8ED8F5" stroke="#1B2C4A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 0.2,8.0 L 0.0,-14.0 L 6.0,-5.6 L 6.0,8.0 Z" fill="#4A9FD4"/>
+  <path d="M -4.6,6.7 L -4.6,-4.8 L -0.7,-10.9 L -0.7,6.2 Z" fill="#E4F8FF" opacity="0.75"/>
+  <path d="M -3.6,4.5 L -3.6,-2.1 L -2.2,-0.8 L -2.2,4.0 Z" fill="#FFFFFF" opacity="0.85"/>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -32 80 64" data-units="4" data-pivot="0 0">
+  <!-- Frostwing Dragon - crystal heart (weak point when grounded). -->
+  <path d="M 30,0 L 10,-24 L -18,-20 L -30,0 L -18,20 L 10,24 Z" fill="#7FE6FF" stroke="#1B2C4A" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 30,0 L 10,-24 L 0,0 Z" fill="#D8FBFF"/>
+  <path d="M 0,0 L 10,24 L -18,20 Z" fill="#3AA8E0"/>
+  <path d="M -30,0 L -18,-20 L 0,0 Z" fill="#B4F2FF"/>
+  <path d="M 0,0 L -18,20 L -30,0 Z" fill="#5BC6F0"/>
+  <ellipse cx="4.0" cy="-4.0" rx="6.0" ry="5.0" fill="#FFFFFF"/>
+</svg>

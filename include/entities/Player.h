@@ -15,7 +15,8 @@ public:
     void Reset(const PlayerConfig& config, const ProgressionConfig& progression, Vector2 spawn);
 
     // moveInput is a normalized direction (or zero); aimWorld is the mouse in world space.
-    void Update(float dt, Vector2 moveInput, Vector2 aimWorld);
+    // sprint = Shift held: faster while stamina lasts.
+    void Update(float dt, Vector2 moveInput, Vector2 aimWorld, bool sprint = false);
 
     Vector2 Position() const { return position_; }
     void SetPosition(Vector2 position) { position_ = position; }
@@ -24,6 +25,14 @@ public:
     float Facing() const { return facing_; }  // radians, 0 = +X
     float MoveSpeed() const { return moveSpeed_ * status_.MoveMultiplier(); }
     float BaseMoveSpeed() const { return moveSpeed_; }
+
+    // --- Sprint & stamina ---
+    float Stamina() const { return stamina_; }
+    float MaxStamina() const { return sprint_.staminaMax; }
+    bool IsSprinting() const { return sprinting_; }
+    bool IsWinded() const { return winded_; }      // ran dry: no sprint until it refills a little
+    float StaminaDrain() const;                    // per second of sprinting at the current level
+    void RefillStamina() { stamina_ = sprint_.staminaMax; winded_ = false; sprinting_ = false; restTimer_ = 0.0f; }
 
     const std::string& Name() const { return name_; }
 
@@ -73,6 +82,11 @@ private:
     void ApplyLevelStats(float previousMaxHp);
 
     ProgressionConfig progression_;
+    PlayerConfig sprint_;
+    float stamina_ = 100.0f;
+    float restTimer_ = 0.0f;
+    bool sprinting_ = false;
+    bool winded_ = false;
     std::string name_ = "Explorer";
     Vector2 position_{0.0f, 0.0f};
     Vector2 velocity_{0.0f, 0.0f};

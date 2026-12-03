@@ -184,4 +184,195 @@ void Amber(EffectsSystem& fx, Vector2 at, bool broken) {
     fx.Shake(0.35f);
 }
 
+
+// ---------------------------------------------------------------------------------------------
+// Frozen Tundra
+// ---------------------------------------------------------------------------------------------
+void Snow(EffectsSystem& fx, Vector2 at, float radius, int count, float direction, float spread) {
+    VfxSpec s;
+    s.sprite = VfxSprite::IceMist;
+    s.layer = VfxLayer::Over;
+    s.color0 = Color{250, 252, 255, 255};
+    s.color1 = Color{222, 236, 250, 255};
+    s.color2 = Color{190, 214, 238, 255};
+    s.alpha0 = 0.85f;
+    s.alpha1 = 0.6f;
+    s.sizeMin = 12.0f;
+    s.sizeMax = 26.0f;
+    s.sizeEnd = 1.8f;
+    s.popIn = 0.1f;
+    s.speedMin = radius * 0.8f;
+    s.speedMax = radius * 2.2f;
+    s.direction = direction;
+    s.spread = spread;
+    s.lifeMin = 0.5f;
+    s.lifeMax = 1.0f;
+    s.drag = 3.2f;
+    s.spawnRadius = radius * 0.3f;
+    s.essential = true;
+    fx.Emit(s, at, count);
+    VfxSpec f;
+    f.sprite = VfxSprite::IceSnow;
+    f.color0 = f.color1 = Color{255, 255, 255, 255};
+    f.color2 = Color{200, 228, 255, 255};
+    f.sizeMin = 3.0f;
+    f.sizeMax = 6.0f;
+    f.speedMin = radius * 1.0f;
+    f.speedMax = radius * 3.0f;
+    f.direction = direction;
+    f.spread = spread;
+    f.lifeMin = 0.6f;
+    f.lifeMax = 1.2f;
+    f.drag = 2.6f;
+    f.gravity = 30.0f;
+    f.spinMin = -3.0f;
+    f.spinMax = 3.0f;
+    f.spawnRadius = radius * 0.4f;
+    fx.Emit(f, at, count / 2 + 1);
+}
+
+void IceBurst(EffectsSystem& fx, Vector2 at, float radius, int count) {
+    VfxSpec s;
+    s.sprite = VfxSprite::IceShard;
+    s.color0 = Color{236, 250, 255, 255};
+    s.color1 = Color{150, 214, 250, 255};
+    s.color2 = Color{90, 150, 220, 255};
+    s.sizeMin = 7.0f;
+    s.sizeMax = 15.0f;
+    s.sizeEnd = 0.7f;
+    s.speedMin = radius * 1.2f;
+    s.speedMax = radius * 3.4f + 120.0f;
+    s.lifeMin = 0.4f;
+    s.lifeMax = 0.85f;
+    s.drag = 2.8f;
+    s.gravity = 140.0f;
+    s.spinMin = -10.0f;
+    s.spinMax = 10.0f;
+    s.spawnRadius = radius * 0.4f;
+    s.essential = true;
+    fx.Emit(s, at, count);
+    VfxSpec g;
+    g.sprite = VfxSprite::SoftGlow;
+    g.blend = VfxBlend::Additive;
+    g.color0 = g.color1 = g.color2 = Color{170, 230, 255, 255};
+    g.alpha0 = 0.7f;
+    g.alpha1 = 0.3f;
+    g.sizeMin = radius * 0.5f;
+    g.sizeMax = radius * 0.7f;
+    g.sizeEnd = 1.4f;
+    g.speedMin = g.speedMax = 0.0f;
+    g.lifeMin = 0.2f;
+    g.lifeMax = 0.3f;
+    fx.Emit(g, at, 1);
+}
+
+void Frost(EffectsSystem& fx, Vector2 at, float radius) {
+    VfxDecal d;
+    d.sprite = VfxSprite::IceFrost;
+    d.position = at;
+    d.size = radius;
+    d.rotation = fx.RandomUnit() * kTau;
+    d.color = Color{214, 240, 255, 255};
+    d.alpha = 0.75f;
+    d.life = d.maxLife = 3.0f;
+    fx.Decal(d);
+}
+
+void Furrow(EffectsSystem& fx, Vector2 at, float angle) {
+    // A soft blue-grey groove of broken snow, with a lighter crust thrown up beside it.
+    VfxDecal d;
+    d.sprite = VfxSprite::SoftGlow;
+    d.position = at;
+    d.size = 50.0f;
+    d.rotation = angle;
+    d.color = Color{112, 140, 184, 255};
+    d.alpha = 0.34f;
+    d.life = d.maxLife = 2.8f;
+    fx.Decal(d);
+    VfxDecal crust = d;
+    crust.size = 30.0f;
+    crust.color = Color{255, 255, 255, 255};
+    crust.alpha = 0.5f;
+    const Vector2 side{-std::sin(angle), std::cos(angle)};
+    for (float s : {-1.0f, 1.0f}) {
+        crust.position = Add(at, Scale(side, 38.0f * s));
+        fx.Decal(crust);
+    }
+}
+
+void IceSlam(EffectsSystem& fx, Vector2 at, float radius) {
+    VfxShockwave w;
+    w.position = at;
+    w.radiusStart = radius * 0.25f;
+    w.radiusEnd = radius * 1.2f;
+    w.thickness = 28.0f;
+    w.color = Color{200, 236, 255, 255};
+    w.alpha = 0.9f;
+    w.life = w.maxLife = 0.45f;
+    fx.Shockwave(w);
+    VfxShockwave g = w;
+    g.color = Color{120, 210, 255, 255};
+    g.blend = VfxBlend::Additive;
+    g.layer = VfxLayer::Over;
+    g.thickness = 16.0f;
+    g.alpha = 0.6f;
+    fx.Shockwave(g);
+    Frost(fx, at, radius * 1.05f);
+    VfxDecal crack;
+    crack.sprite = VfxSprite::EarthCracks;
+    crack.position = at;
+    crack.size = radius * 0.8f;
+    crack.rotation = fx.RandomUnit() * kTau;
+    crack.color = Color{70, 110, 160, 255};
+    crack.alpha = 0.6f;
+    crack.life = crack.maxLife = 2.4f;
+    fx.Decal(crack);
+    Snow(fx, at, radius, 26);
+    IceBurst(fx, at, radius * 0.6f, 18);
+    fx.Shake(0.45f);
+}
+
+void Breath(EffectsSystem& fx, Vector2 from, float angle, float range, float spread, int count) {
+    VfxSpec s;
+    s.sprite = VfxSprite::IceMist;
+    s.layer = VfxLayer::Over;
+    s.color0 = Color{236, 250, 255, 255};
+    s.color1 = Color{170, 224, 252, 255};
+    s.color2 = Color{120, 180, 236, 255};
+    s.alpha0 = 0.85f;
+    s.alpha1 = 0.6f;
+    s.sizeMin = 18.0f;
+    s.sizeMax = 30.0f;
+    s.sizeEnd = 3.2f;
+    s.popIn = 0.08f;
+    s.speedMin = range * 1.3f;
+    s.speedMax = range * 1.9f;
+    s.direction = angle;
+    s.spread = spread * 0.8f;
+    s.lifeMin = 0.45f;
+    s.lifeMax = 0.6f;
+    s.drag = 1.6f;
+    s.spinMin = -2.0f;
+    s.spinMax = 2.0f;
+    s.essential = true;
+    fx.Emit(s, from, count);
+    VfxSpec g;
+    g.sprite = VfxSprite::IceShard;
+    g.color0 = Color{255, 255, 255, 255};
+    g.color1 = Color{180, 230, 255, 255};
+    g.color2 = Color{120, 190, 245, 255};
+    g.sizeMin = 4.0f;
+    g.sizeMax = 8.0f;
+    g.speedMin = range * 1.4f;
+    g.speedMax = range * 2.0f;
+    g.direction = angle;
+    g.spread = spread * 0.9f;
+    g.lifeMin = 0.4f;
+    g.lifeMax = 0.55f;
+    g.drag = 1.2f;
+    g.alignToVelocity = true;
+    g.stretch = 0.02f;
+    fx.Emit(g, from, count / 2 + 1);
+}
+
 }  // namespace elymon::bossvfx

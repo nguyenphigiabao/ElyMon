@@ -22,6 +22,14 @@ private:
     static void Treant(BossSystem& s, Boss& b, int slot, float dt, const Ctx& ctx, Rep& report);
     static void BeginTreantMove(BossSystem& s, Boss& b, int slot, const std::string& move, const Ctx& ctx);
     static void TreantRelease(BossSystem& s, Boss& b, int slot, const Ctx& ctx);
+    static void Rimefang(BossSystem& s, Boss& b, int slot, float dt, const Ctx& ctx, Rep& report);
+    static void BeginWolfMove(BossSystem& s, Boss& b, int slot, const std::string& move, const Ctx& ctx);
+    static void WolfRun(BossSystem& s, Boss& b, int slot, float dt, const Ctx& ctx, Rep& report);
+    static void Frostwing(BossSystem& s, Boss& b, int slot, float dt, const Ctx& ctx, Rep& report);
+    static void BeginDragonMove(BossSystem& s, Boss& b, int slot, const std::string& move, const Ctx& ctx);
+    static void DragonRelease(BossSystem& s, Boss& b, int slot, const Ctx& ctx);
+    static void DragonFlight(BossSystem& s, Boss& b, int slot, float dt, const Ctx& ctx, Rep& report);
+    static void TundraPose(BossSystem& s, Boss& b, float dt, const Ctx& ctx);
     static Vector2 Target(const Unit& u, const Ctx& ctx);
     static std::string Pick(BossSystem& s, Boss& b, std::initializer_list<const char*> moves, float distance);
     static void Walk(Boss& b, Unit& u, Vector2 to, float speed, float turn, float dt, const Ctx& ctx);

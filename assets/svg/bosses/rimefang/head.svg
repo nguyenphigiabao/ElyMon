@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-46 -80 186 160" data-units="4" data-pivot="8 0">
+  <!-- Rimefang - wolf head, frost eyes, brow crystals. -->
+  <defs>
+    <path id="sil" d="M 126,0 C 126,-10 120,-16 108,-18 C 92,-20 80,-24 66,-34 C 54,-44 44,-54 26,-56 L 18,-66 L 8,-52 C -6,-50 -18,-40 -22,-24 L -30,-16 L -24,-6 L -30,0 L -24,6 L -30,16 L -22,24 C -18,40 -6,50 8,52 L 18,66 L 26,56 C 44,54 54,44 66,34 C 80,24 92,20 108,18 C 120,16 126,10 126,0 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#93A6BE"/>
+  <g clip-path="url(#clip)">
+  <ellipse cx="28.0" cy="-46.0" rx="54.0" ry="14.0" fill="#5E7190"/>
+  <path d="M 60,-30 C 80,-20 98,-17 116,-12" fill="none" stroke="#5E7190" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <ellipse cx="28.0" cy="46.0" rx="54.0" ry="14.0" fill="#5E7190"/>
+  <path d="M 60,30 C 80,20 98,17 116,12" fill="none" stroke="#5E7190" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <ellipse cx="30.0" cy="0.0" rx="60.0" ry="20.0" fill="#D3DEEB"/>
+  <ellipse cx="80.0" cy="0.0" rx="44.0" ry="9.0" fill="#F2F7FC"/>
+  <path d="M 4,0 L 40,0" fill="none" stroke="#5E7190" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="10"/>
+  <path d="M 46,-22 L 70,-16 L 78,-22 L 64,-30 Z" fill="#0C1C30" stroke="#2B1D1A" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 50,-22.5 L 69,-18 L 74,-22.5 L 63,-27 Z" fill="#6FE3FF"/>
+  <path d="M 58,-21.5 L 67,-19.5 L 68,-22.5 Z" fill="#E6FCFF"/>
+  <path d="M 40,-14 L 72,-10 L 80,-16 L 48,-20 Z" fill="#3E4D68" stroke="#2B1D1A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 33.5,-23.9 L 15.2,-13.4 L 0.6,-13.0 L 8.2,-25.5 L 26.5,-36.1 Z" fill="#8ED8F5" stroke="#1B2C4A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 29.9,-30.2 L 0.6,-13.0 L 8.2,-25.5 L 26.5,-36.1 Z" fill="#4A9FD4"/>
+  <path d="M 30.9,-24.4 L 15.6,-15.5 L 5.1,-14.7 L 28.1,-27.9 Z" fill="#E4F8FF" opacity="0.75"/>
+  <path d="M 27.4,-23.6 L 18.6,-18.5 L 19.5,-21.0 L 26.0,-24.8 Z" fill="#FFFFFF" opacity="0.85"/>
+  <path d="M 15.5,-16.7 L 0.0,-12.3 L -11.0,-14.8 L -3.0,-22.8 L 12.5,-27.3 Z" fill="#8ED8F5" stroke="#1B2C4A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 13.9,-22.2 L -11.0,-14.8 L -3.0,-22.8 L 12.5,-27.3 Z" fill="#4A9FD4"/>
+  <path d="M 13.7,-17.6 L 0.7,-13.8 L -7.3,-15.2 L 12.2,-20.8 Z" fill="#E4F8FF" opacity="0.75"/>
+  <path d="M 10.9,-17.7 L 3.4,-15.5 L 4.5,-17.2 L 10.0,-18.8 Z" fill="#FFFFFF" opacity="0.85"/>
+  <path d="M 46,22 L 70,16 L 78,22 L 64,30 Z" fill="#0C1C30" stroke="#2B1D1A" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 50,22.5 L 69,18 L 74,22.5 L 63,27 Z" fill="#6FE3FF"/>
+  <path d="M 58,21.5 L 67,19.5 L 68,22.5 Z" fill="#E6FCFF"/>
+  <path d="M 40,14 L 72,10 L 80,16 L 48,20 Z" fill="#3E4D68" stroke="#2B1D1A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 33.5,36.1 L 15.2,46.6 L 0.6,47.0 L 8.2,34.5 L 26.5,23.9 Z" fill="#8ED8F5" stroke="#1B2C4A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 29.9,29.8 L 0.6,47.0 L 8.2,34.5 L 26.5,23.9 Z" fill="#4A9FD4"/>
+  <path d="M 30.9,35.6 L 15.6,44.5 L 5.1,45.3 L 28.1,32.1 Z" fill="#E4F8FF" opacity="0.75"/>
+  <path d="M 27.4,36.4 L 18.6,41.5 L 19.5,39.0 L 26.0,35.2 Z" fill="#FFFFFF" opacity="0.85"/>
+  <path d="M 15.5,27.3 L 0.0,31.7 L -11.0,29.2 L -3.0,21.2 L 12.5,16.7 Z" fill="#8ED8F5" stroke="#1B2C4A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 13.9,21.8 L -11.0,29.2 L -3.0,21.2 L 12.5,16.7 Z" fill="#4A9FD4"/>
+  <path d="M 13.7,26.4 L 0.7,30.2 L -7.3,28.8 L 12.2,23.2 Z" fill="#E4F8FF" opacity="0.75"/>
+  <path d="M 10.9,26.3 L 3.4,28.5 L 4.5,26.8 L 10.0,25.2 Z" fill="#FFFFFF" opacity="0.85"/>
+  <ellipse cx="124.0" cy="0.0" rx="10.0" ry="13.0" fill="#2B1D1A"/>
+  <ellipse cx="122.0" cy="0.0" rx="6.0" ry="9.0" fill="#3A4A62"/>
+  <ellipse cx="120.0" cy="-3.0" rx="3.0" ry="3.0" fill="#8CA0B8"/>
+  <path d="M 98,-18 L 104,-28 L 108,-17 Z" fill="#F2F7FC" stroke="#2B1D1A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 98,18 L 104,28 L 108,17 Z" fill="#F2F7FC" stroke="#2B1D1A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

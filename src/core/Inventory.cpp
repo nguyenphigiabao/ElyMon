@@ -55,6 +55,8 @@ std::array<ItemInfo, kItemCount>& Table() {
         set(ItemId::CactusFruit, "cactus_fruit", "Cactus Fruit", "Juicy cactus fruit. Eat for a small heal or tame a Wild Cobra.", ItemCategory::Consumable, 50, -1, true);
         set(ItemId::Heartseed, "heartseed", "Heartseed", "Beats like a heart. Offer it at the Heartwood Shrine in the Verdant Forest to wake the Ancient Treant.",
             ItemCategory::Special, 10);
+        set(ItemId::RimeCrystal, "rime_crystal", "Rime Crystal", "Never-melting ice torn from Rimefang's back. Offer it at the Frost Altar in the Frozen Tundra to call the Frostwing Dragon.",
+            ItemCategory::Special, 10);
         return t;
     }();
     return table;

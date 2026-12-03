@@ -1,5 +1,7 @@
 # HANDOFF.md — ELYMON (handoff entry point)
 
+**2026-12-03 — Stamina + Phase 4G Frozen Tundra: đã triển khai, chờ chơi thử, chưa commit.** Verdant đã commit `ab77472`. Shift chạy ×1,5 (100 stamina, hao 24/s ở Lv 1, giảm 1,5 %/cấp, sàn 40 %; cạn thì hụt hơi tới 25; `config.player`, cờ `--sprint`). Rimefang (Sub, Lv 20, sói băng: chui xuống tuyết đuổi theo thành ụ tuyết rồi vọt lên cắn; cắn hụt thì bị kẹt (STUCK!, cửa phản công), cắn trúng thì không, cắn, ném tuyết, chạy vòng; rơi Rime Crystal) và Frostwing Dragon (Main, Lv 40, dâng Rime Crystal tại Frost Altar; bay chỉ nhận 30 %, Dive đâm đất lộ tim băng; 3 giai đoạn). Code `src/systems/TundraBosses.cpp`; chữ/âm/vật phẩm gọi boss đọc từ `bosses.json`. Save vẫn v5. `--view arena1`. Release/Debug **1265 checks/bản, 0 failures**. Bốn biome còn lại chỉ làm khi chủ dự án yêu cầu. `docs/BOSS_DESIGN.md`, `docs/PHASE_4_PLAN.md` §26.
+
 **2026-12-02 — Phase 4G (Biome Bosses), chỉ Verdant Forest: chủ dự án đã duyệt và yêu cầu commit (2026-12-03).** 4F đã commit `0447957`. Brambleback (Sub, Lv 20, tự xuất hiện, rơi Heartseed) và Ancient Treant (Main, Lv 40, dâng Heartseed tại đền bằng G; 3 mắt nhựa là điểm yếu, 3 giai đoạn, bãi đấu vành rễ). Save **v5** (khoá tuỳ chọn `bosses`). Cờ dev `--spawn-boss`, `--boss-move`, `--boss-hit`, `--view arena0`. Release/Debug **1212 checks/bản, 0 failures**. Năm biome còn lại chỉ làm khi chủ dự án yêu cầu. `docs/BOSS_DESIGN.md`, `docs/PHASE_4_PLAN.md` §25.
 
 **2026-12-02 — Phase 4F (Pet Collection & Swap): chủ dự án đã duyệt và yêu cầu commit.** 4D `6c9d1fe`, 4E `f5403b6` đã commit. P hoặc ` mở bộ sưu tập, Equip Pet đổi pet ngay (15 s chờ), mỗi loài một bản ghi tiến độ + cooldown, đòn còn sót của pet cũ gắn `PetData::tag` nên không cộng EXP cho pet mới. Save **v4**, đọc v1–v3. Code: `src/core/PetCollection.cpp`, `ui/PetCollectionScreen`, `src/systems/PetSwapVfx.cpp`. Cờ dev `--open-collection`, `--own-pets a,b`, `--swap-pet id [frame]` (không ghi save thật). Release/Debug **1159 checks/bản**. `docs/PET_COLLECTION_DESIGN.md`, `docs/PHASE_4_PLAN.md` §24.
@@ -88,7 +90,7 @@ Game UI text is **English**. Docs and all conversation with the owner are in **V
 ```
 cmake --preset mingw-release          # once (build/release); mingw-debug for build/debug
 cmake --build --preset release
-ctest --preset release                # 1212 checks in tests/test_main.cpp
+ctest --preset release                # 1265 checks in tests/test_main.cpp
 ./build/release/ELYMON.exe
 ```
 Rebuild **both** release and debug after code changes (the owner sometimes runs Debug from VS Code).
@@ -111,7 +113,7 @@ Items (4C-1): `--sample-items` (Lv 6, tools, Bow, Arrows, materials), `--open-in
 Wildlife (4B): `--quickstart <pet> --spawn-wild rabbit,deer,wild_fox,wild_boar,wolf,bear,tiger,lion` (animals around the player), `--die-at-frame N` (sample Lv 8 death → Death Screen). Gallery page 7 (0-based) = Wildlife.
 Rotation dev: `--rotation-interval S`, `--rotation-index K`, `--rotate-at-frame N`, `--rotation-freeze T` (with `--quickstart`); dev builds F1 shift now, F2 reset timer, F4 pause timer, F5 next layout; F3 shows layout + protected areas.
 Phase 4A: `--quickstart <pet> --view spawn|lake|ford|river|grove|transition|tundra|shadow|dunes|coast|inferno|island|lava|edge|X,Y` starts at a terrain showcase spot; `--open-map` opens the World Map (M). Gallery page 6 = Biomes (10 real-terrain cards + every scenery piece).
-Bosses (4G): `--quickstart <pet> --spawn-boss brambleback|ancient_treant` (+ `--boss-move <id>` first move, `--boss-hit <frame> <damage>`, -1 breaks the weak points; `--view arena0` = the shrine). Runs uncapped with `--shot`, so use frames 1500+ to get past the intro.
+Bosses (4G): `--quickstart <pet> --spawn-boss brambleback|ancient_treant|rimefang|frostwing_dragon` (+ `--boss-move <id>` first move, `--boss-hit <frame> <damage>`, -1 breaks the weak points; `--view arena0` = the Verdant shrine, `arena1` = the Frost Altar; `--sprint` holds Shift-sprint). Runs uncapped with `--shot`, so use frames 1500+ to get past the intro.
 Window placement: `--monitor laptop|primary|N` (the owner uses an extended desktop; **always launch test runs with `--monitor laptop`**, the built-in 1920×1200 panel).
 More dev flags: `--gallery-pet n`, `--gallery-gray`, `--quickstart <pet> --hud-demo 1|2` (pet Lv 12, Q/E/F learned, Q+F cooling down; 2 = Q under 1 s), `--ui-mouse X Y` (fixed UI cursor for hover/tooltip shots), `--shot-crop X Y W H [scale]` (close-up of a screen region).
 Save evidence screenshots in `outputs/` (git-ignored). Look at them before reporting.

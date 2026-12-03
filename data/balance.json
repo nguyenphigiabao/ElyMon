@@ -25,7 +25,15 @@
     "moveSpeed": 280,
     "acceleration": 16,
     "baseMaxHp": 100,
-    "startLevel": 1
+    "startLevel": 1,
+    "sprintMultiplier": 1.5,
+    "staminaMax": 100,
+    "staminaDrain": 24,
+    "staminaDrainPerLevel": 0.015,
+    "staminaDrainFloor": 0.4,
+    "staminaRegen": 22,
+    "staminaRegenDelay": 0.8,
+    "staminaRecover": 25
   },
   "world": {
     "width": 20400,

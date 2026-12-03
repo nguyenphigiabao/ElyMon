@@ -17,6 +17,13 @@ void Slam(EffectsSystem& fx, Vector2 at, float radius);
 void SpikesRise(EffectsSystem& fx, Vector2 at, float radius, bool sound);
 void Roar(EffectsSystem& fx, Vector2 at, float radius, Color color);
 void Amber(EffectsSystem& fx, Vector2 at, bool broken);
+// Frozen Tundra
+void Snow(EffectsSystem& fx, Vector2 at, float radius, int count, float direction = 0.0f, float spread = 6.2831853f);
+void IceBurst(EffectsSystem& fx, Vector2 at, float radius, int count);   // ice shards flying out
+void IceSlam(EffectsSystem& fx, Vector2 at, float radius);                // frost shockwave + rime decal
+void Breath(EffectsSystem& fx, Vector2 from, float angle, float range, float spread, int count);
+void Frost(EffectsSystem& fx, Vector2 at, float radius);                  // rime decal
+void Furrow(EffectsSystem& fx, Vector2 at, float angle);                  // churned snow behind a burrowing mound
 }  // namespace bossvfx
 
 }  // namespace elymon
