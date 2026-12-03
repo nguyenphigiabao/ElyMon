@@ -334,9 +334,11 @@ StarterSelect::Action StarterSelect::Draw(ui::Context& ctx, const InputManager& 
     ui::DimScreen(ctx, 0.55f * appear_);
     const float W = static_cast<float>(ctx.screenWidth);
     const float slide = std::pow(1.0f - appear_, 3.0f) * ctx.S(30.0f);
-    ui::DrawTextCentered(*ctx.titleFont, "Choose Your Starter Pet", {W * 0.5f, ctx.S(74.0f) - slide}, ctx.S(64.0f),
-                         theme::kGold, theme::kOutline, ctx.S(4.0f));
-    ui::DrawTextCentered(*ctx.font, "Your first companion follows you everywhere. More pets can be collected later.",
+    const bool custom = !title_.empty();
+    ui::DrawTextCentered(*ctx.titleFont, custom ? title_ : std::string("Choose Your Starter Pet"), {W * 0.5f, ctx.S(74.0f) - slide},
+                         ctx.S(64.0f), custom ? Color{255, 150, 110, 255} : theme::kGold, theme::kOutline, ctx.S(4.0f));
+    ui::DrawTextCentered(*ctx.font,
+                         custom ? subtitle_ : std::string("Your first companion follows you everywhere. More pets can be collected later."),
                          {W * 0.5f, ctx.S(128.0f) - slide}, ctx.S(22.0f), theme::kText, theme::kOutline, ctx.S(1.5f));
 
     for (int i = 0; i < count; ++i) DrawCard(ctx, i, CardRect(ctx, i));

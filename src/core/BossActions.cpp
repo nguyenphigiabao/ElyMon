@@ -115,11 +115,12 @@ bool GameSession::DevSpawnBoss(const std::string& id, World& world) {
     const int def = bosses_.Database()->IndexOf(id);
     const BossDef* d = bosses_.Def(def);
     if (d == nullptr) return false;
-    // A fair fight for play-tests and screenshots: a player and pet of the boss's level with the usual gear.
+    // Play-tests and screenshots (the owner's choice, for every boss): a Lv 50 player with the usual gear and a
+    // Lv 40 pet with every skill ranked.
     DevSampleItems();
-    player_.SetLevel(d->level);
+    player_.SetLevel(50);  // clamped to the level cap
     player_.Items().Add(BossSystem::SummonItem(*d), 3);
-    DevPrepareLab(std::min(d->level, config_.pets.maxLevel), player_.Position(), world);
+    DevPrepareLab(std::min(40, config_.pets.maxLevel), player_.Position(), world);
     if (d->tier == BossTier::Main) {
         Vector2 at;
         if (!bosses_.Shrine(world, d->biome, at)) return false;

@@ -147,9 +147,15 @@ Game::Game(GameConfig config, LaunchOptions options)
     saves_.SetDirectory(options_.saveDir.empty() ? SaveManager::DefaultDirectory() : std::filesystem::path(options_.saveDir));
     TraceLog(LOG_INFO, "SAVE: folder '%s' (saving %s)", saves_.Directory().u8string().c_str(), SavingAllowed() ? "on" : "off for this dev run");
     galleryActive_ = options_.gallery;
-    if (options_.starterSelect && !galleryActive_) {
+    if ((options_.starterSelect || BossTestPicksPet()) && !galleryActive_) {
         starterSelect_.Reset();
         states_.Push(GameState::StarterSelect);
+    }
+    if (BossTestPicksPet()) {
+        const int def = bossDb_.IndexOf(options_.spawnBoss);
+        const std::string name = def >= 0 ? bossDb_.Bosses()[static_cast<std::size_t>(def)].name : options_.spawnBoss;
+        starterSelect_.SetHeading("Boss Test: " + name,
+                                  "Pick a pet and fight " + name + " right away: you at Level 50 with sample gear, your pet at Level 40 with every skill.");
     }
     if (!options_.quickstartPet.empty() && !galleryActive_) {
         StartNewGame(options_.quickstartPet, config_.player.defaultName);
@@ -193,10 +199,7 @@ Game::Game(GameConfig config, LaunchOptions options)
                 session_.DevSpawnWild(ids[i], {p.x + std::cos(a) * 300.0f, p.y + std::sin(a) * 300.0f});
             }
         }
-        if (!options_.bossMove.empty()) session_.DevForceBossMove(options_.bossMove);
-        if (!options_.spawnBoss.empty() && session_.DevSpawnBoss(options_.spawnBoss, world_)) {
-            camera_.SnapTo(session_.GetPlayer().Position(), world_.Bounds(), GetScreenWidth(), GetScreenHeight());
-        }
+        SetUpBossTest();
         if (options_.viewSpot == "rock-hit" || options_.viewSpot == "tree-hit") {
             const bool rock = options_.viewSpot == "rock-hit";
             session_.DevSampleItems();
@@ -1097,6 +1100,7 @@ void Game::Render(float dt) {
             const StarterSelect::Action action = starterSelect_.Draw(ctx, input_);
             if (action == StarterSelect::Action::Confirm) pending_ = Command::StartRun;
             if (action == StarterSelect::Action::Back) pending_ = Command::CloseOverlay;
+            if (options_.pickAt >= 0 && frameIndex_ >= options_.pickAt && pending_ == Command::None) pending_ = Command::StartRun;
             break;
         }
         case GameState::Paused: {
@@ -1190,7 +1194,10 @@ void Game::ExecuteCommand() {
                 states_.Push(GameState::StarterSelect);
             }
             break;
-        case Command::StartRun: StartNewGame(starterSelect_.SelectedPetId(), starterSelect_.PlayerName()); break;
+        case Command::StartRun:
+            StartNewGame(starterSelect_.SelectedPetId(), starterSelect_.PlayerName());
+            if (BossTestPicksPet()) SetUpBossTest();
+            break;
         case Command::OpenSettings:
             settingsMenu_.Reset();
             states_.Push(GameState::Settings);
@@ -1261,6 +1268,19 @@ void Game::ExecuteCommand() {
     }
 }
 
+// Boss Test (dev): --spawn-boss <id> alone opens the Starter Select; the chosen pet goes straight into the fight.
+bool Game::BossTestPicksPet() const { return !options_.spawnBoss.empty() && options_.quickstartPet.empty() && !options_.vfxLab; }
+
+void Game::SetUpBossTest() {
+    if (options_.spawnBoss.empty()) return;
+    if (!options_.bossMove.empty()) session_.DevForceBossMove(options_.bossMove);
+    if (session_.DevSpawnBoss(options_.spawnBoss, world_)) {
+        camera_.SnapTo(session_.GetPlayer().Position(), world_.Bounds(), GetScreenWidth(), GetScreenHeight());
+    } else {
+        TraceLog(LOG_WARNING, "BOSS TEST: could not spawn '%s'", options_.spawnBoss.c_str());
+    }
+}
+
 void Game::StartNewGame(const std::string& petId, const std::string& playerName) {
     inventoryOpen_ = false;
     buildMode_ = BuildMode::Closed;
@@ -1283,7 +1303,8 @@ bool Game::SavingAllowed() const {
     if (labActive_ || galleryActive_) return false;
     if (!options_.saveDir.empty()) return true;  // test runs with their own folder
     // Dev / automatic runs are throw-away: they never overwrite the player's save.
-    const bool devRun = !options_.quickstartPet.empty() || !options_.ownPets.empty() || !options_.swapPet.empty() || options_.vfxLab || !options_.screenshotPath.empty() ||
+    const bool devRun = !options_.quickstartPet.empty() || !options_.spawnBoss.empty() || !options_.ownPets.empty() || !options_.swapPet.empty() ||
+                        options_.vfxLab || !options_.screenshotPath.empty() ||
                         options_.benchFrames > 0 || options_.benchSeconds > 0.0f;
     return !devRun;
 }

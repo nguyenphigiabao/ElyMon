@@ -3,6 +3,7 @@
 #include <array>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "core/AssetManager.h"
@@ -21,6 +22,11 @@ public:
 
     void Init(const AssetManager& assets, const PetDatabase& pets);
     void Reset();
+    // Replaces the heading (dev Boss Test: "Boss Test: Rimefang" + what the run starts with). Empty = normal.
+    void SetHeading(std::string title, std::string subtitle) {
+        title_ = std::move(title);
+        subtitle_ = std::move(subtitle);
+    }
     Action Draw(ui::Context& ctx, const InputManager& input);
 
     std::string SelectedPetId() const;
@@ -45,6 +51,8 @@ private:
     std::array<float, 6> cardAnim_{};
     std::array<ui::ButtonAnim, 2> buttons_{};
     std::string name_;
+    std::string title_;
+    std::string subtitle_;
     bool nameFocused_ = false;
     float appear_ = 0.0f;
     float caret_ = 0.0f;

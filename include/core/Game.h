@@ -105,6 +105,7 @@ struct LaunchOptions {
     std::string spawnWild;
     std::string spawnBoss;  // Phase 4G: --spawn-boss <id>
     std::string bossMove;   // --boss-move <id>: its first move
+    int pickAt = -1;        // --pick-at N: confirm the Starter Select at frame N (Boss Test screenshots)
     bool sprint = false;    // --sprint: hold Shift (screenshots)
     int bossHitFrame = -1;  // --boss-hit <frame> <damage>: damages the boss (-1 = breaks its weak points)
     float bossHitDamage = 0.0f;
@@ -158,6 +159,8 @@ private:
 
     void DrawLoadingFrame();
     void SetUpHudDemo();
+    bool BossTestPicksPet() const;  // --spawn-boss without --quickstart: choose the pet first
+    void SetUpBossTest();           // after the run starts: spawn the boss, Lv 50 player, Lv 40 pet
     // VFX Lab (--vfx-lab): pet Lv 40 with every rank, at the Training Ground, unlimited casting.
     void SetUpVfxLab(const std::string& petId);
     void UpdateVfxLab();

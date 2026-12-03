@@ -138,6 +138,8 @@ elymon::LaunchOptions ParseArgs(int argc, char** argv) {
         } else if (arg == "--boss-hit" && i + 2 < argc) {
             options.bossHitFrame = std::atoi(argv[++i]);
             options.bossHitDamage = static_cast<float>(std::atof(argv[++i]));
+        } else if (arg == "--pick-at" && hasValue) {
+            options.pickAt = std::atoi(argv[++i]);
         } else if (arg == "--boss-move" && hasValue) {
             options.bossMove = argv[++i];
         } else if (arg == "--die-at-frame" && hasValue) {
