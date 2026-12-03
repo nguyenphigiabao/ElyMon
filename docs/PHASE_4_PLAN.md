@@ -996,7 +996,7 @@ Kiểm chứng: Release và Debug **1212 checks/bản, 0 failures** (+53). Đã 
 
 Chưa làm: nghe âm, chơi tay trọn trận (độ khó chưa đánh giá), xem cảnh Quills đang bay và dấu Brambleback trên bản đồ, 5 biome còn lại.
 
-## 26. Stamina + Phase 4G Frozen Tundra (2026-12-03, chờ chơi thử, chưa commit)
+## 26. Stamina + Phase 4G Frozen Tundra (2026-12-03, chủ dự án duyệt, commit `0e63559`)
 
 Chủ dự án duyệt hai boss Verdant (commit `ab77472`), thấy "player đánh với boss ko thở nổi, ko thể đi bộ để né chiêu", yêu cầu thêm stamina (chạy nhanh, cấp càng cao càng hao chậm) và làm boss cho biome tiếp theo. Biome tiếp theo theo thứ tự yêu cầu 4G và ảnh lineup là Frozen Tundra.
 

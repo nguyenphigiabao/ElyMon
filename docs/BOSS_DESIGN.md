@@ -1,6 +1,6 @@
 # BOSS_DESIGN.md — Biome Bosses (Phase 4G)
 
-Trạng thái 2026-12-03: **Verdant Forest đã duyệt và commit (`ab77472`). Frozen Tundra (Rimefang, Frostwing Dragon) + Stamina đã triển khai, chờ chơi thử, chưa commit.** Bốn biome còn lại chưa làm.
+Trạng thái 2026-12-03: **Verdant Forest đã duyệt và commit (`ab77472`). Frozen Tundra (Rimefang, Frostwing Dragon) + Stamina đã duyệt và commit (`0e63559`).** Bốn biome còn lại chưa làm.
 Hình dựa trên ảnh lineup chủ dự án gửi. Mọi số liệu trong `data/bosses.json` là số thử.
 
 ## Luật chung
