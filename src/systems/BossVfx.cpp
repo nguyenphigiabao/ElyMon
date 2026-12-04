@@ -1,5 +1,7 @@
 #include "systems/BossVfx.h"
 
+#include <algorithm>
+
 #include "core/MathUtils.h"
 #include "systems/EffectsSystem.h"
 
@@ -507,6 +509,253 @@ void WebSnare(EffectsSystem& fx, Vector2 at) {
     s.spawnRadius = 10.0f;
     s.essential = true;
     fx.Emit(s, at, 12);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Golden Dunes: thrown sand, sandstone chips, amber light, thorns, dust that settles.
+// ---------------------------------------------------------------------------------------------
+namespace {
+constexpr Color kSandLight{255, 228, 166, 255};
+constexpr Color kSand{232, 190, 120, 255};
+constexpr Color kSandDark{176, 126, 78, 255};
+constexpr Color kAmberHot{255, 196, 84, 255};
+}  // namespace
+
+void SandSpray(EffectsSystem& fx, Vector2 at, float direction, float spread, int count, float speed) {
+    VfxSpec g;  // grains: short streaks that arc and fall (under the units: never hide a body)
+    g.sprite = VfxSprite::Spark;
+    g.layer = VfxLayer::Under;
+    g.color0 = kSandLight;
+    g.color1 = kSand;
+    g.color2 = kSandDark;
+    g.alpha1 = 0.85f;
+    g.sizeMin = 4.0f;
+    g.sizeMax = 8.0f;
+    g.speedMin = speed * 0.45f;
+    g.speedMax = speed;
+    g.direction = direction;
+    g.spread = spread;
+    g.lifeMin = 0.3f;
+    g.lifeMax = 0.62f;
+    g.drag = 1.8f;
+    g.gravity = 260.0f;
+    g.alignToVelocity = true;
+    g.stretch = 0.006f;
+    g.spawnRadius = 10.0f;
+    g.essential = true;
+    fx.Emit(g, at, count);
+    VfxSpec p;  // the cloud the band leaves, low under the units
+    p.sprite = VfxSprite::Smoke;
+    p.layer = VfxLayer::Under;
+    p.color0 = kSandLight;
+    p.color1 = kSand;
+    p.color2 = Color{196, 160, 112, 255};
+    p.alpha0 = 0.7f;
+    p.alpha1 = 0.45f;
+    p.sizeMin = 14.0f;
+    p.sizeMax = 26.0f;
+    p.sizeEnd = 1.8f;
+    p.popIn = 0.1f;
+    p.speedMin = speed * 0.18f;
+    p.speedMax = speed * 0.4f;
+    p.direction = direction;
+    p.spread = spread * 0.8f;
+    p.lifeMin = 0.5f;
+    p.lifeMax = 0.9f;
+    p.drag = 3.0f;
+    p.spawnRadius = 14.0f;
+    fx.Emit(p, at, std::max(1, count / 4));
+}
+
+void SandBurst(EffectsSystem& fx, Vector2 at, float radius, int count, float speed) {
+    // Thrown out from the rim of what bursts out, never across its body.
+    const int points = 10;
+    for (int i = 0; i < points; ++i) {
+        const float a = (static_cast<float>(i) + fx.RandomUnit() * 0.6f) * kTau / static_cast<float>(points);
+        const Vector2 rim = Add(at, Scale(FromAngle(a), radius));
+        SandSpray(fx, rim, a, 0.7f, std::max(1, count / points), speed);
+        if (i % 2 == 0) RockChips(fx, rim, 1 + count / 30, speed * 0.85f, a, 0.9f);
+    }
+}
+
+void RockChips(EffectsSystem& fx, Vector2 at, int count, float speed, float direction, float spread) {
+    VfxSpec s;
+    s.sprite = VfxSprite::Debris;
+    s.color0 = Color{236, 194, 136, 255};
+    s.color1 = Color{214, 164, 104, 255};
+    s.color2 = Color{170, 118, 72, 255};
+    s.sizeMin = 7.0f;
+    s.sizeMax = 15.0f;
+    s.sizeEnd = 0.8f;
+    s.speedMin = speed * 0.4f;
+    s.speedMax = speed;
+    s.direction = direction;
+    s.spread = spread;
+    s.lifeMin = 0.5f;
+    s.lifeMax = 0.9f;
+    s.drag = 2.2f;
+    s.gravity = 300.0f;
+    s.spinMin = -11.0f;
+    s.spinMax = 11.0f;
+    s.spawnRadius = 12.0f;
+    s.essential = true;
+    fx.Emit(s, at, count);
+}
+
+void AmberFlash(EffectsSystem& fx, Vector2 at, float radius, int glints) {
+    VfxSpec l;  // one short burst of light
+    l.sprite = VfxSprite::SoftGlow;
+    l.blend = VfxBlend::Additive;
+    l.color0 = l.color1 = l.color2 = kAmberHot;
+    l.alpha0 = 0.75f;
+    l.alpha1 = 0.35f;
+    l.sizeMin = l.sizeMax = radius;
+    l.sizeEnd = 1.25f;
+    l.speedMin = l.speedMax = 0.0f;
+    l.lifeMin = 0.22f;
+    l.lifeMax = 0.3f;
+    l.essential = true;
+    fx.Emit(l, at, 1);
+    VfxSpec s;  // glints that twinkle as they fly
+    s.sprite = VfxSprite::Star4;
+    s.blend = VfxBlend::Additive;
+    s.color0 = Color{255, 250, 210, 255};
+    s.color1 = kAmberHot;
+    s.color2 = Color{255, 140, 40, 255};
+    s.sizeMin = 7.0f;
+    s.sizeMax = 13.0f;
+    s.sizeEnd = 0.3f;
+    s.speedMin = radius * 1.2f;
+    s.speedMax = radius * 3.0f;
+    s.lifeMin = 0.3f;
+    s.lifeMax = 0.55f;
+    s.drag = 3.5f;
+    s.spinMin = -4.0f;
+    s.spinMax = 4.0f;
+    s.spawnRadius = radius * 0.3f;
+    fx.Emit(s, at, glints);
+    VfxSpec c;  // amber splinters
+    c.sprite = VfxSprite::Crystal;
+    c.color0 = Color{255, 214, 120, 255};
+    c.color1 = Color{255, 168, 60, 255};
+    c.color2 = Color{200, 100, 40, 255};
+    c.sizeMin = 6.0f;
+    c.sizeMax = 11.0f;
+    c.sizeEnd = 0.6f;
+    c.speedMin = radius * 1.5f;
+    c.speedMax = radius * 3.4f;
+    c.lifeMin = 0.4f;
+    c.lifeMax = 0.7f;
+    c.drag = 2.4f;
+    c.gravity = 240.0f;
+    c.spinMin = -9.0f;
+    c.spinMax = 9.0f;
+    c.spawnRadius = radius * 0.3f;
+    fx.Emit(c, at, std::max(1, glints / 2));
+}
+
+void DustSettle(EffectsSystem& fx, Vector2 at, float radius, int count) {
+    VfxSpec s;
+    s.sprite = VfxSprite::Dust;
+    s.layer = VfxLayer::Under;
+    s.color0 = Color{232, 206, 160, 255};
+    s.color1 = Color{214, 186, 140, 255};
+    s.color2 = Color{196, 168, 126, 255};
+    s.alpha0 = 0.0f;
+    s.alpha1 = 0.42f;
+    s.alpha2 = 0.0f;
+    s.sizeMin = 22.0f;
+    s.sizeMax = 40.0f;
+    s.sizeEnd = 2.1f;
+    s.speedMin = 8.0f;
+    s.speedMax = 36.0f;
+    s.lifeMin = 1.3f;
+    s.lifeMax = 2.1f;
+    s.drag = 1.2f;
+    s.gravity = 8.0f;
+    s.spawnRadius = radius;
+    fx.Emit(s, at, count);
+}
+
+void SandRing(EffectsSystem& fx, Vector2 at, float from, float to, float thickness, Color color, float life) {
+    VfxShockwave w;
+    w.position = at;
+    w.radiusStart = from;
+    w.radiusEnd = to;
+    w.thickness = thickness;
+    w.color = color;
+    w.alpha = 0.55f;
+    w.life = w.maxLife = life;
+    fx.Shockwave(w);
+}
+
+void Thorns(EffectsSystem& fx, Vector2 at, float radius, int count) {
+    VfxSpec s;
+    s.sprite = VfxSprite::Spark;
+    s.color0 = Color{250, 236, 170, 255};
+    s.color1 = Color{170, 214, 120, 255};
+    s.color2 = Color{80, 140, 90, 255};
+    s.sizeMin = 3.0f;
+    s.sizeMax = 5.0f;
+    s.speedMin = 260.0f;
+    s.speedMax = 520.0f;
+    s.lifeMin = 0.22f;
+    s.lifeMax = 0.4f;
+    s.drag = 4.0f;
+    s.alignToVelocity = true;
+    s.stretch = 0.012f;
+    s.spawnRadius = radius * 0.4f;
+    s.essential = true;
+    fx.Emit(s, at, count);
+}
+
+void SandSink(EffectsSystem& fx, Vector2 at, float radius, int count) {
+    VfxSpec s;
+    s.sprite = VfxSprite::Spark;
+    s.layer = VfxLayer::Under;
+    s.color0 = kSandLight;
+    s.color1 = kSand;
+    s.color2 = kSandDark;
+    s.alpha1 = 0.8f;
+    s.sizeMin = 3.0f;
+    s.sizeMax = 6.0f;
+    s.speedMin = radius * 1.4f;
+    s.speedMax = radius * 2.2f;
+    s.spread = 0.5f;
+    s.lifeMin = 0.3f;
+    s.lifeMax = 0.45f;
+    s.drag = 1.0f;
+    s.alignToVelocity = true;
+    s.stretch = 0.03f;
+    for (int i = 0; i < count; ++i) {  // grains pour in towards the hole, swirling
+        const float a = fx.RandomUnit() * kTau;
+        s.direction = a + kPi + 0.5f;
+        fx.Emit(s, Add(at, Scale(FromAngle(a), radius)), 1);
+    }
+}
+
+void Steam(EffectsSystem& fx, Vector2 at, float radius, int count) {
+    VfxSpec s;
+    s.sprite = VfxSprite::Smoke;
+    s.color0 = Color{255, 236, 200, 255};
+    s.color1 = Color{236, 214, 180, 255};
+    s.color2 = Color{210, 196, 170, 255};
+    s.alpha0 = 0.55f;
+    s.alpha1 = 0.35f;
+    s.sizeMin = 10.0f;
+    s.sizeMax = 18.0f;
+    s.sizeEnd = 2.4f;
+    s.popIn = 0.15f;
+    s.speedMin = 30.0f;
+    s.speedMax = 80.0f;
+    s.direction = -kPi * 0.5f;
+    s.spread = 1.2f;
+    s.gravity = -70.0f;
+    s.lifeMin = 0.7f;
+    s.lifeMax = 1.1f;
+    s.drag = 1.5f;
+    s.spawnRadius = radius;
+    fx.Emit(s, at, count);
 }
 
 }  // namespace elymon::bossvfx

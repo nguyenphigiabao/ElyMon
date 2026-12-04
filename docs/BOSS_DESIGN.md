@@ -1,6 +1,6 @@
 # BOSS_DESIGN.md — Biome Bosses (Phase 4G)
 
-Trạng thái 2026-12-04. Verdant Forest, Frozen Tundra và Shadow Woods đã được duyệt. Golden Dunes có bản chơi thử. Azure Coast và Inferno Highlands chưa triển khai boss.
+Trạng thái 2026-12-04. Verdant Forest, Frozen Tundra, Shadow Woods và Golden Dunes đã được duyệt. Azure Coast và Inferno Highlands chưa triển khai boss.
 Hình dựa trên ảnh lineup chủ dự án gửi. Mọi số liệu trong `data/bosses.json` là số thử.
 
 ## Luật chung
@@ -107,5 +107,23 @@ Chữ và âm riêng từng boss nằm trong `bosses.json` (`summon`, `shrine`, 
 **Sandscar Scorpion** (Sub, Lv 20, 6.800 HP) có giáp sa thạch phân đốt, tám chân, hai càng và đuôi hổ phách. Pincer kẹp theo hình quạt. Sand Surge đẩy một làn cát thẳng. Burrow đánh dấu điểm trồi lên trước khi lặn xuống, để lộ vệt cát chuyển động trên đường tới đó. Amber Pulse đánh một vành khuyên, đứng sát thân hoặc ra ngoài vành đều tránh được. Dưới 40% HP, các chiêu hồi nhanh hơn. Hạ boss nhận 175 Gold, 3 Elemental Shard, 4 Chitin, 1 Sub Boss Core và 1 Sunscar Relic.
 
 **Thorn Colossus** (Main, Lv 40, 27.000 HP) là tượng thần sa thạch với lõi mặt trời, xương rồng trên vai và hai nắm đấm khổng lồ. Bán kính hình 202, va chạm 157. Ancient Quake tạo bốn chấn động lần lượt dọc một đường. Thorn Bloom mọc thành hoa gai quanh mục tiêu, chừa một lối thoát. Sun Hammer đập hình quạt trước mặt. Dưới 66% HP, Sandstorm tạo ba làn bụi song song. Dưới 33%, Awakening phát ba vành sóng từ trong ra ngoài. Sau mỗi ba chiêu, lõi mở 3,2 giây và nhận sát thương ×1,55.
+
+**Hình và chuyển động (2026-12-04).**
+- Bọ cạp nằm vùi rồi phá cát chui lên khi trận bắt đầu.
+- Mỗi đòn có tư thế chuẩn bị, cảnh báo trên đất khớp vùng sát thương, hiệu ứng va chạm và dư âm.
+  - Pincer: càng bập theo quạt.
+  - Sand Surge: gờ cát chạy dọc làn.
+  - Burrow: lún từng nấc, có ụ cát di chuyển và xoáy báo điểm trồi.
+  - Amber Pulse: đuôi cong, vòng sáng khép quanh dải nổ, vạch chỉ chỗ an toàn.
+- Colossus trồi lên từ cát.
+  - Quake: vết nứt và phiến đá theo thứ tự.
+  - Thorn Bloom: gai nhú lên, mũi tên chỉ lối thoát.
+  - Sun Hammer: tay giơ, vòng ngắm, sóng đất ở tâm.
+  - Sandstorm: hai lớp vệt cát theo hướng làn.
+  - Awakening: ánh sáng chạy từ lõi qua mạch, vòng sáng báo lúc từng vành nổ.
+- Ba chấm dưới lõi đếm chiêu.
+  - Chiêu thứ ba: nắp lõi rung và hé.
+  - Lõi mở: hai nắp trượt ra, hơi nóng bốc lên.
+- Không đổi số liệu nào. Chi tiết ở `docs/PHASE_4_PLAN.md` §29.
 
 **Triệu hồi và thưởng.** Đạt player Lv 40, mang Sunscar Relic tới Ancient Altar ở Golden Dunes rồi nhấn G. Tốn một Relic khi triệu hồi thành công. Giữa trận đồng hồ xoay biome dừng. Continue từ bản lưu giữa trận trả lại một Relic theo quy tắc save v5. Hạ Colossus nhận 620 Gold, 10 Elemental Shard, 60 Stone, 6 Cactus Fruit và 1 Boss Core loại boss chính. Sub Boss Core là vật phẩm riêng, dành cho tiến hóa về sau. Chưa có hệ thống Guardian Sigil.

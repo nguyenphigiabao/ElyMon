@@ -32,7 +32,7 @@ enum class StrikeShape : unsigned char { Circle, Lane, Cone, Ring };
 enum class StrikeLook : unsigned char { Slam, Gore, Charge, RootSpike, RootLine, Grasp, RootRing, Log,
                                        IcePillar, Hail, Snowball, FrostCone, Bite, Dive, Crash, Claw, Tail, FrostRing, Erupt,
                                        Rend, WebLine, ShadowRise, Pounce, Lash, SporePop, FungalRing, Vein, Sprout,
-                                       SandBreak, AmberRing, SandLane, ThornBloom, SolarHammer };
+                                       SandBreak, AmberRing, SandLane, ThornBloom, SolarHammer, Sandstorm, Awakening };
 
 struct BossStrike {
     StrikeShape shape = StrikeShape::Circle;
@@ -61,6 +61,7 @@ struct BossStrike {
     float seed = 0.0f;        // art variation
     int group = 0;            // > 0: strikes of one attack hurt each target once (a lane of spikes)
     int minion = -1;          // unit that delivers it (a shade, a sporeling): cancelled when that one is gone
+    int part = 0;             // drawing only: its place in the move (quake step, Thorn Bloom centre = 0, ring number)
 };
 
 struct BossShot {
@@ -112,6 +113,11 @@ struct BossPose {
     float breath = 0.0f;      // 0..1 jaws open / breath pouring out
     float cap = 0.0f;         // Mycelium King: cap tipped back (gills showing) 0..1
     float sink = 0.0f;        // 0 standing .. 1 gone into the ground / the shadows
+    float vent = 0.0f;        // Thorn Colossus: core shutters 0 shut .. 1 wide open
+    float veins = 0.0f;       // Thorn Colossus: sunlight running through the body veins 0..1
+    float turn = 0.0f;        // smoothed turning speed (radians / s), for leaning into turns
+    float facing = 0.0f;      // facing seen last frame
+    float flinch = 0.0f;      // 1 when just hit, fades out
 };
 
 // A helper unit driven by its boss (UnitKind::BossPart, not a weak point): a Duskweaver shade or a sporeling.

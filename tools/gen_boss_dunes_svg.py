@@ -138,3 +138,45 @@ save(FX,"sunscar_relic","-66 -66 132 132",[
 save(FX,"sub_boss_core","-60 -60 120 120",[
     path("M-44,-8 L-31,-38 L0,-48 L34,-33 L47,-3 L30,35 L0,49 L-33,32 Z","#83583D",width=5),
     path("M-34,-11 L-24,-29 L-4,-37 L-19,-13 L-11,19 L-28,9 Z","#CC9C67","none"),*gem(4,-1,29)])
+# ---- Animation / VFX round (Golden Dunes polish) ----
+# A sandstone slab heaved out of the ground by Ancient Quake (upright, pivot at its foot).
+save(FX,"slab","-62 -96 124 150",[
+    '<ellipse cx="0" cy="38" rx="52" ry="14" fill="#5C3B27" opacity="0.4"/>',
+    path("M-40,40 L-35,-24 L-12,-66 L20,-58 L38,-14 L36,40 Q0,50 -40,40 Z","#B98656",width=5),
+    path("M-35,-24 L-12,-66 L-4,-24 L-14,38 L-38,36 Z","#E9C28A","none"),
+    path("M20,-58 L38,-14 L36,38 L14,42 L10,-20 Z","#94633F","none"),
+    path("M-12,-66 L20,-58 L10,-20 L-4,-24 Z","#F7DCA4","none"),
+    line("M-4,-24 L-14,38 M10,-20 L14,42","#7E5536",3),
+    line("M-22,-6 L-12,8 L-18,20 M22,0 L26,14","#6B4430",2),
+    path("M-48,40 Q-30,26 -8,36 Q14,28 34,34 Q46,38 48,44 Q0,56 -48,44 Z","#E2B776","none"),
+    line("M-40,40 Q0,52 40,40",INK,4)], pivot="0 40")
+# An amber crystal pushed up by the Amber Pulse / Awakening rings (upright, pivot at its foot).
+save(FX,"amber_shard","-46 -104 92 150",[
+    '<ellipse cx="0" cy="34" rx="36" ry="11" fill="#5C3B27" opacity="0.4"/>',
+    path("M-22,36 L-26,-18 L-4,-92 L18,-30 L24,36 Z","#B35A22",width=5),
+    path("M-26,-18 L-4,-92 L-6,-12 L-12,34 L-22,36 Z","#FFB13E","none"),
+    path("M-4,-92 L18,-30 L24,36 L4,36 L-6,-12 Z","#D97A2A","none"),
+    path("M-16,-30 L-6,-80 L-8,-22 Z","#FFF0A5","none"),
+    line("M-6,-12 L4,36",INK,2),
+    path("M-34,36 Q-14,26 0,32 Q16,26 32,34 Q0,46 -34,40 Z","#E2B776","none")], pivot="0 34")
+# A ground crack with an amber seam (flat decal, centred).
+crack = "M-96,4 L-62,-6 L-40,8 L-12,-4 L14,10 L40,-2 L66,10 L96,0"
+save(FX,"crack","-104 -34 208 68",[
+    line(crack,"#4A2C1E",11),
+    line("M-40,8 L-46,26 M14,10 L8,-22 L18,-30 M66,10 L72,26",  "#4A2C1E",7),
+    line(crack,"#FF9A3A",4),
+    line("M-62,-6 L-40,8 L-12,-4","#FFE08A",2)])
+# A thorny cactus shoot stabbing up (Thorn Bloom), pivot at its foot.
+spine=[ '<ellipse cx="0" cy="34" rx="30" ry="10" fill="#5C3B27" opacity="0.4"/>',
+        path("M-14,36 L-12,-40 Q-6,-86 0,-96 Q8,-84 12,-40 L14,36 Z","#4F8A62",width=4),
+        line("M-4,30 L-4,-64","#A9CC8C",4), line("M6,30 L6,-52","#2F6650",3)]
+for x,y,s in [(-12,-50,-1),(12,-30,1),(-13,-10,-1),(13,12,1),(-12,22,-1),(10,-66,1)]:
+    spine += [path(f"M{x},{y} l{s*14},-6 l{-s*12},10 Z","#F9D69C",INK,2)]
+spine += [path("M-30,36 Q-14,26 0,32 Q14,26 30,34 Q0,46 -30,40 Z","#E2B776","none")]
+save(FX,"spine","-40 -102 80 150",spine, pivot="0 34")
+# Stone shutter over the Colossus core (left half; mirrored for the right). Pivot = the core centre.
+save(CO,"shutter","-46 -52 50 96",[
+    path("M-2,-46 L-24,-40 L-40,-14 L-40,14 L-24,38 L-2,44 L-8,20 L-4,0 L-10,-20 Z","#8E6444",width=5),
+    path("M-6,-40 L-22,-35 L-34,-14 L-24,-12 L-14,-26 Z","#D9AB70","none"),
+    path("M-34,10 L-22,32 L-8,38 L-12,18 Z","#6E4A33","none"),
+    line("M-30,-2 L-18,-4 L-12,6 M-26,22 L-18,18",GOLD,3)], pivot="0 0")

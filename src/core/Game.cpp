@@ -542,7 +542,7 @@ int Game::Run() {
             minimizedSince_ = -1.0;
         }
         const float rawDt = GetFrameTime();
-        const float dt = std::min(rawDt, config_.window.maxFrameTime);
+        const float dt = options_.fixedStep ? 1.0f / 60.0f : std::min(rawDt, config_.window.maxFrameTime);
         lastFrameMs_ = rawDt * 1000.0f;
         time_ += dt;
         ++frameIndex_;

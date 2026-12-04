@@ -154,10 +154,16 @@ private:
     void DrawGlowShroom(Vector2 at, float size, float k, float seed, float alpha, float time);  // upright, never rotated
     void DrawBossShots(const GameSession& session, float time);
     void DrawBossBars(const GameSession& session, const Font* font);
-    void DrawDunesBoss(const Boss& boss, const BossDef& def, const Unit& unit, float time);
+    void DrawSandscar(const Boss& boss, const BossDef& def, const Unit& unit, float time);
+    void DrawColossus(const Boss& boss, const BossDef& def, const Unit& unit, float time);
+    void DrawDunesWarning(const BossStrike& strike, float t, float in, float time);  // desert art over a red telegraph
+    void DrawDunesAfter(const BossStrike& strike, float k, float age, float time);    // what an attack leaves behind
+    void DrawDuneProp(SpriteHandle sprite, Vector2 at, float size, float k, float seed, float alpha);  // upright
+    void DrawSandHeap(Vector2 at, float facing, float size, float alpha);  // a soft drift of sand, long along facing
     struct ScorpionSprites { SpriteHandle body, leg, claw, tail; } scorpion_{};
-    struct ColossusSprites { SpriteHandle body, arm, foot, mask, cactus, core; } colossus_{};
-    SpriteHandle dunesAltar_ = kInvalidSprite, dunesWake_ = kInvalidSprite;
+    struct ColossusSprites { SpriteHandle body, arm, foot, mask, cactus, core, shutter; } colossus_{};
+    SpriteHandle dunesAltar_ = kInvalidSprite, dunesWake_ = kInvalidSprite, dunesSlab_ = kInvalidSprite,
+                 dunesShard_ = kInvalidSprite, dunesCrack_ = kInvalidSprite, dunesSpine_ = kInvalidSprite;
     struct BoarSprites {
         SpriteHandle body = kInvalidSprite, mane = kInvalidSprite, head = kInvalidSprite, ear = kInvalidSprite,
                      hoof = kInvalidSprite, tail = kInvalidSprite;

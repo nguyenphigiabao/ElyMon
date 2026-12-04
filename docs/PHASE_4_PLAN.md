@@ -1037,3 +1037,39 @@ Sandscar Scorpion và Thorn Colossus dùng chung khung boss, bản đồ, khóa 
 Boss Test dùng `--monitor laptop --spawn-boss sandscar_scorpion` hoặc `--monitor laptop --spawn-boss thorn_colossus`. Menu cho chọn pet. Có thể dùng `--boss-move burrow` hoặc `--boss-move quake` để chỉ định chiêu thử đầu tiên.
 
 Release và Debug đạt 1.321 kiểm tra mỗi bản. Test mới kiểm tra ổ boss, vùng trồi lên, thưởng hai loại core, khóa cấp, trừ lễ vật đúng một lần, hoàn lễ vật khi tải lại và ba pha Colossus. Đã xem ảnh của hai boss cạnh player/pet trong Golden Dunes. Độ khó Lv 20/40 và chất âm khi nghe trong trận còn chờ chơi thử.
+
+## 29. Golden Dunes — tinh chỉnh animation và VFX boss (2026-12-04, chủ dự án duyệt và yêu cầu commit)
+
+Chỉ làm lại phần hình của Sandscar Scorpion và Thorn Colossus, giữ thiết kế gốc. Không đổi HP, sát thương, cooldown, tầm, hitbox, phần thưởng, điều kiện triệu hồi, save hay luật chơi. Không đụng boss biome khác. Không thêm âm mới: mỗi đòn vẫn gọi đúng tên âm cũ.
+
+**Cách làm.** Tư thế của hai boss do `BossBrain::DunesPose` (`src/systems/DunesBosses.cpp`) tính mỗi khung, chỉ đọc trạng thái AI, chỉ ghi vào `BossPose` (trường mới `vent`, `veins`, `turn`, `facing`, `flinch`). Hiệu ứng dùng RNG riêng của `EffectsSystem`, không dùng RNG gameplay. Mỗi đòn đi đủ bốn nhịp: chuẩn bị (tư thế + cảnh báo trên đất), tung đòn (đúng lúc sát thương), va chạm, kết thúc (dư âm nằm lại trên đất rồi tan). `BossStrike.linger` (thời gian dư âm, chỉ để vẽ) và `BossStrike.part` (thứ tự đòn con) được thêm vào. Cảnh báo riêng ở `WorldRenderer::DrawDunesWarning`, dư âm ở `DrawDunesAfter`, thân boss ở `DrawSandscar` và `DrawColossus` (`src/render/BossRenderer.cpp`). Hiệu ứng nổ của từng đòn ở `FireDunesStrike` (`src/systems/BossSystem.cpp`). Hàm VFX cát mới trong `src/systems/BossVfx.cpp`: `SandSpray`, `SandBurst`, `RockChips`, `AmberFlash`, `DustSettle`, `SandRing`, `Thorns`, `SandSink`, `Steam`. Hạt cát nằm ở lớp Under nên không che thân boss, player và pet.
+
+**SVG mới** (sinh từ `tools/gen_boss_dunes_svg.py`, nạp lúc khởi động cùng các bộ boss khác): `dunes/slab` (phiến sa thạch), `dunes/amber_shard` (tinh thể hổ phách), `dunes/crack` (vết nứt có mạch hổ phách), `dunes/spine` (chồi gai xương rồng), `thorn_colossus/shutter` (nắp đá che lõi).
+
+**Sandscar Scorpion.**
+- Xuất hiện: nằm vùi nửa thân dưới cát; khi trận bắt đầu thì phá cát chui lên, cát bắn vành, vòng cát và bụi lắng (Boss Test giờ cũng thấy cảnh này).
+- Đứng, đi, quay: tám chân bước theo nhịp so le, chân đá cát, đuôi đung đưa, khi đứng yên lún nhẹ.
+- Trúng đòn: giật lùi và nghiêng.
+- Gầm: hai càng giơ cao.
+- Pincer: hai càng kéo lùi rồi bập vào theo hình quạt, có vệt kẹp; cát dồn thành ụ dọc hai mép quạt.
+- Sand Surge: một gờ cát chạy dọc làn cảnh báo, tới đầu làn đúng lúc gây sát thương; sau đó còn lại một bức tường cát sụt dần.
+- Burrow: lún theo từng nấc kèm cát xoáy, chui xuống thành ụ cát có vệt kéo theo; điểm trồi lên có xoáy cát và vết nứt báo trước; khi trồi lên thì cát nổ tung, để lại hố.
+- Amber Pulse: đuôi cong lên, ngòi phát sáng; vòng sáng chạy quanh dải nguy hiểm (khép kín là lúc nổ); vạch nhạt ở mép trong chỉ chỗ an toàn; tinh thể hổ phách trồi lên khắp dải rồi lặn xuống.
+
+**Thorn Colossus** (nặng, cổ, chậm):
+- Xuất hiện: trồi từ dưới cát lên, vai đội cát chảy xuống, kết thúc bằng tư thế giơ hai tay chữ V, mạch hổ phách sáng.
+- Đi: nhấc từng bàn chân, nện đất, thân lắc nhẹ.
+- Quay mặt: mặt nạ, tay và thân nghiêng theo hướng nhìn.
+- Trúng đòn, gầm, chuyển pha: mạch sáng chạy khắp thân.
+- Ancient Quake: hai tay giơ cao rồi nện xuống; vết nứt chạy nối từ vòng này sang vòng kế tiếp, mỗi vòng bật lên ba phiến sa thạch.
+- Thorn Bloom: một tay cắm xuống đất; vết nứt tỏa ra; ngọn gai nhú lên ở từng vòng; mũi tên chỉ lối thoát ở cánh hoa bị khuyết; khi nổ thì gai và xương rồng mọc lên.
+- Sun Hammer: tay giơ lên, nắm đấm rực cam, vòng ngắm khoá vào mục tiêu; đập xuống tạo vòng sóng giữa tâm, đá văng, bụi và vết nứt.
+- Sandstorm: hai tay quét rộng; mỗi làn có hai lớp vệt cát (lớp xa mờ, lớp gần đậm) chạy theo hướng làn; hành lang giữa các làn vẫn nhìn rõ.
+- Awakening: ánh sáng chạy từ lõi qua các mạch tới tay, các tia sáng bò trên đất ra tới từng vành; vòng sáng khép kín trên mỗi vành báo đúng lúc vành đó nổ; mỗi lần nổ thân nhún xuống, mạch lóe, tinh thể trồi lên ở dải vừa nổ.
+- Lõi mặt trời: ba chấm dưới lõi đếm chiêu (sáng 1, 2; tới chiêu thứ ba thì chấm cuối nhấp nháy và nắp đá rung, hé khe nóng). Khi lõi mở, hai nắp trượt sang hai bên, lõi lộ ra, hơi nóng bốc lên, cả ba chấm sáng; lúc hết giờ hai nắp khép lại.
+
+**Cờ dev mới** `--fixed-step`: mỗi khung đúng 1/60 s để ảnh `--shot-frame` rơi đúng thời điểm (chỉ ảnh hưởng lượt chạy có cờ).
+
+**Kiểm chứng.** Release và Debug build sạch; CTest 1.321 kiểm tra mỗi bản, 0 lỗi (không đổi test vì không đổi gameplay). Ảnh chụp trên màn hình laptop (`--monitor laptop --fixed-step`) nằm trong `outputs/4g_dunes_fx/after/`: lúc boss xuất hiện (`scorp_entry_*`, `col_*`), lúc ra chiêu và khi chiêu kết thúc (`pin_*`, `surge_*`, `burrow_*`, `amber_*`, `quake_*`, `thorn_*`, `ham_*`, `storm_*`, `wake_*`), trạng thái lõi (`vent_750`/`vent_1200` mở, `vent_1050` đóng 2/3, `vent_1140` sắp mở). Đã đọc lại từng ảnh; đã sửa các chỗ thấy trong ảnh (hạt cát quá dài che thân, ụ cát giống lá cây, ụ khi Colossus trồi quá to, phiến Quake quá nhỏ, vầng sáng búa ngả xanh, gai Thorn quá dài, vòng Awakening phủ trắng cả player).
+
+**Còn mở.** Chưa chơi tay để cảm nhận nhịp và độ dễ đọc khi di chuyển thật. Âm thanh không đổi nhưng chưa nghe lại cùng hình mới. Chưa đo FPS riêng; trong lượt chụp không giới hạn FPS thấy khoảng 250–550 FPS ở cảnh nhiều hiệu ứng (khung chụp có lúc báo rất thấp vì đang ghi file). Một điểm ghi nhận, không đổi: Burrow đặt trạng thái chui xuống ngay khi bắt đầu, còn hình lún mất 0,4 s; nếu muốn khớp tuyệt đối phải đổi thời điểm trong AI, cần chủ dự án duyệt.

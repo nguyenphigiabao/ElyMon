@@ -690,7 +690,10 @@ void BossBrain::Pose(BossSystem& s, Boss& b, float dt, const Ctx& ctx) {
         TundraPose(s, b, dt, ctx);
         return;
     }
-    if (d.biome == Biome::GoldenDunes) return;  // Articulated directly from the attack state.
+    if (d.biome == Biome::GoldenDunes) {
+        DunesPose(s, b, dt, ctx);
+        return;
+    }
     if (d.biome == Biome::ShadowWoods) {
         ShadowPose(s, b, dt, ctx);
         return;

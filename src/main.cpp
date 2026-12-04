@@ -92,6 +92,8 @@ elymon::LaunchOptions ParseArgs(int argc, char** argv) {
             options.labCastFrame = std::atoi(argv[++i]);
         } else if (arg == "--lab-every" && hasValue) {
             options.labCastEvery = std::max(1, std::atoi(argv[++i]));
+        } else if (arg == "--fixed-step") {
+            options.fixedStep = true;
         } else if (arg == "--lab-speed" && hasValue) {
             options.labSpeed = std::clamp(std::atoi(argv[++i]), 0, 2);
         } else if (arg == "--lab-quality" && hasValue) {

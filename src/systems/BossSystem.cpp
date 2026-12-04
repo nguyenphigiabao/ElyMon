@@ -526,51 +526,180 @@ void BossSystem::AddPatch(int slot, Vector2 at, float radius, const char* kind) 
     patches_.push_back(p);
 }
 
+namespace {
+// Golden Dunes impacts (presentation only): each attack throws its own kind of sand, stone or light.
+void FireDunesStrike(const BossStrike& s, EffectsSystem& fx) {
+    const Vector2 f = FromAngle(s.angle);
+    const Vector2 n{-f.y, f.x};
+    const char* sound = "boss/plate_chip";
+    float shake = 0.18f;
+    switch (s.look) {
+        case StrikeLook::SandBreak:
+            if (s.shape == StrikeShape::Cone) {  // Pincer: the claws meet, sand is shoved out to both sides
+                const Vector2 bite = Add(s.position, Scale(f, s.radius * 0.62f));
+                for (float side : {-1.0f, 1.0f}) {
+                    const Vector2 edge = Add(bite, Scale(n, side * s.radius * 0.22f));
+                    bossvfx::SandSpray(fx, edge, s.angle + side * 1.25f, 0.7f, 16, 430.0f);
+                }
+                bossvfx::SandSpray(fx, bite, s.angle, 0.5f, 10, 360.0f);
+                bossvfx::RockChips(fx, bite, 5, 300.0f, s.angle, 1.4f);
+                bossvfx::Dust(fx, bite, 40.0f, 6);
+            } else {  // Burrow: the scorpion bursts out, throwing sand and stone all round
+                bossvfx::SandBurst(fx, s.position, s.radius * 0.6f, 44, 470.0f);
+                bossvfx::Dust(fx, s.position, s.radius * 0.6f, 14);
+                bossvfx::DustSettle(fx, s.position, s.radius * 0.8f, 8);
+                bossvfx::SandRing(fx, s.position, s.radius * 0.3f, s.radius * 1.15f, 22.0f, Color{240, 206, 148, 255}, 0.42f);
+                VfxDecal crater;
+                crater.sprite = VfxSprite::EarthCracks;
+                crater.position = s.position;
+                crater.size = s.radius * 0.9f;
+                crater.rotation = s.seed;
+                crater.color = Color{112, 76, 46, 255};
+                crater.alpha = 0.65f;
+                crater.life = crater.maxLife = 2.2f;
+                fx.Decal(crater);
+                shake = 0.35f;
+            }
+            break;
+        case StrikeLook::SandLane:  // Surge: the travelling ridge breaks along the whole lane at once
+            for (int i = 0; i < 9; ++i) {
+                const float t = (static_cast<float>(i) + 0.5f) / 9.0f;
+                const Vector2 at = Add(s.position, Scale(f, s.length * t));
+                bossvfx::SandSpray(fx, at, s.angle - kPi * 0.5f, 0.6f, 4, 300.0f);
+                bossvfx::SandSpray(fx, at, s.angle + kPi * 0.5f, 0.6f, 4, 300.0f);
+                bossvfx::SandSpray(fx, at, s.angle, 0.3f, 3, 380.0f);
+            }
+            bossvfx::RockChips(fx, Add(s.position, Scale(f, s.length)), 6, 320.0f, s.angle, 1.2f);
+            bossvfx::DustSettle(fx, Add(s.position, Scale(f, s.length * 0.5f)), s.half, 5);
+            sound = "boss/dune_gust";
+            shake = 0.2f;
+            break;
+        case StrikeLook::Sandstorm: {  // Sandstorm: long streams racing down the lane, a near and a far layer
+            VfxSpec far;
+            far.sprite = VfxSprite::Dust;
+            far.layer = VfxLayer::Under;
+            far.color0 = Color{246, 214, 156, 255};
+            far.color1 = Color{226, 186, 124, 255};
+            far.color2 = Color{200, 160, 110, 255};
+            far.alpha0 = 0.55f;
+            far.alpha1 = 0.4f;
+            far.sizeMin = 18.0f;
+            far.sizeMax = 30.0f;
+            far.sizeEnd = 1.8f;
+            far.speedMin = 380.0f;
+            far.speedMax = 620.0f;
+            far.direction = s.angle;
+            far.spread = 0.08f;
+            far.lifeMin = 0.45f;
+            far.lifeMax = 0.75f;
+            far.drag = 1.4f;
+            far.spawnRadius = s.half * 0.7f;
+            VfxSpec near = far;
+            near.sprite = VfxSprite::Spark;
+            near.layer = VfxLayer::Over;
+            near.color0 = Color{255, 240, 196, 255};
+            near.alpha0 = 0.9f;
+            near.alpha1 = 0.75f;
+            near.sizeMin = 3.0f;
+            near.sizeMax = 6.0f;
+            near.sizeEnd = 1.0f;
+            near.speedMin = 700.0f;
+            near.speedMax = 1000.0f;
+            near.alignToVelocity = true;
+            near.stretch = 0.03f;
+            near.lifeMin = 0.25f;
+            near.lifeMax = 0.45f;
+            for (int i = 0; i < 8; ++i) {
+                const Vector2 at = Add(s.position, Scale(f, s.length * static_cast<float>(i) / 8.0f));
+                fx.Emit(far, at, 2);
+                fx.Emit(near, at, 3);
+            }
+            sound = "boss/dune_gust";
+            shake = 0.15f;
+            break;
+        }
+        case StrikeLook::AmberRing:
+        case StrikeLook::Awakening: {  // the band lights up: a wave of amber, crystals cracking out of the sand
+            const bool big = s.look == StrikeLook::Awakening;
+            const float mid = (s.radius + s.inner) * 0.5f;
+            const int n = std::max(8, static_cast<int>(mid * kTau / (big ? 150.0f : 110.0f)));
+            for (int i = 0; i < n; ++i) {
+                const float a = s.seed + kTau * static_cast<float>(i) / static_cast<float>(n);
+                const Vector2 at = Add(s.position, Scale(FromAngle(a), mid));
+                if (i % 2 == 0) bossvfx::AmberFlash(fx, at, big ? 34.0f : 26.0f, 3);
+                bossvfx::SandSpray(fx, at, a, 0.7f, 3, 260.0f);
+                if (big && i % 3 == 0) bossvfx::RockChips(fx, at, 2, 260.0f, a, 1.0f);
+            }
+            bossvfx::SandRing(fx, s.position, s.inner, s.radius, big ? 26.0f : 20.0f, Color{255, 214, 140, 255}, 0.36f);
+            VfxShockwave glow;
+            glow.position = s.position;
+            glow.radiusStart = s.inner;
+            glow.radiusEnd = s.radius;
+            glow.thickness = big ? 18.0f : 14.0f;
+            glow.color = Color{255, 176, 64, 255};
+            glow.alpha = big ? 0.3f : 0.38f;
+            glow.blend = VfxBlend::Additive;
+            glow.life = glow.maxLife = 0.34f;
+            fx.Shockwave(glow);
+            sound = "boss/amber_resonance";
+            shake = big ? 0.32f : 0.2f;
+            break;
+        }
+        case StrikeLook::ThornBloom:  // spines punch up and needles fly
+            bossvfx::Thorns(fx, s.position, s.radius, 10);
+            bossvfx::RockChips(fx, s.position, 5, 260.0f);
+            bossvfx::Dust(fx, s.position, s.radius * 0.5f, 7);
+            sound = "boss/thorn_snap";
+            break;
+        case StrikeLook::SolarHammer:
+            if (s.shape == StrikeShape::Cone) {  // Sun Hammer: one centred blow, a shock ring and flying rock
+                const Vector2 at = Add(s.position, Scale(f, s.radius * 0.6f));
+                bossvfx::SandRing(fx, at, 30.0f, s.radius * 0.75f, 30.0f, Color{246, 214, 160, 255}, 0.45f);
+                bossvfx::AmberFlash(fx, at, 60.0f, 8);
+                bossvfx::RockChips(fx, at, 18, 520.0f);
+                bossvfx::SandSpray(fx, at, s.angle, s.spread, 22, 520.0f);
+                bossvfx::Dust(fx, at, 90.0f, 16);
+                bossvfx::DustSettle(fx, at, 110.0f, 10);
+                VfxDecal crack;
+                crack.sprite = VfxSprite::EarthCracks;
+                crack.position = at;
+                crack.size = s.radius * 0.6f;
+                crack.rotation = s.seed;
+                crack.color = Color{96, 62, 38, 255};
+                crack.alpha = 0.8f;
+                crack.life = crack.maxLife = 2.8f;
+                fx.Decal(crack);
+                shake = 0.55f;
+            } else {  // Ancient Quake: a sandstone slab heaves up
+                bossvfx::RockChips(fx, s.position, 9, 340.0f, -kPi * 0.5f, 2.6f);
+                bossvfx::Dust(fx, s.position, s.radius * 0.6f, 9);
+                bossvfx::DustSettle(fx, s.position, s.radius * 0.6f, 4);
+                bossvfx::SandRing(fx, s.position, s.radius * 0.3f, s.radius * 1.05f, 18.0f, Color{232, 196, 140, 255}, 0.32f);
+                shake = 0.28f;
+            }
+            sound = "boss/solar_impact";
+            break;
+        default: break;
+    }
+    const Vector2 at = s.shape == StrikeShape::Lane ? Add(s.position, Scale(f, s.length * 0.5f)) : s.position;
+    fx.Sound(sound, at, 4, 0.92f, 0.18f);
+    fx.Shake(shake);
+}
+}  // namespace
+
 void BossSystem::FireStrike(BossStrike& s, const Context& ctx, Report& report) {
     s.fired = true;
     EffectsSystem& fx = *ctx.effects;
     switch (s.look) {
         case StrikeLook::SandBreak:
         case StrikeLook::SandLane:
+        case StrikeLook::Sandstorm:
         case StrikeLook::AmberRing:
+        case StrikeLook::Awakening:
         case StrikeLook::ThornBloom:
-        case StrikeLook::SolarHammer: {
-            const Vector2 at = s.shape == StrikeShape::Lane ? Add(s.position, Scale(FromAngle(s.angle), s.length * 0.5f)) : s.position;
-            bossvfx::Dust(fx, at, s.radius * 0.6f, 14);
-            bossvfx::Soil(fx, at, 10, 240);
-            const bool ring = s.look == StrikeLook::AmberRing;
-            if (ring) bossvfx::Roar(fx, at, s.radius * 0.55f, {255, 183, 56, 255});
-            if (ring || s.look == StrikeLook::SandLane) {
-                // Emit along the damaging band. Its centre stays clear while a ring is active.
-                VfxSpec grains;
-                grains.sprite = ring ? VfxSprite::Crystal : VfxSprite::Spark;
-                grains.color0 = {255, 225, 157, 255};
-                grains.color1 = {250, 179, 83, 255};
-                grains.color2 = {187, 107, 55, 255};
-                grains.sizeMin = ring ? 7 : 3;
-                grains.sizeMax = ring ? 15 : 7;
-                grains.speedMin = 135;
-                grains.speedMax = ring ? 240 : 440;
-                grains.spread = 0.44f;
-                grains.lifeMin = 0.24f;
-                grains.lifeMax = 0.52f;
-                grains.spawnRadius = ring ? 12 : s.half * 0.6f;
-                grains.alignToVelocity = true;
-                grains.stretch = ring ? 0 : 0.012f;
-                for (int i = 0; i < 16; ++i) {
-                    const float t = (i + 0.5f) / 16;
-                    grains.direction = ring ? t * kTau : s.angle;
-                    const float reach = ring ? (s.radius + s.inner) * 0.5f : s.length * t;
-                    fx.Emit(grains, Add(s.position, Scale(FromAngle(grains.direction), reach)), ring ? 3 : 4);
-                }
-            }
-            const char* sound = ring ? "boss/amber_resonance" : s.look == StrikeLook::SandLane ? "boss/dune_gust" :
-                                s.look == StrikeLook::ThornBloom ? "boss/thorn_snap" :
-                                s.look == StrikeLook::SolarHammer ? "boss/solar_impact" : "boss/plate_chip";
-            fx.Sound(sound, at, 4, 0.92f, 0.18f);
-            fx.Shake(s.look == StrikeLook::SolarHammer ? 0.55f : 0.18f);
+        case StrikeLook::SolarHammer:
+            FireDunesStrike(s, fx);
             break;
-        }
         case StrikeLook::Slam:
             bossvfx::Slam(fx, s.position, s.radius);
             fx.Sound("boss/slam", s.position, 5, 1.0f, 0.08f);

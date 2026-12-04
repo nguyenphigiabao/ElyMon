@@ -29,6 +29,16 @@ void Shadow(EffectsSystem& fx, Vector2 at, float radius, int count, float direct
 void Spores(EffectsSystem& fx, Vector2 at, float radius, int count, Color glow);  // spore mist + glowing motes
 void Gloomwave(EffectsSystem& fx, Vector2 at, float radius);              // a dark ring rolling out on the ground
 void WebSnare(EffectsSystem& fx, Vector2 at);                             // silk strands round a snared target
+// Golden Dunes
+void SandSpray(EffectsSystem& fx, Vector2 at, float direction, float spread, int count, float speed);  // a band of thrown sand
+void SandBurst(EffectsSystem& fx, Vector2 at, float radius, int count, float speed);  // sand and stone from a rim
+void RockChips(EffectsSystem& fx, Vector2 at, int count, float speed, float direction = 0.0f, float spread = 6.2831853f);  // sandstone chips
+void AmberFlash(EffectsSystem& fx, Vector2 at, float radius, int glints);  // amber light, glints and splinters
+void DustSettle(EffectsSystem& fx, Vector2 at, float radius, int count);   // low dust that hangs, then settles
+void SandRing(EffectsSystem& fx, Vector2 at, float from, float to, float thickness, Color color, float life);  // shockwave
+void Thorns(EffectsSystem& fx, Vector2 at, float radius, int count);       // cactus needles flung out
+void SandSink(EffectsSystem& fx, Vector2 at, float radius, int count);     // grains pouring into a hole
+void Steam(EffectsSystem& fx, Vector2 at, float radius, int count);        // heat venting upwards
 }  // namespace bossvfx
 
 }  // namespace elymon

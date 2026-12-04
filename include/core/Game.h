@@ -62,6 +62,7 @@ struct LaunchOptions {
     int labCastEvery = 0;         // --lab-every M: repeat that every M frames (stress test)
     int labCastFrame = -1;
     int labSpeed = 0;            // --lab-speed 0/1/2 = 1x/0.5x/0.25x
+    bool fixedStep = false;      // --fixed-step: every frame advances 1/60 s (exact timing for --shot captures)
     int labQuality = -1;         // --lab-quality 0..3, temporary override
     bool labClean = false;       // --lab-clean hides range guides
     bool labProfile = false;     // --lab-profile logs frame-time statistics after warmup

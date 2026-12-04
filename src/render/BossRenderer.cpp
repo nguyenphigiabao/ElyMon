@@ -1,6 +1,7 @@
 // Phase 4G drawing of the biome bosses: shrine, arena, telegraphs, bodies, flying pieces. Reads state only.
 // Member functions of WorldRenderer, kept in their own file for readability.
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <string>
 
@@ -36,6 +37,13 @@ float Hash(float n) {
 float PopOut(float t) {  // 0..1, slight overshoot
     const float u = Clamp(t, 0.0f, 1.0f) - 1.0f;
     return 1.0f + 2.70158f * u * u * u + 1.70158f * u * u;
+}
+
+bool IsDunesLook(StrikeLook look);  // Golden Dunes attack looks (defined with their art below)
+
+float Smooth01(float x) {
+    x = Clamp(x, 0.0f, 1.0f);
+    return x * x * (3.0f - 2.0f * x);
 }
 
 Color Tinted(Color c, float alpha) {
@@ -76,8 +84,13 @@ void WorldRenderer::InitBossArt(const AssetManager& assets) {
     scorpion_ = {find("sandscar_scorpion", "body"), find("sandscar_scorpion", "leg"),
                  find("sandscar_scorpion", "claw"), find("sandscar_scorpion", "tail")};
     colossus_ = {find("thorn_colossus", "body"), find("thorn_colossus", "arm"), find("thorn_colossus", "foot"),
-                 find("thorn_colossus", "mask"), find("thorn_colossus", "cactus"), find("thorn_colossus", "core")};
+                 find("thorn_colossus", "mask"), find("thorn_colossus", "cactus"), find("thorn_colossus", "core"),
+                 find("thorn_colossus", "shutter")};
     dunesWake_ = find("dunes", "sand_wake");
+    dunesSlab_ = find("dunes", "slab");
+    dunesShard_ = find("dunes", "amber_shard");
+    dunesCrack_ = find("dunes", "crack");
+    dunesSpine_ = find("dunes", "spine");
     dunesAltar_ = find("dunes", "shrine");
     boar_ = {find("brambleback", "body"), find("brambleback", "mane"), find("brambleback", "head"),
              find("brambleback", "ear"),  find("brambleback", "hoof"), find("brambleback", "tail")};
@@ -377,56 +390,15 @@ void WorldRenderer::DrawBossStrike(const BossStrike& s, float time) {
                 break;
             }
         }
+        if (IsDunesLook(s.look)) DrawDunesWarning(s, t, in, time);
         return;
     }
     // Roots standing after the hit.
     if (s.linger <= 0.0f) return;
     const float age = -s.delay;
     const float k = PopOut(age / 0.14f) * Clamp((s.linger - age) / 0.22f, 0.0f, 1.0f);
-    if (s.look == StrikeLook::ThornBloom) {
-        for (int i = 0; i < 6; ++i) {
-            const float a = i * kTau / 6 + s.seed;
-            const Vector2 base = Add(s.position, Scale(FromAngle(a), s.radius * 0.53f));
-            DrawSpriteEx(assets_->Get(colossus_.cactus), base, s.radius * 0.94f, std::sin(a) * 19, WHITE, 0.85f, k);
-        }
-        return;
-    }
-    if (s.look == StrikeLook::SandLane || s.look == StrikeLook::AmberRing ||
-        s.look == StrikeLook::SandBreak || s.look == StrikeLook::SolarHammer) {
-        const float fade = Clamp((s.linger - age) / s.linger, 0, 1);
-        for (int i = 0; i < 14; ++i) {
-            const float t = (i + 0.5f) / 14;
-            float a = s.seed + kTau * t;
-            float distance = s.radius * (0.18f + 0.45f * Hash(i + s.seed));
-            Vector2 at = s.position;
-            if (s.shape == StrikeShape::Lane) {
-                a = s.angle;
-                at = Add(at, Rotate({s.length * t, (Hash(i + s.seed) - 0.5f) * s.half * 1.5f}, a));
-                distance = s.length * 0.12f;
-            } else {
-                if (s.shape == StrikeShape::Cone) a = s.angle + (t - 0.5f) * s.spread;
-                if (s.shape == StrikeShape::Ring) distance = s.inner;
-                at = Add(at, Scale(FromAngle(a), distance));
-                distance = s.shape == StrikeShape::Ring ? s.radius - s.inner : s.radius * 0.32f;
-            }
-            const Vector2 mid = Add(at, Rotate({distance * 0.55f, 9 * std::sin(i * 2.0f)}, a));
-            const Vector2 end = Add(at, Scale(FromAngle(a), distance * k));
-            if (s.shape == StrikeShape::Lane) {
-                // Wind curls over the crest: two tapering strokes with an exposed slip face below.
-                Vector2 prev = at;
-                for (int j = 1; j <= 6; ++j) {
-                    const float f = j / 6.0f;
-                    const float bend = std::sin(f * kPi) * (14 + 9 * std::sin(s.seed + i));
-                    const Vector2 tip = Add(at, Rotate({distance * f, -bend * k}, a));
-                    DrawLineEx(prev, tip, (3 + 8 * std::sin(f * kPi)) * k,
-                               gfx::WithAlpha(Color{246, 211, 145, 255}, fade));
-                    prev = tip;
-                }
-                continue;
-            }
-            DrawLineEx(at, mid, 6 * k, gfx::WithAlpha(Color{112, 71, 43, 255}, fade));
-            DrawLineEx(mid, end, 3.5f * k, gfx::WithAlpha(kAmberGlow, fade));
-        }
+    if (IsDunesLook(s.look)) {
+        DrawDunesAfter(s, k, age, time);
         return;
     }
     if (s.look == StrikeLook::Erupt) {  // the crater it burst out of: a blue-grey hollow and chips of broken crust
@@ -506,78 +478,559 @@ void WorldRenderer::DrawBosses(const GameSession& session, float time) {
         else if (d->id == "mycelium_king") DrawMyceliumKing(b, *d, *u, session, time);
         else if (d->id == "rimefang") DrawRimefang(b, *d, *u, time);
         else if (d->id == "frostwing_dragon") DrawFrostwing(b, *d, *u, time);
-        else if (d->biome == Biome::GoldenDunes) DrawDunesBoss(b, *d, *u, time);
+        else if (d->id == "sandscar_scorpion") DrawSandscar(b, *d, *u, time);
+        else if (d->id == "thorn_colossus") DrawColossus(b, *d, *u, time);
         else DrawBrambleback(b, *d, *u, time);
         if (u->alive) DrawStatusVisuals(u->status, u->position, u->radius, time, u->iceChillVisual > 0.0f);
     }
 }
 
-void WorldRenderer::DrawDunesBoss(const Boss& b, const BossDef& d, const Unit& u, float time) {
+// ---------------------------------------------------------------------------------------------
+// Golden Dunes attack art. The red telegraph stays the warning; sand, stone and amber are drawn over it and
+// always inside its shape, so what the eye follows is exactly what hurts.
+// ---------------------------------------------------------------------------------------------
+namespace {
+constexpr Color kSandLit{255, 230, 170, 255};
+constexpr Color kSandMid{226, 184, 120, 255};
+constexpr Color kSandDeep{132, 90, 56, 255};
+constexpr Color kSafeMark{255, 250, 226, 255};
+
+bool IsDunesLook(StrikeLook look) {
+    return look == StrikeLook::SandBreak || look == StrikeLook::SandLane || look == StrikeLook::Sandstorm ||
+           look == StrikeLook::AmberRing || look == StrikeLook::Awakening || look == StrikeLook::ThornBloom ||
+           look == StrikeLook::SolarHammer;
+}
+
+// Pale chevrons walking out through the gap of a Thorn Bloom: the way out.
+void DrawEscapeChevrons(Vector2 from, float angle, float radius, float alpha, float time) {
+    const Vector2 f = FromAngle(angle), n{-f.y, f.x};
+    for (int j = 0; j < 3; ++j) {
+        const float x = radius * (1.15f + 0.55f * (static_cast<float>(j) + std::fmod(time * 1.2f, 1.0f)));
+        const float a = alpha * Clamp(1.0f - (x / radius - 1.15f) / 1.9f, 0.0f, 1.0f);
+        const Vector2 tip = Add(from, Scale(f, x + 40.0f));
+        for (float side : {-1.0f, 1.0f}) {
+            const Vector2 tail = Add(Add(from, Scale(f, x)), Scale(n, side * 34.0f));
+            DrawLineEx(tail, tip, 14.0f, gfx::WithAlpha(Color{90, 60, 36, 255}, a * 0.55f));
+            DrawLineEx(tail, tip, 8.0f, gfx::WithAlpha(kSafeMark, a));
+        }
+    }
+}
+
+// A crack drawn as a jagged two-tone line (dark split, amber glow deep inside).
+void DrawCrackLine(Vector2 a, Vector2 b, float seed, float reveal, float width, float alpha, float glow) {
+    const Vector2 d = Sub(b, a);
+    const float len = Length(d);
+    if (len < 1.0f || reveal <= 0.0f || alpha <= 0.01f) return;
+    const Vector2 f = Scale(d, 1.0f / len), n{-f.y, f.x};
+    const int seg = std::max(3, static_cast<int>(len / 34.0f));
+    Vector2 prev = a;
+    for (int i = 1; i <= seg; ++i) {
+        const float k = static_cast<float>(i) / static_cast<float>(seg);
+        if (k > reveal + 1e-3f) break;
+        const float wob = i == seg ? 0.0f : (Hash(seed + static_cast<float>(i) * 1.7f) - 0.5f) * 26.0f;
+        const Vector2 q = Add(Add(a, Scale(f, len * k)), Scale(n, wob));
+        DrawLineEx(prev, q, width, gfx::WithAlpha(Color{74, 46, 30, 255}, alpha));
+        DrawLineEx(prev, q, width * 0.38f, gfx::WithAlpha(Color{255, 160, 64, 255}, alpha * glow));
+        prev = q;
+    }
+}
+}  // namespace
+
+void WorldRenderer::DrawDuneProp(SpriteHandle sprite, Vector2 at, float size, float k, float seed, float alpha) {
+    if (k <= 0.02f || alpha <= 0.01f) return;
+    const float lean = (Hash(seed) - 0.5f) * 16.0f;
+    DrawShadow({at.x + 4.0f, at.y + 4.0f}, size * 0.45f, 0.25f * alpha * Clamp(k, 0.0f, 1.0f));
+    DrawSpriteEx(assets_->Get(sprite), at, size, lean, Tinted(WHITE, alpha), 0.7f + 0.3f * Clamp(k, 0.0f, 1.2f), k, false);
+}
+
+// A drift of sand: lumps merged into one shape (one ink pass, the shaded fill, the lit top-left of each lump).
+void WorldRenderer::DrawSandHeap(Vector2 at, float facing, float size, float alpha) {
+    if (size <= 2.0f || alpha <= 0.01f) return;
+    constexpr float kLumps[5][3] = {{0.55f, 0.0f, 0.34f}, {0.15f, -0.12f, 0.46f}, {-0.2f, 0.1f, 0.42f}, {-0.55f, -0.04f, 0.3f}, {0.05f, 0.16f, 0.36f}};
+    Vector2 c[5];
+    float r[5];
+    for (int i = 0; i < 5; ++i) {
+        c[i] = Add(at, Rotate({kLumps[i][0] * size, kLumps[i][1] * size}, facing));
+        r[i] = kLumps[i][2] * size;
+    }
+    const Color ink = gfx::WithAlpha(Color{120, 82, 52, 255}, alpha);
+    for (int i = 0; i < 5; ++i) DrawCircleV(c[i], r[i] + 2.5f, ink);
+    for (int i = 0; i < 5; ++i) DrawCircleV(c[i], r[i], gfx::WithAlpha(Color{214, 170, 112, 255}, alpha));
+    for (int i = 0; i < 5; ++i) DrawCircleV({c[i].x - r[i] * 0.16f, c[i].y - r[i] * 0.18f}, r[i] * 0.74f, gfx::WithAlpha(Color{240, 208, 152, 255}, alpha));
+}
+
+void WorldRenderer::DrawDunesWarning(const BossStrike& s, float t, float in, float time) {
+    const Vector2 f = FromAngle(s.angle), n{-f.y, f.x};
+    const float deg = s.angle * kRadToDeg;
+    switch (s.look) {
+        case StrikeLook::SandBreak:
+            if (s.shape == StrikeShape::Cone) {  // Pincer: sand dragged in towards the claws, the bite line glowing
+                for (int i = 0; i < 14; ++i) {
+                    const float fi = static_cast<float>(i);
+                    const float a = s.angle + (Hash(fi * 3.1f + s.seed) - 0.5f) * s.spread * 0.86f;
+                    const float x = std::fmod(time * 1.5f + Hash(fi * 7.3f), 1.0f);
+                    const float d0 = Lerp(s.radius * 0.96f, s.radius * 0.38f, x);
+                    const Vector2 p0 = Add(s.position, Scale(FromAngle(a), d0));
+                    const Vector2 p1 = Add(s.position, Scale(FromAngle(a), d0 - 44.0f));
+                    DrawLineEx(p0, p1, 4.0f, gfx::WithAlpha(kSandLit, 0.6f * in * std::sin(kPi * x)));
+                }
+                const float a0 = (s.angle - s.spread * 0.5f) * kRadToDeg, a1 = (s.angle + s.spread * 0.5f) * kRadToDeg;
+                DrawRing(s.position, s.radius * 0.62f - 3.0f, s.radius * 0.62f + 3.0f, a0, a1, 32,
+                         gfx::WithAlpha(kSandLit, (0.2f + 0.45f * t) * in));
+            } else {  // Burrow breach: the sand turns into a sinkhole where it will burst out
+                DrawCircleV(s.position, s.radius * 0.62f * t, gfx::WithAlpha(kSandDeep, 0.28f * in));
+                for (int arm = 0; arm < 3; ++arm) {
+                    Vector2 prev{};
+                    for (int j = 0; j <= 10; ++j) {
+                        const float k = static_cast<float>(j) / 10.0f;
+                        const float rr = s.radius * 0.95f * (1.0f - k);
+                        const float a = kTau * static_cast<float>(arm) / 3.0f + time * 3.4f + k * 2.6f;
+                        const Vector2 q = Add(s.position, Scale(FromAngle(a), rr));
+                        if (j > 0) DrawLineEx(prev, q, 3.0f + 4.0f * k, gfx::WithAlpha(kSandLit, (0.25f + 0.4f * t) * in));
+                        prev = q;
+                    }
+                }
+                if (t > 0.45f) {
+                    DrawSprite(assets_->Get(dunesCrack_), s.position, s.radius * 0.62f, s.seed * 57.0f,
+                               Tinted(WHITE, Clamp((t - 0.45f) * 2.4f, 0.0f, 1.0f) * in));
+                }
+            }
+            break;
+        case StrikeLook::SandLane: {  // Surge: a sand ridge runs down the lane and breaks as it reaches the end
+            const float x = s.length * std::pow(t, 1.3f);
+            for (float q = 36.0f; q < x - 30.0f; q += 46.0f) {
+                const Vector2 c = Add(s.position, Scale(f, q));
+                const float a = 0.4f * in * Clamp(q / std::max(1.0f, x), 0.2f, 1.0f);
+                DrawLineEx(Add(c, Scale(n, s.half * 0.78f)), Sub(c, Scale(f, 12.0f)), 4.0f, gfx::WithAlpha(kSandLit, a));
+                DrawLineEx(Sub(c, Scale(f, 12.0f)), Sub(c, Scale(n, s.half * 0.78f)), 4.0f, gfx::WithAlpha(kSandLit, a));
+            }
+            if (x > 10.0f) {
+                const float wob = 1.0f + 0.08f * std::sin(time * 24.0f);
+                DrawSpriteEx(assets_->Get(dunesWake_), Add(s.position, Scale(f, x)), s.half * 1.25f, deg, Tinted(WHITE, in), wob, 1.0f);
+            }
+            break;
+        }
+        case StrikeLook::Sandstorm:  // directional streams already blowing down the lane, a far and a near layer
+            for (int layer = 0; layer < 2; ++layer) {
+                const bool near = layer == 1;
+                for (int i = 0; i < 10; ++i) {
+                    const float fi = static_cast<float>(i) + (near ? 20.0f : 0.0f);
+                    const float x = std::fmod(time * (near ? 1.4f : 0.8f) + Hash(fi * 2.3f + s.seed), 1.0f);
+                    const float across = (Hash(fi * 5.1f) - 0.5f) * 1.6f * s.half;
+                    const float len = near ? 110.0f : 70.0f;
+                    const Vector2 p0 = Add(Add(s.position, Scale(f, x * (s.length - len))), Scale(n, across));
+                    DrawLineEx(p0, Add(p0, Scale(f, len)), near ? 4.0f : 10.0f,
+                               gfx::WithAlpha(near ? kSandLit : kSandMid, (near ? 0.5f : 0.22f) * in * t * std::sin(kPi * x)));
+                }
+            }
+            break;
+        case StrikeLook::AmberRing:
+        case StrikeLook::Awakening: {
+            const float mid = (s.radius + s.inner) * 0.5f;
+            const bool big = s.look == StrikeLook::Awakening;
+            const int count = std::max(10, static_cast<int>(mid * kTau / (big ? 120.0f : 90.0f)));
+            for (int i = 0; i < count; ++i) {  // amber tips pushing up through the band
+                const float fi = static_cast<float>(i);
+                const float at = mid + (Hash(fi + s.seed) - 0.5f) * (s.radius - s.inner) * 0.5f;
+                const Vector2 q = Add(s.position, Scale(FromAngle(kTau * fi / static_cast<float>(count) + s.seed), at));
+                if (CheckCollisionCircleRec(q, 60.0f, view_)) DrawDuneProp(dunesShard_, q, 26.0f + 10.0f * Hash(fi * 1.9f), 0.32f * t * in, fi + s.seed, 1.0f);
+            }
+            BeginBlendMode(BLEND_ADDITIVE);
+            // A bright arc closes round the band: when it meets itself the ring goes off.
+            DrawRing(s.position, mid - 4.0f, mid + 4.0f, -90.0f, -90.0f + 360.0f * t, 120, gfx::WithAlpha(kAmberGlow, 0.65f * in));
+            if (big && in > 0.5f) {  // light running out from the core along the ground to this ring
+                for (int i = 0; i < 8; ++i) {
+                    const float a = s.seed + kTau * static_cast<float>(i) / 8.0f;
+                    const float r0 = std::max(170.0f, s.inner - 330.0f), r1 = Lerp(r0, s.inner, t);
+                    DrawLineEx(Add(s.position, Scale(FromAngle(a), r0)), Add(s.position, Scale(FromAngle(a), r1)), 6.0f,
+                               gfx::WithAlpha(kAmberGlow, 0.45f * in));
+                }
+            }
+            EndBlendMode();
+            // The inside of the band stays safe: pale dashes along its inner edge.
+            if (s.inner > 40.0f) {
+                const int dashes = std::max(12, static_cast<int>(s.inner * kTau / 60.0f));
+                for (int i = 0; i < dashes; ++i) {
+                    const float a = 360.0f * static_cast<float>(i) / static_cast<float>(dashes) + time * 8.0f;
+                    DrawRing(s.position, s.inner - 16.0f, s.inner - 11.0f, a, a + 180.0f / static_cast<float>(dashes), 4,
+                             gfx::WithAlpha(kSafeMark, 0.55f * in));
+                }
+            }
+            break;
+        }
+        case StrikeLook::ThornBloom: {  // tips of spines pierce the sand; the centre one points to the gap
+            for (int i = 0; i < 5; ++i) {
+                const float fi = static_cast<float>(i);
+                const Vector2 q = i == 0 ? s.position : Add(s.position, Scale(FromAngle(s.seed + kTau * fi / 4.0f), s.radius * 0.5f));
+                DrawCrackLine(s.position, q, s.seed + fi, 1.0f, 6.0f, 0.4f * t * in, 0.0f);
+                DrawDuneProp(dunesSpine_, q, (i == 0 ? 40.0f : 30.0f), 0.3f * t * in, fi + s.seed, 1.0f);
+            }
+            if (s.part == 0) DrawEscapeChevrons(s.position, s.angle, s.radius * 1.6f, 0.85f * in, time);
+            break;
+        }
+        case StrikeLook::SolarHammer:
+            if (s.shape == StrikeShape::Cone) {  // Sun Hammer: a sun gathers on the spot the fist will land
+                const Vector2 at = Add(s.position, Scale(f, s.radius * 0.6f));
+                const float lock = Lerp(s.radius * 0.55f, 46.0f, t);
+                DrawRing(at, lock - 4.0f, lock + 4.0f, 0.0f, 360.0f, 64, gfx::WithAlpha(kSandLit, 0.8f * in));
+                BeginBlendMode(BLEND_ADDITIVE);
+                DrawSprite(assets_->Get(softGlow_), at, 30.0f + 60.0f * t, 0.0f, gfx::WithAlpha(Color{255, 150, 60, 255}, (0.15f + 0.4f * t) * in));
+                EndBlendMode();
+            } else {  // Ancient Quake: a crack runs out from the last slab to this one, then the ground bulges
+                const float spacing = s.radius * 1.875f;  // range / count of the move (840 / 4)
+                const Vector2 from = Sub(s.position, Scale(f, spacing));
+                DrawCrackLine(from, s.position, s.seed, Clamp(t * 1.25f, 0.0f, 1.0f), 9.0f, 0.85f * in, 0.9f);
+                if (t > 0.65f) {
+                    DrawDuneProp(dunesSlab_, {s.position.x, s.position.y + s.radius * 0.2f}, s.radius * 0.8f,
+                                 0.3f * (t - 0.65f) / 0.35f, s.seed, in);
+                }
+            }
+            break;
+        default: break;
+    }
+}
+
+void WorldRenderer::DrawDunesAfter(const BossStrike& s, float k, float age, float time) {
+    const Vector2 f = FromAngle(s.angle), n{-f.y, f.x};
+    const float deg = s.angle * kRadToDeg;
+    const float fade = Clamp((s.linger - age) / 0.3f, 0.0f, 1.0f);
+    switch (s.look) {
+        case StrikeLook::SandBreak:
+            if (s.shape == StrikeShape::Cone) {  // sand shoved aside: drifts heaped along both edges of the bite
+                for (float side : {-1.0f, 1.0f}) {
+                    const float a = s.angle + side * s.spread * 0.5f;
+                    for (int i = 0; i < 3; ++i) {
+                        const float x = s.radius * (0.45f + 0.22f * static_cast<float>(i));
+                        const Vector2 q = Add(s.position, Scale(FromAngle(a), x));
+                        DrawSandHeap(q, a, (34.0f + 8.0f * static_cast<float>(i)) * k, fade);
+                    }
+                }
+            } else {  // the breach: a crater rim, a dark hollow and broken stones
+                DrawCircleV(s.position, s.radius * 0.7f * k, gfx::WithAlpha(kSandDeep, 0.3f * fade));
+                DrawSprite(assets_->Get(dunesCrack_), s.position, s.radius * 0.7f, s.seed * 57.0f, Tinted(WHITE, fade));
+                for (int i = 0; i < 8; ++i) {
+                    const float a = s.seed + kTau * static_cast<float>(i) / 8.0f;
+                    const Vector2 q = Add(s.position, Scale(FromAngle(a), s.radius * 0.92f * k));
+                    DrawSandHeap(q, a + kPi * 0.5f, 40.0f * k, fade);
+                }
+                for (int i = 0; i < 7; ++i) {
+                    const float fi = static_cast<float>(i);
+                    const Vector2 q = Add(s.position, Scale(FromAngle(s.seed * 3.0f + fi * 0.9f), s.radius * (0.4f + 0.7f * Hash(fi + s.seed)) * k));
+                    gfx::FillCircleOutlined(q, 5.0f + 5.0f * Hash(fi * 1.3f), 2.0f, gfx::WithAlpha(Color{222, 176, 118, 255}, fade),
+                                            gfx::WithAlpha(Color{73, 48, 45, 255}, fade));
+                }
+            }
+            break;
+        case StrikeLook::SandLane:  // the ridge broke along the whole lane: a wall of sand slumping back down
+            for (float x = 40.0f; x < s.length; x += 86.0f) {
+                const float h = Hash(x * 0.01f + s.seed);
+                const Vector2 q = Add(Add(s.position, Scale(f, x)), Scale(n, (h - 0.5f) * s.half * 0.4f));
+                const float slump = k * (0.55f + 0.45f * fade);
+                DrawSpriteEx(assets_->Get(dunesWake_), q, s.half * (0.95f + 0.3f * h), deg, Tinted(WHITE, fade), 1.0f, slump);
+            }
+            break;
+        case StrikeLook::Sandstorm:  // layered streams still racing down the lane, thinning out
+            for (int layer = 0; layer < 2; ++layer) {
+                const bool near = layer == 1;
+                for (int i = 0; i < 16; ++i) {
+                    const float fi = static_cast<float>(i) + (near ? 40.0f : 0.0f);
+                    const float x = std::fmod(time * (near ? 2.2f : 1.3f) + Hash(fi * 2.3f + s.seed), 1.0f);
+                    const float across = (Hash(fi * 5.1f) - 0.5f) * 1.7f * s.half;
+                    const float len = near ? 150.0f : 100.0f;
+                    const Vector2 p0 = Add(Add(s.position, Scale(f, x * (s.length - len))), Scale(n, across));
+                    DrawLineEx(p0, Add(p0, Scale(f, len)), near ? 5.0f : 14.0f,
+                               gfx::WithAlpha(near ? kSandLit : kSandMid, (near ? 0.7f : 0.32f) * fade * std::sin(kPi * x)));
+                }
+            }
+            break;
+        case StrikeLook::AmberRing:
+        case StrikeLook::Awakening: {  // amber crystals crack out of the band, flare, then sink back
+            const float mid = (s.radius + s.inner) * 0.5f;
+            const bool big = s.look == StrikeLook::Awakening;
+            const int count = std::max(10, static_cast<int>(mid * kTau / (big ? 120.0f : 90.0f)));
+            for (int i = 0; i < count; ++i) {
+                const float fi = static_cast<float>(i);
+                const float at = mid + (Hash(fi + s.seed) - 0.5f) * (s.radius - s.inner) * 0.5f;
+                const Vector2 q = Add(s.position, Scale(FromAngle(kTau * fi / static_cast<float>(count) + s.seed), at));
+                if (CheckCollisionCircleRec(q, 80.0f, view_)) {
+                    DrawDuneProp(dunesShard_, q, (big ? 46.0f : 38.0f) + 14.0f * Hash(fi * 1.9f), k * (0.4f + 0.6f * fade), fi + s.seed, 1.0f);
+                }
+            }
+            BeginBlendMode(BLEND_ADDITIVE);
+            DrawRing(s.position, s.inner, s.radius, 0.0f, 360.0f, 120, gfx::WithAlpha(kAmberGlow, (big ? 0.1f : 0.16f) * fade * k));
+            EndBlendMode();
+            break;
+        }
+        case StrikeLook::ThornBloom:  // a thicket of spines and a cactus burst out of the circle
+            for (int i = 0; i < 6; ++i) {
+                const float a = static_cast<float>(i) * kTau / 6.0f + s.seed;
+                DrawDuneProp(dunesSpine_, Add(s.position, Scale(FromAngle(a), s.radius * 0.55f)), s.radius * 0.6f, k * fade, s.seed + static_cast<float>(i), 1.0f);
+            }
+            DrawSpriteEx(assets_->Get(colossus_.cactus), {s.position.x, s.position.y + s.radius * 0.15f}, s.radius * 0.9f,
+                         std::sin(s.seed) * 10.0f, Tinted(WHITE, fade), 0.85f, k);
+            if (s.part == 0 && age < 0.45f) DrawEscapeChevrons(s.position, s.angle, s.radius * 1.6f, 0.85f * fade, time);
+            break;
+        case StrikeLook::SolarHammer:
+            if (s.shape == StrikeShape::Cone) {  // the crater of the blow and its shock ring rolling outwards
+                const Vector2 at = Add(s.position, Scale(f, s.radius * 0.6f));
+                DrawSprite(assets_->Get(dunesCrack_), at, s.radius * 0.55f, s.seed * 57.0f, Tinted(WHITE, fade));
+                DrawSprite(assets_->Get(dunesCrack_), at, s.radius * 0.45f, s.seed * 57.0f + 70.0f, Tinted(WHITE, fade));
+                const float wave = 40.0f + s.radius * 0.7f * Clamp(age / 0.35f, 0.0f, 1.0f);
+                DrawRing(at, wave - 10.0f, wave, 0.0f, 360.0f, 64, gfx::WithAlpha(kSandLit, 0.7f * Clamp(1.0f - age / 0.4f, 0.0f, 1.0f)));
+            } else {  // sandstone slabs heaved out of the ground, a big one and two small
+                DrawDuneProp(dunesSlab_, {s.position.x - s.radius * 0.45f, s.position.y - s.radius * 0.1f}, s.radius * 0.8f, k * fade, s.seed + 1.0f, 1.0f);
+                DrawDuneProp(dunesSlab_, {s.position.x + s.radius * 0.45f, s.position.y - s.radius * 0.05f}, s.radius * 0.72f, k * fade, s.seed + 2.0f, 1.0f);
+                DrawDuneProp(dunesSlab_, {s.position.x, s.position.y + s.radius * 0.25f}, s.radius * 1.2f, k * fade, s.seed, 1.0f);
+            }
+            break;
+        default: break;
+    }
+}
+
+// Sandscar Scorpion: drawn along its facing. Every joint follows BossPose (DunesPose in DunesBosses.cpp).
+void WorldRenderer::DrawSandscar(const Boss& b, const BossDef& d, const Unit& u, float time) {
+    const BossPose& p = b.pose;
     const BossBody look = BodyLook(b, u, time);
-    const float t = Clamp(b.stateTime / std::max(0.01f, b.stateLength), 0, 1);
-    const float rise = b.state == BossState::Emerge ? PopOut(t) : 1.0f;
+    const float t = Clamp(b.stateTime / std::max(0.01f, b.stateLength), 0.0f, 1.0f);
     const float fall = b.state == BossState::Dying ? t : 0.0f;
-    const float r = d.artRadius * look.scale;
-    const float unit = r / 120;
-    const float charge = b.state == BossState::Windup ? std::sin(t * kPi * 0.5f) : 0;
-    const float strike = b.state == BossState::Recover && b.move != "roar" ? std::exp(-b.stateTime * 9) : 0;
-    const float pace = b.pose.walk;
-    const float walk = Clamp(Length(u.velocity) / d.speed, 0, 1);
+    const float r = d.artRadius * look.scale * (1.0f + 0.04f * p.roar);
+    const float unit = r / 120.0f;
+    const float sink = Clamp(p.sink, 0.0f, 1.0f);
+    const float angle = u.facing + p.lean * 0.5f;
+    const float deg = angle * kRadToDeg;
+    const float bob = std::sin(p.walk * 3.0f) * 1.6f * Clamp(p.moving, 0.0f, 1.0f);
+    const float lunge = p.headReach * 120.0f;
+    const float squat = 1.0f - 0.05f * p.crouch;
     Color tint = Tinted(look.tint, look.alpha);
     if (u.hitFlash > 0.1f) tint = Tinted({255, 193, 160, 255}, look.alpha);
-    const bool giant = d.tier == BossTier::Main;
-    const float angle = giant ? 0.0f : u.facing;
-    const float deg = angle * kRadToDeg;
-    const float lift = giant ? (1 - rise) * 95 + fall * 64 - 4 * walk * std::fabs(std::sin(pace)) : 0;
-    auto at = [&](float x, float y) {
-        return Add(Add(u.position, {look.jitter.x, look.jitter.y + lift * unit}), Rotate({x * unit, y * unit}, angle));
+    // Sinking: the shell takes the colour of the sand it slides into.
+    const Color sandTint{222, 186, 132, 255};
+    auto sunk = [&](Color c, float amount) {
+        return Color{static_cast<unsigned char>(Lerp(c.r, sandTint.r, amount)), static_cast<unsigned char>(Lerp(c.g, sandTint.g, amount)),
+                     static_cast<unsigned char>(Lerp(c.b, sandTint.b, amount)), c.a};
     };
-    auto part = [&](SpriteHandle handle, float x, float y, float turn, float sx, float sy, bool mirror = false) {
-        DrawSpriteEx(assets_->Get(handle), at(x, y), r, deg + turn, tint, sx, sy, mirror);
+    const float bodyAlpha = 1.0f - Smooth01((sink - 0.6f) / 0.32f);
+    tint = Tinted(sunk(tint, 0.55f * sink), bodyAlpha);
+    auto at = [&](float x, float y) { return Add(Add(u.position, look.jitter), Rotate({x * unit, (y + bob) * unit}, angle)); };
+    auto part = [&](SpriteHandle handle, float x, float y, float turn, float sx, float sy, bool mirror = false, Color c = WHITE) {
+        DrawSpriteEx(assets_->Get(handle), at(x, y), r, deg + turn, c, sx, sy, mirror);
     };
-    DrawShadow(Add(u.position, {7, 15}), r * (giant ? 1.53f : 1.3f), 0.36f * look.alpha * rise);
-    if (!giant) {
-        if (b.burrowed) {
-            const float ripple = std::sin(time * 12);
-            part(dunesWake_, 0, 0, ripple * 2, 1 + ripple * 0.035f, 1 - ripple * 0.07f);
-            return;
-        }
-        for (float side : {-1.f, 1.f}) {
-            for (int i = 0; i < 4; ++i) {
-                const float swing = std::sin(pace * 2 + i * 1.6f + side) * walk;
-                part(scorpion_.leg, -76 + i * 35, side * 40, side * (55 - 19 * i + swing * 15), 1, 1, side < 0);
+    DrawShadow(Add(u.position, {7.0f, 15.0f}), r * 1.3f * (1.0f - 0.5f * sink), 0.36f * look.alpha * (1.0f - sink));
+
+    if (bodyAlpha > 0.02f) {
+        // Legs: two alternating sets of four, stepping with the gait, splayed when it crouches, gone under the sand.
+        const float legShow = 1.0f - Smooth01(sink / 0.5f);
+        if (legShow > 0.05f) {
+            for (float side : {-1.0f, 1.0f}) {
+                for (int i = 0; i < 4; ++i) {
+                    const float ph = p.walk * 1.5f + (i % 2 == 0 ? 0.0f : kPi) + (side > 0.0f ? kPi : 0.0f);
+                    const float swing = std::sin(ph) * 17.0f * Clamp(p.moving, 0.0f, 1.0f);
+                    const float raised = std::cos(ph) > 0.0f ? 0.05f * Clamp(p.moving, 0.0f, 1.0f) : 0.0f;
+                    const float splay = 8.0f * p.crouch + 6.0f * p.roar - side * p.lean * 30.0f;
+                    part(scorpion_.leg, -76.0f + static_cast<float>(i) * 35.0f, side * 40.0f, side * (55.0f - 19.0f * static_cast<float>(i) + swing + splay),
+                         legShow * (1.0f + raised), legShow * (1.0f + raised), side < 0.0f, tint);
+                }
             }
-            const float pinch = b.move == "pincer" ? charge * 22 - strike * 30 : charge * 7;
-            part(scorpion_.claw, 43, side * 48, side * (23 + pinch + 3 * std::sin(time * 2.3f)), 1, 1, side < 0);
         }
-        part(scorpion_.body, 0, 0, 0, 1, 1 + 0.016f * std::sin(time * 2.7f));
-        part(scorpion_.tail, -74, -4, std::sin(time * 2.2f) * 6 - charge * 20 + 24 * fall, 1, 1);
-        return;
+        // Claws: open outwards (armAngle), thrust forward (armReach); a snap swoosh after Pincer.
+        const float clawShow = 1.0f - 0.55f * Smooth01(sink / 0.6f);
+        for (float side : {-1.0f, 1.0f}) {
+            const std::size_t i = side < 0.0f ? 0 : 1;
+            const float open = p.armAngle[i] * kRadToDeg * 0.8f;
+            part(scorpion_.claw, 43.0f + p.armReach[i] * 60.0f + lunge * 0.5f, side * 48.0f * (1.0f + 0.1f * p.armAngle[i]),
+                 side * (23.0f + open), clawShow, clawShow, side < 0.0f, tint);
+        }
+        part(scorpion_.body, lunge * 0.4f, 0.0f, 0.0f, squat, squat * (1.0f + 0.016f * std::sin(time * 2.7f)), false, tint);
+        // Tail: sways at rest, arches over the back to charge the stinger, hammers down to release it.
+        const float arch = std::max(0.0f, p.tail), slam = std::max(0.0f, -p.tail);
+        const float tailTurn = std::sin(time * 2.2f) * 6.0f * (1.0f - arch) + p.tail * 100.0f + 24.0f * fall;
+        const float tailScale = (1.0f + 0.16f * arch - 0.12f * slam) * (1.0f - 0.4f * Smooth01(sink / 0.7f));
+        part(scorpion_.tail, -74.0f, -4.0f, tailTurn, tailScale, tailScale, false, tint);
+        // The amber stinger glows: brighter as it charges, flaring as it strikes.
+        const Vector2 sting = at(-74.0f + 0.0f, -4.0f);
+        const Vector2 tip = Add(sting, Scale(Rotate({-28.0f, -78.0f}, (tailTurn * kDegToRad) + angle), unit * tailScale));
+        BeginBlendMode(BLEND_ADDITIVE);
+        DrawSprite(assets_->Get(softGlow_), tip, 16.0f + 34.0f * p.core, 0.0f, gfx::WithAlpha(kAmberGlow, (0.2f + 0.6f * p.core) * bodyAlpha * look.alpha));
+        if (b.move == "pincer" && b.state == BossState::Recover && b.stateTime < 0.2f) {  // the snap: two swooshes meeting
+            const float k = 1.0f - b.stateTime / 0.2f;
+            const float reach = (43.0f + 110.0f) * unit;
+            for (float side : {-1.0f, 1.0f}) {
+                const float a0 = deg + side * 55.0f, a1 = deg + side * 6.0f;
+                DrawRing(u.position, reach - 8.0f, reach + 8.0f, std::min(a0, a1), std::max(a0, a1), 16, gfx::WithAlpha(kSandLit, 0.75f * k));
+            }
+        }
+        EndBlendMode();
     }
-    const float scaleY = std::max(0.1f, rise * (1 - fall * 0.42f));
-    const float rock = std::sin(pace) * walk * 3 + std::sin(time * 1.4f) * 1.2f;
-    const float breathe = std::sin(time * 1.7f) * 2.5f;
-    const float split = b.exposed > 0 ? 9.f : 0.f;
-    const float flare = b.move == "roar" && b.state == BossState::Recover ? std::sin(t * kPi) : 0.f;
-    for (float side : {-1.f, 1.f}) {
-        part(colossus_.foot, side * 49, (67 + side * rock * 2) * scaleY, side * 8, 1, scaleY);
-        part(colossus_.cactus, side * 68, -69 * scaleY, side * (18 + rock), 0.89f, scaleY);
-        part(colossus_.cactus, side * 34, -82 * scaleY, side * 9, 0.53f, 0.72f * scaleY);
+    // The sand closing over it: heaped drifts round the shell, ripples while it moves through the surface.
+    if (sink > 0.03f) {
+        const float heap = Smooth01(sink / 0.35f) * (1.0f - Smooth01((sink - 0.6f) / 0.3f));  // gone once it is all under
+        const int lumps = 10;
+        for (int i = 0; i < lumps; ++i) {
+            const float a = angle + kTau * static_cast<float>(i) / static_cast<float>(lumps);
+            const Vector2 q = Add(u.position, Rotate({std::cos(a - angle) * r * 0.86f, std::sin(a - angle) * r * 0.62f}, angle));
+            if (heap > 0.02f) DrawSandHeap(q, a + kPi * 0.5f, r * (0.3f + 0.18f * sink) * heap, look.alpha);
+        }
+        if (sink < 0.97f && (b.move == "burrow" || b.move == "emerge")) {
+            const float wave = std::fmod(time * 2.5f, 1.0f);
+            DrawRing(u.position, r * (0.9f + 0.6f * wave), r * (0.9f + 0.6f * wave) + 4.0f, 0.0f, 360.0f, 48,
+                     gfx::WithAlpha(kSandLit, 0.6f * (1.0f - wave)));
+        }
     }
-    part(colossus_.body, rock, (-11 + breathe) * scaleY, rock, 1, scaleY);
-    for (float side : {-1.f, 1.f}) {
-        const bool swingBoth = b.move != "sun_hammer" || side == (std::cos(u.facing) < 0 ? -1.f : 1.f);
-        const float raise = swingBoth ? charge * 48 - strike * 18 : 0.f;
-        part(colossus_.arm, side * (92 + split + fall * 28), (-58 + breathe + fall * 24) * scaleY,
-             -side * (15 + raise + rock * side + flare * 42), 1, scaleY);
+    if (sink > 0.5f) {  // under the sand: a travelling mound and the wake it ploughs behind it
+        const float show = Smooth01((sink - 0.5f) / 0.4f) * look.alpha;
+        const float ripple = std::sin(time * 12.0f);
+        if (b.burrowed) {  // the furrow it ploughs: smaller drifts falling behind
+            for (int i = 4; i >= 1; --i) {
+                const float fi = static_cast<float>(i);
+                const Vector2 q = Sub(u.position, Scale(FromAngle(u.facing), r * 0.42f * fi));
+                DrawSandHeap(Add(q, Scale(FromAngle(u.facing + kPi * 0.5f), std::sin(time * 9.0f + fi) * 6.0f)), u.facing, r * (0.5f - 0.08f * fi), show * (1.0f - 0.18f * fi));
+            }
+        }
+        DrawSandHeap(u.position, u.facing, r * 0.62f * (1.0f + ripple * 0.05f), show);
+        if (b.burrowed) {  // the tip of the stinger cutting through the crest
+            const Vector2 fin = Sub(u.position, Scale(FromAngle(u.facing), r * 0.15f));
+            BeginBlendMode(BLEND_ADDITIVE);
+            DrawSprite(assets_->Get(softGlow_), fin, 22.0f, 0.0f, gfx::WithAlpha(kAmberGlow, 0.5f * show));
+            EndBlendMode();
+        }
     }
-    part(colossus_.mask, rock * 1.3f, (-90 + breathe + charge * 6) * scaleY, rock * 1.2f, 1, scaleY);
-    const float pulse = 1 + 0.06f * std::sin(time * (b.exposed > 0 ? 8 : 3)) + split * 0.02f;
-    part(colossus_.core, rock, (-22 + breathe) * scaleY, 0, pulse, pulse * scaleY);
+}
+
+// Thorn Colossus: drawn upright (never rotated); its head, arms and lean show which way it faces.
+void WorldRenderer::DrawColossus(const Boss& b, const BossDef& d, const Unit& u, float time) {
+    const BossPose& p = b.pose;
+    const BossBody look = BodyLook(b, u, time);
+    const float t = Clamp(b.stateTime / std::max(0.01f, b.stateLength), 0.0f, 1.0f);
+    const float fall = b.state == BossState::Dying ? t : 0.0f;
+    const float r = d.artRadius * look.scale;
+    const float unit = r / 120.0f;
+    const float sink = Clamp(p.sink, 0.0f, 1.0f);
+    Color tint = Tinted(look.tint, look.alpha);
+    if (u.hitFlash > 0.1f) tint = Tinted({255, 193, 160, 255}, look.alpha);
+    const float walk = Clamp(p.moving, 0.0f, 1.0f);
+    const float stomp = std::fabs(std::sin(p.walk)) * walk;  // the body drops as each foot lands
+    const float breathe = std::sin(time * 1.7f) * 2.5f * (1.0f - walk);
+    const float crouch = p.crouch;
+    const float rise = sink * 110.0f + fall * 64.0f;  // still under the sand / slumping
+    const float scaleY = std::max(0.1f, (1.0f - 0.5f * sink) * (1.0f - fall * 0.42f));
+    const float bodyY = (-11.0f + breathe + 10.0f * crouch - 4.0f * stomp) * scaleY;
+    const float squash = 1.0f - 0.12f * crouch;
+    const float swayX = p.lean * 40.0f + std::sin(p.walk) * 3.0f * walk;
+    const float swayDeg = p.lean * kRadToDeg * 0.5f;
+    const Vector2 face = FromAngle(u.facing);
+    auto at = [&](float x, float y) { return Add(Add(u.position, look.jitter), {x * unit, y * unit + rise * unit}); };
+    auto part = [&](SpriteHandle handle, float x, float y, float turn, float sx, float sy, bool mirror = false) {
+        DrawSpriteEx(assets_->Get(handle), at(x, y), r, turn, tint, sx, sy, mirror);
+    };
+    DrawShadow(Add(u.position, {7.0f, 15.0f}), r * 1.53f * (1.0f + 0.04f * crouch), 0.36f * look.alpha * (1.0f - sink));
+    // Feet plant first; a foot lifts as the other carries the weight.
+    for (float side : {-1.0f, 1.0f}) {
+        const float lift = std::max(0.0f, std::sin(p.walk + (side > 0.0f ? kPi : 0.0f))) * 12.0f * walk;
+        part(colossus_.foot, side * 49.0f, (67.0f - lift) * scaleY, side * 8.0f, 1.0f, scaleY);
+    }
+    // Shoulder cacti ride on the body.
+    for (float side : {-1.0f, 1.0f}) {
+        part(colossus_.cactus, swayX + side * 68.0f, (-69.0f + 12.0f * crouch) * scaleY, side * (18.0f + p.armAngle[side < 0.0f ? 0 : 1] * 12.0f) + swayDeg, 0.89f, scaleY);
+        part(colossus_.cactus, swayX + side * 34.0f, (-82.0f + 12.0f * crouch) * scaleY, side * 9.0f + swayDeg, 0.53f, 0.72f * scaleY);
+    }
+    part(colossus_.body, swayX, bodyY, swayDeg, 1.0f, squash * scaleY);
+    // Veins: sunlight running out from the core to the shoulders, hips and crown. A pulse travels along them.
+    const Vector2 coreAt = at(swayX, (-22.0f + breathe + 10.0f * crouch - 4.0f * stomp) * scaleY);
+    const float veins = Clamp(p.veins, 0.0f, 1.0f) * look.alpha;
+    if (veins > 0.04f) {
+        static constexpr float kVeins[5][4][2] = {
+            {{0, 0}, {-26, -18}, {-46, -40}, {-72, -52}}, {{0, 0}, {26, -18}, {46, -40}, {72, -52}},
+            {{0, 0}, {-20, 22}, {-34, 44}, {-46, 62}},    {{0, 0}, {20, 22}, {34, 44}, {46, 62}},
+            {{0, 0}, {-10, -30}, {6, -48}, {0, -66}}};
+        BeginBlendMode(BLEND_ADDITIVE);
+        for (int v = 0; v < 5; ++v) {
+            Vector2 prev = coreAt;
+            for (int j = 1; j < 4; ++j) {
+                const Vector2 q = Add(coreAt, {kVeins[v][j][0] * unit, kVeins[v][j][1] * unit * squash * scaleY});
+                const float pulse = std::fmod(time * 1.6f + static_cast<float>(v) * 0.13f, 1.0f);
+                const float near = 1.0f - Clamp(std::fabs(pulse - static_cast<float>(j) / 3.0f) * 4.0f, 0.0f, 1.0f);
+                DrawLineEx(prev, q, (5.0f + 3.0f * near) * unit, gfx::WithAlpha(kAmberGlow, (0.3f + 0.4f * near) * veins));
+                DrawLineEx(prev, q, 2.0f * unit, gfx::WithAlpha(Color{255, 244, 200, 255}, 0.5f * veins));
+                prev = q;
+            }
+        }
+        EndBlendMode();
+    }
+    // Arms: lift from hanging to overhead, swing out, and aim the fist at the spot each blow lands.
+    const Vector2 aimPoint = b.move == "thorn_bloom" ? b.aim : Add(u.position, Scale(face, r * 1.3f));
+    std::array<Vector2, 2> fist{};
+    for (float side : {-1.0f, 1.0f}) {
+        const std::size_t i = side < 0.0f ? 0 : 1;
+        const float lift = Clamp(p.armLift[i], -0.25f, 1.25f);
+        float turn = -side * (15.0f + 150.0f * lift + p.armAngle[i] * 35.0f) + swayDeg;
+        float stretch = 1.0f + 0.06f * std::max(0.0f, lift);
+        const Vector2 shoulder = at(swayX + side * (92.0f + 6.0f * p.vent + fall * 28.0f), (-58.0f + breathe + 14.0f * crouch - 4.0f * stomp + fall * 24.0f) * scaleY);
+        const float reach = Clamp(p.armReach[i], 0.0f, 1.0f);
+        if (reach > 0.01f) {
+            const Vector2 to = Sub(aimPoint, shoulder);
+            float want = std::atan2(to.y, to.x) * kRadToDeg - 90.0f;
+            want = turn + std::remainder(want - turn, 360.0f);
+            turn = Lerp(turn, want, reach);
+            stretch = Lerp(stretch, Clamp(Length(to) / (135.0f * unit), 0.85f, 1.4f), reach);
+        }
+        DrawSpriteEx(assets_->Get(colossus_.arm), shoulder, r, turn, tint, 1.0f, stretch * scaleY, false);
+        fist[i] = Add(shoulder, Rotate({0.0f, 128.0f * unit * stretch * scaleY}, turn * kDegToRad));
+        if (veins > 0.04f) {  // the light runs down the arm too
+            BeginBlendMode(BLEND_ADDITIVE);
+            DrawLineEx(shoulder, Lerp(shoulder, fist[i], 0.8f), 5.0f * unit, gfx::WithAlpha(kAmberGlow, 0.35f * veins));
+            EndBlendMode();
+        }
+    }
+    if (b.move == "sun_hammer" && b.state == BossState::Windup) {  // the sun gathered in the raised fist
+        const float k = Clamp(b.stateTime / 1.1f, 0.0f, 1.0f);
+        BeginBlendMode(BLEND_ADDITIVE);
+        DrawSprite(assets_->Get(softGlow_), fist[b.arm == 0 ? 0 : 1], (40.0f + 70.0f * k) * unit, 0.0f, gfx::WithAlpha(kAmberGlow, 0.25f + 0.55f * k));
+        EndBlendMode();
+    }
+    // The mask turns a little towards where it faces and rears back with a roar.
+    part(colossus_.mask, swayX * 1.2f + face.x * 7.0f, (-90.0f + breathe + 16.0f * crouch - 4.0f * stomp + face.y * 4.0f - 6.0f * p.roar) * scaleY,
+         swayDeg * 1.2f + face.x * 4.0f, 1.0f + 0.04f * p.roar, scaleY * (1.0f + 0.04f * p.roar));
+    // The core: shut behind stone shutters, rattling and leaking light before a vent, thrown open when venting.
+    const float vent = Clamp(p.vent, 0.0f, 1.0f);
+    const float pulse = 1.0f + 0.06f * std::sin(time * (b.exposed > 0.0f ? 8.0f : 3.0f)) + 0.04f * vent;
+    DrawSpriteEx(assets_->Get(colossus_.core), coreAt, r, 0.0f, tint, pulse, pulse * scaleY, false);
     BeginBlendMode(BLEND_ADDITIVE);
-    DrawSprite(assets_->Get(softGlow_), at(rock, (-26 + breathe) * scaleY), r * pulse * 0.42f, 0,
-               gfx::WithAlpha(kAmberGlow, (0.22f + charge * 0.22f + split * 0.04f) * look.alpha));
+    DrawSprite(assets_->Get(softGlow_), coreAt, r * pulse * (0.3f + 0.22f * p.core + 0.15f * vent), 0.0f,
+               gfx::WithAlpha(kAmberGlow, (0.12f + 0.3f * p.core + 0.25f * vent) * look.alpha));
     EndBlendMode();
+    const float slide = 30.0f * vent * unit;
+    const float closed = 1.0f - vent;
+    DrawSpriteEx(assets_->Get(colossus_.shutter), Add(coreAt, {-slide, 0.0f}), r, 0.0f, Tinted(tint, 0.35f + 0.65f * closed), 1.0f, scaleY, false);
+    DrawSpriteEx(assets_->Get(colossus_.shutter), Add(coreAt, {slide, 0.0f}), r, 180.0f, Tinted(tint, 0.35f + 0.65f * closed), 1.0f, scaleY, true);
+    if (closed > 0.3f) {  // the seam between the shutters: heat showing through
+        const float heat = Clamp(0.15f + 0.6f * p.veins + 0.3f * vent, 0.0f, 1.0f);
+        BeginBlendMode(BLEND_ADDITIVE);
+        DrawLineEx(Add(coreAt, {0.0f, -40.0f * unit * scaleY}), Add(coreAt, {0.0f, 38.0f * unit * scaleY}), (3.0f + 4.0f * heat) * unit,
+                   gfx::WithAlpha(Color{255, 210, 110, 255}, heat * look.alpha));
+        EndBlendMode();
+    }
+    // Three sun marks under the core: one lights per attack; at three the core vents.
+    for (int i = 0; i < 3; ++i) {
+        const float fi = static_cast<float>(i) - 1.0f;
+        const Vector2 q = at(swayX + fi * 22.0f, (26.0f + std::fabs(fi) * -5.0f + 10.0f * crouch) * scaleY);
+        bool lit = b.exposed > 0.0f || i < b.step;
+        if (!lit && i == b.step && b.state == BossState::Windup && b.step == 2) lit = std::sin(time * 18.0f) > 0.0f;  // the third one blinks
+        gfx::FillCircleOutlined(q, 6.0f * unit, 2.0f * unit, lit ? Color{255, 196, 84, 255} : Color{110, 80, 56, 255}, gfx::WithAlpha(Color{73, 48, 45, 255}, look.alpha));
+        if (lit) {
+            BeginBlendMode(BLEND_ADDITIVE);
+            DrawSprite(assets_->Get(softGlow_), q, 16.0f * unit, 0.0f, gfx::WithAlpha(kAmberGlow, 0.5f * look.alpha));
+            EndBlendMode();
+        }
+    }
+    // Still half under the altar sand while it climbs out.
+    if (sink > 0.02f) {
+        const float heap = Smooth01(sink / 0.2f);
+        for (int i = 0; i < 7; ++i) {
+            const float fi = static_cast<float>(i) - 3.0f;
+            const Vector2 q = Add(u.position, {fi * 42.0f * unit, (78.0f - std::fabs(fi) * 6.0f) * unit});
+            DrawSandHeap(q, fi * 0.15f, r * (0.26f + 0.2f * sink) * heap, look.alpha);
+        }
+    }
 }
 
 void WorldRenderer::DrawBrambleback(const Boss& b, const BossDef& d, const Unit& u, float time) {

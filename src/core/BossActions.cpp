@@ -135,7 +135,8 @@ bool GameSession::DevSpawnBoss(const std::string& id, World& world) {
     Vector2 at;
     if (d->biome == Biome::GoldenDunes && bosses_.Lair(world, def, at)) {
         DevTeleport({at.x - 370.0f, at.y + 80.0f}, world);
-        return bosses_.Spawn(def, at, units_, true) >= 0;
+        // It starts asleep in its lair so the test shows its entrance: it bursts out of the sand at once.
+        return bosses_.Spawn(def, at, units_, false) >= 0;
     }
     at = player_.Position();
     at.x += 460.0f;
