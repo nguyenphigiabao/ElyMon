@@ -29,7 +29,9 @@ void Game::DrawBuildingUI(ui::Context& ctx) {
             const BossDef& boss = *session_.Bosses().Def(shrine);
             const ItemId offering = BossSystem::SummonItem(boss);
             const std::string item = GetItemInfo(offering).name;
-            if (session_.GetPlayer().Items().Has(offering)) {
+            if (session_.GetPlayer().Level() < boss.summonLevel) {
+                banner(boss.shrineName + "   /   Requires player Lv " + std::to_string(boss.summonLevel), kTextMuted);
+            } else if (session_.GetPlayer().Items().Has(offering)) {
                 banner("G   Offer " + item + "   /   " + boss.name + "   Lv " + std::to_string(boss.level) + "+", kGold);
             } else {
                 banner("The " + boss.name + " sleeps here   /   Needs a " + item, kTextMuted);

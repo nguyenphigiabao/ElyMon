@@ -18,6 +18,7 @@ enum class ItemId : std::uint8_t {
     Heartseed,  // Phase 4G: wakes the Ancient Treant
     RimeCrystal,  // calls the Frostwing Dragon
     DuskSpore,    // wakes the Mycelium King
+    SunscarRelic, SubBossCore,
     Count
 };
 constexpr int kItemCount = static_cast<int>(ItemId::Count);

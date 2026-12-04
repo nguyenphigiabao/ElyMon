@@ -73,6 +73,12 @@ void WorldRenderer::InitBossArt(const AssetManager& assets) {
         const std::string id = BossSpriteId(set, part);
         return assets.Has(id) ? assets.Find(id) : kInvalidSprite;
     };
+    scorpion_ = {find("sandscar_scorpion", "body"), find("sandscar_scorpion", "leg"),
+                 find("sandscar_scorpion", "claw"), find("sandscar_scorpion", "tail")};
+    colossus_ = {find("thorn_colossus", "body"), find("thorn_colossus", "arm"), find("thorn_colossus", "foot"),
+                 find("thorn_colossus", "mask"), find("thorn_colossus", "cactus"), find("thorn_colossus", "core")};
+    dunesWake_ = find("dunes", "sand_wake");
+    dunesAltar_ = find("dunes", "shrine");
     boar_ = {find("brambleback", "body"), find("brambleback", "mane"), find("brambleback", "head"),
              find("brambleback", "ear"),  find("brambleback", "hoof"), find("brambleback", "tail")};
     treant_ = {find("ancient_treant", "body"),   find("ancient_treant", "core"), find("ancient_treant", "pad"),
@@ -166,15 +172,16 @@ void WorldRenderer::DrawBossGround(const GameSession& session, const World& worl
         const float fade = Clamp(terrain.BiomeWeight(at, defs[i].biome) * 1.4f - 0.2f, 0.0f, 1.0f);
         if (fade <= 0.02f) continue;
         const bool ice = defs[i].biome == Biome::FrozenTundra;
+        const bool dunes = defs[i].biome == Biome::GoldenDunes;
         const bool shadow = defs[i].biome == Biome::ShadowWoods;
         DrawShadow({at.x + 8.0f, at.y + 14.0f}, 190.0f, 0.3f * fade);
-        DrawSprite(assets_->Get(ice ? bossAltar_ : shadow ? bossFungalRing_ : bossShrine_), at, 160.0f, 0.0f,
+        DrawSprite(assets_->Get(dunes ? dunesAltar_ : ice ? bossAltar_ : shadow ? bossFungalRing_ : bossShrine_), at, 160.0f, 0.0f,
                    Tinted(awake ? Color{170, 170, 160, 255} : WHITE, fade));
         if (!awake) {
             const float pulse = 0.5f + 0.5f * std::sin(time * 1.8f);
             BeginBlendMode(BLEND_ADDITIVE);
             DrawSprite(assets_->Get(softGlow_), at, 120.0f + 14.0f * pulse, 0.0f,
-                       gfx::WithAlpha(ice ? kFrostGlow : shadow ? kSporeGlow : kSpiritGlow, (0.16f + 0.16f * pulse) * fade));
+                       gfx::WithAlpha(dunes ? kAmberGlow : ice ? kFrostGlow : shadow ? kSporeGlow : kSpiritGlow, (0.16f + 0.16f * pulse) * fade));
             EndBlendMode();
         }
     }
@@ -188,18 +195,20 @@ void WorldRenderer::DrawBossGround(const GameSession& session, const World& worl
         if (b.state == BossState::Dying) grow = Clamp((b.stateLength - b.stateTime) / 1.2f, 0.0f, 1.0f);
         const float r = bosses.ArenaRadius();
         const bool ice = d->biome == Biome::FrozenTundra;  // a ring of ice spikes instead of roots
+        const bool dunes = d->biome == Biome::GoldenDunes;
         const bool shadow = d->biome == Biome::ShadowWoods;  // a ring of glowing mushrooms
         const Color rim = ice ? Color{40, 72, 112, 255} : shadow ? Color{48, 30, 78, 255} : Color{66, 48, 34, 255};
         DrawRing(b.home, r - 7.0f, r + 7.0f, 0.0f, 360.0f, 120, gfx::WithAlpha(rim, 0.45f * grow));
         DrawRing(b.home, r - 2.5f, r + 2.5f, 0.0f, 360.0f, 120,
-                 gfx::WithAlpha(ice ? kFrostGlow : shadow ? kSporeGlow : kSpiritGlow, (0.35f + 0.12f * std::sin(time * 2.4f)) * grow));
-        const int n = 84;
+                 gfx::WithAlpha(dunes ? kAmberGlow : ice ? kFrostGlow : shadow ? kSporeGlow : kSpiritGlow, (0.35f + 0.12f * std::sin(time * 2.4f)) * grow));
+        const int n = dunes ? 44 : 84;
         for (int i = 0; i < n; ++i) {
             const float fi = static_cast<float>(i);
             const Vector2 p = Add(b.home, Scale(FromAngle(kTau * fi / static_cast<float>(n)), r + (Hash(fi * 3.7f) - 0.5f) * 34.0f));
             if (!CheckCollisionCircleRec(p, 70.0f, view_) || terrain.Free(p) < 4.0f) continue;
             const float k = PopOut(grow * 1.8f - 0.8f * Hash(fi));
-            if (ice) DrawIceSpike(p, 40.0f + 22.0f * Hash(fi * 1.3f), k, fi, 1.0f);
+            if (dunes) DrawSpriteEx(assets_->Get(colossus_.cactus), p, 42 + 22 * Hash(fi), 8 * std::sin(fi), WHITE, k, k);
+            else if (ice) DrawIceSpike(p, 40.0f + 22.0f * Hash(fi * 1.3f), k, fi, 1.0f);
             else if (shadow) DrawGlowShroom(p, 96.0f + 60.0f * Hash(fi * 1.3f), k, fi, 1.0f, time);
             else DrawRootSpike(p, 44.0f + 22.0f * Hash(fi * 1.3f), k, fi, 1.0f);
         }
@@ -374,6 +383,52 @@ void WorldRenderer::DrawBossStrike(const BossStrike& s, float time) {
     if (s.linger <= 0.0f) return;
     const float age = -s.delay;
     const float k = PopOut(age / 0.14f) * Clamp((s.linger - age) / 0.22f, 0.0f, 1.0f);
+    if (s.look == StrikeLook::ThornBloom) {
+        for (int i = 0; i < 6; ++i) {
+            const float a = i * kTau / 6 + s.seed;
+            const Vector2 base = Add(s.position, Scale(FromAngle(a), s.radius * 0.53f));
+            DrawSpriteEx(assets_->Get(colossus_.cactus), base, s.radius * 0.94f, std::sin(a) * 19, WHITE, 0.85f, k);
+        }
+        return;
+    }
+    if (s.look == StrikeLook::SandLane || s.look == StrikeLook::AmberRing ||
+        s.look == StrikeLook::SandBreak || s.look == StrikeLook::SolarHammer) {
+        const float fade = Clamp((s.linger - age) / s.linger, 0, 1);
+        for (int i = 0; i < 14; ++i) {
+            const float t = (i + 0.5f) / 14;
+            float a = s.seed + kTau * t;
+            float distance = s.radius * (0.18f + 0.45f * Hash(i + s.seed));
+            Vector2 at = s.position;
+            if (s.shape == StrikeShape::Lane) {
+                a = s.angle;
+                at = Add(at, Rotate({s.length * t, (Hash(i + s.seed) - 0.5f) * s.half * 1.5f}, a));
+                distance = s.length * 0.12f;
+            } else {
+                if (s.shape == StrikeShape::Cone) a = s.angle + (t - 0.5f) * s.spread;
+                if (s.shape == StrikeShape::Ring) distance = s.inner;
+                at = Add(at, Scale(FromAngle(a), distance));
+                distance = s.shape == StrikeShape::Ring ? s.radius - s.inner : s.radius * 0.32f;
+            }
+            const Vector2 mid = Add(at, Rotate({distance * 0.55f, 9 * std::sin(i * 2.0f)}, a));
+            const Vector2 end = Add(at, Scale(FromAngle(a), distance * k));
+            if (s.shape == StrikeShape::Lane) {
+                // Wind curls over the crest: two tapering strokes with an exposed slip face below.
+                Vector2 prev = at;
+                for (int j = 1; j <= 6; ++j) {
+                    const float f = j / 6.0f;
+                    const float bend = std::sin(f * kPi) * (14 + 9 * std::sin(s.seed + i));
+                    const Vector2 tip = Add(at, Rotate({distance * f, -bend * k}, a));
+                    DrawLineEx(prev, tip, (3 + 8 * std::sin(f * kPi)) * k,
+                               gfx::WithAlpha(Color{246, 211, 145, 255}, fade));
+                    prev = tip;
+                }
+                continue;
+            }
+            DrawLineEx(at, mid, 6 * k, gfx::WithAlpha(Color{112, 71, 43, 255}, fade));
+            DrawLineEx(mid, end, 3.5f * k, gfx::WithAlpha(kAmberGlow, fade));
+        }
+        return;
+    }
     if (s.look == StrikeLook::Erupt) {  // the crater it burst out of: a blue-grey hollow and chips of broken crust
         const float fade = Clamp((s.linger - age) / 0.4f, 0.0f, 1.0f);
         DrawCircleV(s.position, s.radius * 0.9f * k, gfx::WithAlpha(Color{120, 150, 190, 255}, 0.3f * fade));
@@ -451,9 +506,78 @@ void WorldRenderer::DrawBosses(const GameSession& session, float time) {
         else if (d->id == "mycelium_king") DrawMyceliumKing(b, *d, *u, session, time);
         else if (d->id == "rimefang") DrawRimefang(b, *d, *u, time);
         else if (d->id == "frostwing_dragon") DrawFrostwing(b, *d, *u, time);
+        else if (d->biome == Biome::GoldenDunes) DrawDunesBoss(b, *d, *u, time);
         else DrawBrambleback(b, *d, *u, time);
         if (u->alive) DrawStatusVisuals(u->status, u->position, u->radius, time, u->iceChillVisual > 0.0f);
     }
+}
+
+void WorldRenderer::DrawDunesBoss(const Boss& b, const BossDef& d, const Unit& u, float time) {
+    const BossBody look = BodyLook(b, u, time);
+    const float t = Clamp(b.stateTime / std::max(0.01f, b.stateLength), 0, 1);
+    const float rise = b.state == BossState::Emerge ? PopOut(t) : 1.0f;
+    const float fall = b.state == BossState::Dying ? t : 0.0f;
+    const float r = d.artRadius * look.scale;
+    const float unit = r / 120;
+    const float charge = b.state == BossState::Windup ? std::sin(t * kPi * 0.5f) : 0;
+    const float strike = b.state == BossState::Recover && b.move != "roar" ? std::exp(-b.stateTime * 9) : 0;
+    const float pace = b.pose.walk;
+    const float walk = Clamp(Length(u.velocity) / d.speed, 0, 1);
+    Color tint = Tinted(look.tint, look.alpha);
+    if (u.hitFlash > 0.1f) tint = Tinted({255, 193, 160, 255}, look.alpha);
+    const bool giant = d.tier == BossTier::Main;
+    const float angle = giant ? 0.0f : u.facing;
+    const float deg = angle * kRadToDeg;
+    const float lift = giant ? (1 - rise) * 95 + fall * 64 - 4 * walk * std::fabs(std::sin(pace)) : 0;
+    auto at = [&](float x, float y) {
+        return Add(Add(u.position, {look.jitter.x, look.jitter.y + lift * unit}), Rotate({x * unit, y * unit}, angle));
+    };
+    auto part = [&](SpriteHandle handle, float x, float y, float turn, float sx, float sy, bool mirror = false) {
+        DrawSpriteEx(assets_->Get(handle), at(x, y), r, deg + turn, tint, sx, sy, mirror);
+    };
+    DrawShadow(Add(u.position, {7, 15}), r * (giant ? 1.53f : 1.3f), 0.36f * look.alpha * rise);
+    if (!giant) {
+        if (b.burrowed) {
+            const float ripple = std::sin(time * 12);
+            part(dunesWake_, 0, 0, ripple * 2, 1 + ripple * 0.035f, 1 - ripple * 0.07f);
+            return;
+        }
+        for (float side : {-1.f, 1.f}) {
+            for (int i = 0; i < 4; ++i) {
+                const float swing = std::sin(pace * 2 + i * 1.6f + side) * walk;
+                part(scorpion_.leg, -76 + i * 35, side * 40, side * (55 - 19 * i + swing * 15), 1, 1, side < 0);
+            }
+            const float pinch = b.move == "pincer" ? charge * 22 - strike * 30 : charge * 7;
+            part(scorpion_.claw, 43, side * 48, side * (23 + pinch + 3 * std::sin(time * 2.3f)), 1, 1, side < 0);
+        }
+        part(scorpion_.body, 0, 0, 0, 1, 1 + 0.016f * std::sin(time * 2.7f));
+        part(scorpion_.tail, -74, -4, std::sin(time * 2.2f) * 6 - charge * 20 + 24 * fall, 1, 1);
+        return;
+    }
+    const float scaleY = std::max(0.1f, rise * (1 - fall * 0.42f));
+    const float rock = std::sin(pace) * walk * 3 + std::sin(time * 1.4f) * 1.2f;
+    const float breathe = std::sin(time * 1.7f) * 2.5f;
+    const float split = b.exposed > 0 ? 9.f : 0.f;
+    const float flare = b.move == "roar" && b.state == BossState::Recover ? std::sin(t * kPi) : 0.f;
+    for (float side : {-1.f, 1.f}) {
+        part(colossus_.foot, side * 49, (67 + side * rock * 2) * scaleY, side * 8, 1, scaleY);
+        part(colossus_.cactus, side * 68, -69 * scaleY, side * (18 + rock), 0.89f, scaleY);
+        part(colossus_.cactus, side * 34, -82 * scaleY, side * 9, 0.53f, 0.72f * scaleY);
+    }
+    part(colossus_.body, rock, (-11 + breathe) * scaleY, rock, 1, scaleY);
+    for (float side : {-1.f, 1.f}) {
+        const bool swingBoth = b.move != "sun_hammer" || side == (std::cos(u.facing) < 0 ? -1.f : 1.f);
+        const float raise = swingBoth ? charge * 48 - strike * 18 : 0.f;
+        part(colossus_.arm, side * (92 + split + fall * 28), (-58 + breathe + fall * 24) * scaleY,
+             -side * (15 + raise + rock * side + flare * 42), 1, scaleY);
+    }
+    part(colossus_.mask, rock * 1.3f, (-90 + breathe + charge * 6) * scaleY, rock * 1.2f, 1, scaleY);
+    const float pulse = 1 + 0.06f * std::sin(time * (b.exposed > 0 ? 8 : 3)) + split * 0.02f;
+    part(colossus_.core, rock, (-22 + breathe) * scaleY, 0, pulse, pulse * scaleY);
+    BeginBlendMode(BLEND_ADDITIVE);
+    DrawSprite(assets_->Get(softGlow_), at(rock, (-26 + breathe) * scaleY), r * pulse * 0.42f, 0,
+               gfx::WithAlpha(kAmberGlow, (0.22f + charge * 0.22f + split * 0.04f) * look.alpha));
+    EndBlendMode();
 }
 
 void WorldRenderer::DrawBrambleback(const Boss& b, const BossDef& d, const Unit& u, float time) {

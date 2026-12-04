@@ -3534,6 +3534,109 @@ void TestTundraBosses(const PetDatabase& db) {
     Check(find(dragon) == nullptr && session.NearbyShrine(world) == dragon, "the altar can be used again");
 }
 
+void TestDunesBosses(const PetDatabase& db) {
+    std::printf("[Golden Dunes bosses]\n");
+    BossDatabase defs;
+    Check(defs.Load(Paths::Data("bosses.json")), "Dunes definitions load");
+    const int sub = defs.IndexOf("sandscar_scorpion"), main = defs.IndexOf("thorn_colossus");
+    Check(sub >= 0 && main >= 0, "both Dunes bosses exist");
+    if (sub < 0 || main < 0) return;
+    const BossDef& sd = defs.Bosses()[sub];
+    const BossDef& md = defs.Bosses()[main];
+    Check(sd.biome == Biome::GoldenDunes && md.biome == sd.biome && md.artRadius > 1.65f * sd.artRadius,
+          "distinct desert guardians, giant main silhouette");
+    GameConfig cfg;
+    LoadGameConfig(Paths::Data("balance.json"), cfg);
+    World world;
+    world.Generate(cfg.world);
+    GameSession session;
+    session.SetBosses(&defs);
+    session.Init(cfg, EquipmentConfig::Defaults(), &db, world, nullptr);
+    session.StartNewRun(world, "red_fox");
+    auto& player = session.GetPlayer();
+    auto& items = player.Items();
+    const auto& bosses = session.Bosses();
+    auto find = [&](int def) -> const Boss* {
+        for (const auto& b : bosses.Bosses()) if (b.def == def) return &b;
+        return nullptr;
+    };
+    Run(session, world, {}, 0.1f);
+    const Boss* scorpion = find(sub);
+    Check(scorpion && !find(main), "only the scorpion spawns naturally");
+    if (!scorpion) return;
+    Vector2 lair = scorpion->home;
+    Check(world.GetTerrain().BiomeWeight(lair, sd.biome) > 0.6f, "scorpion lair is in the dunes");
+    session.DevTeleport(Add(lair, {0, 330}), world);
+    session.DevForceBossMove("burrow");
+    bool breach = false, emerged = false;
+    for (int i = 0; i < 270; ++i) {
+        player.Heal(1000);
+        session.Update(1.0f/60, {}, world);
+        for (const auto& k : bosses.Strikes()) {
+            if (k.look == StrikeLook::SandBreak && k.shape == StrikeShape::Circle) {
+                breach |= !k.fired && scorpion->burrowed;
+                emerged |= k.fired && Distance(session.Units().Get(scorpion->unit)->position, k.position) < 12;
+            }
+        }
+    }
+    Check(breach && emerged, "burrow arrives on its marked breach");
+    const int gold = items.gold;
+    session.DevDamageBoss(sd.id, 1.0e6f, false);
+    Check(items.Count(ItemId::SunscarRelic) == 1 && items.Count(ItemId::SubBossCore) == 1 &&
+          items.Count(ItemId::ElementalShard) == sd.shards && items.gold == gold + sd.gold && bosses.Defeats(sub) == 1,
+          "scorpion pays the guaranteed offering, lesser core, shards and gold once");
+    Vector2 altar;
+    if (!bosses.Shrine(world, sd.biome, altar)) { Check(false, "Ancient Altar found"); return; }
+    session.DevTeleport(Add(altar, {0, 145}), world);
+    player.SetLevel(39);
+    Check(session.NearbyShrine(world) == main && !session.OfferSummonItem(world) && items.Count(ItemId::SunscarRelic) == 1,
+          "altar rejects level 39 without taking the relic");
+    player.SetLevel(40);
+    items.Remove(ItemId::SunscarRelic, 1);
+    Check(!session.OfferSummonItem(world) && !find(main), "level alone cannot awaken the Colossus");
+    items.Add(ItemId::SunscarRelic, 2);
+    Check(session.OfferSummonItem(world) && items.Count(ItemId::SunscarRelic) == 1 && bosses.Engaged() && bosses.MainActive(),
+          "level 40 offering starts the rotation-protected encounter");
+    Check(!session.OfferSummonItem(world) && items.Count(ItemId::SunscarRelic) == 1, "duplicate offering is rejected");
+    if (!find(main)) return;
+    const auto mid = session.CaptureSave(world);
+    World otherWorld;
+    otherWorld.Generate(cfg.world);
+    GameSession other;
+    other.SetBosses(&defs);
+    other.Init(cfg, EquipmentConfig::Defaults(), &db, otherWorld, nullptr);
+    std::string error;
+    Check(other.RestoreSave(mid, otherWorld, &error) && other.GetPlayer().Items().Count(ItemId::SunscarRelic) == 2 &&
+          other.GetPlayer().Items().Count(ItemId::SubBossCore) == 1 && other.Bosses().Defeats(sub) == 1 &&
+          !other.Bosses().MainActive(), "mid-encounter save returns one offering on reload");
+    Run(session, world, {}, 3.7f);
+    session.DevDamageBoss(md.id, md.hp * 0.38f * (1 + md.defense/100), false);
+    bool phase2 = false, phase3 = false, vent = false, storm = false, rings = false;
+    bool forcedStorm = false, forcedRings = false;
+    for (int i = 0; i < 2100; ++i) {
+        player.Heal(1000);
+        session.Update(1.0f/60, {}, world);
+        const auto* b = find(main);
+        if (!b) break;
+        phase2 |= b->phase == 2;
+        phase3 |= b->phase == 3;
+        vent |= b->exposed > 0 && b->state == BossState::Stagger;
+        if (phase2 && !forcedStorm) { session.DevForceBossMove("sandstorm"); forcedStorm = true; }
+        if (b->move == "sandstorm") storm = true;
+        if (storm && b->phase == 2 && session.Units().Get(b->unit)->hp > md.hp * md.enrageAt)
+            session.DevDamageBoss(md.id, md.hp * 0.31f * (1 + md.defense/100), false);
+        if (phase3 && !forcedRings) { session.DevForceBossMove("awakening"); forcedRings = true; }
+        if (b->move == "awakening") rings = true;
+        if (phase3 && rings && vent) break;
+    }
+    Check(phase2 && storm && phase3 && rings && vent, "phase two opens sand lanes, phase three opens expanding rings, overheat exposes the core");
+    const int before = items.gold;
+    session.DevDamageBoss(md.id, 1.0e6f, false);
+    session.DevDamageBoss(md.id, 1.0e6f, false);
+    Check(items.Count(ItemId::BossCore) == 1 && items.Count(ItemId::ElementalShard) == sd.shards + md.shards &&
+          items.gold == before + md.gold && bosses.Defeats(main) == 1, "Colossus pays the main core, gold and shards exactly once");
+}
+
 void TestShadowBosses(const PetDatabase& db) {
     std::printf("[shadow bosses]\n");
     BossDatabase bdb;
@@ -4365,6 +4468,7 @@ int main() {
     TestStamina();
     TestTundraBosses(db);
     TestShadowBosses(db);
+    TestDunesBosses(db);
     std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

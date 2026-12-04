@@ -48,6 +48,7 @@ struct BossDef {
     float detect = 560.0f;
     float leash = 1500.0f;
     float enrageAt = 0.4f;
+    int summonLevel = 0;  // Optional player level required to offer the relic.
     int exp = 500;
     int petExp = 500;
     int gold = 100;

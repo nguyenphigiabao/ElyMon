@@ -205,3 +205,7 @@ Review 2026-12-03 (Snow Burrow của Rimefang): thêm 3 recipe `boss/wolf_dig` (
 ## Phase 4G (Shadow Woods) — 2026-12-03
 
 27 recipe nguyên bản `boss/*` mới trong `src/systems/BossAudio.cpp`: dusk_howl, dusk_growl, dusk_hurt, dusk_die, shadow_sink, shadow_rise, rend, web_shoot, web_snare, shade_split, shade_pop, reveal, king_roar, king_growl, king_hurt, king_die, fungal_awaken, spore_burst, ring_grow, mycelium_rumble, sprout, nest_break, sporeling_pop, sporeling_swell, lash, spore_spiral (một số có 2 biến thể). Không thêm file CC0. Bên triển khai chưa nghe; chờ chủ dự án.
+
+## Golden Dunes — Phase 4G (2026-12-04)
+
+Mười âm gốc tổng hợp trong `src/systems/BossAudio.cpp`. Bọ cạp dùng `sand_rattle` (các tấm giáp cọ liên tiếp), `plate_chip` (va đá) và `shell_collapse` (vỏ sụp). Cát và tinh thể dùng `dune_gust`, `amber_resonance`. Colossus dùng `solar_horn`, `solar_charge`, `solar_impact`, `thorn_snap` và `monolith_fall`. Tất cả mang tiền tố `boss/`. Test đã kiểm tra tín hiệu hữu hạn, có âm lượng và đỉnh trong giới hạn. Chất âm, âm lượng tương đối trong trận chờ nghe thử.

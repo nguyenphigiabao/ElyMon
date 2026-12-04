@@ -230,7 +230,7 @@ bool BossSystem::Summon(int def, const Context& ctx) {
     const Vector2 to = Sub(ctx.player->Position(), at);
     u->facing = std::atan2(to.y, to.x);
     u->damageTaken = 0.0f;
-    ctx.effects->Sound(d->biome == Biome::FrozenTundra ? "boss/frost_awaken" : d->biome == Biome::ShadowWoods ? "boss/fungal_awaken" : "boss/awaken",
+    ctx.effects->Sound(d->biome == Biome::GoldenDunes ? "boss/solar_horn" : d->biome == Biome::FrozenTundra ? "boss/frost_awaken" : d->biome == Biome::ShadowWoods ? "boss/fungal_awaken" : "boss/awaken",
                        at, 5, 1.0f);
     pending_.push_back({Event::Kind::Engaged, def, 0});
     return true;
@@ -530,6 +530,47 @@ void BossSystem::FireStrike(BossStrike& s, const Context& ctx, Report& report) {
     s.fired = true;
     EffectsSystem& fx = *ctx.effects;
     switch (s.look) {
+        case StrikeLook::SandBreak:
+        case StrikeLook::SandLane:
+        case StrikeLook::AmberRing:
+        case StrikeLook::ThornBloom:
+        case StrikeLook::SolarHammer: {
+            const Vector2 at = s.shape == StrikeShape::Lane ? Add(s.position, Scale(FromAngle(s.angle), s.length * 0.5f)) : s.position;
+            bossvfx::Dust(fx, at, s.radius * 0.6f, 14);
+            bossvfx::Soil(fx, at, 10, 240);
+            const bool ring = s.look == StrikeLook::AmberRing;
+            if (ring) bossvfx::Roar(fx, at, s.radius * 0.55f, {255, 183, 56, 255});
+            if (ring || s.look == StrikeLook::SandLane) {
+                // Emit along the damaging band. Its centre stays clear while a ring is active.
+                VfxSpec grains;
+                grains.sprite = ring ? VfxSprite::Crystal : VfxSprite::Spark;
+                grains.color0 = {255, 225, 157, 255};
+                grains.color1 = {250, 179, 83, 255};
+                grains.color2 = {187, 107, 55, 255};
+                grains.sizeMin = ring ? 7 : 3;
+                grains.sizeMax = ring ? 15 : 7;
+                grains.speedMin = 135;
+                grains.speedMax = ring ? 240 : 440;
+                grains.spread = 0.44f;
+                grains.lifeMin = 0.24f;
+                grains.lifeMax = 0.52f;
+                grains.spawnRadius = ring ? 12 : s.half * 0.6f;
+                grains.alignToVelocity = true;
+                grains.stretch = ring ? 0 : 0.012f;
+                for (int i = 0; i < 16; ++i) {
+                    const float t = (i + 0.5f) / 16;
+                    grains.direction = ring ? t * kTau : s.angle;
+                    const float reach = ring ? (s.radius + s.inner) * 0.5f : s.length * t;
+                    fx.Emit(grains, Add(s.position, Scale(FromAngle(grains.direction), reach)), ring ? 3 : 4);
+                }
+            }
+            const char* sound = ring ? "boss/amber_resonance" : s.look == StrikeLook::SandLane ? "boss/dune_gust" :
+                                s.look == StrikeLook::ThornBloom ? "boss/thorn_snap" :
+                                s.look == StrikeLook::SolarHammer ? "boss/solar_impact" : "boss/plate_chip";
+            fx.Sound(sound, at, 4, 0.92f, 0.18f);
+            fx.Shake(s.look == StrikeLook::SolarHammer ? 0.55f : 0.18f);
+            break;
+        }
         case StrikeLook::Slam:
             bossvfx::Slam(fx, s.position, s.radius);
             fx.Sound("boss/slam", s.position, 5, 1.0f, 0.08f);
@@ -867,7 +908,11 @@ int BossSystem::OnDeath(const UnitSystem::Death& death, const Context& ctx) {
 void BossSystem::Withdraw(Boss& b, const Context& ctx, Report& report) {
     const BossDef* d = DefOf(b);
     if (const Unit* u = ctx.units->Get(b.unit)) {
-        if (d != nullptr && d->biome == Biome::ShadowWoods) {
+        if (d != nullptr && d->biome == Biome::GoldenDunes) {
+            bossvfx::Soil(*ctx.effects, u->position, 24, 200);
+            bossvfx::Dust(*ctx.effects, u->position, u->radius, 42);
+            ctx.effects->Sound("boss/dune_gust", u->position, 5, 0.95f);
+        } else if (d != nullptr && d->biome == Biome::ShadowWoods) {
             bossvfx::Shadow(*ctx.effects, u->position, u->radius, 40);
             bossvfx::Spores(*ctx.effects, u->position, u->radius, 40, kSporeGlow);
             ctx.effects->Sound("boss/shadow_sink", u->position, 5, 1.0f);

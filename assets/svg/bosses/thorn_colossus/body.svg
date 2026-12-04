@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-114 -117 228 232" data-units="4" data-pivot="0 0">
+<path d="M-101,-68 L-69,-91 L-42,-87 L-24,-104 L24,-106 L43,-87 L80,-92 L103,-65 L93,-23 L80,-9 L76,25 L52,46 L41,83 L15,97 L-23,96 L-53,76 L-57,48 L-82,31 L-90,0 L-104,-20 Z" fill="#936746" stroke="#49302D" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M-94,-61 L-66,-80 L-38,-74 L-24,-51 L-37,-20 L-69,-9 L-85,-23 Z" fill="#EAC28A" stroke="#49302D" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M94,-61 L66,-80 L38,-74 L24,-51 L37,-20 L69,-9 L85,-23 Z" fill="#D9AB70" stroke="#49302D" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M-76,-1 L-40,-16 L-20,-3 L-34,24 L-57,34 L-72,23 Z M76,-1 L40,-16 L20,-3 L34,24 L57,34 L72,23 Z" fill="#C28E5F" stroke="#49302D" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M-50,46 L-22,35 L0,42 L22,35 L48,46 L35,75 L7,86 L-25,78 Z" fill="#DCAB70" stroke="#49302D" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M-79,-50 L-62,-58 L-53,-47 L-65,-37 L-53,-31 M78,-50 L61,-58 L52,-47 L64,-37 L52,-31" fill="none" stroke="#FFC65A" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M0,-63 L39,-30 L32,3 L0,39 L-32,6 L-40,-30 Z" fill="#655344" stroke="#49302D" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M0,-55 L30,-28 L23,1 L0,29 L-24,3 L-30,-28 Z" fill="#B48241" stroke="#49302D" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M-92,-57 L-67,-76 L-44,-72 L-56,-65 L-72,-66 Z M41,-72 L77,-84 L93,-67 L74,-72 Z" fill="#F9D9A0" stroke="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M-71,-12 L-41,-24 L-35,-19 L-45,-12 L-63,-6 Z M86,-22 L69,-9 L42,-18 L55,-20 L71,-16 Z" fill="#A97650" stroke="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M-88,-56 L-82,-42 L-84,-35 M-83,-43 L-75,-40 M68,-78 L64,-70 L68,-65 M-63,13 L-49,9 L-47,4 M58,17 L65,11" fill="none" stroke="#AC7D52" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M-43,48 L-24,40 L1,49 L27,40 L41,48 L17,55 L0,61 L-20,53 Z" fill="#F2C992" stroke="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M-33,52 L-17,58 L-9,52 M13,66 L25,55 L35,57" fill="none" stroke="#835A41" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

@@ -1,10 +1,10 @@
 # BOSS_DESIGN.md — Biome Bosses (Phase 4G)
 
-Trạng thái 2026-12-03: **Verdant Forest đã duyệt và commit (`ab77472`). Frozen Tundra (Rimefang, Frostwing Dragon) + Stamina đã duyệt và commit (`0e63559`).** Bốn biome còn lại chưa làm.
+Trạng thái 2026-12-04. Verdant Forest, Frozen Tundra và Shadow Woods đã được duyệt. Golden Dunes có bản chơi thử. Azure Coast và Inferno Highlands chưa triển khai boss.
 Hình dựa trên ảnh lineup chủ dự án gửi. Mọi số liệu trong `data/bosses.json` là số thử.
 
 ## Luật chung
-- Mỗi biome một Sub Boss (Lv 20+, tự xuất hiện) và một Main Boss (Lv 40+, chỉ xuất hiện khi được triệu hồi). Cấp là thông tin hiển thị, không khoá.
+- Mỗi biome một Sub Boss (Lv 20+, tự xuất hiện) và một Main Boss (Lv 40+, chỉ xuất hiện khi được triệu hồi). Sáu boss đầu dùng cấp đề xuất. Riêng Ancient Altar của Golden Dunes yêu cầu player đạt Lv 40 mới nhận lễ vật.
 - Boss là `Unit` loại `Boss`; điểm yếu là `BossPart`. Skill của pet, cận chiến và mũi tên đều đánh trúng.
 - Một đòn chỉ trúng mỗi mục tiêu một lần (`BossStrike::group`).
 - Khi đang đánh boss, đồng hồ xoay biome dừng; camera lùi ra (0,86 Sub / 0,74 Main).
@@ -90,7 +90,7 @@ Theo ảnh lineup: vua nấm khổng lồ, mũ nấm tím phát sáng có đốm
 Thưởng: 3400 EXP, 600 Gold, 10 Shard, 5 Glow Grub, 4 Chitin, **1 Boss Core**.
 
 ## Save
-Format **v5**: khoá tuỳ chọn `bosses` (thời gian sinh lại, số lần hạ, Main Boss đang được triệu hồi). Lưu giữa trận Main Boss rồi Continue thì được trả lại vật phẩm đã dâng (Heartseed, Rime Crystal, Dusk Spore). Đọc v1–v4.
+Format **v5**: khoá tuỳ chọn `bosses` (thời gian sinh lại, số lần hạ, Main Boss đang được triệu hồi). Lưu giữa trận Main Boss rồi Continue thì được trả lại vật phẩm đã dâng (Heartseed, Rime Crystal, Dusk Spore, Sunscar Relic). Đọc v1–v4.
 
 ## Code
 `data/bosses.json` → `data/BossDatabase`; `systems/BossSystem` (khung) + `systems/VerdantBosses` (AI Verdant, điều phối theo id) + `systems/TundraBosses` (AI Tundra + dáng sói/rồng) + `systems/ShadowBosses` (AI Shadow + dáng sói bóng/vua nấm); `BossVfx`, `BossAudio` (20 + 28 + 27 recipe); `core/BossActions` (nối vào GameSession); `gfx/BossArt` + `render/BossRenderer`; SVG `assets/svg/bosses/`, sinh bằng `tools/gen_boss_verdant_svg.py`, `tools/gen_boss_tundra_svg.py` và `tools/gen_boss_shadow_svg.py`.
@@ -101,3 +101,11 @@ Chữ và âm riêng từng boss nằm trong `bosses.json` (`summon`, `shrine`, 
 
 ## Thử nhanh
 **Boss Test:** chỉ `--spawn-boss <id>` (không `--quickstart`) thì mở màn hình chọn pet có tiêu đề "Boss Test: <tên boss>", chọn xong vào đấu ngay; không ghi save thật; `--pick-at N` tự chọn ở frame N (chụp ảnh). Có `--quickstart <pet>` thì bỏ qua bước chọn. `--spawn-boss brambleback|ancient_treant|rimefang|frostwing_dragon|duskweaver|mycelium_king` (player luôn Lv 50 + đồ mẫu, pet luôn Lv 40 và nâng đủ skill), `--boss-move <id>`, `--boss-hit <frame> <damage>` (-1 = phá điểm yếu), `--view arena0` (đền Verdant), `--view arena1` (Frost Altar), `--view arena2` (Fungal Ring), `--sprint` (giữ chạy nhanh để chụp thanh stamina).
+
+## Golden Dunes
+
+**Sandscar Scorpion** (Sub, Lv 20, 6.800 HP) có giáp sa thạch phân đốt, tám chân, hai càng và đuôi hổ phách. Pincer kẹp theo hình quạt. Sand Surge đẩy một làn cát thẳng. Burrow đánh dấu điểm trồi lên trước khi lặn xuống, để lộ vệt cát chuyển động trên đường tới đó. Amber Pulse đánh một vành khuyên, đứng sát thân hoặc ra ngoài vành đều tránh được. Dưới 40% HP, các chiêu hồi nhanh hơn. Hạ boss nhận 175 Gold, 3 Elemental Shard, 4 Chitin, 1 Sub Boss Core và 1 Sunscar Relic.
+
+**Thorn Colossus** (Main, Lv 40, 27.000 HP) là tượng thần sa thạch với lõi mặt trời, xương rồng trên vai và hai nắm đấm khổng lồ. Bán kính hình 202, va chạm 157. Ancient Quake tạo bốn chấn động lần lượt dọc một đường. Thorn Bloom mọc thành hoa gai quanh mục tiêu, chừa một lối thoát. Sun Hammer đập hình quạt trước mặt. Dưới 66% HP, Sandstorm tạo ba làn bụi song song. Dưới 33%, Awakening phát ba vành sóng từ trong ra ngoài. Sau mỗi ba chiêu, lõi mở 3,2 giây và nhận sát thương ×1,55.
+
+**Triệu hồi và thưởng.** Đạt player Lv 40, mang Sunscar Relic tới Ancient Altar ở Golden Dunes rồi nhấn G. Tốn một Relic khi triệu hồi thành công. Giữa trận đồng hồ xoay biome dừng. Continue từ bản lưu giữa trận trả lại một Relic theo quy tắc save v5. Hạ Colossus nhận 620 Gold, 10 Elemental Shard, 60 Stone, 6 Cactus Fruit và 1 Boss Core loại boss chính. Sub Boss Core là vật phẩm riêng, dành cho tiến hóa về sau. Chưa có hệ thống Guardian Sigil.

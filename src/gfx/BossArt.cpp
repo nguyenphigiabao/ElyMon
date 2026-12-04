@@ -58,6 +58,9 @@ void RegisterBossArt(AssetManager& assets, const std::string& assetRoot) {
         {"rimefang", {"body", "crest", "mane", "head", "ear", "hoof", "tail"}, 8.0f},
         {"frostwing_dragon", {"body", "crest", "core", "neck", "head", "wing", "tail", "tail_tip", "leg"}, 8.0f},
         {"tundra", {"ice_spike", "frost_patch", "snowball", "icicle", "shrine"}, 6.0f},
+        {"sandscar_scorpion", {"body", "leg", "claw", "tail"}, 8.0f},
+        {"thorn_colossus", {"body", "arm", "foot", "mask", "cactus", "core"}, 9.0f},
+        {"dunes", {"shrine", "sand_wake"}, 6.0f},
         {"duskweaver", {"body", "crest", "mane", "head", "ear", "hoof", "tail"}, 8.0f},
         {"mycelium_king", {"cap", "crown", "gills", "face", "tendril", "base"}, 8.0f},
         {"shadow", {"nest", "nest_broken", "sporeling", "spore_pod", "mushroom", "shrine", "gloom", "spore_cloud", "web"}, 6.0f},
@@ -70,6 +73,8 @@ void RegisterBossArt(AssetManager& assets, const std::string& assetRoot) {
     }
     RegisterPart(assets, root + "svg/bosses/verdant/heartseed.svg", ItemSpriteId(ItemId::Heartseed), 6.0f, 16.0f);
     RegisterPart(assets, root + "svg/bosses/tundra/rime_crystal.svg", ItemSpriteId(ItemId::RimeCrystal), 6.0f, 16.0f);
+    RegisterPart(assets, root + "svg/bosses/dunes/sunscar_relic.svg", ItemSpriteId(ItemId::SunscarRelic), 6.0f, 16.0f);
+    RegisterPart(assets, root + "svg/bosses/dunes/sub_boss_core.svg", ItemSpriteId(ItemId::SubBossCore), 6.0f, 16.0f);
     RegisterPart(assets, root + "svg/bosses/shadow/dusk_spore.svg", ItemSpriteId(ItemId::DuskSpore), 6.0f, 16.0f);
 }
 

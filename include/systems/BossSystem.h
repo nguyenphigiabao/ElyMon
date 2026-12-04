@@ -31,7 +31,8 @@ const char* BossStateName(BossState state);
 enum class StrikeShape : unsigned char { Circle, Lane, Cone, Ring };
 enum class StrikeLook : unsigned char { Slam, Gore, Charge, RootSpike, RootLine, Grasp, RootRing, Log,
                                        IcePillar, Hail, Snowball, FrostCone, Bite, Dive, Crash, Claw, Tail, FrostRing, Erupt,
-                                       Rend, WebLine, ShadowRise, Pounce, Lash, SporePop, FungalRing, Vein, Sprout };
+                                       Rend, WebLine, ShadowRise, Pounce, Lash, SporePop, FungalRing, Vein, Sprout,
+                                       SandBreak, AmberRing, SandLane, ThornBloom, SolarHammer };
 
 struct BossStrike {
     StrikeShape shape = StrikeShape::Circle;

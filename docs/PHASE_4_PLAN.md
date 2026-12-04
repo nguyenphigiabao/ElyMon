@@ -1029,3 +1029,11 @@ Sửa lỗi gặp khi viết test: các làn cảnh báo của Web hết hạn �
 Kiểm chứng: Release và Debug **1307 checks/bản, 0 failures** (+42: `TestShadowBosses`). Đã xem ảnh trên màn hình laptop (`outputs/4g_shadow/`): Duskweaver ở rừng và tại Fungal Ring, Shadow Split (3 con), trồi lên từ bóng tối, đốm tối; Mycelium King trồi lên, 3 ổ + mạch sáng, vòng nấm cảnh báo, sporeling mọc từ ổ, xoắn bào tử, chìm xuống khi Shift + vòng trồi lên, WILTED + mang lộ + ổ vỡ; viền nấm bãi đấu. FPS không giới hạn khi đánh vua nấm ~450–580. Real save không bị ghi (slot1.json vẫn 2026-12-02 22:32).
 
 Chưa làm: nghe âm (bên triển khai không nghe được), chơi tay trọn trận (độ khó chưa đánh giá), chưa xem ảnh cục tơ đang bay sau khi sửa lỗi Web (test xác nhận tơ bay và trói), chưa xem icon Dusk Spore trong túi đồ, ba biome còn lại. Mọi số liệu là số thử.
+
+## 28. Phase 4G — Golden Dunes (2026-12-04, chờ chơi thử)
+
+Sandscar Scorpion và Thorn Colossus dùng chung khung boss, bản đồ, khóa xoay biome, lịch hồi sinh, túi đồ và save v5. Định nghĩa nằm trong `data/bosses.json`, AI trong `src/systems/DunesBosses.cpp`, SVG trong ba thư mục `assets/svg/bosses/{sandscar_scorpion,thorn_colossus,dunes}`. Các đòn, cửa phản công và phần thưởng có trong `docs/BOSS_DESIGN.md`, mục Golden Dunes.
+
+Boss Test dùng `--monitor laptop --spawn-boss sandscar_scorpion` hoặc `--monitor laptop --spawn-boss thorn_colossus`. Menu cho chọn pet. Có thể dùng `--boss-move burrow` hoặc `--boss-move quake` để chỉ định chiêu thử đầu tiên.
+
+Release và Debug đạt 1.321 kiểm tra mỗi bản. Test mới kiểm tra ổ boss, vùng trồi lên, thưởng hai loại core, khóa cấp, trừ lễ vật đúng một lần, hoàn lễ vật khi tải lại và ba pha Colossus. Đã xem ảnh của hai boss cạnh player/pet trong Golden Dunes. Độ khó Lv 20/40 và chất âm khi nghe trong trận còn chờ chơi thử.

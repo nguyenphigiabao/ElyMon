@@ -154,6 +154,10 @@ private:
     void DrawGlowShroom(Vector2 at, float size, float k, float seed, float alpha, float time);  // upright, never rotated
     void DrawBossShots(const GameSession& session, float time);
     void DrawBossBars(const GameSession& session, const Font* font);
+    void DrawDunesBoss(const Boss& boss, const BossDef& def, const Unit& unit, float time);
+    struct ScorpionSprites { SpriteHandle body, leg, claw, tail; } scorpion_{};
+    struct ColossusSprites { SpriteHandle body, arm, foot, mask, cactus, core; } colossus_{};
+    SpriteHandle dunesAltar_ = kInvalidSprite, dunesWake_ = kInvalidSprite;
     struct BoarSprites {
         SpriteHandle body = kInvalidSprite, mane = kInvalidSprite, head = kInvalidSprite, ear = kInvalidSprite,
                      hoof = kInvalidSprite, tail = kInvalidSprite;

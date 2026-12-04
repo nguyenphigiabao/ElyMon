@@ -85,6 +85,7 @@ bool BossDatabase::Load(const std::string& path) {
             d.petExp = Int(n, "petExp", d.petExp);
             d.gold = Int(n, "gold", d.gold);
             d.shards = Int(n, "shards", d.shards);
+            d.summonLevel = Int(n, "summonLevel", 0);
             d.bossCores = Int(n, "bossCores", d.bossCores);
             d.nodes = Int(n, "nodes", 0);
             d.nodeHp = Num(n, "nodeHp", d.nodeHp);

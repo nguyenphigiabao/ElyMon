@@ -119,6 +119,36 @@
         {"id": "spiral", "damage": 34, "windup": 1.0,  "recover": 1.2, "cooldown": 12.0, "range": 900, "radius": 20, "count": 30, "speed": 300, "duration": 2.6},
         {"id": "cloud",  "damage": 10, "radius": 105, "duration": 6.0}
       ]
+    },
+    {
+      "id": "sandscar_scorpion", "name": "Sandscar Scorpion", "title": "Amber Stinger of the Dunes", "biome": "GoldenDunes", "tier": "sub", "level": 20,
+      "hp": 6800, "defense": 22, "speed": 172, "radius": 94, "artRadius": 116, "detect": 600, "leash": 1500, "enrageAt": 0.4,
+      "roarSound": "boss/sand_rattle", "hurtSound": "boss/plate_chip", "dieSound": "boss/shell_collapse",
+      "exp": 920, "petExp": 920, "gold": 175, "shards": 3, "airborneTaken": 0.25,
+      "drops": [{"item": "sunscar_relic", "count": 1}, {"item": "sub_boss_core", "count": 1}, {"item": "chitin", "count": 4}],
+      "moves": [
+        {"id": "pincer", "damage": 50, "windup": 0.65, "recover": 0.65, "cooldown": 2.4, "range": 280, "spread": 110},
+        {"id": "surge", "damage": 60, "windup": 0.9, "recover": 0.7, "cooldown": 5.8, "range": 720, "width": 74},
+        {"id": "burrow", "damage": 70, "windup": 1.35, "recover": 1.1, "cooldown": 8.5, "range": 820, "radius": 145},
+        {"id": "amber_pulse", "damage": 54, "windup": 1.0, "recover": 0.85, "cooldown": 6.4, "range": 460, "width": 150}
+      ]
+    },
+    {
+      "id": "thorn_colossus", "name": "Thorn Colossus", "title": "Warden of the Buried Sun", "biome": "GoldenDunes", "tier": "main", "level": 40,
+      "hp": 27000, "defense": 36, "speed": 65, "radius": 157, "artRadius": 202, "detect": 1200, "leash": 780, "enrageAt": 0.33,
+      "summon": "sunscar_relic", "shrine": "Ancient Altar", "summonLevel": 40,
+      "openText": "VENTING!", "exposedLabel": "SOLAR CORE EXPOSED", "exposedMessage": "The solar core is venting. Strike now!",
+      "exposedSeconds": 3.2, "exposedBonus": 1.55,
+      "roarSound": "boss/solar_horn", "hurtSound": "boss/plate_chip", "dieSound": "boss/monolith_fall",
+      "exp": 3500, "petExp": 3500, "gold": 620, "shards": 10, "bossCores": 1,
+      "drops": [{"item": "stone", "count": 60}, {"item": "cactus_fruit", "count": 6}],
+      "moves": [
+        {"id": "quake", "damage": 98, "windup": 1.05, "recover": 0.85, "cooldown": 4.8, "range": 840, "radius": 112, "count": 4},
+        {"id": "thorn_bloom", "damage": 80, "windup": 1.0, "recover": 0.9, "cooldown": 6.5, "range": 950, "radius": 104, "count": 5},
+        {"id": "sun_hammer", "damage": 110, "windup": 1.1, "recover": 1.2, "cooldown": 3.2, "range": 385, "spread": 120},
+        {"id": "sandstorm", "damage": 68, "windup": 1.2, "recover": 1.4, "cooldown": 9, "range": 1020, "width": 72, "count": 3},
+        {"id": "awakening", "damage": 90, "windup": 1.4, "recover": 1.4, "cooldown": 12, "range": 1000, "width": 130, "count": 3}
+      ]
     }
   ]
 }

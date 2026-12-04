@@ -118,6 +118,7 @@ void BossBrain::Think(BossSystem& s, Boss& b, int slot, float dt, const Ctx& ctx
     else if (d.id == "frostwing_dragon") Frostwing(s, b, slot, dt, ctx, report);
     else if (d.id == "duskweaver") Duskweaver(s, b, slot, dt, ctx, report);
     else if (d.id == "mycelium_king") MyceliumKing(s, b, slot, dt, ctx, report);
+    else if (d.biome == Biome::GoldenDunes) Dunes(s, b, slot, dt, ctx, report);
     else Brambleback(s, b, slot, dt, ctx, report);
 }
 
@@ -689,6 +690,7 @@ void BossBrain::Pose(BossSystem& s, Boss& b, float dt, const Ctx& ctx) {
         TundraPose(s, b, dt, ctx);
         return;
     }
+    if (d.biome == Biome::GoldenDunes) return;  // Articulated directly from the attack state.
     if (d.biome == Biome::ShadowWoods) {
         ShadowPose(s, b, dt, ctx);
         return;
@@ -859,6 +861,15 @@ void BossBrain::Dying(BossSystem& s, Boss& b, float dt, const Ctx& ctx) {
     u->velocity = Scale(u->velocity, std::exp(-5.0f * dt));
     b.dropTimer += dt;
     const bool main = d.tier == BossTier::Main;
+    if (d.biome == Biome::GoldenDunes) {
+        if (b.dropTimer > 0.19f) {
+            b.dropTimer = 0.0f;
+            const Vector2 fall = Add(u->position, Scale(FromAngle(s.Rand(0, kTau)), s.Rand(0, u->radius)));
+            bossvfx::Soil(fx, fall, main ? 7 : 4, 195.0f);
+            bossvfx::Dust(fx, fall, 55, main ? 9 : 5);
+        }
+        return;
+    }
     if (b.dropTimer > (main ? 0.16f : 0.22f)) {
         b.dropTimer = 0.0f;
         const Vector2 at = Add(u->position, Scale(FromAngle(s.Rand(0.0f, kTau)), s.Rand(0.0f, u->radius)));

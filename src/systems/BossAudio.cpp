@@ -914,10 +914,66 @@ Buffer SporeSpiral(Rng& rng) {
     return b;
 }
 
+// Dry rattling plates and loose grit. Each impulse is short enough for the spaces to read.
+Buffer SandRattle(Rng& rng, bool collapse) {
+    Buffer b = Make(collapse ? 1.35f : 0.58f);
+    const int strikes = collapse ? 11 : 6;
+    for (int i = 0; i < strikes; ++i) {
+        const float at = collapse ? 0.06f * i + 0.004f * i * i : i * 0.071f;
+        Noise(b, rng, at, 0.075f, 0.54f, {0.002f, 0.012f, 0.055f}, Filter::BandPass, 2700 - 110.f*i, 920, 1.1f);
+        Tone(b, at, 0.085f, 280 - 10.f*i, 92, 0.28f, {0.002f, 0.01f, 0.06f}, Wave::Triangle);
+    }
+    if (collapse) Noise(b, rng, 0.3f, 0.85f, 0.45f, {0.01f, 0.2f, 0.55f}, Filter::LowPass, 1300, 160, 0.8f);
+    FadeOut(b, 0.07f);
+    Normalize(b, 0.69f);
+    return b;
+}
+
+Buffer DuneImpact(Rng& rng, float bass, float length, bool thorns) {
+    Buffer b = Make(length);
+    Tone(b, 0, length * 0.73f, bass * 2.3f, bass, 0.8f, {0.003f, 0.03f, length * 0.5f}, Wave::Sine);
+    Crackle(b, rng, 0.015f, length * 0.53f, thorns ? 100 : 50, 0.47f, 0.016f, thorns ? 3100 : 1480, 0.6f);
+    Noise(b, rng, 0, length * 0.85f, 0.5f, {0.004f, 0.045f, length * 0.6f}, Filter::BandPass, thorns ? 2200 : 850, 240, 1.1f);
+    FadeOut(b, 0.08f);
+    Normalize(b, 0.77f);
+    return b;
+}
+
+Buffer BuriedSun(Rng& rng, float length, float low, bool rising) {
+    Buffer b = Make(length);
+    const float end = low * (rising ? 1.5f : 0.62f);
+    Tone(b, 0, length * 0.8f, low, end, 0.63f, {0.09f, 0.2f, length * 0.42f}, Wave::Triangle);
+    Tone(b, 0.045f, length * 0.74f, low * 2.73f, end * 2.6f, 0.25f, {0.06f, 0.12f, length * 0.4f}, Wave::Sine);
+    Noise(b, rng, 0, length * 0.85f, 0.35f, {0.12f, 0.15f, length * 0.38f}, Filter::BandPass, 540, rising ? 1700 : 340, 0.9f);
+    Tremolo(b, 0, length, 12, 0.2f);
+    Echo(b, 0.12f, 0.23f, 0.22f);
+    FadeOut(b, 0.15f);
+    Normalize(b, 0.72f);
+    return b;
+}
+
+Buffer DuneGust(Rng& rng) {
+    Buffer b = Make(1.05f);
+    Noise(b, rng, 0, 0.96f, 0.6f, {0.12f, 0.21f, 0.54f}, Filter::BandPass, 480, 2300, 1.2f);
+    Crackle(b, rng, 0.2f, 0.56f, 140, 0.28f, 0.008f, 2400, 0.5f);
+    FadeOut(b, 0.12f);
+    Normalize(b, 0.67f);
+    return b;
+}
 }  // namespace
 
 std::vector<SkillSoundRecipe> BossSoundRecipes() {
     return {
+        {"boss/sand_rattle", [](Rng& r, int) { return SandRattle(r, false); }, 2},
+        {"boss/plate_chip", [](Rng& r, int) { return DuneImpact(r, 110, 0.38f, false); }, 2},
+        {"boss/shell_collapse", [](Rng& r, int) { return SandRattle(r, true); }, 1},
+        {"boss/solar_horn", [](Rng& r, int) { return BuriedSun(r, 2.1f, 86, true); }, 1},
+        {"boss/solar_charge", [](Rng& r, int) { return BuriedSun(r, 0.8f, 122, true); }, 1},
+        {"boss/amber_resonance", [](Rng& r, int) { return BuriedSun(r, 1.05f, 370, false); }, 1},
+        {"boss/monolith_fall", [](Rng& r, int) { return DuneImpact(r, 37, 1.9f, false); }, 1},
+        {"boss/solar_impact", [](Rng& r, int) { return DuneImpact(r, 59, 0.83f, false); }, 2},
+        {"boss/dune_gust", [](Rng& r, int) { return DuneGust(r); }, 2},
+        {"boss/thorn_snap", [](Rng& r, int) { return DuneImpact(r, 170, 0.48f, true); }, 2},
         {"boss/boar_roar", [](Rng& r, int) { return BoarRoar(r); }, 1},
         {"boss/snort", [](Rng& r, int) { return Snort(r); }, 1},
         {"boss/stomp", [](Rng& r, int) { return Stomp(r); }, 1},

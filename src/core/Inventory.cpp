@@ -59,6 +59,8 @@ std::array<ItemInfo, kItemCount>& Table() {
             ItemCategory::Special, 10);
         set(ItemId::DuskSpore, "dusk_spore", "Dusk Spore", "A pulsing spore sac torn from Duskweaver's mane. Offer it at the Fungal Ring in the Shadow Woods to wake the Mycelium King.",
             ItemCategory::Special, 10);
+        set(ItemId::SunscarRelic, "sunscar_relic", "Sunscar Relic", "An amber sun seal. Offer it at the Ancient Altar in the Golden Dunes to awaken Thorn Colossus.", ItemCategory::Special, 10);
+        set(ItemId::SubBossCore, "sub_boss_core", "Sub Boss Core", "A dense elemental core recovered from a lesser biome guardian.", ItemCategory::Special, 99);
         return t;
     }();
     return table;

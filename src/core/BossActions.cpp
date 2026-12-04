@@ -73,6 +73,10 @@ bool GameSession::OfferSummonItem(World& world) {
     if (d == nullptr) return false;
     const ItemId item = BossSystem::SummonItem(*d);
     const std::string name = GetItemInfo(item).name;
+    if (player_.Level() < d->summonLevel) {
+        Deny("Reach player level " + std::to_string(d->summonLevel) + " to awaken " + d->name + ".", 2.5f);
+        return false;
+    }
     if (!player_.Items().Has(item)) {
         Deny("The " + d->shrineName + " asks for a " + name + ".", 2.0f);
         return false;
@@ -124,10 +128,16 @@ bool GameSession::DevSpawnBoss(const std::string& id, World& world) {
     if (d->tier == BossTier::Main) {
         Vector2 at;
         if (!bosses_.Shrine(world, d->biome, at)) return false;
-        DevTeleport({at.x, at.y + 420.0f}, world);
+        if (d->biome == Biome::GoldenDunes) DevTeleport({at.x - 315, at.y + 210}, world);
+        else DevTeleport({at.x, at.y + 420.0f}, world);
         return bosses_.Summon(def, BossContext(&world));
     }
-    Vector2 at = player_.Position();
+    Vector2 at;
+    if (d->biome == Biome::GoldenDunes && bosses_.Lair(world, def, at)) {
+        DevTeleport({at.x - 370.0f, at.y + 80.0f}, world);
+        return bosses_.Spawn(def, at, units_, true) >= 0;
+    }
+    at = player_.Position();
     at.x += 460.0f;
     return bosses_.Spawn(def, at, units_, true) >= 0;
 }
