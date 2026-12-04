@@ -120,7 +120,7 @@ ELYMON/
 ├── tests/test_main.cpp      # unit tests (no window required)
 └── saves/                   # save files (Phase 8)
 ```
-
+ 
 Gameplay logic (`entities/`, `world/`, `systems/`, `combat/`) does not call drawing functions. Rendering lives in `render/` and `ui/`. To change pet or skill values, edit `data/pets.json` and `data/skills.json`, then restart the game without rebuilding.
 
 ## 5. Replacing placeholder graphics and audio

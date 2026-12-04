@@ -33,4 +33,10 @@ Thumbs.db
 outputs/
 
 # Release packages (tools/package_release.sh)
-dist/
+/dist/*
+!/dist/Boss-Demos/
+/dist/Boss-Demos/*
+!/dist/Boss-Demos/ELYMON-Ancient-Treant.exe
+!/dist/Boss-Demos/ELYMON-Brambleback.exe
+!/dist/Boss-Demos/ELYMON-Frostwing-Dragon.exe
+!/dist/Boss-Demos/ELYMON-Rimefang.exe
