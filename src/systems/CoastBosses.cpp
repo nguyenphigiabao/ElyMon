@@ -44,12 +44,12 @@ void BossBrain::Pull(BossSystem& s, Vector2 center, float radius, float speed, f
     };
     if (!ctx.playerProtected && !ctx.player->IsDead()) {
         Vector2 p = drag(ctx.player->Position());
-        ctx.collision->ResolveCircle(*ctx.world, p, ctx.player->Radius(), 4, CollisionSystem::WalkMode(ctx.player->WaterWalker()));
+        ctx.collision->ResolveCircle(*ctx.world, p, ctx.player->Radius(), 4, CollisionSystem::Mode::Walker);
         ctx.player->SetPosition(p);
     }
     if (ctx.pet != nullptr && !ctx.pet->IsKnockedOut() && !ctx.pet->dashing) {
         ctx.pet->position = drag(ctx.pet->position);
-        ctx.collision->ResolveCircle(*ctx.world, ctx.pet->position, ctx.pet->Radius(), 4, CollisionSystem::WalkMode(ctx.pet->waterWalk));
+        ctx.collision->ResolveCircle(*ctx.world, ctx.pet->position, ctx.pet->Radius(), 4, CollisionSystem::Mode::Walker);
     }
 }
 
@@ -128,7 +128,7 @@ float BossBrain::CoastAttack(BossSystem& s, Boss& b, int slot, const BossMove& m
         for (float dist = 20.0f; dist <= want; dist += 20.0f) {
             const Vector2 p = Add(origin, Scale(dir, dist));
             // A sea creature leaps out of the water and crashes back into it, never onto land.
-            if (d.aquatic ? terrain.SeaFree(p) < bodyRadius * 0.5f : terrain.Free(p) < bodyRadius) break;
+            if (d.aquatic ? terrain.SeaFree(p) < bodyRadius * 0.5f : terrain.MoveFree(p) < bodyRadius) break;
             land = p;
         }
         b.aim = land;

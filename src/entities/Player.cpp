@@ -65,8 +65,8 @@ void Player::Update(float dt, Vector2 moveInput, Vector2 aimWorld, bool sprint) 
     }
 
     // Smoothly accelerate towards the desired velocity (frame-rate independent).
-    const Vector2 desired = Scale(moveInput, MoveSpeed() * (sprinting_ ? sprint_.sprintMultiplier : 1.0f));
-    velocity_ = Lerp(velocity_, desired, ExpSmoothing(acceleration_, dt));
+    const Vector2 desired = Scale(moveInput, MoveSpeed() * footSpeed_ * (sprinting_ ? sprint_.sprintMultiplier : 1.0f));
+    velocity_ = Lerp(velocity_, desired, ExpSmoothing(acceleration_ * traction_, dt));
     if (LengthSq(moveInput) <= 0.0f && LengthSq(velocity_) < 4.0f) velocity_ = {0.0f, 0.0f};
 
     position_ = Add(position_, Scale(velocity_, dt));
@@ -127,6 +127,14 @@ float Player::TakeDamage(float rawDamage, bool lethal) {
     const float before = hp_;
     hp_ = std::max(lethal ? 0.0f : std::min(1.0f, hp_), hp_ - afterShield);
     if (hp_ < 0.5f && lethal) hp_ = 0.0f;
+    return before - hp_;
+}
+
+float Player::Suffocate(float amount) {
+    if (amount <= 0.0f || hp_ <= 0.0f) return 0.0f;
+    const float before = hp_;
+    hp_ = std::max(0.0f, hp_ - amount);
+    if (hp_ < 0.5f) hp_ = 0.0f;
     return before - hp_;
 }
 

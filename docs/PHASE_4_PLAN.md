@@ -1139,3 +1139,25 @@ Chủ dự án thấy Thorn Colossus sau buff hơi quá mạnh, muốn thêm vũ
 **Kiểm chứng.** Release/Debug **1403 checks/bản, 0 failures** (+8): Leap ≤ 1 ở GĐ1 và ≤ 3 cả trận, hồi chiêu 20 s; Cleaver mạnh hơn và chậm hơn kiếm; mỗi đòn +1 stack, tối đa 6; 6 stack giảm 60 % giáp; phá được khiên; stack hết sau 6 s; giá cửa hàng; Colossus test có Cleaver. Test vị trí biển cũ vẫn đạt (nước biển, cách nhau ≥ 2600). Ảnh `outputs/cleaver/` (màn hình laptop): đánh Colossus bằng Cleaver (tia lửa, "Armor -40%", thanh máu "Armor -60%"), Cleaver trên tay, icon trên hotbar, cửa hàng, World Map hai vị trí mới, Kraken và Reefbreaker giữa biển mở.
 
 **Còn mở.** Âm chưa nghe. Chưa chụp được cảnh SHIELD SHATTERED / ARMOR CRUSHED (test đã kiểm tra). Tần suất Leap trong trận thật chưa chơi tay.
+
+**Bổ sung (2026-12-05, cùng lượt): EXP assist của pet hỗ trợ.** Chủ dự án thấy Otter (Water) và Pangolin (Earth) thiệt vì vai trò hỗ trợ hiếm khi hạ đòn cuối. Nay pet hệ Water/Earth (cả dạng Mythical Tidal/Quake) nhận EXP assist bằng EXP hạ đòn cuối: thú hoang 250 % (thay 150 %), boss `petExp` đủ (thay 60 %). Pet khác giữ nguyên. Chữ nổi vẫn ghi "ASSIST EXP". Code: `GameSession::SupportPet()`, `GrantPetKillExp`. Test +3 (Red Fox không phải pet hỗ trợ; Otter và Pangolin assist = EXP hạ đòn cuối). Release/Debug **1406 checks/bản, 0 failures**. Không đổi hình/âm.
+
+## 33. Bơi qua sông/biển, nghẹt thở ở biển sâu, băng trơn (2026-12-05, chờ chơi thử, chưa commit)
+
+Chủ dự án yêu cầu: không có đồ chân vịt thì qua sông/suối bị chậm 80 % (bơi); biển chỉ lết ra được tới vùng nước hơi sâu, ra vùng xanh đục thì nghẹt thở (10 bong bóng, mỗi quả 1 s, hết thì player và pet trừ Otter mất máu); sông/hồ đóng băng ở Tundra đi lên được nhưng trơn.
+
+**Va chạm.** Player và pet luôn dùng `CollisionSystem::Mode::Walker` (bỏ `WalkMode`): nước không chặn nữa, chỉ dung nham và biên thế giới. Thú hoang, boss, công trình giữ luật cũ. Luật R2 (xoay biome không nhốt ai) vẫn đúng vì nước nào cũng bơi được.
+
+**Bơi.** `GameSession::FootingAt`: qua vạch lội cũ (`Free` < 0, sâu hơn ~46) ở mọi nước không phải băng/dung nham thì tốc độ ×0,2, chuyển dần trong ~14 đơn vị. Chỗ lội, bãi cạn, mép nông vẫn đi bộ. DuckFeed Boots / Pet Float không chậm. **Otter bơi đủ tốc độ** (tôi tự chọn vì Otter là pet nước và không nghẹt thở; đổi lại dễ nếu chủ dự án muốn Otter cũng chậm). Vào nước: âm `water/splash` + bọt nước; khi bơi: gợn sóng, vệt nước sau lưng, lớp nước phủ thân và đường bọt quanh viền.
+
+**Nghẹt thở.** Biển sâu = `Water` > 340 (`Terrain::kSeaDeep`, đúng dải màu xanh đục cuối của shader biển). Player: 10 bong bóng trên HUD (trên chữ Level), mất một quả mỗi giây (âm `water/bubble_pop`), quả đã vỡ còn vòng mờ; hết thì "DROWNING!" nhấp nháy, thông báo "You are drowning!", mất 8 % HP tối đa mỗi giây (2 nhịp/s, bỏ qua giáp và khiên, chữ số xanh nhạt), có thể chết với dòng "Drowned in the deep sea". Lên chỗ không sâu thì hồi 4 bong bóng/s. Pet (trừ Otter): hàng bong bóng nhỏ trên đầu, cùng luật, hết máu thì ngất ("ran out of air!"). Không áp dụng khi đi trên nước bằng đồ. Hồi sinh: đầy hơi.
+
+**Băng.** Nước ở vùng đang là Tundra (`LiquidAt` = Ice): đi lên được, tốc độ giữ nguyên, độ bám ×0,1 (gia tốc 16 → 1,6): khởi động chậm, đổi hướng và dừng đều trượt; bụi tuyết bắn sau lưng khi trượt. Áp dụng cho cả pet.
+
+**Cờ dev.** `--view swim|sea|deepsea|ice` (chỗ nước loại đó gần trại nhất).
+
+**Kiểm chứng.** Release/Debug **1421 checks/bản, 0 failures** (+15): tốc độ bơi 20 %, đồ nước/Otter đủ tốc độ, đất khô đủ tốc độ, băng trơn, biển gần không mất hơi, biển sâu mất hơi (không khi có đồ / Otter), player bơi qua sông còn ~20 % quãng đường, trượt tiếp trên băng sau khi buông phím (đất khô dừng hẳn), 9 s chưa mất máu, 11 s mất máu, pet thường cũng mất máu, lên bờ hồi đầy hơi, chết đuối ghi "the deep", Otter không bao giờ hết hơi; test cũ "biển đẩy player về bờ" đổi thành bơi ra được. Ảnh `outputs/swim/` (màn hình laptop): bơi trong hồ Verdant, bơi ở biển gần, biển sâu còn 4 bong bóng, biển sâu hết hơi (DROWNING!, -4 HP), đứng trên sông băng Tundra. Đợt đầu lớp nước phủ trông như quả cầu kính, đã làm mềm lại.
+
+**Còn mở.** Âm chưa nghe. Chưa chụp được bụi tuyết lúc trượt (cần di chuyển). Cảm giác trượt và tốc độ bơi chưa chơi tay.
+
+**Sửa sau chơi thử (cùng ngày): sinh vật đi trên băng.** Chủ dự án thấy Snow Wolf đuổi tới mép hồ băng thì dừng. Thú hoang, boss, minion giờ di chuyển bằng `Terrain::MoveFree`: như `Free` nhưng ở vùng đang là Frozen Tundra chỉ biên thế giới chặn (mọi nước ở đó là băng). Dùng cho va chạm `Mode::Ground`, lái hướng và chọn chỗ đi lang thang của thú, cú vồ, các kiểm tra di chuyển trong file AI boss. `Free` giữ nguyên cho sinh tổ, đặt prop, chọn chỗ boss phụ (không mọc gì trên băng, vì băng tan khi biome xoay). Sinh vật không bị trơn trên băng. Test +3 (va chạm trên băng, nước thường vẫn chặn, Snow Wolf đuổi ra giữa hồ băng 208 đơn vị). Release/Debug **1424 checks/bản, 0 failures**. Ảnh `outputs/swim/ice_wolves.png`: hai Snow Wolf cắn player giữa sông băng.

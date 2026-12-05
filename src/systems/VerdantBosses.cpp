@@ -60,7 +60,7 @@ void BossBrain::Walk(Boss& b, Unit& u, Vector2 to, float speed, float turn, floa
     for (float off : kOffsets) {
         const Vector2 f = FromAngle(base + off);
         const Vector2 ahead = Add(u.position, Scale(f, u.radius + 60.0f));
-        const float free = u.aquatic ? t.SeaFree(ahead) + u.radius * 0.5f : t.Free(ahead);
+        const float free = u.aquatic ? t.SeaFree(ahead) + u.radius * 0.5f : t.MoveFree(ahead);
         const float score = std::cos(off) * 1.2f + Clamp((free - u.radius) / 80.0f, -3.0f, 0.3f);
         if (score > best) {
             best = score;
@@ -177,7 +177,7 @@ void BossBrain::BeginBoarMove(BossSystem& s, Boss& b, int slot, const std::strin
         const float ring = 190.0f;
         for (int i = 1; i < n; ++i) {
             const Vector2 at = Add(target, Scale(FromAngle(gap + kTau * static_cast<float>(i) / static_cast<float>(n)), ring));
-            if (ctx.world->GetTerrain().Free(at) < 10.0f) continue;
+            if (ctx.world->GetTerrain().MoveFree(at) < 10.0f) continue;
             BossStrike& k = Strike(s, slot, StrikeShape::Circle, StrikeLook::RootSpike, at, windup + 0.03f * static_cast<float>(i), m.damage);
             k.radius = m.radius;
             k.patch = m.radius;
@@ -222,7 +222,7 @@ void BossBrain::BoarCharge(BossSystem& s, Boss& b, int slot, float dt, const Ctx
         b.hitPet = s.HitPet(Sub(u.position, Scale(b.dir, 60.0f)), m.damage, 620.0f, 0.0f, ctx);
     }
     // Running into water's edge, the border or a big tree / rock stuns it: the player's counter window.
-    bool wall = ctx.world->GetTerrain().Free(Add(u.position, Scale(b.dir, u.radius * 0.9f))) < 8.0f;
+    bool wall = ctx.world->GetTerrain().MoveFree(Add(u.position, Scale(b.dir, u.radius * 0.9f))) < 8.0f;
     std::vector<int> near;
     ctx.world->QueryColliders(front, u.radius * 0.5f, near);
     for (int id : near) {
@@ -456,7 +456,7 @@ void BossBrain::BeginTreantMove(BossSystem& s, Boss& b, int slot, const std::str
             lane.half = m.width;
             for (float dist = u.radius + 40.0f; dist < m.range * 0.86f; dist += m.width * 1.3f) {
                 const Vector2 at = Add(u.position, Scale(FromAngle(a), dist));
-                if (ctx.world->GetTerrain().Free(at) < 5.0f) break;
+                if (ctx.world->GetTerrain().MoveFree(at) < 5.0f) break;
                 BossStrike& k = Strike(s, slot, StrikeShape::Circle, StrikeLook::RootSpike, at, windup + (dist - u.radius) / 1500.0f, m.damage);
                 k.radius = m.width;
                 k.quiet = true;

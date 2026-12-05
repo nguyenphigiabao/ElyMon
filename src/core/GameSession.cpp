@@ -217,7 +217,7 @@ void GameSession::DevKillPlayer(bool sample) {
 
 void GameSession::DevTeleport(Vector2 where, World& world) {
     Vector2 p = where;
-    collision_.ResolveCircle(world, p, player_.Radius(), 8, CollisionSystem::WalkMode(player_.WaterWalker()));
+    collision_.ResolveCircle(world, p, player_.Radius(), 8, CollisionSystem::Mode::Walker);
     player_.SetPosition(p);
     if (pet_.Valid()) petController_.PlaceNear(pet_, player_, world);
 }
@@ -489,6 +489,115 @@ bool GameSession::OnWater(const World& world, Vector2 p) const {
     return l != Terrain::Liquid::Lava && l != Terrain::Liquid::Ice;
 }
 
+GameSession::Footing GameSession::FootingAt(const World& world, Vector2 p, bool waterWalker, bool naturalSwimmer) {
+    Footing f;
+    const Terrain& t = world.GetTerrain();
+    const float depth = t.Water(p);
+    if (depth <= 0.0f) return f;
+    const Terrain::Liquid liquid = t.LiquidAt(p);
+    if (liquid == Terrain::Liquid::Lava) return f;  // lava blocks (collision), nobody stands in it
+    if (liquid == Terrain::Liquid::Ice) {           // frozen lake / river: walkable, slippery
+        f.ice = true;
+        f.traction = kIceTraction;
+        return f;
+    }
+    if (waterWalker) return f;
+    // Shallow edges, fords and sandbars stay walking ground (Free > 0); past the old wading line it is swimming,
+    // blended over a short ramp so the slowdown does not snap.
+    const float swim = Clamp(-t.Free(p) / 14.0f + 0.5f, 0.0f, 1.0f);
+    if (swim <= 0.0f) return f;
+    f.swimming = swim >= 0.5f;
+    f.speed = naturalSwimmer ? 1.0f : Lerp(1.0f, kSwimSpeed, swim);
+    f.deep = !naturalSwimmer && t.DeepSea(p);
+    return f;
+}
+
+bool GameSession::NaturalSwimmer() const {
+    if (!pet_.Valid() || pet_.Data() == nullptr) return false;
+    const Element e = pet_.Data()->element;
+    return e == Element::Water || e == Element::Tidal;
+}
+
+void GameSession::UpdateFooting(const World& world) {
+    const Footing f = FootingAt(world, player_.Position(), player_.WaterWalker(), false);
+    player_.SetFooting(f.speed, f.traction, f.swimming);
+    deepPlayer_ = f.deep;
+    if (f.swimming && !wasSwimming_) {
+        PlaySfx("water/splash", player_.Position(), SoundPriority::Basic, 0.45f, 0.4f, 0.8f);
+        bossvfx::Splash(effects_, player_.Position(), player_.Radius() * 0.9f, 8);
+    }
+    wasSwimming_ = f.swimming;
+    if (!pet_.Valid()) return;
+    const bool up = !pet_.IsKnockedOut();
+    const Footing pf = up ? FootingAt(world, pet_.position, pet_.waterWalk, NaturalSwimmer()) : Footing{};
+    pet_.footSpeed = pf.speed;
+    pet_.footTraction = pf.traction;
+    pet_.swimming = pf.swimming;
+    deepPet_ = pf.deep;
+    if (pf.swimming && !petWasSwimming_) {
+        PlaySfx("water/splash", pet_.position, SoundPriority::Basic, 0.35f, 0.4f, 1.15f);
+        bossvfx::Splash(effects_, pet_.position, pet_.Radius() * 0.9f, 6);
+    }
+    petWasSwimming_ = pf.swimming;
+}
+
+void GameSession::UpdateBreath(float dt) {
+    constexpr Color kDrownText{150, 215, 255, 255};
+    // Player: one bubble per second under the deep sea, then HP drains in half-second gulps.
+    if (deepPlayer_) {
+        const float before = breath_;
+        breath_ = std::max(0.0f, breath_ - dt);
+        if (std::ceil(breath_) < std::ceil(before)) PlaySfx("water/bubble_pop", player_.Position(), SoundPriority::Status, 0.3f, 0.2f, 1.3f);
+        if (breath_ <= 0.0f) {
+            if (before > 0.0f) {
+                notifications_.Push("You are drowning! Swim back to shallower water.", kWarnText, 3.0f);
+                drownTick_ = 0.0f;
+            }
+            drownTick_ -= dt;
+            if (drownTick_ <= 0.0f) {
+                drownTick_ += 0.5f;
+                const float lost = player_.Suffocate(player_.MaxHp() * kDrownShare * 0.5f);
+                if (lost > 0.0f) {
+                    effects_.Text({player_.Position().x, player_.Position().y - 44.0f},
+                                  "-" + std::to_string(static_cast<int>(lost + 0.5f)), kDrownText, 22.0f, 0.8f);
+                    bossvfx::Splash(effects_, player_.Position(), player_.Radius() * 0.6f, 4);
+                    lastKiller_ = -1;
+                    bossKiller_ = "the deep";
+                }
+            }
+        }
+    } else {
+        breath_ = std::min(kBreathMax, breath_ + kBreathRefill * dt);
+        drownTick_ = 0.0f;
+    }
+    // Pet: the same, its own air (no HUD row; bubbles above its head).
+    if (!pet_.Valid() || pet_.IsKnockedOut()) {
+        petBreath_ = kBreathMax;
+        petDrownTick_ = 0.0f;
+        return;
+    }
+    if (deepPet_) {
+        const float before = petBreath_;
+        petBreath_ = std::max(0.0f, petBreath_ - dt);
+        if (petBreath_ <= 0.0f) {
+            if (before > 0.0f) petDrownTick_ = 0.0f;
+            petDrownTick_ -= dt;
+            if (petDrownTick_ <= 0.0f) {
+                petDrownTick_ += 0.5f;
+                const float lost = pet_.Suffocate(pet_.MaxHp() * kDrownShare * 0.5f);
+                if (lost > 0.0f) {
+                    effects_.Text({pet_.position.x, pet_.position.y - 40.0f}, "-" + std::to_string(static_cast<int>(lost + 0.5f)),
+                                  kDrownText, 20.0f, 0.8f);
+                }
+                if (pet_.IsKnockedOut()) notifications_.Push(pet_.Data()->name + " ran out of air!", kWarnText, 3.0f);
+            }
+        }
+    } else {
+        petBreath_ = std::min(kBreathMax, petBreath_ + kBreathRefill * dt);
+        petDrownTick_ = 0.0f;
+    }
+}
+
 void GameSession::WaterWake(float dt, const World& world) {
     // Drops and foam kicked up by DuckFeed Boots / a Pet Float on open water (visual only).
     wakeTimer_ -= dt;
@@ -500,8 +609,16 @@ void GameSession::WaterWake(float dt, const World& world) {
         bossvfx::Splash(effects_, Add(at, Scale(FromAngle(back), radius * 0.7f)), radius * 0.35f, 3, back, 1.1f);
         bossvfx::Foam(effects_, Add(at, Scale(FromAngle(back), radius * 0.9f)), radius * 0.4f, 1);
     };
-    if (player_.WaterWalker()) wake(player_.Position(), player_.Velocity(), player_.Radius());
-    if (pet_.Valid() && pet_.waterWalk && !pet_.IsKnockedOut()) wake(pet_.position, pet_.velocity, pet_.Radius());
+    // Ice: a little snow spray kicked up behind whoever slides across it.
+    auto skid = [&](Vector2 at, Vector2 v, float radius) {
+        if (LengthSq(v) < 3600.0f) return;
+        const float back = std::atan2(-v.y, -v.x);
+        bossvfx::Foam(effects_, Add(at, Scale(FromAngle(back), radius * 0.8f)), radius * 0.3f, 1);
+    };
+    if (player_.Traction() < 1.0f) skid(player_.Position(), player_.Velocity(), player_.Radius());
+    if (pet_.Valid() && pet_.footTraction < 1.0f && !pet_.IsKnockedOut()) skid(pet_.position, pet_.velocity, pet_.Radius());
+    if (player_.WaterWalker() || player_.Swimming()) wake(player_.Position(), player_.Velocity(), player_.Radius());
+    if (pet_.Valid() && (pet_.waterWalk || pet_.swimming) && !pet_.IsKnockedOut()) wake(pet_.position, pet_.velocity, pet_.Radius());
 }
 
 void GameSession::SilenceWorld() {
@@ -531,6 +648,7 @@ void GameSession::Update(float dt, const FrameInput& rawInput, World& world) {
     if (input.selectItem >= 0 && input.selectItem < kHotbarSlotCount) SelectSlot(input.selectItem);
 
     SyncGear();
+    UpdateFooting(world);
     player_.Update(dt, input.move, input.aimWorld, input.sprint);
     if (const float dot = player_.TakeDotReport(); dot > 0.5f) {
         effects_.Text({player_.Position().x, player_.Position().y - 44.0f}, "-" + std::to_string(static_cast<int>(dot + 0.5f)),
@@ -539,7 +657,7 @@ void GameSession::Update(float dt, const FrameInput& rawInput, World& world) {
     SprintDust(dt, world);
     WaterWake(dt, world);
     Vector2 position = player_.Position();
-    lastCollision_ = collision_.ResolveCircle(world, position, player_.Radius(), 4, CollisionSystem::WalkMode(player_.WaterWalker()));
+    lastCollision_ = collision_.ResolveCircle(world, position, player_.Radius(), 4, CollisionSystem::Mode::Walker);
     player_.SetPosition(position);
     UpdateExploration(world);
     UpdateRotation(dt, world);
@@ -608,6 +726,7 @@ void GameSession::Update(float dt, const FrameInput& rawInput, World& world) {
             if (pet_.Valid() && e != nullptr && (e->owner == 0 || e->owner == pet_.Tag())) lastPetSupport_ = units_.Clock();
         }
     }
+    UpdateBreath(dt);
     HandleWildDeaths();
     if (player_.IsDead() && !dead_) {
         Die();
@@ -1086,6 +1205,12 @@ void GameSession::RewardKill(const UnitSystem::Death& death) {
                     static_cast<int>(std::lround(static_cast<float>(s->exp) * rules.petAssistExp)));
 }
 
+bool GameSession::SupportPet() const {
+    if (!pet_.Valid() || pet_.Data() == nullptr) return false;
+    const Element e = pet_.Data()->element;
+    return e == Element::Water || e == Element::Earth || e == Element::Tidal || e == Element::Quake;
+}
+
 void GameSession::GrantPetKillExp(const UnitSystem::Death& death, int killExp, int assistExp) {
     // Pet EXP: rules.petKillExp for its own kill, rules.petAssistExp as an assist (damage, crowd control or support within the
     // assist window). Never both for one animal.
@@ -1096,7 +1221,9 @@ void GameSession::GrantPetKillExp(const UnitSystem::Death& death, int killExp, i
     const bool petKill = death.killer == DamageSource::Pet && !death.reservePetKill;
     const bool assist = !petKill && (death.petHelped || units_.Clock() - lastPetSupport_ <= window);
     if (!petKill && !assist) return;
-    const int amount = petKill ? killExp : assistExp;
+    // Support pets (Water: Otter, Earth: Pangolin, and their Mythical forms) rarely land the last hit, so an
+    // assist pays them as much as a kill (owner, 2026-12-05).
+    const int amount = petKill || SupportPet() ? killExp : assistExp;
     const Vector2 q = pet_.position;
     effects_.Text({q.x, q.y - 70.0f}, "+" + std::to_string(amount) + (petKill ? " EXP" : " ASSIST EXP"), kExpText, 20.0f, 1.3f);
     const int points = pet_.AvailableSkillPoints();
@@ -1152,8 +1279,10 @@ void GameSession::Respawn(World& world) {
     if (!dead_) return;
     dead_ = false;
     player_.Revive();
+    breath_ = kBreathMax;
+    deepPlayer_ = false;
     Vector2 at = world.SpawnPoint();
-    collision_.ResolveCircle(world, at, player_.Radius(), 8, CollisionSystem::WalkMode(player_.WaterWalker()));
+    collision_.ResolveCircle(world, at, player_.Radius(), 8, CollisionSystem::Mode::Walker);
     player_.SetPosition(at);
     // The pet comes along with the HP and knock-out timer it had (no free heal).
     if (pet_.Valid()) petController_.PlaceNear(pet_, player_, world);

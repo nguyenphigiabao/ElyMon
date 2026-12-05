@@ -336,6 +336,9 @@ private:
     void RewardKill(const UnitSystem::Death& death);
     void RewardBoss(const UnitSystem::Death& death, const BossDef& def);
     void GrantPetKillExp(const UnitSystem::Death& death, int killExp, int assistExp);
+public:
+    bool SupportPet() const;  // Water / Earth pets: an assist earns the full kill EXP
+private:
     BossSystem::Context BossContext(World* world);
     void UpdateBosses(float dt, World& world);
     void Die();
@@ -358,7 +361,30 @@ private:
     void WaterWake(float dt, const World& world);
 public:
     bool OnWater(const World& world, Vector2 p) const;  // open water (not ice, not lava): drawing of walkers
+    // Swimming, ice and drowning (owner, 2026-12-05). Without DuckFeed Boots / a Pet Float, water deeper than the
+    // wading line is swum at 20 % speed; frozen water is walked on but slippery; the deep sea holds 10 s of air
+    // (10 bubbles), then HP drains. The Otter (Water) swims at full speed and never runs out of air.
+    struct Footing {
+        float speed = 1.0f;     // move speed multiplier
+        float traction = 1.0f;  // acceleration multiplier (ice < 1)
+        bool swimming = false;
+        bool ice = false;
+        bool deep = false;      // in the deep sea, holding breath
+    };
+    static constexpr float kSwimSpeed = 0.2f;
+    static constexpr float kIceTraction = 0.1f;
+    static constexpr float kBreathMax = 10.0f;        // seconds = bubbles
+    static constexpr float kBreathRefill = 4.0f;      // bubbles per second back once out of the deep
+    static constexpr float kDrownShare = 0.08f;       // max HP lost per second without air
+    static Footing FootingAt(const World& world, Vector2 p, bool waterWalker, bool naturalSwimmer);
+    bool NaturalSwimmer() const;  // the active pet swims at full speed and never drowns (Otter)
+    float Breath() const { return breath_; }
+    float PetBreath() const { return petBreath_; }
+    bool InDeepWater() const { return deepPlayer_; }
+    bool PetInDeepWater() const { return deepPet_; }
 private:
+    void UpdateFooting(const World& world);
+    void UpdateBreath(float dt);
     void UpdateSoundLoops(float dt);
     void UpdateExploration(const World& world);
     void UpdateRotation(float dt, World& world);
@@ -415,6 +441,14 @@ private:
     float protection_ = 0.0f;
     int lastKiller_ = -1;
     std::string bossKiller_;  // set when a boss landed the newest hit on the player
+    float breath_ = kBreathMax;
+    float petBreath_ = kBreathMax;
+    float drownTick_ = 0.0f;
+    float petDrownTick_ = 0.0f;
+    bool deepPlayer_ = false;
+    bool deepPet_ = false;
+    bool wasSwimming_ = false;
+    bool petWasSwimming_ = false;
     float lastPetSupport_ = -1000.0f;  // UnitSystem clock: the pet last healed / shielded / buffed the player
     AudioSystem* audio_ = nullptr;
     std::mt19937 tameRng_{std::random_device{}()};

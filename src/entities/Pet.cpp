@@ -223,6 +223,14 @@ float Pet::TakeDamage(float rawDamage) {
     return before - hp_;
 }
 
+float Pet::Suffocate(float amount) {
+    if (amount <= 0.0f || IsKnockedOut()) return 0.0f;
+    const float before = hp_;
+    hp_ = std::max(0.0f, hp_ - amount);
+    if (hp_ <= 0.5f) KnockOut(rules_.respawnSeconds);
+    return before - hp_;
+}
+
 void Pet::KnockOut(float respawnSeconds) {
     hp_ = 0.0f;
     state = PetState::KnockedOut;

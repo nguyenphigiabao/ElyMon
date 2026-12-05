@@ -327,10 +327,14 @@ void WorldRenderer::Render(const World& world, const CameraController& camera, c
         DrawWaterGear(world, *scene.session, time);
         if (scene.session->HasPet() && !scene.session->ActivePet().IsKnockedOut()) {
             DrawActivePet(*scene.session, time);
+            const Pet& pet = scene.session->ActivePet();
+            if (pet.swimming) DrawImmersion(world, pet.position, pet.Radius() * palette::kPetVisualScale, time, 0.37f);
+            DrawPetBreath(*scene.session, time);
         }
     }
     if (player != nullptr) {
         DrawPlayer(*player, scene.item, scene.toolTier, scene.session);
+        if (player->Swimming()) DrawImmersion(world, player->Position(), player->Radius(), time, 0.0f);
         DrawStatusVisuals(player->Status(), player->Position(), player->Radius(), time,
                           scene.session != nullptr && scene.session->Bosses().FrostStacks(true) > 0,
                           scene.session != nullptr ? PlayerBuffElement(*scene.session) : Element::Neutral);
@@ -841,16 +845,63 @@ void WorldRenderer::DrawWaterGear(const World& world, const GameSession& session
         }
     };
     const Player& player = session.GetPlayer();
-    if (player.WaterWalker() && session.OnWater(world, player.Position())) ripples(player.Position(), player.Radius(), 0.0f);
+    if ((player.WaterWalker() || player.Swimming()) && session.OnWater(world, player.Position())) {
+        ripples(player.Position(), player.Radius() * (player.Swimming() ? 1.2f : 1.0f), 0.0f);
+    }
     if (!session.HasPet()) return;
     const Pet& pet = session.ActivePet();
-    if (!pet.waterWalk || pet.IsKnockedOut() || !session.OnWater(world, pet.position)) return;
+    if (!(pet.waterWalk || pet.swimming) || pet.IsKnockedOut() || !session.OnWater(world, pet.position)) return;
     const float R = pet.Radius() * palette::kPetVisualScale;
-    ripples(pet.position, R, 0.37f);
+    ripples(pet.position, R * (pet.swimming ? 1.15f : 1.0f), 0.37f);
+    if (!pet.waterWalk) return;
     if (petFloat_ != kInvalidSprite) {
         // The ring icon's outer edge is 39 of its 50 half-units (baseRadius 16 world): fit it just outside the body.
         const float bob = 1.0f + 0.03f * std::sin(time * 3.1f);
         DrawSpriteCentered(assets_->Get(petFloat_), pet.position, 16.0f * R * 1.12f / 9.75f * bob, pet.facing * kRadToDeg * 0.3f, WHITE);
+    }
+}
+
+void WorldRenderer::DrawImmersion(const World& world, Vector2 at, float radius, float time, float seed) {
+    // Drawn over the swimmer: the water's own colour veils the lower body, a wobbling foam line marks the
+    // waterline, two glints drift across it.
+    const Terrain& t = world.GetTerrain();
+    const Terrain::Liquid liquid = t.LiquidAt(at);
+    const Color water = liquid == Terrain::Liquid::Sea     ? Color{38, 150, 196, 255}
+                        : liquid == Terrain::Liquid::Swamp ? Color{74, 98, 70, 255}
+                                                           : Color{58, 136, 190, 255};
+    // A soft veil (no hard band: that read as a glass ball), a broken foam line hugging the outline, small
+    // lapping wavelets just outside it.
+    DrawCircleV(at, radius * 0.97f, gfx::WithAlpha(water, 0.38f));
+    DrawCircleV(at, radius * 0.7f, gfx::WithAlpha(water, 0.12f));
+    for (int i = 0; i < 5; ++i) {
+        const float a0 = time * 25.0f + seed * 200.0f + static_cast<float>(i) * 72.0f + 8.0f * std::sin(time * 2.0f + static_cast<float>(i));
+        const float rr = radius * (1.0f + 0.03f * std::sin(time * 3.4f + static_cast<float>(i) * 1.7f));
+        DrawRing(at, rr - 1.6f, rr + 1.4f, a0, a0 + 38.0f, 10, Color{240, 252, 255, 200});
+        DrawRing(at, rr + 4.0f, rr + 5.6f, a0 + 30.0f, a0 + 52.0f, 6, Color{240, 252, 255, 110});
+    }
+}
+
+void WorldRenderer::DrawPetBreath(const GameSession& session, float time) {
+    if (!session.HasPet()) return;
+    const Pet& pet = session.ActivePet();
+    const float breath = session.PetBreath();
+    if (pet.IsKnockedOut() || (!session.PetInDeepWater() && breath >= GameSession::kBreathMax - 0.01f)) return;
+    const float R = pet.Radius() * palette::kPetVisualScale;
+    const int count = static_cast<int>(GameSession::kBreathMax);
+    const float r = 4.2f, gap = 10.5f;
+    const float y = pet.position.y - R - 34.0f;
+    const float x0 = pet.position.x - gap * static_cast<float>(count - 1) * 0.5f;
+    for (int i = 0; i < count; ++i) {
+        const float fill = Clamp(breath - static_cast<float>(i), 0.0f, 1.0f);
+        const Vector2 c{x0 + gap * static_cast<float>(i), y + std::sin(time * 3.0f + static_cast<float>(i)) * 1.0f};
+        if (fill <= 0.0f) {
+            DrawRing(c, r * 0.6f, r * 0.8f, 0.0f, 360.0f, 16, Color{255, 140, 130, 110});
+            continue;
+        }
+        const float rr = r * (0.55f + 0.45f * fill);
+        DrawCircleV(c, rr + 1.4f, Color{43, 29, 26, 220});
+        DrawCircleV(c, rr, Color{120, 200, 250, 255});
+        DrawCircleV({c.x - rr * 0.3f, c.y - rr * 0.32f}, rr * 0.3f, WHITE);
     }
 }
 

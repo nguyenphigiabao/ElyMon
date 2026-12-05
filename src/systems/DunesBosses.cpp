@@ -62,7 +62,7 @@ float BossBrain::DunesAttack(BossSystem& s, Boss& b, int slot, const BossMove& m
         b.aim = origin;
         for (float d = 18; d < distance; d += 18) {
             const Vector2 next = Add(origin, Scale(forward, d));
-            if (ctx.world->GetTerrain().Free(next) < u.radius) break;
+            if (ctx.world->GetTerrain().MoveFree(next) < u.radius) break;
             b.aim = next;
         }
         b.burrowed = true;
@@ -87,7 +87,7 @@ float BossBrain::DunesAttack(BossSystem& s, Boss& b, int slot, const BossMove& m
         Vector2 end = origin;
         for (float dist = 20.0f; dist <= want; dist += 20.0f) {
             const Vector2 next = Add(origin, Scale(forward, dist));
-            if (ctx.world->GetTerrain().Free(next) < u.radius * 0.7f || Distance(next, b.home) > s.ArenaRadius() - u.radius * 0.6f) break;
+            if (ctx.world->GetTerrain().MoveFree(next) < u.radius * 0.7f || Distance(next, b.home) > s.ArenaRadius() - u.radius * 0.6f) break;
             end = next;
         }
         b.aim = end;
@@ -119,7 +119,7 @@ float BossBrain::DunesAttack(BossSystem& s, Boss& b, int slot, const BossMove& m
         const Vector2 fromHome = Sub(land, b.home);
         const float maxR = s.ArenaRadius() - u.radius;
         if (Length(fromHome) > maxR) land = Add(b.home, Scale(fromHome, maxR / Length(fromHome)));
-        for (int i = 0; i < 12 && ctx.world->GetTerrain().Free(land) < u.radius * 0.6f; ++i) land = Lerp(land, origin, 0.2f);
+        for (int i = 0; i < 12 && ctx.world->GetTerrain().MoveFree(land) < u.radius * 0.6f; ++i) land = Lerp(land, origin, 0.2f);
         b.aim = land;
         auto& k = mark(StrikeShape::Circle, StrikeLook::SolarHammer, land, lead);
         k.radius = m.radius;

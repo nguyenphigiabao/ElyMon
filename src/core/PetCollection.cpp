@@ -123,7 +123,7 @@ Vector2 GameSession::FindPetSpot(float radius, const World& world) {
         }
     }
     Vector2 p = Add(c, Scale(FromAngle(player_.Facing() + kPi), base));
-    collision_.ResolveCircle(world, p, radius, 8, CollisionSystem::WalkMode(PetWorn(PetGearSlot::Accessory) == ItemId::PetFloat));
+    collision_.ResolveCircle(world, p, radius, 8, CollisionSystem::Mode::Walker);
     return p;
 }
 

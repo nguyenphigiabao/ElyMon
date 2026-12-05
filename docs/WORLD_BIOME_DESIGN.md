@@ -54,6 +54,21 @@ hướng qua sông) → mật độ rừng (fBm, thưa quanh trại, dày dần 
 **Nước sâu:** sâu hơn 46 đơn vị (`kDeepLine`, chỉ va chạm) thì chặn. Mép nước nông đi vào được
 (nhân vật lội sát bờ). Không có làm chậm (Q15: chờ duyệt riêng).
 
+**Bơi, băng, nghẹt thở (chủ dự án, 2026-12-05; thay luật chặn ở trên cho player và pet).** Player và pet dùng va chạm
+`Mode::Walker`: chỉ dung nham và biên thế giới chặn. Thú hoang, boss và minion di chuyển bằng `Terrain::MoveFree`: nước sâu chặn, nhưng nước đóng băng
+(vùng đang là Tundra) là mặt đất. `Free` giữ nguyên, không phụ thuộc bố cục (sinh tổ, đặt cây/đá, chọn chỗ boss).
+- Qua vạch lội (`Free` < 0) ở sông, hồ, đầm, biển: bơi, tốc độ ×0,2 (giảm 80 %), chuyển dần trong ~14 đơn vị. Chỗ lội
+  (ford), bãi cạn và mép nước nông giữ tốc độ đi bộ. DuckFeed Boots / Pet Float: đi trên nước, không chậm.
+  Otter (Water) bơi đủ tốc độ.
+- Biển sâu đục (`Terrain::kSeaDeep` 340, dải màu cuối của shader): mỗi giây mất một bong bóng, 10 bong bóng
+  hiện trên HUD; hết thì mất 8 % HP tối đa mỗi giây (bỏ qua giáp/khiên, có thể chết: "Drowned in the deep sea").
+  Lên chỗ nông thì hồi 4 bong bóng/s. Pet (trừ Otter) chịu luật như player, bong bóng nhỏ trên đầu pet.
+  Không áp dụng khi đi trên nước bằng đồ.
+- Nước đóng băng (Tundra): đi lên được, đủ tốc độ nhưng trơn (độ bám ×0,1: khởi động, đổi hướng, dừng đều trượt),
+  có bụi tuyết sau lưng. Hồ/sông nào hiện là băng tuỳ biome đang ở vùng đó.
+- Code: `GameSession::FootingAt/UpdateFooting/UpdateBreath`, `Player::SetFooting/Suffocate`, `Pet::footSpeed/footTraction`,
+  `HUD::DrawBreath`, `WorldRenderer::DrawImmersion/DrawPetBreath`. Cờ dev `--view swim|sea|deepsea|ice`.
+
 ## 3. Đặt prop theo địa hình (`World::TerrainWeight`)
 
 - Prop rắn (cây, đá, khúc gỗ, bụi, bụi berry): không trong nước/bờ ướt, cách biên, để chừa lối ≥ 96

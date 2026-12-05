@@ -91,6 +91,9 @@ private:
     void DrawPlayer(const Player& player, HeldItem item, int tier, const GameSession* session);
     // DuckFeed Boots / Pet Float on open water: ripples under the walker, the float ring round the pet.
     void DrawWaterGear(const World& world, const GameSession& session, float time);
+    // Swimming (2026-12-05): water over the swimmer's body, a foam line at the waterline, the pet's air bubbles.
+    void DrawImmersion(const World& world, Vector2 at, float radius, float time, float seed);
+    void DrawPetBreath(const GameSession& session, float time);
     void DrawEffectsBelowCanopy(const EffectsSystem& effects);
     // VFX v2 (VfxRenderer.cpp): decals, shockwaves and textured particles of one layer,
     // alpha-blended first, then additive.

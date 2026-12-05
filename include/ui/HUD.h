@@ -57,6 +57,7 @@ private:
     void DrawPlayerPanel(ui::Context& ctx, const GameSession& session);
     void DrawResources(ui::Context& ctx, const GameSession& session, const HudInfo& info);
     void DrawExperienceBar(ui::Context& ctx, const GameSession& session);
+    void DrawBreath(ui::Context& ctx, const GameSession& session);  // 10 air bubbles in the deep sea
     void DrawHotbar(ui::Context& ctx, const GameSession& session);
     void DrawPetPanel(ui::Context& ctx, const GameSession& session);
     void DrawSkillBar(ui::Context& ctx, const GameSession& session);
@@ -88,6 +89,7 @@ private:
     std::array<float, 5> lastCooldown_{};
     std::string lastPet_;                  // Phase 4F: a swap must not look like rank-ups / ready skills
     int hoveredSkill_ = -1;
+    float breathAlpha_ = 0.0f;
 };
 
 }  // namespace elymon

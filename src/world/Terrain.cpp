@@ -881,8 +881,8 @@ void Terrain::BuildForest(Vector2 spawn) {
 }
 
 void Terrain::BuildFree() {
-    // Rotation (R2): every liquid blocks the same way and never changes when the biomes shift, so a
-    // shift can never trap anyone (ice is drawn as ice but is not walkable; lava blocks like deep water).
+    // Rotation (R2): this grid never changes when the biomes shift (generation and placement read it). Moving
+    // creatures use MoveFree (ice is ground), the player and the pet WalkerFree (they swim; 2026-12-05).
     for (std::size_t i = 0; i < free_.size(); ++i) {
         // The river blocks with its full depth (fords open it below); other water as drawn.
         const float other = water_[i] > riverWater_[i] ? water_[i] : -kFar;
@@ -1045,6 +1045,20 @@ Vector2 Terrain::FreeGradient(Vector2 p) const {
     return LengthSq(g) > 1e-8f ? Normalize(g) : Vector2{0.0f, 0.0f};
 }
 
+float Terrain::MoveFree(Vector2 p) const {
+    const float f = Free(p);
+    // Far from any blocking ground nothing changes (and the biome lookup is skipped). In the Tundra all water is
+    // ice, so only the world border blocks there.
+    if (f >= 160.0f || !Valid() || BiomeWeight(p, Biome::FrozenTundra) <= 0.5f) return f;
+    return std::max(f, Sample(edge_, p));
+}
+
+Vector2 Terrain::MoveGradient(Vector2 p) const {
+    const float h = cell_ * 0.5f;
+    const Vector2 g{MoveFree({p.x + h, p.y}) - MoveFree({p.x - h, p.y}), MoveFree({p.x, p.y + h}) - MoveFree({p.x, p.y - h})};
+    return LengthSq(g) > 1e-8f ? Normalize(g) : Vector2{0.0f, 0.0f};
+}
+
 float Terrain::WalkerFree(Vector2 p) const {
     if (!Valid()) return 1e6f;
     const float edge = Sample(edge_, p);
@@ -1083,6 +1097,8 @@ Biome Terrain::BiomeAt(Vector2 p) const {
     }
     return best;
 }
+
+bool Terrain::DeepSea(Vector2 p) const { return Valid() && Water(p) > kSeaDeep && LiquidAt(p) == Liquid::Sea; }
 
 Terrain::Liquid Terrain::LiquidAt(Vector2 p) const {
     if (BiomeWeight(p, Biome::FrozenTundra) > 0.5f) return Liquid::Ice;

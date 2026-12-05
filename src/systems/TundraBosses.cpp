@@ -32,7 +32,7 @@ float Wrap(float a) { return std::atan2(std::sin(a), std::cos(a)); }
 
 // Something solid in the way of a running boss: water's edge, the border, big trees / rocks, buildings.
 bool Blocked(const BossSystem::Context& ctx, const Unit& u, Vector2 dir, Vector2 front) {
-    if (ctx.world->GetTerrain().Free(Add(u.position, Scale(dir, u.radius * 0.9f))) < 8.0f) return true;
+    if (ctx.world->GetTerrain().MoveFree(Add(u.position, Scale(dir, u.radius * 0.9f))) < 8.0f) return true;
     std::vector<int> near;
     ctx.world->QueryColliders(front, u.radius * 0.5f, near);
     for (int id : near) {
@@ -151,7 +151,7 @@ void BossBrain::WolfRun(BossSystem& s, Boss& b, int slot, float dt, const Ctx& c
         b.pose.walk += step * 0.02f;
         contact(m.damage, 500.0f);
         trail(115.0f);
-        const bool stuck = ctx.world->GetTerrain().Free(next) < u.radius * 0.6f;
+        const bool stuck = ctx.world->GetTerrain().MoveFree(next) < u.radius * 0.6f;
         if (!stuck) u.position = next;
         if (b.stateTime >= b.stateLength || stuck) {
             StartCooldown(b, d, "circle", 1.0f);
@@ -488,7 +488,7 @@ void BossBrain::BeginDragonMove(BossSystem& s, Boss& b, int slot, const std::str
             lane.half = m.width;
             for (float dist = u.radius + 40.0f; dist < m.range * 0.86f; dist += m.width * 1.3f) {
                 const Vector2 at = Add(u.position, Scale(FromAngle(a), dist));
-                if (ctx.world->GetTerrain().Free(at) < 5.0f) break;
+                if (ctx.world->GetTerrain().MoveFree(at) < 5.0f) break;
                 BossStrike& k = Strike(s, slot, StrikeShape::Circle, StrikeLook::IcePillar, at, windup + (dist - u.radius) / 1700.0f, m.damage);
                 k.radius = m.width;
                 k.quiet = true;
@@ -616,7 +616,7 @@ void BossBrain::DragonFlight(BossSystem& s, Boss& b, int slot, float dt, const C
             b.dropTimer = b.phase >= 3 ? 0.22f : 0.3f;
             const bool aimed = b.step % 3 == 1;
             const Vector2 at = aimed ? target : Add(target, Scale(FromAngle(s.Rand(0.0f, kTau)), s.Rand(60.0f, 330.0f)));
-            if (ctx.world->GetTerrain().Free(at) > 10.0f && Distance(at, b.home) < s.ArenaRadius() + 60.0f) {  // only inside the arena
+            if (ctx.world->GetTerrain().MoveFree(at) > 10.0f && Distance(at, b.home) < s.ArenaRadius() + 60.0f) {  // only inside the arena
                 BossStrike& k = Strike(s, slot, StrikeShape::Circle, StrikeLook::Hail, at, m.windup, m.damage);
                 k.radius = m.radius;
                 k.push = 160.0f;
@@ -655,7 +655,7 @@ void BossBrain::DragonFlight(BossSystem& s, Boss& b, int slot, float dt, const C
             float length = std::min(m.range, Distance(target, u.position) + 260.0f);
             auto endAt = [&](float len) { return Add(u.position, Scale(dir, len)); };
             const Terrain& t = ctx.world->GetTerrain();
-            while (length > 240.0f && (t.Free(endAt(length)) < u.radius * 0.8f || Distance(endAt(length), b.home) > s.ArenaRadius() * 0.85f)) {
+            while (length > 240.0f && (t.MoveFree(endAt(length)) < u.radius * 0.8f || Distance(endAt(length), b.home) > s.ArenaRadius() * 0.85f)) {
                 length -= 40.0f;
             }
             b.dir = dir;
@@ -831,7 +831,7 @@ void BossBrain::Frostwing(BossSystem& s, Boss& b, int slot, float dt, const Ctx&
             u.velocity = Scale(u.velocity, std::exp(-6.0f * dt));
             if (b.airborne && b.stateTime > 0.5f) {  // lands after the hail, on open ground
                 const Terrain& t = ctx.world->GetTerrain();
-                for (int i = 0; i < 12 && t.Free(u.position) < u.radius * 0.7f; ++i) u.position = Lerp(u.position, b.home, 0.25f);
+                for (int i = 0; i < 12 && t.MoveFree(u.position) < u.radius * 0.7f; ++i) u.position = Lerp(u.position, b.home, 0.25f);
                 b.airborne = false;
                 bossvfx::IceSlam(fx, u.position, u.radius * 1.2f);
                 fx.Sound("boss/dragon_crash", u.position, 5, 0.7f);

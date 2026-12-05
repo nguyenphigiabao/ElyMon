@@ -369,13 +369,13 @@ BossSystem::Report BossSystem::Update(float dt, const Context& ctx) {
     };
     slide(pushPlayer_, [&](Vector2 d) {
         Vector2 p = Add(ctx.player->Position(), d);
-        ctx.collision->ResolveCircle(*ctx.world, p, ctx.player->Radius(), 4, CollisionSystem::WalkMode(ctx.player->WaterWalker()));
+        ctx.collision->ResolveCircle(*ctx.world, p, ctx.player->Radius(), 4, CollisionSystem::Mode::Walker);
         ctx.player->SetPosition(p);
     });
     if (ctx.pet != nullptr) {
         slide(pushPet_, [&](Vector2 d) {
             ctx.pet->position = Add(ctx.pet->position, d);
-            ctx.collision->ResolveCircle(*ctx.world, ctx.pet->position, ctx.pet->Radius(), 4, CollisionSystem::WalkMode(ctx.pet->waterWalk));
+            ctx.collision->ResolveCircle(*ctx.world, ctx.pet->position, ctx.pet->Radius(), 4, CollisionSystem::Mode::Walker);
         });
     }
     report.events.insert(report.events.end(), pending_.begin(), pending_.end());
@@ -482,7 +482,7 @@ void BossSystem::UpdateBoss(Boss& b, int slot, float dt, const Context& ctx, Rep
     };
     Vector2 p = shove(ctx.player->Position(), ctx.player->Radius());
     if (p.x != ctx.player->Position().x || p.y != ctx.player->Position().y) {
-        ctx.collision->ResolveCircle(*ctx.world, p, ctx.player->Radius(), 4, CollisionSystem::WalkMode(ctx.player->WaterWalker()));
+        ctx.collision->ResolveCircle(*ctx.world, p, ctx.player->Radius(), 4, CollisionSystem::Mode::Walker);
         ctx.player->SetPosition(p);
     }
     if (ctx.pet != nullptr && !ctx.pet->IsKnockedOut() && !ctx.pet->dashing) {

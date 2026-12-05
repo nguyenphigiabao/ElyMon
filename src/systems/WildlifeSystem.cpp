@@ -497,7 +497,7 @@ void WildlifeSystem::UpdateAnimal(Unit& u, const WildSpecies& s, float dt, const
                 HitTarget(u, s, 2, s.damage, ctx, report);
             }
         }
-        if (ctx.world->GetTerrain().Free(Add(u.position, Scale(u.dashDir, u.radius + 10.0f))) < 0.0f) u.dash = 0.0f;
+        if (ctx.world->GetTerrain().MoveFree(Add(u.position, Scale(u.dashDir, u.radius + 10.0f))) < 0.0f) u.dash = 0.0f;
         if (u.dash <= 0.0f) {
             u.dash = 0.0f;
             u.attackCooldown = s.attackInterval;
@@ -665,7 +665,7 @@ void WildlifeSystem::Think(Unit& u, const WildSpecies& s, float dt, const Contex
                         const float a = Rand(rng_, 0.0f, kTau);
                         const float dist = Rand(rng_, 0.2f, 1.0f) * u.territory;
                         const Vector2 g{u.home.x + std::cos(a) * dist, u.home.y + std::sin(a) * dist};
-                        if (ctx.world->GetTerrain().Free(g) > u.radius + 20.0f) {
+                        if (ctx.world->GetTerrain().MoveFree(g) > u.radius + 20.0f) {
                             u.goal = g;
                             break;
                         }
@@ -793,7 +793,7 @@ void WildlifeSystem::Move(Unit& u, const WildSpecies& s, Vector2 desired, float 
     for (float off : kOffsets) {
         const Vector2 d = FromAngle(base + off);
         const Vector2 probe = Add(u.position, Scale(d, u.radius + 46.0f));
-        const float free = t.Free(probe);
+        const float free = t.MoveFree(probe);
         float score = std::cos(off) * 1.2f + Clamp((free - u.radius) / 60.0f, -3.0f, 0.4f);
         if (avoidCamp && Distance(probe, camp_) < db_->Rules().campSafeRadius) score -= 3.0f;
         if (score > best) {

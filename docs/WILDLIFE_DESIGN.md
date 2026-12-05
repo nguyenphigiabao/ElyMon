@@ -104,6 +104,8 @@ Quy tắc EXP (chủ dự án tăng hai lần ngày 2026-11-30; hiện tại: pl
 - **Pet** hạ đòn cuối: +250% EXP của con thú ("+X EXP" trên đầu pet), `rules.petKillExp`.
 - **Player** hạ đòn cuối, pet có góp sức trong `assistWindow` 10 s (gây sát thương, gây status/khống chế, hoặc đang
   hồi máu/khiên/buff cho player): pet +150% ("+X ASSIST EXP"), `rules.petAssistExp`.
+- **Pet hỗ trợ** (hệ Water: Otter, hệ Earth: Pangolin, kể cả dạng Mythical Tidal/Quake; chủ dự án, 2026-12-05):
+  assist nhận đủ EXP như hạ đòn cuối (250 %, boss: `petExp` đủ thay vì 60 %). `GameSession::SupportPet()`.
 - Không góp sức: pet không nhận gì. Pet đang ngất: không nhận gì.
 - Đòn tay/công cụ của player lên thú: sát thương = sát thương công cụ + Attack Bonus theo cấp, đẩy lùi nhẹ.
 

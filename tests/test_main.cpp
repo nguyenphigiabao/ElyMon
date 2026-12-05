@@ -2384,6 +2384,36 @@ void TestWildlife(PetDatabase& db) {
     }
     Check(slowed, "a Spider's web slows whoever it hits");
 
+    // Frozen water (2026-12-05): a wolf chases the player out onto a frozen lake instead of stopping at the shore.
+    {
+        Vector2 ice{};
+        bool found = false;
+        for (const Terrain::Lake& l : t.Lakes()) {
+            if (!found && l.radius > 260.0f && t.LiquidAt(l.center) == Terrain::Liquid::Ice && t.Water(l.center) > 200.0f) {
+                ice = l.center;
+                found = true;
+            }
+        }
+        Check(found, "a frozen lake to test on");
+        session.DevClearWildlife();
+        session.Respawn(world);
+        session.DevTeleport(ice, world);
+        session.GetPlayer().Heal(1000.0f);
+        const Vector2 at = session.GetPlayer().Position();
+        Vector2 shore = at;
+        for (float d = 0.0f; d < 1500.0f && t.Water(shore) > -40.0f; d += 20.0f) shore = {at.x + d, at.y};
+        const int w = session.DevSpawnWild("wolf", shore);
+        float closest = Distance(shore, at), onto = -1e9f;
+        for (float time = 0.0f; time < 6.0f; time += kStep) {
+            Run(session, world, idle, kStep);
+            if (const Unit* u = session.Units().Get(w)) {
+                closest = std::min(closest, Distance(u->position, session.GetPlayer().Position()));
+                onto = std::max(onto, t.Water(u->position));
+            }
+        }
+        Check(found && onto > 120.0f && closest < 220.0f, "a wolf follows the player onto the ice (closest " + std::to_string(static_cast<int>(closest)) + ", " + std::to_string(static_cast<int>(onto)) + " onto the ice, start " + std::to_string(static_cast<int>(Distance(shore, at))) + ")");
+    }
+
     // --- Rewards: kill EXP 100 % or assist 60 %, never both; Gold; player EXP ---
     session.DevClearWildlife();
     session.DevTeleport(spot, world);
@@ -2408,6 +2438,23 @@ void TestWildlife(PetDatabase& db) {
     Run(session, world, idle, 11.0f);  // assist window long gone
     session.DevDamageWild(r3, 9999.0f, true);
     Check(pet.Experience() == petExp0 + killExp + assistExp, "no pet EXP for a kill it had no part in");
+    Check(!session.SupportPet(), "Red Fox (Fire) is not a support pet: its assist stays at 150 %");
+    // Support pets (Water / Earth): an assist pays the full kill EXP (owner, 2026-12-05).
+    for (const char* support : {"otter", "pangolin"}) {
+        GameSession s2;
+        s2.SetWildlife(&wdb);
+        s2.Init(cfg, EquipmentConfig::Defaults(), &db, world, nullptr);
+        s2.StartNewRun(world, support);
+        s2.DevClearWildlife();
+        s2.DevTeleport(spot, world);
+        Pet& sp = s2.ActivePet();
+        const int sp0 = sp.Experience();
+        const int a = s2.DevSpawnWild("rabbit", {P.x + 400.0f, P.y + 300.0f});
+        s2.DevDamageWild(a, 5.0f, false);
+        s2.DevDamageWild(a, 9999.0f, true);
+        Check(s2.SupportPet() && sp.Experience() == sp0 + killExp,
+              std::string(support) + " (support): assist pays the kill EXP (+" + std::to_string(killExp) + ")");
+    }
 
     // --- Player death: penalty once, Death Screen data, respawn at camp ---
     session.DevClearWildlife();
@@ -4207,6 +4254,100 @@ void TestBossBuffs(const PetDatabase& db) {
         s.Init(cfg, EquipmentConfig::Defaults(), &db, world, nullptr);
         s.StartNewRun(world, "otter");
     };
+    // --- Swimming, ice and drowning (owner, 2026-12-05) ---
+    {
+        Vector2 river{}, ice{}, shallowSea{};
+        bool hasRiver = false, hasIce = false, hasShallow = false;
+        for (int y = 2; y < t.Rows() - 2; y += 2) {
+            for (int x = 2; x < t.Columns() - 2; x += 2) {
+                const Vector2 q{static_cast<float>(x) * t.CellSize(), static_cast<float>(y) * t.CellSize()};
+                const float depth = t.Water(q);
+                if (depth < 90.0f || t.Edge(q) < 400.0f) continue;
+                const Terrain::Liquid l = t.LiquidAt(q);
+                if (!hasRiver && l == Terrain::Liquid::Water && t.Free(q) < -20.0f) { river = q; hasRiver = true; }
+                if (!hasIce && l == Terrain::Liquid::Ice && depth > 150.0f) { ice = q; hasIce = true; }
+                if (!hasShallow && l == Terrain::Liquid::Sea && depth < 250.0f && t.Free(q) < -20.0f) { shallowSea = q; hasShallow = true; }
+            }
+        }
+        Check(hasRiver && hasIce && hasShallow, "test spots: inland deep water, a frozen lake, mid-depth sea");
+        const GameSession::Footing fr = GameSession::FootingAt(world, river, false, false);
+        Check(fr.swimming && std::fabs(fr.speed - 0.2f) < 0.001f && !fr.deep, "rivers / lakes: swimming at 20 % speed (-80 %)");
+        Check(GameSession::FootingAt(world, river, true, false).speed == 1.0f && GameSession::FootingAt(world, river, false, true).speed == 1.0f,
+              "DuckFeed Boots / Pet Float walk at full speed; the Otter swims at full speed");
+        Check(GameSession::FootingAt(world, world.SpawnPoint(), false, false).speed == 1.0f, "dry ground: full speed");
+        const GameSession::Footing fi = GameSession::FootingAt(world, ice, false, false);
+        Check(fi.ice && !fi.swimming && fi.speed == 1.0f && fi.traction < 0.2f && t.WalkerFree(ice) > 0.0f,
+              "frozen water: walkable ice, full speed but slippery (traction 0.1)");
+        {
+            Vector2 onIce = ice;
+            CollisionSystem cs;
+            cs.ResolveCircle(world, onIce, 30.0f, 4, CollisionSystem::Mode::Ground);
+            Check(t.Free(ice) < 0.0f && t.MoveFree(ice) > 30.0f && Distance(onIce, ice) < 1.0f && t.MoveFree(river) < 0.0f,
+                  "animals and bosses walk on frozen water (not on open water)");
+        }
+        const GameSession::Footing fs = GameSession::FootingAt(world, shallowSea, false, false);
+        Check(fs.swimming && !fs.deep, "the near sea can be swum without running out of air");
+        Check(t.DeepSea(site) && GameSession::FootingAt(world, site, false, false).deep && !GameSession::FootingAt(world, site, true, false).deep &&
+                  !GameSession::FootingAt(world, site, false, true).deep,
+              "the opaque deep sea takes the air (not with DuckFeed Boots / Pet Float, not for the Otter)");
+
+        GameSession s;
+        s.SetBosses(&defs);
+        s.Init(cfg, EquipmentConfig::Defaults(), &db, world, nullptr);
+        s.StartNewRun(world, "red_fox");
+        Player& p = s.GetPlayer();
+        GameSession::FrameInput go, idle;
+        go.move = {1.0f, 0.0f};
+        auto travel = [&](Vector2 from) {
+            s.DevTeleport(from, world);
+            Run(s, world, idle, 0.3f);
+            const Vector2 a = p.Position();
+            Run(s, world, go, 0.5f);
+            return Distance(a, p.Position());
+        };
+        const float dry = travel(world.SpawnPoint());
+        const float wet = travel(river);
+        Check(p.Swimming() && wet < dry * 0.3f && wet > dry * 0.1f,
+              "the player swims across a river at about 20 % speed (" + std::to_string(static_cast<int>(wet)) + " vs " +
+                  std::to_string(static_cast<int>(dry)) + ")");
+        // Ice: let go after a run and the explorer keeps sliding.
+        s.DevTeleport(world.SpawnPoint(), world);
+        Run(s, world, go, 0.5f);
+        const float vDry = Length(p.Velocity());
+        Run(s, world, idle, 0.3f);
+        const float stopDry = Length(p.Velocity());
+        s.DevTeleport(ice, world);
+        Run(s, world, go, 0.5f);
+        const float vIce = Length(p.Velocity());
+        Run(s, world, idle, 0.3f);
+        const float stopIce = Length(p.Velocity());
+        Check(stopDry < vDry * 0.05f && stopIce > vIce * 0.4f, "on ice the player slides on after letting go");
+        // Drowning: 10 s of air, then HP drains; the bubbles come back on shore.
+        s.DevTeleport(site, world);
+        const float hp0 = p.Hp();
+        Run(s, world, idle, 9.0f);
+        Check(s.InDeepWater() && p.Hp() == hp0 && s.Breath() > 0.5f && s.Breath() < 1.5f, "deep sea: one bubble lost per second, no damage yet");
+        Run(s, world, idle, 2.0f);
+        Check(s.Breath() == 0.0f && p.Hp() < hp0 - p.MaxHp() * 0.05f, "out of air: HP drains (8 % max HP per second)");
+        Check(s.ActivePet().Hp() < s.ActivePet().MaxHp() || s.ActivePet().IsKnockedOut(), "a pet that is not an Otter drowns too");
+        s.DevTeleport(world.SpawnPoint(), world);
+        Run(s, world, idle, 3.0f);
+        Check(s.Breath() == GameSession::kBreathMax && !s.InDeepWater(), "back on land the air refills");
+        s.DevTeleport(site, world);
+        p.Suffocate(p.Hp() - 5.0f);
+        Run(s, world, idle, 11.0f);
+        Check(p.IsDead() && s.LastDeath().killer == "the deep", "drowning can kill: Death Screen says the deep sea");
+
+        GameSession o;
+        o.SetBosses(&defs);
+        o.Init(cfg, EquipmentConfig::Defaults(), &db, world, nullptr);
+        o.StartNewRun(world, "otter");
+        o.DevTeleport(site, world);
+        Run(o, world, idle, 12.0f);
+        Check(o.NaturalSwimmer() && o.PetBreath() == GameSession::kBreathMax && o.ActivePet().Hp() == o.ActivePet().MaxHp(),
+              "the Otter never runs out of air");
+    }
+
     // --- Water gear ---
     {
         GameSession s;
@@ -4214,7 +4355,7 @@ void TestBossBuffs(const PetDatabase& db) {
         Player& p = s.GetPlayer();
         Inventory& inv = p.Items();
         s.DevTeleport(site, world);
-        Check(Distance(p.Position(), site) > 300.0f, "without boots the sea pushes the player back to shore");
+        Check(Distance(p.Position(), site) < 1.0f, "without boots the player can swim out to sea (2026-12-05: no push back)");
         inv.Add(ItemId::DuckFeedBoots, 1);
         inv.Add(ItemId::PetFloat, 1);
         inv.Add(ItemId::Wood, 5);

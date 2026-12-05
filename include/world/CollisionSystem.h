@@ -17,10 +17,10 @@ struct CollisionResult {
 // world boundary. Entities slide along obstacles instead of stopping dead.
 class CollisionSystem {
 public:
-    // How the terrain blocks: Ground (water, lava and the border), Walker (DuckFeed Boots / pet float: water is
-    // ground) or Sea (sea creatures: land blocks).
+    // How the terrain blocks: Ground (animals, bosses: water, lava and the border), Walker (the player and the pet:
+    // they swim or, with DuckFeed Boots / a Pet Float, walk on water; only lava and the border block; 2026-12-05)
+    // or Sea (sea creatures: land blocks).
     enum class Mode : unsigned char { Ground, Walker, Sea };
-    static Mode WalkMode(bool waterWalker) { return waterWalker ? Mode::Walker : Mode::Ground; }
     CollisionResult ResolveCircle(const World& world, Vector2& position, float radius, int iterations = 4, Mode mode = Mode::Ground);
     bool Overlaps(const World& world, Vector2 position, float radius, float tolerance = 0.0f);
     static void ClampToBounds(const World& world, Vector2& position, float radius);

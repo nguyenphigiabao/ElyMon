@@ -80,6 +80,7 @@ public:
     float TakeDamage(float rawDamage); // Defense + shield; may knock the pet out
     bool IsKnockedOut() const { return state == PetState::KnockedOut; }
     void KnockOut(float respawnSeconds);
+    float Suffocate(float amount);     // drowning: no Defense, no shield; may knock the pet out
     void Revive();
 
     StatusEffects status;
@@ -100,6 +101,10 @@ public:
     float respawnTimer = 0.0f;
     // Dash
     bool waterWalk = false;   // Pet Float equipped: water is walkable ground
+    // Ground under the paws (GameSession, every frame): swimming 0.2 speed, ice traction < 1.
+    float footSpeed = 1.0f;
+    float footTraction = 1.0f;
+    bool swimming = false;
     bool dashing = false;
     Vector2 dashDirection{1.0f, 0.0f};
     float dashRemaining = 0.0f;

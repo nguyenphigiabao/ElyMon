@@ -40,7 +40,7 @@ float Wrap(float a) { return std::atan2(std::sin(a), std::cos(a)); }
 Vector2 OpenGround(const World& world, Vector2 want, Vector2 toward, float room) {
     const Terrain& t = world.GetTerrain();
     Vector2 p = want;
-    for (int i = 0; i < 16 && t.Free(p) < room; ++i) p = Lerp(p, toward, 0.2f);
+    for (int i = 0; i < 16 && t.MoveFree(p) < room; ++i) p = Lerp(p, toward, 0.2f);
     return p;
 }
 }  // namespace
@@ -723,7 +723,7 @@ void BossBrain::UpdateSporelings(BossSystem& s, Boss& b, int slot, float dt, con
             if (dist > 1.0f && mn.age > 0.5f && n->status.CanMove()) {
                 const float step = std::min(dist, m->speed * n->status.MoveMultiplier() * dt);
                 Vector2 p = Add(n->position, Scale(to, step / dist));
-                if (ctx.world->GetTerrain().Free(p) > 6.0f) n->position = p;
+                if (ctx.world->GetTerrain().MoveFree(p) > 6.0f) n->position = p;
                 n->facing = std::atan2(to.y, to.x);
                 mn.walk += step * 0.05f;
             }

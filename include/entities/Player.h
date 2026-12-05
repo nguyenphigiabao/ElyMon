@@ -60,6 +60,13 @@ public:
     // DuckFeed Boots: water is walkable ground (set by GameSession from the equipment slots).
     void SetWaterWalker(bool on) { waterWalker_ = on; }
     bool WaterWalker() const { return waterWalker_; }
+    // Ground under the feet (GameSession, every frame): speed multiplier (swimming 0.2), traction (ice < 1 =
+    // slow to start, turn and stop), and whether the explorer is swimming (drawing).
+    void SetFooting(float speed, float traction, bool swimming) { footSpeed_ = speed; traction_ = traction; swimming_ = swimming; }
+    bool Swimming() const { return swimming_; }
+    float Traction() const { return traction_; }
+    // Drowning: HP lost straight away (no Defense, no shield); can kill.
+    float Suffocate(float amount);
     StatusEffects& Status() { return status_; }
     // Damage over time (boss poison) dealt since the last call, for the floating number.
     float TakeDotReport() { const float d = dotReport_; dotReport_ = 0.0f; return d; }
@@ -109,6 +116,9 @@ private:
     StatusEffects status_;
     float dotReport_ = 0.0f;
     bool waterWalker_ = false;
+    float footSpeed_ = 1.0f;
+    float traction_ = 1.0f;
+    bool swimming_ = false;
     float swingTime_ = 0.0f;
     float swingDuration_ = 0.0f;
     float swingImpact_ = 0.5f;

@@ -199,6 +199,7 @@ void HUD::Draw(ui::Context& ctx, const GameSession& session, const HudInfo& info
     if (session.HasPet()) DrawPetPanel(ctx, session);
     DrawResources(ctx, session, info);
     DrawExperienceBar(ctx, session);
+    DrawBreath(ctx, session);
     DrawHotbar(ctx, session);
     if (session.HasPet()) DrawSkillBar(ctx, session);
     float notifyTop = ctx.S(18.0f);
@@ -450,6 +451,46 @@ void HUD::DrawResources(ui::Context& ctx, const GameSession& session, const HudI
     }
     ui::DrawTextOutlined(*ctx.font, text, {t.x + ctx.S(36.0f), t.y + (t.height - tm.y) * 0.5f - ctx.S(1.0f)}, ctx.S(18.0f),
                          warn ? gfx::Mix(theme::kText, Color{255, 190, 120, 255}, pulse) : theme::kText, theme::kOutline, ctx.S(1.5f));
+}
+
+void HUD::DrawBreath(ui::Context& ctx, const GameSession& session) {
+    // Above the "Level" label: one bubble per second of air, popping from the right; empty slots stay faint.
+    const float breath = session.Breath();
+    const bool show = session.InDeepWater() || breath < GameSession::kBreathMax - 0.01f;
+    breathAlpha_ = Approach(breathAlpha_, show ? 1.0f : 0.0f, GetFrameTime() * 4.0f);
+    if (breathAlpha_ <= 0.01f) return;
+    const float W = static_cast<float>(ctx.screenWidth);
+    const Rectangle firstSlot = HotbarSlotRect(ctx, 0);
+    const float barY = firstSlot.y - ctx.S(34.0f);
+    const float r = ctx.S(11.0f), gap = ctx.S(27.0f);
+    const int count = static_cast<int>(GameSession::kBreathMax);
+    const float y = barY - ctx.S(66.0f);
+    const float x0 = W * 0.5f - gap * static_cast<float>(count - 1) * 0.5f;
+    const float time = static_cast<float>(GetTime());
+    const bool out = breath <= 0.0f;
+    const Color ink = gfx::WithAlpha(theme::kOutline, breathAlpha_);
+    for (int i = 0; i < count; ++i) {
+        const float fill = Clamp(breath - static_cast<float>(i), 0.0f, 1.0f);
+        const float bob = std::sin(time * 3.0f + static_cast<float>(i) * 0.7f) * ctx.S(1.5f);
+        const Vector2 c{x0 + gap * static_cast<float>(i), y + bob};
+        if (fill <= 0.0f) {  // popped: a faint ring (red-tinted while drowning)
+            const Color ghost = out ? Color{255, 120, 110, 255} : Color{200, 230, 255, 255};
+            DrawRing(c, r * 0.72f, r * 0.84f, 0.0f, 360.0f, 24, gfx::WithAlpha(ghost, 0.35f * breathAlpha_));
+            continue;
+        }
+        const float rr = r * (0.55f + 0.45f * fill);
+        const float a = breathAlpha_ * (0.35f + 0.65f * fill);
+        DrawCircleV(c, rr + ctx.S(2.2f), gfx::WithAlpha(theme::kOutline, a));
+        DrawCircleV(c, rr, gfx::WithAlpha(Color{92, 178, 238, 255}, a));
+        DrawCircleV({c.x + rr * 0.08f, c.y + rr * 0.1f}, rr * 0.78f, gfx::WithAlpha(Color{150, 214, 255, 255}, a));
+        DrawCircleV({c.x - rr * 0.34f, c.y - rr * 0.36f}, rr * 0.26f, gfx::WithAlpha(WHITE, a));
+        DrawCircleV({c.x + rr * 0.36f, c.y + rr * 0.3f}, rr * 0.1f, gfx::WithAlpha(WHITE, 0.7f * a));
+    }
+    if (out) {
+        const float pulse = 0.6f + 0.4f * std::sin(time * 8.0f);
+        ui::DrawTextCentered(*ctx.font, "DROWNING!", {W * 0.5f, y - ctx.S(26.0f)}, ctx.S(22.0f),
+                             gfx::WithAlpha(Color{255, 120, 110, 255}, pulse * breathAlpha_), ink, ctx.S(2.0f));
+    }
 }
 
 void HUD::DrawExperienceBar(ui::Context& ctx, const GameSession& session) {

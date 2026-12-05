@@ -505,7 +505,7 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
     RefreshHeld();  // tools in the inventory are the equipment
     player_.RestoreProgress(level, experience, hp, dead);
     if (!InBounds(world, position)) position = world.SpawnPoint();
-    collision_.ResolveCircle(world, position, player_.Radius(), 8, CollisionSystem::WalkMode(player_.WaterWalker()));
+    collision_.ResolveCircle(world, position, player_.Radius(), 8, CollisionSystem::Mode::Walker);
     player_.SetPosition(position);
 
     world.Buildings() = std::move(buildings);

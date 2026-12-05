@@ -173,6 +173,32 @@ Game::Game(GameConfig config, LaunchOptions options)
                     found = true;
                 }
             }
+            // Swimming showcase (2026-12-05): the water spot of that kind closest to the camp.
+            const std::string& v = options_.viewSpot;
+            if (!found && (v == "swim" || v == "sea" || v == "deepsea" || v == "ice")) {
+                const Terrain& t = world_.GetTerrain();
+                const Vector2 camp = world_.SpawnPoint();
+                float best = 1e30f;
+                for (int y = 2; y < t.Rows() - 2; ++y) {
+                    for (int x = 2; x < t.Columns() - 2; ++x) {
+                        const Vector2 q{static_cast<float>(x) * t.CellSize(), static_cast<float>(y) * t.CellSize()};
+                        const float depth = t.Water(q);
+                        if (depth <= 0.0f || t.Edge(q) < 300.0f) continue;
+                        const Terrain::Liquid l = t.LiquidAt(q);
+                        const bool ok = v == "swim"    ? l == Terrain::Liquid::Water && t.Free(q) < -20.0f && t.Free(q) > -60.0f
+                                        : v == "sea"   ? l == Terrain::Liquid::Sea && depth > 90.0f && depth < 200.0f
+                                        : v == "ice"   ? l == Terrain::Liquid::Ice && depth > 60.0f && depth < 160.0f
+                                                       : l == Terrain::Liquid::Sea && depth > Terrain::kSeaDeep + 30.0f &&
+                                                           depth < Terrain::kSeaDeep + 90.0f;
+                        const float d = DistanceSq(q, camp);
+                        if (ok && d < best) {
+                            best = d;
+                            at = q;
+                            found = true;
+                        }
+                    }
+                }
+            }
             const std::size_t comma = options_.viewSpot.find(',');
             if (!found && comma != std::string::npos) {
                 at = {static_cast<float>(std::atof(options_.viewSpot.substr(0, comma).c_str())),

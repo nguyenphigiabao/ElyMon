@@ -82,7 +82,7 @@ void PetController::PlaceNear(Pet& pet, const Player& player, const World& world
     const Vector2 behind = Rotate({-rules_.followDistance, rules_.followDistance * 0.4f}, player.Facing());
     pet.position = Add(player.Position(), behind);
     CollisionSystem collision;
-    collision.ResolveCircle(world, pet.position, pet.Radius(), 4, CollisionSystem::WalkMode(pet.waterWalk));
+    collision.ResolveCircle(world, pet.position, pet.Radius(), 4, CollisionSystem::Mode::Walker);
     pet.velocity = {0.0f, 0.0f};
     pet.facing = player.Facing();
     pet.stuckTimer = 0.0f;
@@ -105,10 +105,11 @@ void PetController::Teleport(Pet& pet, const Player& player, const World& world,
 }
 
 void PetController::MoveTowards(Pet& pet, Vector2 goal, float speed, float dt, float arriveRadius) {
+    speed *= pet.footSpeed;  // swimming
     const Vector2 to = Sub(goal, pet.position);
     const float dist = Length(to);
     if (dist <= arriveRadius) {
-        pet.velocity = Scale(pet.velocity, std::exp(-12.0f * dt));
+        pet.velocity = Scale(pet.velocity, std::exp(-12.0f * pet.footTraction * dt));
         pet.stuckTimer = 0.0f;
         pet.lastGoalDistance = dist;
         return;
@@ -128,7 +129,7 @@ void PetController::MoveTowards(Pet& pet, Vector2 goal, float speed, float dt, f
     Vector2 dir = Scale(to, 1.0f / dist);
     if (pet.sidestepTimer > 0.0f) dir = Rotate(dir, pet.sidestepSign * 1.3f);
     const Vector2 desired = Scale(dir, std::min(speed, dist / std::max(dt, 1e-4f)));
-    pet.velocity = Lerp(pet.velocity, desired, ExpSmoothing(14.0f, dt));
+    pet.velocity = Lerp(pet.velocity, desired, ExpSmoothing(14.0f * pet.footTraction, dt));
 }
 
 void PetController::UpdateDash(Pet& pet, float dt, World& world, CollisionSystem& collision, UnitSystem& units,
@@ -136,7 +137,7 @@ void PetController::UpdateDash(Pet& pet, float dt, World& world, CollisionSystem
     const float step = std::min(pet.dashRemaining, rules_.dashSpeed * dt);
     const Vector2 start = pet.position;
     Vector2 next = Add(start, Scale(pet.dashDirection, step));
-    collision.ResolveCircle(world, next, pet.Radius(), 4, CollisionSystem::WalkMode(pet.waterWalk));
+    collision.ResolveCircle(world, next, pet.Radius(), 4, CollisionSystem::Mode::Walker);
     const float moved = Distance(start, next);
 
     for (const Unit& u : units.Units()) {
@@ -267,7 +268,7 @@ bool PetController::Update(Pet& pet, float dt, World& world, CollisionSystem& co
 
     switch (pet.state) {
         case PetState::Idle:
-            pet.velocity = Scale(pet.velocity, std::exp(-10.0f * dt));
+            pet.velocity = Scale(pet.velocity, std::exp(-10.0f * pet.footTraction * dt));  // ice: slides on
             if (!pet.holdPosition && toPlayer > follow * 1.5f) pet.state = PetState::Follow;
             break;
         case PetState::Follow: {
@@ -337,7 +338,7 @@ bool PetController::Update(Pet& pet, float dt, World& world, CollisionSystem& co
     }
 
     pet.position = Add(pet.position, Scale(pet.velocity, dt));
-    collision.ResolveCircle(world, pet.position, pet.Radius(), 3, CollisionSystem::WalkMode(pet.waterWalk));
+    collision.ResolveCircle(world, pet.position, pet.Radius(), 3, CollisionSystem::Mode::Walker);
     // Soft separation so the pet does not sit on top of the player.
     const Vector2 sep = Sub(pet.position, player.Position());
     const float minDist = pet.Radius() + player.Radius();

@@ -94,6 +94,10 @@ public:
     // (deep water, lava or the world border); < 0 is blocked. Frozen water is walkable ice.
     float Free(Vector2 p) const;
     Vector2 FreeGradient(Vector2 p) const;  // points away from blocking terrain (normalised)
+    // Movement of every creature (animals, bosses, minions; owner 2026-12-05): like Free, but frozen water is ground
+    // (wherever the Frozen Tundra shows now). Free itself stays layout-independent: world generation, nests, props.
+    float MoveFree(Vector2 p) const;
+    Vector2 MoveGradient(Vector2 p) const;
     // Water walkers (DuckFeed Boots, the pet float): water is ground, only the border and lava block.
     float WalkerFree(Vector2 p) const;
     Vector2 WalkerGradient(Vector2 p) const;
@@ -101,6 +105,9 @@ public:
     float SeaFree(Vector2 p) const;
     Vector2 SeaGradient(Vector2 p) const;
     bool IsWater(Vector2 p) const { return Water(p) > 0.0f; }
+    // The opaque deep-blue sea (the shader's last band, TerrainRenderer `wd - 340`): no air to breathe there.
+    static constexpr float kSeaDeep = 340.0f;
+    bool DeepSea(Vector2 p) const;
     Biome BiomeAt(Vector2 p) const;         // biome with the largest weight
     // What the water is here (visual meaning and ambient sound).
     enum class Liquid : std::uint8_t { Water, Ice, Swamp, Sea, Lava };
