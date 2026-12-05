@@ -31,6 +31,7 @@
     {"id": "rime_crystal", "name": "Rime Crystal", "category": "Special", "stack": 10, "description": "Never-melting ice torn from Rimefang's back. Offer it at the Frost Altar in the Frozen Tundra to call the Frostwing Dragon."},
     {"id": "sunscar_relic", "name": "Sunscar Relic", "category": "Special", "stack": 10, "description": "An amber sun seal. Offer it at the Ancient Altar in the Golden Dunes to awaken Thorn Colossus."},
     {"id": "sub_boss_core", "name": "Sub Boss Core", "category": "Special", "stack": 99, "description": "A dense elemental core recovered from a lesser biome guardian."},
+    {"id": "abyssal_conch", "name": "Abyssal Conch", "category": "Special", "stack": 10, "description": "A deep-sea conch that hums with the tide. Blow it at the Tidal Altar on the Azure Coast to call the Abyssal Kraken."},
     {"id": "dusk_spore", "name": "Dusk Spore", "category": "Special", "stack": 10, "description": "A pulsing spore sac torn from Duskweaver's mane. Offer it at the Fungal Ring in the Shadow Woods to wake the Mycelium King."},
     {"id": "cactus_fruit", "name": "Cactus Fruit", "category": "Food", "stack": 50, "description": "Juicy cactus fruit. Eat for a small heal or tame a Wild Cobra."}
   ]

@@ -14,7 +14,8 @@ void ShopMenu::Reset(TradeSide side) {
 void ShopMenu::Confirm(const ShopOffer& offer) {
     const bool buying = side_ == TradeSide::Buy;
     receipt_ = std::string(buying ? "Bought " : "Sold ") + std::to_string(offer.quantity) + " " +
-               GetItemInfo(offer.item).name + " for " + std::to_string(buying ? offer.buyGold : offer.sellGold) + " Gold";
+               GetItemInfo(offer.item).name + " for " + std::to_string(buying ? offer.buyGold : offer.sellGold) + " Gold" +
+               (buying && offer.costItem != ItemId::None ? " + " + std::to_string(offer.costCount) + " " + GetItemInfo(offer.costItem).name : "");
 }
 
 int ShopMenu::Draw(ui::Context& ctx, const Inventory& inventory, const std::vector<ShopOffer>& offers, const AssetManager& assets) {
@@ -55,12 +56,18 @@ int ShopMenu::Draw(ui::Context& ctx, const Inventory& inventory, const std::vect
         DrawItemIcon(assets, offer.item, 0, {left+(x+36)*scale, top+(y+34)*scale}, 66*scale, WHITE);
         const auto& info = GetItemInfo(offer.item);
         label(info.name + " x" + std::to_string(offer.quantity), x+75,y+7,23,ui::theme::kText);
-        label("In bag: " + std::to_string(inventory.Count(offer.item)), x+75,y+38,18,ui::theme::kTextMuted);
+        if (buying && offer.costItem != ItemId::None) {
+            const int have = inventory.Count(offer.costItem);
+            label("+ " + std::to_string(offer.costCount) + " " + GetItemInfo(offer.costItem).name + "  (have " + std::to_string(have) + ")",
+                  x+75, y+38, 18, have >= offer.costCount ? ui::theme::kGood : ui::theme::kWarn);
+        } else {
+            label("In bag: " + std::to_string(inventory.Count(offer.item)), x+75,y+38,18,ui::theme::kTextMuted);
+        }
         const auto result = CheckTrade(inventory, offer, side_);
         const char* tip = info.description.c_str();
         if (result == TradeResult::InsufficientGold) tip = "Not enough Gold";
         if (result == TradeResult::InsufficientSpace) tip = "Not enough space for the full lot";
-        if (result == TradeResult::InsufficientItems) tip = "Not enough items for the full lot";
+        if (result == TradeResult::InsufficientItems) tip = buying ? "Not enough of the items it costs" : "Not enough items for the full lot";
         if (result == TradeResult::BalanceFull) tip = "Gold balance full";
         const std::string price = std::to_string(buying ? offer.buyGold : offer.sellGold) + " Gold";
         if (ui::Button(ctx, rect(x+331,y+10,138,48), price, buttons_[i], false,

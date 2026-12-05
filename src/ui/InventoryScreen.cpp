@@ -1,5 +1,6 @@
 #include "ui/InventoryScreen.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <string>
 
@@ -45,11 +46,159 @@ Rectangle InventoryScreen::SlotRect(const ui::Context& ctx, int slot) {
             p.y + ctx.S(132.0f) + static_cast<float>(i / kCols) * (s + g), s, s};
 }
 
+// Gear tabs: a doll of slots on the left, the whole bag (33 slots, smaller) on the right.
+Rectangle InventoryScreen::BagRect(const ui::Context& ctx, int slot) {
+    const Rectangle p = PanelRect(ctx);
+    const float s = ctx.S(48.0f), g = ctx.S(5.0f);
+    const int cols = 9;
+    const float gridW = cols * s + (cols - 1) * g;
+    const float x0 = p.x + p.width - ctx.S(28.0f) - gridW;
+    // Hotbar first (row 0), a little gap, then the backpack rows.
+    const int row = Inventory::IsHotbar(slot) ? 0 : 1 + (slot - Inventory::kHotbar) / cols;
+    const int col = Inventory::IsHotbar(slot) ? slot : (slot - Inventory::kHotbar) % cols;
+    const float y = p.y + ctx.S(132.0f) + static_cast<float>(row) * (s + g) + (row > 0 ? ctx.S(14.0f) : 0.0f);
+    return {x0 + static_cast<float>(col) * (s + g), y, s, s};
+}
+
+Rectangle InventoryScreen::GearRect(const ui::Context& ctx, int gearSlot, bool pet) {
+    const Rectangle p = PanelRect(ctx);
+    const float s = ctx.S(64.0f);
+    const float left = p.x + ctx.S(34.0f), top = p.y + ctx.S(126.0f);
+    // Player: helmet over armour over boots, accessory beside the armour. Pet: armour, collar above it, accessory beside.
+    // Two columns, kept left of the bag (which starts about 260 px into the panel).
+    static constexpr float kPlayer[kGearSlots][2] = {{0.0f, 0.0f}, {0.0f, 1.0f}, {0.0f, 2.0f}, {1.0f, 1.0f}};
+    static constexpr float kPet[kPetGearSlots][2] = {{0.0f, 1.0f}, {0.0f, 0.0f}, {1.0f, 1.0f}};
+    const float* o = pet ? kPet[std::clamp(gearSlot, 0, kPetGearSlots - 1)] : kPlayer[std::clamp(gearSlot, 0, kGearSlots - 1)];
+    return {left + o[0] * (s + ctx.S(36.0f)), top + o[1] * (s + ctx.S(36.0f)), s, s};
+}
+
+InventoryScreen::Request InventoryScreen::DrawGear(ui::Context& ctx, const GameSession& session, bool pet) {
+    Request request;
+    const Inventory& inv = session.GetPlayer().Items();
+    const int tier = session.CurrentTier();
+    const Rectangle panel = PanelRect(ctx);
+    ui::DrawPanel(panel, ctx.S(22.0f), ctx.S(2.5f), Color{20, 24, 30, 238});
+    const bool hasPet = session.ActivePet().Valid();
+    const std::string title = pet ? (hasPet ? session.ActivePet().Data()->name + "'s Equipment" : std::string("Pet Equipment")) : "Player Equipment";
+    ui::DrawTextOutlined(*ctx.titleFont, title, {panel.x + ctx.S(30.0f), panel.y + ctx.S(18.0f)}, ctx.S(36.0f), theme::kGold,
+                         theme::kOutline, ctx.S(2.5f));
+    ui::DrawTextOutlined(*ctx.font, pet ? "Kept when you fall. Moves to whichever pet is out." : "Lost with your bag when you fall.",
+                         {panel.x + ctx.S(30.0f), panel.y + ctx.S(68.0f)}, ctx.S(17.0f), theme::kTextMuted, theme::kOutline, ctx.S(1.2f));
+
+    // Silhouette behind the slots: a soft round body (player) or paw print (pet).
+    {
+        const Rectangle mid = GearRect(ctx, pet ? static_cast<int>(PetGearSlot::Armor) : static_cast<int>(GearSlot::Armor), pet);
+        const Rectangle side = GearRect(ctx, pet ? static_cast<int>(PetGearSlot::Accessory) : static_cast<int>(GearSlot::Accessory), pet);
+        const Vector2 c{(mid.x + side.x + side.width) * 0.5f, mid.y + mid.height * 0.5f};
+        const float rad = ctx.S(pet ? 92.0f : 104.0f);
+        DrawCircleV(c, rad, Color{255, 255, 255, 10});
+        DrawRing(c, rad - ctx.S(2.0f), rad, 0.0f, 360.0f, 64, Color{255, 255, 255, 24});
+    }
+    const int count = pet ? kPetGearSlots : kGearSlots;
+    int hoveredGear = -1;
+    for (int g = 0; g < count; ++g) {
+        const Rectangle r = GearRect(ctx, g, pet);
+        const ItemId worn = pet ? session.PetWorn(static_cast<PetGearSlot>(g)) : inv.gear[static_cast<std::size_t>(g)];
+        const bool over = CheckCollisionPointRec(ctx.mouse, r);
+        if (over) hoveredGear = g;
+        // A dragged item that fits here lights the slot up.
+        bool fits = false;
+        if (drag_ >= 0 && !inv.Slot(drag_).Empty()) {
+            const ItemInfo& di = GetItemInfo(inv.Slot(drag_).id);
+            fits = di.category == ItemCategory::Equipment && di.petGear == pet && di.gearSlot == g;
+        }
+        DrawRectangleRounded(r, ui::Roundness(r, ctx.S(14.0f)), 10, over ? Color{52, 56, 66, 245} : Color{32, 35, 44, 240});
+        ui::DrawRoundedBorder(r, ctx.S(14.0f), ctx.S(fits ? 3.0f : 2.0f),
+                              fits ? theme::kGood : worn != ItemId::None ? theme::kBorder : Color{74, 78, 90, 255});
+        const char* name = pet ? PetGearSlotName(static_cast<PetGearSlot>(g)) : GearSlotName(static_cast<GearSlot>(g));
+        ui::DrawTextCentered(*ctx.font, name, {r.x + r.width * 0.5f, r.y + r.height + ctx.S(13.0f)}, ctx.S(16.0f),
+                             worn != ItemId::None ? theme::kText : theme::kTextMuted, theme::kOutline, ctx.S(1.2f));
+        if (worn != ItemId::None && assets_ != nullptr) {
+            DrawItemIcon(*assets_, worn, tier, {r.x + r.width * 0.5f, r.y + r.height * 0.5f}, r.width * 0.95f, WHITE);
+        } else {
+            ui::DrawTextCentered(*ctx.font, "empty", {r.x + r.width * 0.5f, r.y + r.height * 0.5f}, ctx.S(14.0f),
+                                 Color{110, 114, 126, 255}, theme::kOutline, ctx.S(1.0f));
+        }
+    }
+    // What the worn items do.
+    {
+        std::string effect;
+        if (!pet && inv.Worn(GearSlot::Boots) == ItemId::DuckFeedBoots) effect = "Walks on water at full speed.";
+        if (pet && session.PetWorn(PetGearSlot::Accessory) == ItemId::PetFloat) effect = "Swims on water.";
+        if (pet && !hasPet) effect = "No pet yet.";
+        const Rectangle last = GearRect(ctx, static_cast<int>(GearSlot::Boots), false);  // same line on both tabs
+        ui::DrawTextOutlined(*ctx.font, effect.empty() ? "Nothing worn yet." : effect,
+                             {panel.x + ctx.S(30.0f), last.y + last.height + ctx.S(44.0f)}, ctx.S(18.0f),
+                             effect.empty() ? theme::kTextMuted : theme::kGood, theme::kOutline, ctx.S(1.2f));
+    }
+
+    // The bag: every slot, equipment for this tab bright, the rest dimmed.
+    ui::DrawTextOutlined(*ctx.font, "Bag (drag gear onto its slot, or right click it)", {BagRect(ctx, 0).x, BagRect(ctx, 0).y - ctx.S(26.0f)},
+                         ctx.S(16.0f), theme::kTextMuted, theme::kOutline, ctx.S(1.2f));
+    int hovered = -1;
+    for (int i = 0; i < Inventory::kSlots; ++i) {
+        const Rectangle r = BagRect(ctx, i);
+        const ItemStack& st = inv.Slot(i);
+        const bool over = CheckCollisionPointRec(ctx.mouse, r);
+        if (over) hovered = i;
+        const ItemInfo& info = GetItemInfo(st.id);
+        const bool wearable = !st.Empty() && info.category == ItemCategory::Equipment && info.petGear == pet;
+        DrawRectangleRounded(r, ui::Roundness(r, ctx.S(10.0f)), 8, over ? Color{48, 52, 62, 245} : Color{30, 33, 40, 235});
+        ui::DrawRoundedBorder(r, ctx.S(10.0f), ctx.S(wearable ? 2.4f : 1.4f), wearable ? theme::kGood : Color{74, 78, 90, 255});
+        if (st.Empty() || i == drag_ || assets_ == nullptr) continue;
+        DrawItemIcon(*assets_, st.id, tier, {r.x + r.width * 0.5f, r.y + r.height * 0.5f}, r.width, wearable ? WHITE : Color{90, 90, 90, 150});
+        if (st.count > 1) {
+            const std::string n = std::to_string(st.count);
+            const Vector2 m = ui::MeasureText(*ctx.font, n, ctx.S(14.0f));
+            ui::DrawTextOutlined(*ctx.font, n, {r.x + r.width - m.x - ctx.S(4.0f), r.y + r.height - m.y - ctx.S(2.0f)}, ctx.S(14.0f),
+                                 theme::kTextDisabled, theme::kOutline, ctx.S(1.4f));
+        }
+    }
+    // Mouse.
+    if (hoveredGear >= 0) {
+        const ItemId worn = pet ? session.PetWorn(static_cast<PetGearSlot>(hoveredGear)) : inv.gear[static_cast<std::size_t>(hoveredGear)];
+        if (worn != ItemId::None && drag_ < 0) {
+            ctx.wantsHandCursor = true;
+            ctx.tooltip = GetItemInfo(worn).name + " - " + GetItemInfo(worn).description + "  (click: take off)";
+            if (ctx.mousePressed) request = {Request::Kind::Unequip, hoveredGear, pet ? 1 : 0};
+        } else if (worn == ItemId::None && drag_ < 0) {
+            ctx.tooltip = "Empty slot. More gear will come later.";
+        }
+    }
+    if (hovered >= 0 && !inv.Slot(hovered).Empty()) {
+        const ItemInfo& info = GetItemInfo(inv.Slot(hovered).id);
+        const bool wearable = info.category == ItemCategory::Equipment && info.petGear == pet;
+        if (wearable) {
+            ctx.wantsHandCursor = true;
+            if (ctx.mousePressed) drag_ = hovered;
+            else if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)) request = {Request::Kind::Equip, hovered, pet ? 1 : 0};
+        }
+        if (drag_ < 0) ctx.tooltip = info.name + " (" + ItemCategoryName(info.category) + ") - " + info.description;
+    }
+    if (drag_ >= 0) {
+        const ItemStack& st = inv.Slot(drag_);
+        if (st.Empty()) {
+            drag_ = -1;
+        } else {
+            if (assets_ != nullptr) DrawItemIcon(*assets_, st.id, tier, ctx.mouse, ctx.S(60.0f), WHITE);
+            if (!ctx.mouseDown) {
+                const ItemInfo& info = GetItemInfo(st.id);
+                if (hoveredGear >= 0 && hoveredGear == info.gearSlot) request = {Request::Kind::Equip, drag_, pet ? 1 : 0};
+                drag_ = -1;
+            }
+        }
+    }
+    ui::DrawTextCentered(*ctx.font, "Drag gear onto its slot or right click it to wear   Click a worn item to take it off   Tab / Esc: close",
+                         {panel.x + panel.width * 0.5f, panel.y + panel.height + ctx.S(14.0f)}, ctx.S(16.0f), theme::kTextMuted,
+                         theme::kOutline, ctx.S(1.5f));
+    return request;
+}
+
 bool InventoryScreen::Matches(ItemId id) const {
     if (filter_ == Filter::All || id == ItemId::None) return true;
     const ItemCategory c = GetItemInfo(id).category;
     switch (filter_) {
-        case Filter::Gear: return c == ItemCategory::Tool || c == ItemCategory::Weapon;
+        case Filter::Gear: return c == ItemCategory::Tool || c == ItemCategory::Weapon || c == ItemCategory::Equipment;
         case Filter::Food: return c == ItemCategory::Consumable;
         case Filter::Materials: return c == ItemCategory::Resource || c == ItemCategory::Material || c == ItemCategory::Special;
         case Filter::All: return true;
@@ -65,20 +214,27 @@ InventoryScreen::Request InventoryScreen::Draw(ui::Context& ctx, const InputMana
     const Rectangle panel = PanelRect(ctx);
     const bool shift = IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT);
 
-    // Tabs on top of the panel (Items / Statistics).
-    const float tabW = ctx.S(170.0f), tabH = ctx.S(44.0f);
-    const char* tabNames[2] = {"Items", "Statistics"};
-    for (int t = 0; t < 2; ++t) {
-        const Rectangle r{panel.x + ctx.S(24.0f) + static_cast<float>(t) * (tabW + ctx.S(8.0f)), panel.y - tabH + ctx.S(6.0f), tabW, tabH};
+    // Tabs on top of the panel (Items / Player Equipments / Pet Equipments / Statistics).
+    const float tabH = ctx.S(44.0f);
+    const char* tabNames[4] = {"Items", "Player Equipments", "Pet Equipments", "Statistics"};
+    const float tabWs[4] = {120.0f, 214.0f, 196.0f, 150.0f};
+    float tx = panel.x + ctx.S(20.0f);
+    for (int t = 0; t < 4; ++t) {
+        const Rectangle r{tx, panel.y - tabH + ctx.S(6.0f), ctx.S(tabWs[t]), tabH};
+        tx += r.width + ctx.S(6.0f);
         const bool active = static_cast<int>(tab_) == t;
         ui::DrawPanel(r, ctx.S(12.0f), ctx.S(2.0f), active ? theme::kPanelSolid : theme::kPanel, active ? theme::kBorder : Color{90, 84, 70, 255});
-        ui::DrawTextCentered(*ctx.font, tabNames[t], {r.x + r.width * 0.5f, r.y + r.height * 0.45f}, ctx.S(22.0f),
+        ui::DrawTextCentered(*ctx.font, tabNames[t], {r.x + r.width * 0.5f, r.y + r.height * 0.45f}, ctx.S(20.0f),
                              active ? theme::kGold : theme::kTextMuted, theme::kOutline, ctx.S(1.5f));
         if (CheckCollisionPointRec(ctx.mouse, r)) {
             ctx.wantsHandCursor = true;
-            if (ctx.mousePressed) tab_ = static_cast<Tab>(t);
+            if (ctx.mousePressed && static_cast<int>(tab_) != t) {
+                tab_ = static_cast<Tab>(t);
+                drag_ = -1;
+            }
         }
     }
+    if (tab_ == Tab::PlayerGear || tab_ == Tab::PetGear) return DrawGear(ctx, session, tab_ == Tab::PetGear);
     if (tab_ == Tab::Statistics) {
         drag_ = -1;
         ui::DrawTextCentered(*ctx.font, "Tab / Esc: close", {panel.x + panel.width * 0.5f, panel.y + panel.height + ctx.S(14.0f)},

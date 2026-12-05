@@ -239,6 +239,8 @@ bool Minimap::DrawWorldMap(ui::Context& ctx, const World& world, const GameSessi
             if (d.tier == BossTier::Main && session.Discovered(d.biome) && session.Bosses().Shrine(world, d.biome, at)) {
                 mark(at, d.biome == Biome::FrozenTundra  ? Color{150, 228, 255, 255}
                          : d.biome == Biome::ShadowWoods ? Color{200, 140, 255, 255}
+                         : d.biome == Biome::GoldenDunes ? Color{255, 196, 92, 255}
+                         : d.biome == Biome::AzureCoast  ? Color{110, 236, 255, 255}
                                                          : Color{150, 255, 120, 255},
                      (d.shrineName == "shrine" ? std::string("Shrine") : d.shrineName) + " of the " + d.name);
             }

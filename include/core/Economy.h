@@ -10,6 +10,8 @@ struct ShopOffer {
     int quantity;
     int buyGold;   // Price per lot. Zero disables this direction.
     int sellGold;
+    ItemId costItem = ItemId::None;  // buying also takes this many of an item (Serpent Fang: 50 Fang)
+    int costCount = 0;
 };
 
 std::vector<ShopOffer> LoadShopOffers(const std::string& path);

@@ -67,6 +67,71 @@ float BossBrain::DunesAttack(BossSystem& s, Boss& b, int slot, const BossMove& m
         }
         b.burrowed = true;
         mark(StrikeShape::Circle, StrikeLook::SandBreak, b.aim, lead);
+    } else if (m.id == "sting") {
+        // Three stinger jabs: on the target, then a step to each side - sidestepping the first only meets the next.
+        const Vector2 to = Sub(b.aim, origin);
+        const float dist = Length(to);
+        const Vector2 at = dist > m.range ? Add(origin, Scale(to, m.range / dist)) : b.aim;
+        const float first = s.Rand(0.0f, 1.0f) < 0.5f ? 1.0f : -1.0f;
+        for (int i = 0; i < m.count; ++i) {
+            const float sideStep = i == 0 ? 0.0f : (i % 2 == 1 ? first : -first) * m.radius * 1.45f;
+            auto& k = mark(StrikeShape::Circle, StrikeLook::SandBreak, Add(at, Scale(side, sideStep)), lead + 0.3f * static_cast<float>(i));
+            k.part = 50 + i;  // drawing: a jab, not a breach
+            k.push = 200;
+            k.group = s.nextGroup_++;  // each jab can land
+        }
+    } else if (m.id == "rush") {
+        // Lowers its head and charges along a marked lane, ploughing the sand; the run ends in a slam.
+        b.orbit = origin;
+        const float want = std::min(m.range, Distance(origin, b.aim) + 160.0f);
+        Vector2 end = origin;
+        for (float dist = 20.0f; dist <= want; dist += 20.0f) {
+            const Vector2 next = Add(origin, Scale(forward, dist));
+            if (ctx.world->GetTerrain().Free(next) < u.radius * 0.7f || Distance(next, b.home) > s.ArenaRadius() - u.radius * 0.6f) break;
+            end = next;
+        }
+        b.aim = end;
+        const float length = Distance(origin, end);
+        const float travel = std::max(0.2f, length / std::max(100.0f, m.speed));
+        b.travelled = travel;
+        auto& lane = mark(StrikeShape::Lane, StrikeLook::SandLane, origin, lead + travel);
+        lane.damage = 0.0f;  // the telegraph; the body does the hitting
+        lane.length = length + m.radius * 0.6f;
+        lane.half = m.width;
+        lane.part = 9;
+        for (float dist = 0.0f; dist <= length; dist += 110.0f) {
+            auto& k = mark(StrikeShape::Circle, StrikeLook::SandBreak, Add(origin, Scale(forward, dist)), lead + travel * (dist / std::max(1.0f, length)));
+            k.radius = m.radius * 0.8f;
+            k.quiet = true;
+            k.push = 380;
+            k.part = 60;
+            k.linger = 0.0f;
+        }
+        auto& slam = mark(StrikeShape::Circle, StrikeLook::SolarHammer, Add(end, Scale(forward, u.radius * 0.4f)), lead + travel + 0.12f);
+        slam.radius = m.radius * 1.25f;
+        slam.push = 300;
+    } else if (m.id == "leap") {
+        // Gathers, leaps (barely hurt in the air) and crashes down on the marked spot; amber rings roll out.
+        b.orbit = origin;
+        Vector2 land = b.aim;
+        const Vector2 to = Sub(land, origin);
+        if (Length(to) > m.range) land = Add(origin, Scale(to, m.range / Length(to)));
+        const Vector2 fromHome = Sub(land, b.home);
+        const float maxR = s.ArenaRadius() - u.radius;
+        if (Length(fromHome) > maxR) land = Add(b.home, Scale(fromHome, maxR / Length(fromHome)));
+        for (int i = 0; i < 12 && ctx.world->GetTerrain().Free(land) < u.radius * 0.6f; ++i) land = Lerp(land, origin, 0.2f);
+        b.aim = land;
+        auto& k = mark(StrikeShape::Circle, StrikeLook::SolarHammer, land, lead);
+        k.radius = m.radius;
+        k.push = 420;
+        for (int i = 0; i < m.count; ++i) {
+            auto& r = mark(StrikeShape::Ring, StrikeLook::AmberRing, land, lead + 0.38f + 0.36f * static_cast<float>(i));
+            r.radius = m.radius + m.width * static_cast<float>(i + 1) + 40.0f;
+            r.inner = r.radius - m.width;
+            r.part = i;
+            r.group = s.nextGroup_++;
+            r.damage = m.damage * 0.55f;
+        }
     } else if (m.id == "quake") {
         for (int i = 0; i < m.count; ++i) {
             const float reach = m.range * (i + 1) / m.count;
@@ -140,8 +205,29 @@ void BossBrain::Dunes(BossSystem& s, Boss& b, int slot, float dt, const Ctx& ctx
     }
     if (b.state == BossState::Windup) {
         if (b.burrowed) u.position = Lerp(b.orbit, b.aim, Clamp(b.stateTime / b.stateLength, 0, 1));
+        if (const BossMove* m = d.Move(b.move); m != nullptr && (b.move == "rush" || b.move == "leap")) {
+            const float lead = m->windup;
+            if (b.move == "rush") {
+                const float k = Clamp((b.stateTime - lead) / std::max(0.05f, b.travelled), 0.0f, 1.0f);
+                if (b.stateTime >= lead) {
+                    const Vector2 before = u.position;
+                    u.position = Lerp(b.orbit, b.aim, k);
+                    u.velocity = Scale(Sub(u.position, before), 1.0f / std::max(0.001f, dt));
+                }
+            } else {
+                const float start = lead * 0.35f;
+                const float x = Clamp((b.stateTime - start) / (lead - start), 0.0f, 1.0f);
+                const float k = x * x * (3.0f - 2.0f * x);
+                b.airborne = b.stateTime > start && b.stateTime < lead;
+                b.altitude = b.airborne ? std::sin(kPi * k) : 0.0f;
+                if (b.stateTime > start) u.position = Lerp(b.orbit, b.aim, std::min(k, 1.0f));
+                u.velocity = {};
+            }
+        }
         if (b.stateTime < b.stateLength) return;
-        b.burrowed = false;
+        b.burrowed = b.airborne = false;
+        b.altitude = 0.0f;
+        b.moveLag = main ? 1.1f : 0.35f;  // a moment to close in on foot between blows
         if (main && ++b.step >= 3) {
             b.step = 0;
             b.exposed = b.exposedTotal = d.exposedSeconds;
@@ -174,10 +260,19 @@ void BossBrain::Dunes(BossSystem& s, Boss& b, int slot, float dt, const Ctx& ctx
     const Vector2 target = Target(u, ctx);
     const float distance = Distance(u.position, target);
     std::string move;
-    if (!main) move = Pick(s, b, {"pincer", "surge", "burrow", "amber_pulse"}, distance);
-    else if (phase == 1) move = Pick(s, b, {"quake", "thorn_bloom", "sun_hammer"}, distance);
-    else if (phase == 2) move = Pick(s, b, {"quake", "thorn_bloom", "sun_hammer", "sandstorm"}, distance);
-    else move = Pick(s, b, {"quake", "thorn_bloom", "sun_hammer", "sandstorm", "awakening"}, distance);
+    if (b.moveLag > 0.0f) move.clear();
+    else if (!main) move = Pick(s, b, {"pincer", "sting", "surge", "burrow", "amber_pulse"}, distance);
+    else {
+        // The Leap is its finisher: wide and hard to dodge, so it comes at most once per phase (1-3 a fight).
+        const bool leap = b.leaps < phase;
+        if (phase == 1) move = leap ? Pick(s, b, {"quake", "rush", "thorn_bloom", "sun_hammer", "leap"}, distance)
+                                    : Pick(s, b, {"quake", "rush", "thorn_bloom", "sun_hammer"}, distance);
+        else if (phase == 2) move = leap ? Pick(s, b, {"quake", "rush", "thorn_bloom", "sun_hammer", "sandstorm", "leap"}, distance)
+                                         : Pick(s, b, {"quake", "rush", "thorn_bloom", "sun_hammer", "sandstorm"}, distance);
+        else move = leap ? Pick(s, b, {"quake", "rush", "thorn_bloom", "sun_hammer", "sandstorm", "leap", "awakening"}, distance)
+                         : Pick(s, b, {"quake", "rush", "thorn_bloom", "sun_hammer", "sandstorm", "awakening"}, distance);
+        if (move == "leap") ++b.leaps;
+    }
     if (!move.empty()) {
         u.velocity = {};
         const float duration = DunesAttack(s, b, slot, *d.Move(move), ctx);
@@ -323,6 +418,25 @@ void BossBrain::DunesPose(BossSystem& s, Boss& b, float dt, const Ctx& ctx) {
                 crouch = 0.5f * (1.0f - relax);
                 open = {0.45f * (1.0f - relax), 0.45f * (1.0f - relax)};
                 rate = 40.0f;
+            }
+        }
+        if (b.move == "sting") {
+            if (windup && since < 0.0f) {  // the tail arches high over the back, aimed at the prey
+                const float k = Smooth(prep / 0.7f);
+                tail = 1.1f * k;
+                core = 0.3f + 0.7f * k;
+                open = {0.3f * k, 0.3f * k};
+                crouch = 0.3f * k;
+                rate = 18.0f;
+            } else if (windup || recover) {  // each jab: down hard, back up
+                const float jab = std::exp(-std::fmod(std::max(0.0f, since), 0.3f) * 14.0f);
+                const float relax = recover ? Smooth((st - 0.2f) / 0.4f) : 0.0f;
+                tail = Lerp(Lerp(1.0f, -0.45f, jab), 0.0f, relax);
+                core = 0.9f * (1.0f - relax) + 0.2f;
+                lunge = 0.1f * jab * (1.0f - relax);
+                crouch = 0.35f * (1.0f - relax);
+                rate = 45.0f;
+                if (beat && windup && jab > 0.6f) bossvfx::AmberFlash(fx, Add(u->position, Scale(forward, u->radius * 1.3f)), 26.0f, 3);
             }
         }
         if (b.move == "roar" && recover) {  // phase two: rears up, claws raised, tail high and shaking
@@ -501,6 +615,61 @@ void BossBrain::DunesPose(BossSystem& s, Boss& b, float dt, const Ctx& ctx) {
             veins = std::max(1.0f - relax, 0.3f) * (0.75f + 0.25f * pulse);
             core = 0.7f + 0.3f * pulse;
             rate = 26.0f;
+        }
+    }
+    if (b.move == "rush") {
+        const BossMove* rm = d.Move("rush");
+        const float lead2 = rm != nullptr ? rm->windup : 1.0f;
+        if (windup && st < lead2) {  // head down, arms drawn back, digging in
+            const float k = Smooth(st / (lead2 * 0.8f));
+            lift = {-0.15f * k, -0.15f * k};
+            out = {-0.2f * k, -0.2f * k};
+            crouch = 0.45f * k;
+            shake = 0.4f * k;
+            veins = std::max(veins, 0.5f * k);
+            if (beat && beatNo % 2 == 0) bossvfx::SandSpray(fx, Sub(u->position, Scale(forward, u->radius * 0.6f)), u->facing + kPi, 0.8f, 3, 220.0f);
+        } else if (windup) {  // the charge: shoulders first, sand thrown up on both sides
+            aim = {0.6f, 0.6f};
+            crouch = 0.3f;
+            lean = 0.05f * std::sin(st * 20.0f);
+            rate = 20.0f;
+            if (beat) {
+                for (float side : {-1.0f, 1.0f}) {
+                    const Vector2 flank = Add(u->position, Rotate({0.0f, side * u->radius * 0.9f}, u->facing));
+                    bossvfx::SandSpray(fx, flank, u->facing + side * 1.9f, 0.6f, 3, 300.0f);
+                }
+                bossvfx::RockChips(fx, Add(u->position, Scale(forward, u->radius * 0.8f)), 2, 260.0f, u->facing, 1.2f);
+            }
+            p.walk += dt * 9.0f;
+        } else if (recover) {
+            const float relax = Smooth(st / 0.6f);
+            crouch = 0.4f * (1.0f - relax);
+            aim = {0.8f * (1.0f - relax), 0.8f * (1.0f - relax)};
+        }
+    }
+    if (b.move == "leap") {
+        const BossMove* lm = d.Move("leap");
+        const float lead2 = lm != nullptr ? lm->windup : 1.5f;
+        if (windup && st < lead2 * 0.35f) {  // squats deep, arms swung down and back
+            const float k = Smooth(st / (lead2 * 0.35f));
+            crouch = 0.7f * k;
+            lift = {-0.2f * k, -0.2f * k};
+            shake = 0.3f * k;
+            if (beat) bossvfx::Dust(fx, Add(u->position, {0.0f, 70.0f * unit}), u->radius * 0.6f, 2);
+        } else if (windup && st < lead2) {  // in the air: stretched tall, both arms raised for the crash
+            crouch = -0.3f;
+            lift = {1.1f, 1.1f};
+            out = {0.3f, 0.3f};
+            veins = 0.8f;
+            core = 0.9f;
+            rate = 18.0f;
+            if (beat && beatNo % 2 == 0) bossvfx::SandSpray(fx, u->position, kPi * 0.5f, 1.0f, 2, 90.0f);
+        } else if (windup || recover) {  // the landing: squashed flat, then straightening
+            const float relax = recover ? Smooth((st - 0.2f) / 0.6f) : 0.0f;
+            crouch = 0.75f * (1.0f - relax);
+            lift = {-0.15f * (1.0f - relax), -0.15f * (1.0f - relax)};
+            aim = {1.0f - relax, 1.0f - relax};
+            rate = 40.0f;
         }
     }
     if (b.move == "roar" && recover) {  // phase change: arms thrown up, the sun blazes through the veins

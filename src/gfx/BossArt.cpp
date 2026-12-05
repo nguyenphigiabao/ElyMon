@@ -63,6 +63,9 @@ void RegisterBossArt(AssetManager& assets, const std::string& assetRoot) {
         {"dunes", {"shrine", "sand_wake", "slab", "amber_shard", "crack", "spine"}, 6.0f},
         {"duskweaver", {"body", "crest", "mane", "head", "ear", "hoof", "tail"}, 8.0f},
         {"mycelium_king", {"cap", "crown", "gills", "face", "tendril", "base"}, 8.0f},
+        {"reefbreaker", {"body", "wing", "tail"}, 8.0f},
+        {"abyssal_kraken", {"mantle", "face", "eye"}, 9.0f},
+        {"coast", {"shrine", "coral", "ink_pool", "ink_blob"}, 6.0f},
         {"shadow", {"nest", "nest_broken", "sporeling", "spore_pod", "mushroom", "shrine", "gloom", "spore_cloud", "web"}, 6.0f},
     };
     for (const Set& s : sets) {
@@ -76,6 +79,14 @@ void RegisterBossArt(AssetManager& assets, const std::string& assetRoot) {
     RegisterPart(assets, root + "svg/bosses/dunes/sunscar_relic.svg", ItemSpriteId(ItemId::SunscarRelic), 6.0f, 16.0f);
     RegisterPart(assets, root + "svg/bosses/dunes/sub_boss_core.svg", ItemSpriteId(ItemId::SubBossCore), 6.0f, 16.0f);
     RegisterPart(assets, root + "svg/bosses/shadow/dusk_spore.svg", ItemSpriteId(ItemId::DuskSpore), 6.0f, 16.0f);
+    RegisterPart(assets, root + "svg/bosses/coast/abyssal_conch.svg", ItemSpriteId(ItemId::AbyssalConch), 6.0f, 16.0f);
+    // Equipment (tools/gen_gear_svg.py).
+    RegisterPart(assets, root + "svg/items/duckfeed_boots.svg", ItemSpriteId(ItemId::DuckFeedBoots), 6.0f, 16.0f);
+    RegisterPart(assets, root + "svg/items/pet_float.svg", ItemSpriteId(ItemId::PetFloat), 6.0f, 16.0f);
+    RegisterPart(assets, root + "svg/items/serpent_fang.svg", ItemSpriteId(ItemId::SerpentFang), 6.0f, 16.0f);
+    RegisterPart(assets, root + "svg/items/serpent_fang_held.svg", "serpent_fang_held", 4.0f, 40.0f);
+    RegisterPart(assets, root + "svg/items/execution_cleaver.svg", ItemSpriteId(ItemId::ExecutionCleaver), 6.0f, 16.0f);
+    RegisterPart(assets, root + "svg/items/execution_cleaver_held.svg", "execution_cleaver_held", 4.0f, 40.0f);
 }
 
 }  // namespace elymon

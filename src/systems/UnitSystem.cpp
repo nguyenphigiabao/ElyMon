@@ -105,6 +105,10 @@ void UnitSystem::Update(float dt, World& world, CollisionSystem& collision, Play
         u.wobble = std::max(0.0f, u.wobble - dt * 3.0f);
         u.iceChillVisual = std::max(0.0f, u.iceChillVisual - dt);
         u.attackAnim = std::max(0.0f, u.attackAnim - dt * 3.0f);
+        if (u.crush > 0) {
+            u.crushTimer -= dt;
+            if (u.crushTimer <= 0.0f || !u.alive) u.crush = 0;
+        }
         u.dpsTimer += dt;
         if (u.dpsTimer >= 3.0f) {
             u.lastDps = u.damageWindow / u.dpsTimer;
@@ -171,7 +175,9 @@ void UnitSystem::Update(float dt, World& world, CollisionSystem& collision, Play
             }
         }
         if (u.kind == UnitKind::Boss) {
-            CollisionSystem::PushOutOfTerrain(world, u.position, u.radius);  // giants walk through bushes and trees
+            // Giants walk through bushes and trees; sea bosses keep to the open water.
+            CollisionSystem::PushOutOfTerrain(world, u.position, u.aquatic ? u.radius * 0.5f : u.radius,
+                                              u.aquatic ? CollisionSystem::Mode::Sea : CollisionSystem::Mode::Ground);
         } else if (u.kind != UnitKind::BossPart) {
             collision.ResolveCircle(world, u.position, u.radius, 2);
         }

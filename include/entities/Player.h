@@ -57,7 +57,12 @@ public:
     float TakeDamage(float rawDamage, bool lethal = false);
     bool IsDead() const { return hp_ <= 0.0f; }
     void Revive();  // full HP, statuses cleared (respawn)
+    // DuckFeed Boots: water is walkable ground (set by GameSession from the equipment slots).
+    void SetWaterWalker(bool on) { waterWalker_ = on; }
+    bool WaterWalker() const { return waterWalker_; }
     StatusEffects& Status() { return status_; }
+    // Damage over time (boss poison) dealt since the last call, for the floating number.
+    float TakeDotReport() { const float d = dotReport_; dotReport_ = 0.0f; return d; }
     const StatusEffects& Status() const { return status_; }
     float AttackBonus() const;                   // level bonus added to the tool's damage
     float Defense() const;
@@ -102,6 +107,8 @@ private:
     Inventory inventory_;
 
     StatusEffects status_;
+    float dotReport_ = 0.0f;
+    bool waterWalker_ = false;
     float swingTime_ = 0.0f;
     float swingDuration_ = 0.0f;
     float swingImpact_ = 0.5f;

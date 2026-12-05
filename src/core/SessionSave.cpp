@@ -229,6 +229,14 @@ json GameSession::CaptureSave(const World& world) const {
     p["dead"] = dead_;
     // Hotbar (0-8) and backpack (9-32) are one container; tools there are the equipment.
     d["inventory"] = SlotsToJson(&player_.Items().Slot(0), Inventory::kSlots);
+    // Equipment (optional keys, still save v5): what the player and the pet wear, by item key.
+    {
+        json gear = json::array(), petGear = json::array();
+        for (ItemId id : player_.Items().gear) gear.push_back(id == ItemId::None ? "" : GetItemInfo(id).key);
+        for (ItemId id : petGear_) petGear.push_back(id == ItemId::None ? "" : GetItemInfo(id).key);
+        d["gear"] = gear;
+        d["petGear"] = petGear;
+    }
 
     if (pet_.Valid()) {
         json& q = d["pet"];
@@ -290,6 +298,7 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
     Vector2 position{0.0f, 0.0f};
     bool dead = false;
     Inventory items;
+    std::array<ItemId, kPetGearSlots> savedPetGear{};
     std::string petId;
     OwnedPetRecord active;
     float switchCooldown = 0.0f;
@@ -358,6 +367,24 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
         dead = Bool(p, "dead");
         SlotsFromJson(Field(data, "inventory"), &items.Slot(0), Inventory::kSlots, "inventory");
         items.gold = gold;
+        auto readGear = [&](const char* key, ItemId* out, int count, bool pet) {
+            const auto it = data.find(key);
+            if (it == data.end()) return;
+            Require(it->is_array(), std::string(key) + " is not a list");
+            for (int i = 0; i < count && i < static_cast<int>(it->size()); ++i) {
+                const json& e = (*it)[static_cast<std::size_t>(i)];
+                Require(e.is_string(), std::string(key) + " has a bad entry");
+                const std::string k = e.get<std::string>();
+                if (k.empty()) continue;
+                const ItemId id = ItemFromKey(k);
+                const ItemInfo& info = GetItemInfo(id);
+                Require(id != ItemId::None && info.category == ItemCategory::Equipment && info.petGear == pet && info.gearSlot == i,
+                        std::string(key) + ": '" + k + "' does not go there");
+                out[i] = id;
+            }
+        };
+        readGear("gear", items.gear.data(), kGearSlots, false);
+        readGear("petGear", savedPetGear.data(), kPetGearSlots, true);
 
         const json& q = Field(data, "pet");
         if (!q.is_null()) {
@@ -473,11 +500,12 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
     // 2) Apply. A clean run first (units, wildlife, effects, timers), then the saved state on top.
     StartNewRun(world, petId, name);
     player_.Items() = items;
+    petGear_ = savedPetGear;
     selectedSlot_ = selected;
     RefreshHeld();  // tools in the inventory are the equipment
     player_.RestoreProgress(level, experience, hp, dead);
     if (!InBounds(world, position)) position = world.SpawnPoint();
-    collision_.ResolveCircle(world, position, player_.Radius(), 8);
+    collision_.ResolveCircle(world, position, player_.Radius(), 8, CollisionSystem::WalkMode(player_.WaterWalker()));
     player_.SetPosition(position);
 
     world.Buildings() = std::move(buildings);
@@ -526,6 +554,7 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
     dead_ = dead;
     death_ = dead ? report : DeathReport{};
     notifications_.Clear();
+    SyncGear();  // after the pet is rebuilt: the boots and the float apply at once
     return true;
 }
 

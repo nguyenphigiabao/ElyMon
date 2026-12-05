@@ -166,6 +166,10 @@ elymon::LaunchOptions ParseArgs(int argc, char** argv) {
             options.openBuild = true;
         } else if (arg == "--open-inventory") {
             options.openInventory = true;
+        } else if (arg == "--inventory-tab" && i + 1 < argc) {
+            options.inventoryTab = std::atoi(argv[++i]);
+        } else if (arg == "--water-gear") {
+            options.waterGear = true;
         } else if (arg == "--sample-items") {
             options.giveSample = 1;
         } else if (arg == "--tame-demo" && hasValue) {

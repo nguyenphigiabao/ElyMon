@@ -41,6 +41,7 @@ struct Unit {
     float moveSpeed = 0.0f;
     bool alive = true;
     bool isBoss = false;
+    bool aquatic = false;     // sea creature (Azure Coast bosses): open water is its ground, land blocks it
     float damageTaken = 1.0f;   // Phase 4G: bark armour < 1, exposed heart > 1, 0 = cannot be hurt now
     int ownerUnit = -1;         // BossPart: the boss it belongs to
     float respawnTimer = 0.0f;
@@ -101,8 +102,16 @@ struct Unit {
     float timeSinceFeed = 0.0f;
     float tameFeedAnim = 0.0f;    // 1 -> 0 visual pop on feed
     bool tameIndicatorChimed = false;
+    // --- Armor Crush (Execution Cleaver): every stack takes 10 % off the defense, up to 6 stacks ---
+    static constexpr int kCrushMax = 6;
+    static constexpr float kCrushPerStack = 0.1f;
+    static constexpr float kCrushSeconds = 6.0f;  // the stacks fall off this long after the last hit
+    int crush = 0;
+    float crushTimer = 0.0f;
 
-    float EffectiveDefense() const { return (defense + status.DefenseBonus()) * status.DefenseMultiplier(); }
+    float EffectiveDefense() const {
+        return (defense + status.DefenseBonus()) * status.DefenseMultiplier() * (1.0f - kCrushPerStack * static_cast<float>(crush));
+    }
 };
 
 struct DamageResult {

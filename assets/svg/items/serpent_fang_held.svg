@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-184 -92 368 184" data-units="4" data-pivot="-124 0">
+<g transform="translate(-24,0) scale(4)">
+<path d="M-14,-4.5 L-34,-4.5 Q-37,0 -34,4.5 L-14,4.5 Z" fill="#3B5A3A" stroke="#2B1D1A" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M-18,-4 L-20,4" fill="none" stroke="#24391F" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M-23,-4 L-25,4" fill="none" stroke="#24391F" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M-28,-4 L-30,4" fill="none" stroke="#24391F" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M-33,-4 L-35,4" fill="none" stroke="#24391F" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="-36" cy="0" r="4.6" fill="#2E7D6B" stroke="#2B1D1A" stroke-width="2.2"/>
+<circle cx="-36" cy="0" r="1.6" fill="#8FF5D8"/>
+<path d="M-12,-15 Q-5,-9 -8,0 Q-5,9 -12,15 Q-17,8 -16,0 Q-17,-8 -12,-15 Z" fill="#2E7D6B" stroke="#2B1D1A" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M-9,-12 L-1,-14 L-6,-7 Z M-9,12 L-1,14 L-6,7 Z" fill="#EDE6D0" stroke="#2B1D1A" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="-12" cy="-8" r="1.6" fill="#FFE27A"/>
+<path d="M-8,-7 Q14,-12 30,-8 Q41,-5 47,5 Q36,0 26,2 Q10,6 -8,7 Z" fill="#EDE6D0" stroke="#2B1D1A" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M-6,-4 Q14,-9 30,-6 Q38,-3 42,2" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M-4,1 Q14,-2 33,-1" fill="none" stroke="#2FAE94" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M-2,4 Q12,4 24,2" fill="none" stroke="#C7BDA0" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="36" cy="-1" r="1.8" fill="#8FF5D8"/>
+</g>
+</svg>

@@ -19,12 +19,26 @@ enum class ItemId : std::uint8_t {
     RimeCrystal,  // calls the Frostwing Dragon
     DuskSpore,    // wakes the Mycelium King
     SunscarRelic, SubBossCore,
+    AbyssalConch,  // calls the Abyssal Kraken
+    DuckFeedBoots,  // player equipment: walk on water
+    PetFloat,       // pet equipment: swim on water
+    SerpentFang,    // a sword whose wounds cut healing (Decay)
+    ExecutionCleaver,  // a heavy cleaver whose hits crush armour (Armor Crush stacks)
     Count
 };
 constexpr int kItemCount = static_cast<int>(ItemId::Count);
 
-enum class ItemCategory : std::uint8_t { Tool, Weapon, Consumable, Resource, Material, Special };
+enum class ItemCategory : std::uint8_t { Tool, Weapon, Consumable, Resource, Material, Special, Equipment };
 const char* ItemCategoryName(ItemCategory category);
+
+// Equipment slots (Inventory screen tabs "Player Equipments" / "Pet Equipments"). Only Boots and the pet
+// Accessory have items so far; the other slots wait for armour and the like.
+enum class GearSlot : std::uint8_t { Helmet, Armor, Boots, Accessory, Count };
+enum class PetGearSlot : std::uint8_t { Armor, Collar, Accessory, Count };
+constexpr int kGearSlots = static_cast<int>(GearSlot::Count);
+constexpr int kPetGearSlots = static_cast<int>(PetGearSlot::Count);
+const char* GearSlotName(GearSlot slot);
+const char* PetGearSlotName(PetGearSlot slot);
 
 // Built-in description of every item; data/items.json may override names, texts and stack sizes.
 struct ItemInfo {
@@ -35,6 +49,8 @@ struct ItemInfo {
     int stack = 99;           // largest stack in one slot
     int homeSlot = -1;        // hotbar slot it returns to when that slot is free (-1 = none)
     bool hotbarFirst = false; // new stacks prefer the hotbar (tools, weapons, food)
+    int gearSlot = -1;        // Equipment: GearSlot (player) or PetGearSlot (pet) it goes in
+    bool petGear = false;     // Equipment worn by the pet
 };
 const ItemInfo& GetItemInfo(ItemId id);
 ItemInfo& MutableItemInfo(ItemId id);
@@ -54,6 +70,9 @@ public:
     static constexpr int kHotbar = 9;
 
     int gold = 0;
+    // Worn by the player (lost with the rest of the inventory on death, PHASE_4_PLAN 14.1).
+    std::array<ItemId, kGearSlots> gear{};
+    ItemId Worn(GearSlot slot) const { return gear[static_cast<std::size_t>(slot)]; }
 
     ItemStack& Slot(int index) { return slots_[static_cast<std::size_t>(index)]; }
     const ItemStack& Slot(int index) const { return slots_[static_cast<std::size_t>(index)]; }

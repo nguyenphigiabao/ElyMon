@@ -90,6 +90,36 @@ void BossBrain::BeginShadeMove(BossSystem& s, Boss& b, int slot, const std::stri
             lane.half = m.radius + 8.0f;
         }
         fx.Sound("boss/dusk_growl", u.position, 4, 0.7f, 0.3f);
+    } else if (move == "venom") {
+        // Rears and spits globs of venom in an arc: one on its prey, the others where it may dodge to. Each
+        // lands as a toxic splash and leaves a small cloud.
+        const BossMove* cloud = d.Move("cloud");
+        const int n = std::max(1, m.count + (b.enraged ? 2 : 0));
+        const Vector2 mouth = Add(u.position, Scale(b.dir, u.radius * 0.8f));
+        const Vector2 across{-b.dir.y, b.dir.x};
+        for (int i = 0; i < n; ++i) {
+            const float side = i == 0 ? 0.0f : ((i % 2 == 1) ? 1.0f : -1.0f) * static_cast<float>((i + 1) / 2);
+            const Vector2 at = OpenGround(*ctx.world, Add(target, Add(Scale(across, side * m.radius * 2.1f), Scale(b.dir, s.Rand(-60.0f, 60.0f)))),
+                                          u.position, 30.0f);
+            const float flight = 0.55f + 0.1f * static_cast<float>(i);
+            BossStrike& k = Strike(s, slot, StrikeShape::Circle, StrikeLook::SporePop, at, windup + flight, m.damage);
+            k.radius = m.radius;
+            k.push = 160.0f;
+            k.patch = cloud != nullptr ? cloud->radius : 0.0f;
+            k.part = 300 + i;  // drawing: a venom splash, not a spore pod
+            BossShot glob;
+            glob.look = BossShot::Look::Venom;
+            glob.from = glob.position = mouth;
+            glob.to = at;
+            glob.age = -windup;
+            glob.life = flight;
+            glob.radius = 18.0f;
+            glob.spin = s.Rand(-5.0f, 5.0f);
+            glob.boss = slot;
+            s.shots_.push_back(glob);
+        }
+        bossvfx::Venom(fx, mouth, 14.0f, 6);
+        fx.Sound("boss/dusk_growl", u.position, 4, 0.9f, 0.4f);
     } else if (move == "step") {
         // Melts into its own shadow; where it comes out is shown when it is gone (ShadeAct).
         bossvfx::Shadow(fx, u.position, u.radius * 0.6f, 10);
@@ -295,8 +325,8 @@ void BossBrain::Duskweaver(BossSystem& s, Boss& b, int slot, float dt, const Ctx
             const Vector2 target = Target(u, ctx);
             const float dist = Distance(target, u.position);
             if (b.moveLag <= 0.0f) {
-                const std::string move = dist < 270.0f ? Pick(s, b, {"rend", "step", "web", "split"}, dist)
-                                                       : Pick(s, b, {"web", "step", "split"}, dist);
+                const std::string move = dist < 270.0f ? Pick(s, b, {"rend", "step", "web", "split", "venom"}, dist)
+                                                       : Pick(s, b, {"web", "venom", "step", "split"}, dist);
                 if (!move.empty()) {
                     BeginShadeMove(s, b, slot, move, ctx);
                     break;
@@ -315,7 +345,14 @@ void BossBrain::Duskweaver(BossSystem& s, Boss& b, int slot, float dt, const Ctx
         }
         case BossState::Windup: {
             u.velocity = Scale(u.velocity, std::exp(-10.0f * dt));
-            if ((b.move == "rend" || b.move == "web") && b.stateTime < b.stateLength * 0.6f) Turn(u, Target(u, ctx), 4.0f, dt);
+            if ((b.move == "rend" || b.move == "web" || b.move == "venom") && b.stateTime < b.stateLength * 0.6f) Turn(u, Target(u, ctx), 4.0f, dt);
+            if (b.move == "venom") {  // venom drips from its jaws as it rears
+                b.dropTimer += dt;
+                if (b.dropTimer > 0.08f) {
+                    b.dropTimer = 0.0f;
+                    bossvfx::Venom(fx, Add(u.position, Scale(FromAngle(u.facing), u.radius * 0.85f)), 8.0f, 2);
+                }
+            }
             if (b.move == "split" || b.move == "step") {
                 b.dropTimer += dt;
                 if (b.dropTimer > 0.08f) {  // shadows curl round it as it gathers itself
@@ -534,6 +571,31 @@ void BossBrain::BeginKingMove(BossSystem& s, Boss& b, int slot, const std::strin
         k.radius = m.radius;
         k.push = 560.0f;
         fx.Sound("boss/mycelium_rumble", u.position, 5, 1.0f, 0.1f);
+    } else if (move == "rot") {
+        // Slams its stalk down: rot veins race out in a star, bursting three times along each line. The gaps
+        // between the lines are safe; later phases add lines and turn the star.
+        const int lanes = std::max(3, m.count + (b.phase >= 3 ? 2 : b.phase == 2 ? 1 : 0));
+        const float turn = angle + s.Rand(-0.3f, 0.3f);
+        const int group = s.nextGroup_++;
+        const Vector2 origin = u.position;
+        for (int l = 0; l < lanes; ++l) {
+            const float a = turn + kTau * static_cast<float>(l) / static_cast<float>(lanes);
+            BossStrike& vein = Strike(s, slot, StrikeShape::Lane, StrikeLook::Vein, origin, windup + 0.5f, 0.0f);
+            vein.angle = a;
+            vein.length = m.range;
+            vein.half = m.width;
+            for (int k = 0; k < 3; ++k) {
+                const float reach = u.radius * 0.9f + (m.range - u.radius * 0.9f) * (static_cast<float>(k) + 0.6f) / 3.0f;
+                BossStrike& burst = Strike(s, slot, StrikeShape::Circle, StrikeLook::SporePop, Add(origin, Scale(FromAngle(a), reach)),
+                                           windup + 0.16f * static_cast<float>(k), m.damage);
+                burst.radius = m.radius;
+                burst.push = 180.0f;
+                burst.group = group;
+                burst.part = 200 + k;  // drawing: a rot bloom
+                if (k == 2 && cloud != nullptr && l % 2 == 0) burst.patch = cloud->radius * 0.7f;
+            }
+        }
+        fx.Sound("boss/mycelium_rumble", u.position, 5, 1.0f, 0.15f);
     } else if (move == "swarm") {
         fx.Sound("boss/king_growl", u.position, 5, 1.0f, 0.3f);
     } else if (move == "spiral") {
@@ -763,12 +825,12 @@ void BossBrain::MyceliumKing(BossSystem& s, Boss& b, int slot, float dt, const C
                 if (nests && dist > 650.0f) move = Pick(s, b, {"shift"}, dist);
                 if (move.empty()) {
                     if (b.phase >= 3) {
-                        move = close ? Pick(s, b, {"lash", "spores", "ring", "swarm", "spiral"}, dist)
-                                     : Pick(s, b, {"spores", "ring", "shift", "swarm", "spiral"}, dist);
+                        move = close ? Pick(s, b, {"lash", "rot", "spores", "ring", "swarm", "spiral"}, dist)
+                                     : Pick(s, b, {"spores", "rot", "ring", "shift", "swarm", "spiral"}, dist);
                     } else if (b.phase == 2) {
-                        move = close ? Pick(s, b, {"lash", "spores", "ring", "swarm"}, dist) : Pick(s, b, {"spores", "ring", "shift", "swarm"}, dist);
+                        move = close ? Pick(s, b, {"lash", "rot", "spores", "ring", "swarm"}, dist) : Pick(s, b, {"spores", "rot", "ring", "shift", "swarm"}, dist);
                     } else {
-                        move = close ? Pick(s, b, {"lash", "spores", "ring"}, dist) : Pick(s, b, {"spores", "ring", "shift"}, dist);
+                        move = close ? Pick(s, b, {"lash", "rot", "spores", "ring"}, dist) : Pick(s, b, {"spores", "ring", "shift", "rot"}, dist);
                     }
                 }
                 if (move == "shift" && !nests) move.clear();
@@ -788,7 +850,7 @@ void BossBrain::MyceliumKing(BossSystem& s, Boss& b, int slot, float dt, const C
             const float t = Clamp(b.stateTime / std::max(0.01f, b.stateLength), 0.0f, 1.0f);
             if ((b.move == "lash" || b.move == "spores") && t < 0.65f) Turn(u, b.aim, 3.0f, dt);
             b.dropTimer += dt;
-            if (b.dropTimer > 0.1f && (b.move == "swarm" || b.move == "spiral" || b.move == "shift")) {
+            if (b.dropTimer > 0.1f && (b.move == "swarm" || b.move == "spiral" || b.move == "shift" || b.move == "rot")) {
                 b.dropTimer = 0.0f;
                 bossvfx::Spores(fx, Add(u.position, Scale(FromAngle(s.Rand(0.0f, kTau)), u.radius * 0.7f)), 30.0f, 3, kSpore);
             }
@@ -860,7 +922,7 @@ void BossBrain::ShadowPose(BossSystem& s, Boss& b, float dt, const Ctx& ctx) {
                 reach = 0.2f * std::fabs(k);
             }
         }
-        if (b.move == "web") {
+        if (b.move == "web" || b.move == "venom") {
             if (windup) {
                 reach = -0.14f * t;
                 head = 0.0f;
@@ -891,7 +953,7 @@ void BossBrain::ShadowPose(BossSystem& s, Boss& b, float dt, const Ctx& ctx) {
         p.lean = Ease(p.lean, lean, recover ? 22.0f : 12.0f, dt);
         p.tail = Ease(p.tail, tail, 8.0f, dt);
         p.sink = Ease(p.sink, sink, 12.0f, dt);
-        p.breath = Ease(p.breath, (windup && b.move == "web") ? t : (recover && b.stateTime < 0.2f) ? 1.0f : 0.5f * p.roar, 18.0f, dt);
+        p.breath = Ease(p.breath, (windup && (b.move == "web" || b.move == "venom")) ? t : (recover && b.stateTime < 0.2f) ? 1.0f : 0.5f * p.roar, 18.0f, dt);
         p.core = Ease(p.core, b.enraged ? 1.0f : 0.45f + 0.2f * std::sin(u->animTime * 2.4f) + (windup ? 0.4f : 0.0f), 6.0f, dt);
         return;
     }
@@ -921,6 +983,14 @@ void BossBrain::ShadowPose(BossSystem& s, Boss& b, float dt, const Ctx& ctx) {
         cap = -0.2f * t;
     }
     if (b.move == "ring" && windup) crouch = 0.35f * t;
+    if (b.move == "rot") {  // rears up, then drives its stalk into the ground
+        if (windup) {
+            crouch = -0.25f * t;
+            cap = 0.25f * t;
+        } else if (recover) {
+            crouch = 0.6f * (1.0f - t);
+        }
+    }
     if (b.move == "swarm" && windup) {
         cap = 0.3f * t;
         crouch = 0.3f * t;

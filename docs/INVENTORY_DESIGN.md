@@ -84,3 +84,20 @@ Death Screen liệt kê mọi vật phẩm bị mất.
 
 `--sample-items` (Lv 6, ba công cụ, Bow, 34 Arrow, táo, thịt, vật liệu, 240 Gold), `--open-inventory`, `--open-crafting`,
 `--hold-use FROM TO` (giữ chuột trái trong khoảng frame, ngắm sang phải: chụp kéo cung / tên bay).
+
+## 8. Trang bị: Player Equipments và Pet Equipments (2026-12-05, chờ chơi thử)
+
+Màn hình Tab có bốn thẻ: **Items**, **Player Equipments**, **Pet Equipments**, **Statistics** (`InventoryScreen::Tab`). Hai thẻ trang bị vẽ hình người/pet ở giữa, các ô trang bị hai bên, ba lô bên phải để kéo đồ vào.
+- Ô của player (`GearSlot`): Helmet, Armor, Boots, Accessory. Ô của pet (`PetGearSlot`): Armor, Collar, Accessory. Chủ dự án sẽ nghĩ thêm giáp cho player và pet sau; hiện chỉ Boots và Accessory của pet có đồ.
+- Mặc: kéo vật phẩm từ ba lô thả vào đúng ô, hoặc chuột phải vào vật phẩm. Thả vào ô sai loại thì không mặc. Tháo: click vào ô đang có đồ. Chỉ vật phẩm hợp thẻ (đồ player / đồ pet) mới kéo được. Âm `ui/equip`. Dưới các ô ghi tác dụng đang có.
+- Trang bị player nằm trong `Inventory::gear` và **mất khi chết** như túi đồ (Death Screen thêm dòng "Worn gear"). Trang bị pet nằm ở `GameSession::petGear_` và **được giữ** như pet. Save vẫn v5, thêm khoá tuỳ chọn `gear`, `petGear`.
+
+Vật phẩm mới (nhóm Equipment / Weapon, số thử):
+| Vật phẩm | Giá cửa hàng | Tác dụng |
+|---|---|---|
+| DuckFeed Boots (Boots) | 150 Gold | Player đi trên mặt nước với tốc độ như trên đất. Dung nham và biên thế giới vẫn chặn. |
+| Pet Float (pet, Accessory) | 200 Gold | Pet bơi trên mặt nước, theo player ra biển. |
+| Serpent Fang (kiếm) | 1000 Gold + 50 Fang | Thay kiếm khi cầm, sát thương 110. Trúng mục tiêu gây Decay: giảm 70 % hồi máu trong 5 s (khắc chế boss Azure Coast). |
+| Execution Cleaver (vũ khí, 2026-12-05) | 1200 Gold + 40 Chitin | Thay kiếm khi cầm: sát thương 180 (kiếm Diamond 100, Serpent Fang 110), chém chậm 1,1 lần/s (kiếm 2), tầm và vùng chém +10. Nội tại **Armor Crush**: mỗi đòn giảm 10 % giáp mục tiêu, tối đa 6 stack (60 %), mất sau 6 s; đánh vào khiên mạnh hơn 10 %/stack. Âm cộng stack cao dần, âm vỡ vụn khi phá khiên hoặc đủ 6 stack. Khắc chế Thorn Colossus. Boss Test Colossus cầm sẵn. |
+
+Cửa hàng có 23 mặt hàng. Mặt hàng cần vật phẩm kèm (Fang, Chitin) ghi giá phụ và từ chối khi thiếu. Icon: `assets/svg/items/` (`tools/gen_gear_svg.py`). Cờ dev: `--inventory-tab 0..3` (mở đúng thẻ với `--open-inventory`), `--water-gear` (mặc Boots + Float, thêm Serpent Fang).

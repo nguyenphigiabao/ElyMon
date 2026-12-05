@@ -683,12 +683,39 @@ void WorldRenderer::DrawStatusVisuals(const StatusEffects& status, Vector2 p, fl
                 break;
             }
             case StatusType::Shock:
-                for (int i = 0; i < 3; ++i) {  // stun stars circling
-                    const float a = time * 6.0f + kTau * static_cast<float>(i) / 3.0f;
-                    const Vector2 q{p.x + std::cos(a) * radius * 0.6f, p.y - radius - 6.0f + std::sin(a) * 6.0f};
-                    FillCircleAlpha(q, 4.0f, c, 0.95f);
+                for (int i = 0; i < 4; ++i) {  // stun stars circling over the head
+                    const float a = time * 6.0f + kTau * static_cast<float>(i) / 4.0f;
+                    const Vector2 q{p.x + std::cos(a) * radius * 0.7f, p.y - radius - 8.0f + std::sin(a) * 7.0f};
+                    const float s = 6.0f + 1.5f * std::sin(time * 9.0f + static_cast<float>(i));
+                    DrawPoly(q, 4, s + 1.5f, time * 120.0f, Color{43, 29, 26, 200});
+                    DrawPoly(q, 4, s, time * 120.0f, Color{255, 220, 110, 255});
+                    DrawCircleV(q, s * 0.35f, Color{255, 252, 230, 255});
                 }
                 break;
+            case StatusType::Root: {  // vines snaking round the body (Ancient Treant, webs)
+                const float grow = Clamp((e.duration - e.remaining) / 0.2f, 0.0f, 1.0f) * Clamp(e.remaining / 0.25f, 0.0f, 1.0f);
+                if (grow <= 0.01f) break;
+                const Color vine{86, 128, 52, 255}, dark{43, 29, 26, 255}, leaf{132, 190, 78, 255};
+                for (int v = 0; v < 3; ++v) {
+                    const float base = static_cast<float>(v) * kTau / 3.0f + 0.4f;
+                    Vector2 prev{p.x + std::cos(base) * radius * 1.25f, p.y + std::sin(base) * radius * 1.25f};
+                    for (int j = 1; j <= 8; ++j) {
+                        const float t = static_cast<float>(j) / 8.0f * grow;
+                        const float a = base + t * 3.4f;
+                        const float rr = radius * (1.25f - 0.32f * t) + 3.0f * std::sin(t * 12.0f + static_cast<float>(v));
+                        const Vector2 q{p.x + std::cos(a) * rr, p.y + std::sin(a) * rr};
+                        DrawLineEx(prev, q, 7.0f, dark);
+                        DrawLineEx(prev, q, 4.0f, vine);
+                        if (j % 3 == 0) {
+                            const Vector2 l = Add(q, Scale(FromAngle(a + kPi * 0.5f), 7.0f));
+                            DrawCircleV(l, 4.2f, dark);
+                            DrawCircleV(l, 3.0f, leaf);
+                        }
+                        prev = q;
+                    }
+                }
+                break;
+            }
             case StatusType::Decay:  // Venom Curse: violet mist + the cobra's slit eye (VfxRenderer.cpp)
                 DrawCursed(p, radius, time);
                 break;

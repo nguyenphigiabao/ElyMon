@@ -94,6 +94,10 @@ bool BossDatabase::Load(const std::string& path) {
             d.exposedBonus = Num(n, "exposedBonus", d.exposedBonus);
             d.airborneTaken = Num(n, "airborneTaken", d.airborneTaken);
             d.nodeRing = Num(n, "nodeRing", 0.0f);
+            d.severs = Int(n, "tentacles", 0);
+            d.regen = Num(n, "regen", 0.0f);
+            d.enrageShield = Num(n, "enrageShield", 0.0f);
+            d.aquatic = n.contains("aquatic") && n.at("aquatic").is_boolean() && n.at("aquatic").get<bool>();
             if (n.contains("summon")) {
                 d.summonItem = ItemFromKey(Str(n, "summon"));
                 if (d.summonItem == ItemId::None) errors_.push_back(d.id + ": unknown summon item '" + Str(n, "summon") + "'");
@@ -130,6 +134,10 @@ bool BossDatabase::Load(const std::string& path) {
                 m.slow = Num(x, "slow", m.slow);
                 m.root = Num(x, "root", m.root);
                 m.count = Int(x, "count", m.count);
+                m.poison = Num(x, "poison", 0.0f);
+                m.stun = Num(x, "stun", 0.0f);
+                m.frost = Int(x, "frost", 0);
+                m.bind = Num(x, "bind", 0.0f);
                 d.moves.push_back(m);
             }
             bosses_.push_back(std::move(d));

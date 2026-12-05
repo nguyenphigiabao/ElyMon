@@ -81,6 +81,8 @@ struct LaunchOptions {
     bool openSettings = false;    // --open-settings: start on the Settings screen (screenshots)
     bool openMap = false;         // --open-map: with --quickstart, open the World Map (screenshots)
     bool openInventory = false;   // --open-inventory: with --quickstart, open the inventory (screenshots)
+    int inventoryTab = 0;         // --inventory-tab N: 0 Items, 1 Player Equipments, 2 Pet Equipments, 3 Statistics
+    bool waterGear = false;       // --water-gear: wear DuckFeed Boots + Pet Float, carry the Serpent Fang (screenshots)
     bool openBuild = false;       // --open-build: preview the build menu
     bool openChest = false;       // --open-chest: show a stocked chest for UI review
     bool sampleBuildings = false; // --sample-buildings: populated camp for screenshots

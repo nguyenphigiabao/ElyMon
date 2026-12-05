@@ -21,6 +21,9 @@ using namespace elymon::math;
 namespace {
 constexpr Color kHurtText{255, 110, 100, 255};
 constexpr Color kSporeGlow{196, 120, 255, 255};
+constexpr Color kFrostText{170, 228, 255, 255};
+constexpr Color kStunText{255, 214, 120, 255};
+constexpr Color kRegenText{110, 236, 214, 255};
 
 float AngleDiff(float a, float b) {
     float d = std::fmod(a - b + kPi, kTau);
@@ -87,6 +90,17 @@ const Boss* BossSystem::ActiveBoss() const {
         if (best == nullptr || d->tier == BossTier::Main) best = &b;
     }
     return best;
+}
+
+int BossSystem::OwnerOf(int unit) const {
+    if (unit < 0) return -1;
+    for (const Boss& b : bosses_) {
+        if (b.def < 0) continue;
+        if (b.unit == unit || std::find(b.nodes.begin(), b.nodes.end(), unit) != b.nodes.end()) return b.unit;
+        for (const BossMinion& m : b.minions)
+            if (m.unit == unit) return b.unit;
+    }
+    return -1;
 }
 
 bool BossSystem::Engaged() const {
@@ -157,6 +171,11 @@ bool BossSystem::Lair(const World& world, int def, Vector2& out) const {
         if (t.Assignment()[static_cast<std::size_t>(r)] == d->biome) region = r;
     }
     if (region < 0) return false;
+    if (d->aquatic) {  // a sea creature: its lair is out in the open water (Terrain::BuildSeaSites)
+        if (!t.HasSeaLair()) return false;
+        out = t.SeaLair();
+        return true;
+    }
     const Rectangle b = t.RegionBounds(region);
     // A different but reproducible place after every defeat.
     std::mt19937 rng(t.Seed() * 31u + static_cast<std::uint32_t>(region * 97 + def * 13) +
@@ -193,6 +212,7 @@ int BossSystem::Spawn(int def, Vector2 at, UnitSystem& units, bool engaged) {
     u.isBoss = true;
     u.position = u.home = at;
     u.radius = d->radius;
+    u.aquatic = d->aquatic;
     u.hp = u.maxHp = d->hp;
     u.defense = d->defense;
     u.moveSpeed = d->speed;
@@ -230,7 +250,7 @@ bool BossSystem::Summon(int def, const Context& ctx) {
     const Vector2 to = Sub(ctx.player->Position(), at);
     u->facing = std::atan2(to.y, to.x);
     u->damageTaken = 0.0f;
-    ctx.effects->Sound(d->biome == Biome::GoldenDunes ? "boss/solar_horn" : d->biome == Biome::FrozenTundra ? "boss/frost_awaken" : d->biome == Biome::ShadowWoods ? "boss/fungal_awaken" : "boss/awaken",
+    ctx.effects->Sound(d->biome == Biome::GoldenDunes ? "boss/solar_horn" : d->biome == Biome::FrozenTundra ? "boss/frost_awaken" : d->biome == Biome::ShadowWoods ? "boss/fungal_awaken" : d->biome == Biome::AzureCoast ? "boss/tide_awaken" : "boss/awaken",
                        at, 5, 1.0f);
     pending_.push_back({Event::Kind::Engaged, def, 0});
     return true;
@@ -340,6 +360,7 @@ BossSystem::Report BossSystem::Update(float dt, const Context& ctx) {
     UpdateStrikes(dt, ctx, report);
     UpdateShots(dt, ctx, report);
     UpdatePatches(dt, ctx, report);
+    UpdateAfflictions(dt, ctx);
     // Knockback on the player and pet (they have no velocity of their own to push).
     auto slide = [&](Vector2& push, auto&& apply) {
         if (LengthSq(push) < 4.0f) return;
@@ -348,13 +369,13 @@ BossSystem::Report BossSystem::Update(float dt, const Context& ctx) {
     };
     slide(pushPlayer_, [&](Vector2 d) {
         Vector2 p = Add(ctx.player->Position(), d);
-        ctx.collision->ResolveCircle(*ctx.world, p, ctx.player->Radius());
+        ctx.collision->ResolveCircle(*ctx.world, p, ctx.player->Radius(), 4, CollisionSystem::WalkMode(ctx.player->WaterWalker()));
         ctx.player->SetPosition(p);
     });
     if (ctx.pet != nullptr) {
         slide(pushPet_, [&](Vector2 d) {
             ctx.pet->position = Add(ctx.pet->position, d);
-            ctx.collision->ResolveCircle(*ctx.world, ctx.pet->position, ctx.pet->Radius());
+            ctx.collision->ResolveCircle(*ctx.world, ctx.pet->position, ctx.pet->Radius(), 4, CollisionSystem::WalkMode(ctx.pet->waterWalk));
         });
     }
     report.events.insert(report.events.end(), pending_.begin(), pending_.end());
@@ -382,6 +403,36 @@ void BossSystem::UpdateBoss(Boss& b, int slot, float dt, const Context& ctx, Rep
     if (!u->alive) return;  // OnDeath follows this frame
     for (float& c : b.cooldowns) c = std::max(0.0f, c - dt);
     b.moveLag = std::max(0.0f, b.moveLag - dt);
+    Regenerate(b, dt, ctx);
+    u = ctx.units->Get(b.unit);
+    // Enrage shield (Thorn Colossus): every new phase hardens an amber armour that soaks damage until broken.
+    if (d.enrageShield > 0.0f && b.phase > b.shieldPhase) {
+        b.shieldPhase = b.phase;
+        u->status.Apply(StatusType::Shield, StatusEffects::Rules().maxDuration, u->maxHp * d.enrageShield);
+        b.shielded = true;
+        bossvfx::AmberFlash(*ctx.effects, u->position, u->radius * 1.3f, 26);
+        ctx.effects->Text({u->position.x, u->position.y - u->radius - 40.0f}, "AMBER ARMOR!", Color{255, 200, 90, 255}, 30.0f, 1.6f);
+        ctx.effects->Sound("boss/amber_resonance", u->position, 5, 1.0f);
+    }
+    if (b.shielded) {
+        const float left = u->status.ShieldAmount();
+        if (left > 0.5f) {
+            u->status.Apply(StatusType::Shield, StatusEffects::Rules().maxDuration, left);  // holds until broken
+        } else {
+            // Broken: the amber shatters and the giant reels for a moment.
+            b.shielded = false;
+            bossvfx::AmberFlash(*ctx.effects, u->position, u->radius * 1.5f, 34);
+            bossvfx::Splinters(*ctx.effects, u->position, 22, 420.0f);
+            ctx.effects->Text({u->position.x, u->position.y - u->radius - 40.0f}, "ARMOR BROKEN!", Color{255, 236, 170, 255}, 32.0f, 1.6f);
+            ctx.effects->Sound("boss/amber_shatter", u->position, 5, 1.0f);
+            ctx.effects->Shake(0.35f);
+            if (b.state != BossState::Dying && b.state != BossState::Stagger) {
+                CancelStrikes(slot);
+                b.burrowed = b.airborne = false;
+                SetState(b, BossState::Stagger, 2.0f);
+            }
+        }
+    }
     if (b.exposed > 0.0f) {
         b.exposed = std::max(0.0f, b.exposed - dt);
         if (b.exposed <= 0.0f && d.nodes > 0) {
@@ -400,7 +451,7 @@ void BossSystem::UpdateBoss(Boss& b, int slot, float dt, const Context& ctx, Rep
                      : b.state == BossState::Return  ? 0.25f
                      : b.exposed > 0.0f              ? d.exposedBonus
                      : b.state == BossState::Stagger ? 1.3f
-                     : nodesUp                       ? 1.0f - d.armor
+                     : nodesUp || d.severs > 0       ? 1.0f - d.armor   // Kraken: under water until it surfaces
                                                      : 1.0f;
     // Hard crowd control holds the boss still and its wind-up with it (StatusRules cut it by 70 %).
     if (!u->status.CanAct()) {
@@ -431,7 +482,7 @@ void BossSystem::UpdateBoss(Boss& b, int slot, float dt, const Context& ctx, Rep
     };
     Vector2 p = shove(ctx.player->Position(), ctx.player->Radius());
     if (p.x != ctx.player->Position().x || p.y != ctx.player->Position().y) {
-        ctx.collision->ResolveCircle(*ctx.world, p, ctx.player->Radius());
+        ctx.collision->ResolveCircle(*ctx.world, p, ctx.player->Radius(), 4, CollisionSystem::WalkMode(ctx.player->WaterWalker()));
         ctx.player->SetPosition(p);
     }
     if (ctx.pet != nullptr && !ctx.pet->IsKnockedOut() && !ctx.pet->dashing) {
@@ -500,9 +551,10 @@ void BossSystem::AddPatch(int slot, Vector2 at, float radius, const char* kind) 
     if (d == nullptr) return;
     BossPatch::Look look = BossPatch::Look::Bramble;
     const BossMove* m = nullptr;
-    if (kind != nullptr) {  // Shadow Woods: "gloom" (Duskweaver's dark spots) or "cloud" (spores)
+    if (kind != nullptr) {  // Shadow Woods: "gloom" (Duskweaver's dark spots) or "cloud" (spores); Coast: "ink_pool"
         m = d->Move(kind);
-        look = std::string(kind) == "gloom" ? BossPatch::Look::Gloom : BossPatch::Look::Spores;
+        const std::string k = kind;
+        look = k == "gloom" ? BossPatch::Look::Gloom : k == "ink_pool" ? BossPatch::Look::Ink : BossPatch::Look::Spores;
     } else if ((m = d->Move("bramble")) == nullptr && (m = d->Move("frost")) != nullptr) {
         look = BossPatch::Look::Frost;
     }
@@ -521,6 +573,8 @@ void BossSystem::AddPatch(int slot, Vector2 at, float radius, const char* kind) 
     p.life = m->duration;
     p.damage = m->damage;
     p.slow = m->slow;
+    p.poison = m->poison;
+    p.frost = m->frost;
     p.rotation = Rand(0.0f, kTau);
     p.boss = slot;
     patches_.push_back(p);
@@ -544,6 +598,19 @@ void FireDunesStrike(const BossStrike& s, EffectsSystem& fx) {
                 bossvfx::SandSpray(fx, bite, s.angle, 0.5f, 10, 360.0f);
                 bossvfx::RockChips(fx, bite, 5, 300.0f, s.angle, 1.4f);
                 bossvfx::Dust(fx, bite, 40.0f, 6);
+            } else if (s.part == 60) {  // Thorn Colossus rush: the ploughed sand under its feet
+                bossvfx::SandSpray(fx, s.position, s.angle + kPi * 0.5f, 0.7f, 6, 340.0f);
+                bossvfx::SandSpray(fx, s.position, s.angle - kPi * 0.5f, 0.7f, 6, 340.0f);
+                bossvfx::RockChips(fx, s.position, 4, 280.0f, s.angle, 1.6f);
+                bossvfx::Dust(fx, s.position, s.radius * 0.5f, 3);
+                sound = "boss/sand_rattle";
+                shake = 0.1f;
+            } else if (s.part >= 50 && s.part < 60) {  // Sandscar sting: a jab punches into the sand
+                bossvfx::SandBurst(fx, s.position, s.radius * 0.4f, 20, 380.0f);
+                bossvfx::AmberFlash(fx, s.position, s.radius * 0.6f, 6);
+                bossvfx::SandRing(fx, s.position, s.radius * 0.2f, s.radius * 1.1f, 14.0f, Color{240, 206, 148, 255}, 0.3f);
+                bossvfx::RockChips(fx, s.position, 6, 300.0f);
+                shake = 0.2f;
             } else {  // Burrow: the scorpion bursts out, throwing sand and stone all round
                 bossvfx::SandBurst(fx, s.position, s.radius * 0.6f, 44, 470.0f);
                 bossvfx::Dust(fx, s.position, s.radius * 0.6f, 14);
@@ -700,6 +767,19 @@ void BossSystem::FireStrike(BossStrike& s, const Context& ctx, Report& report) {
         case StrikeLook::SolarHammer:
             FireDunesStrike(s, fx);
             break;
+        case StrikeLook::TideWing:
+        case StrikeLook::TideWave:
+        case StrikeLook::Undertow:
+        case StrikeLook::Breach:
+        case StrikeLook::Ripple:
+        case StrikeLook::TentacleSlam:
+        case StrikeLook::TentacleSweep:
+        case StrikeLook::InkSplash:
+        case StrikeLook::Whirlpool:
+        case StrikeLook::Geyser:
+        case StrikeLook::Tsunami:
+            bossvfx::CoastImpact(fx, s);
+            break;
         case StrikeLook::Slam:
             bossvfx::Slam(fx, s.position, s.radius);
             fx.Sound("boss/slam", s.position, 5, 1.0f, 0.08f);
@@ -809,6 +889,19 @@ void BossSystem::FireStrike(BossStrike& s, const Context& ctx, Report& report) {
             fx.Shake(s.look == StrikeLook::ShadowRise ? 0.4f : 0.25f);
             break;
         case StrikeLook::SporePop:
+            if (s.part >= 300) {  // Duskweaver's venom glob splashing down
+                bossvfx::Venom(fx, s.position, s.radius * 0.35f, 16);
+                bossvfx::Shadow(fx, s.position, s.radius * 0.5f, 4);
+                fx.Sound("boss/spore_burst", s.position, 4, 0.8f, 0.1f);
+                fx.Shake(0.12f);
+                break;
+            }
+            if (s.part >= 200) {  // Mycelium King's rot bloom
+                bossvfx::RotBloom(fx, s.position, s.radius);
+                if (s.part == 200) fx.Sound("boss/sprout", s.position, 4, 0.8f, 0.1f);
+                if (s.part == 200) fx.Shake(0.18f);
+                break;
+            }
             bossvfx::Spores(fx, s.position, s.radius, 26, kSporeGlow);
             bossvfx::Gloomwave(fx, s.position, s.radius * 0.9f);
             fx.Sound("boss/spore_burst", s.position, 4, 1.0f, 0.08f);
@@ -835,20 +928,34 @@ void BossSystem::FireStrike(BossStrike& s, const Context& ctx, Report& report) {
     }
     if (s.patch > 0.0f) {
         const bool spores = s.look == StrikeLook::SporePop || s.look == StrikeLook::FungalRing || s.look == StrikeLook::Sprout;
-        AddPatch(s.boss, s.position, s.patch, spores ? "cloud" : nullptr);
+        AddPatch(s.boss, s.position, s.patch, s.look == StrikeLook::InkSplash ? "ink_pool" : spores ? "cloud" : nullptr);
     }
     const BossDef* d = s.boss >= 0 && s.boss < static_cast<int>(bosses_.size()) ? DefOf(bosses_[static_cast<std::size_t>(s.boss)]) : nullptr;
     if (s.damage <= 0.0f || d == nullptr) return;
+    // The element rides on the blow: extra particles wherever an afflicting strike lands.
+    {
+        const Vector2 mid = s.shape == StrikeShape::Lane ? Add(s.position, Scale(FromAngle(s.angle), s.length * 0.5f)) : s.position;
+        const float r = std::min(s.radius, 160.0f);
+        if (s.poison > 0.0f) bossvfx::Venom(fx, mid, r * 0.35f, 8);
+        if (s.stun > 0.0f) {
+            bossvfx::RockChips(fx, mid, 8, 320.0f);
+            bossvfx::DustSettle(fx, mid, r * 0.6f, 3);
+        }
+        if (s.frost > 0) bossvfx::FrostMotes(fx, mid, r * 0.5f, 8);
+        if (s.root > 0.0f && d->biome == Biome::VerdantForest) bossvfx::Leaves(fx, mid, r * 0.5f, 6);
+    }
     if ((s.group == 0 || s.group != groupHitPlayer_) && Inside(s, ctx.player->Position(), ctx.player->Radius()) &&
         HitPlayer(*d, s.position, s.damage, s.push, s.root, ctx, report)) {
         groupHitPlayer_ = s.group;
         s.hitPlayer = true;
         if (s.chill > 0.0f) ctx.player->Status().Apply(StatusType::Chill, 2.0f, s.chill);
+        Afflict(true, s.poison, s.stun, s.frost, ctx);
     }
     if ((s.group == 0 || s.group != groupHitPet_) && ctx.pet != nullptr && Inside(s, ctx.pet->position, ctx.pet->Radius()) &&
         HitPet(s.position, s.damage, s.push, s.root, ctx)) {
         groupHitPet_ = s.group;
         if (s.chill > 0.0f && !ctx.pet->IsKnockedOut()) ctx.pet->status.Apply(StatusType::Chill, 2.0f, s.chill);
+        Afflict(false, s.poison, s.stun, s.frost, ctx);
     }
     if (s.shape == StrikeShape::Circle) HitBuildings(s.position, s.radius, s.damage, ctx);
     if (s.shape == StrikeShape::Cone) HitBuildings(Add(s.position, Scale(FromAngle(s.angle), s.radius * 0.6f)), s.radius * 0.45f, s.damage, ctx);
@@ -866,9 +973,10 @@ void BossSystem::UpdateStrikes(float dt, const Context& ctx, Report& report) {
 
 void BossSystem::UpdateShots(float dt, const Context& ctx, Report& report) {
     for (BossShot& s : shots_) {
+        if (s.age <= 0.0f) StampMove(s.boss, s);
         s.age += dt;
         if (s.look == BossShot::Look::Log || s.look == BossShot::Look::Snowball || s.look == BossShot::Look::Icicle ||
-            s.look == BossShot::Look::SporePod) {
+            s.look == BossShot::Look::SporePod || s.look == BossShot::Look::Ink || s.look == BossShot::Look::Venom) {
             s.position = Lerp(s.from, s.to, Clamp(s.age / s.life, 0.0f, 1.0f));
             continue;  // the strike at its landing spot does the damage
         }
@@ -878,13 +986,16 @@ void BossSystem::UpdateShots(float dt, const Context& ctx, Report& report) {
         const Vector2 from = Sub(s.position, Scale(Normalize(s.velocity), 60.0f));
         if (d != nullptr && Distance(s.position, ctx.player->Position()) < s.radius + ctx.player->Radius() * 0.75f) {
             const bool hit = HitPlayer(*d, from, s.damage, s.root > 0.0f ? 40.0f : 120.0f, s.root, ctx, report);
+            if (hit) Afflict(true, s.poison, 0.0f, s.frost, ctx);
             if (hit && s.look == BossShot::Look::Web) {
                 bossvfx::WebSnare(*ctx.effects, ctx.player->Position());
                 ctx.effects->Sound("boss/web_snare", ctx.player->Position(), 4, 1.0f, 0.05f);
             }
             gone = hit || gone;
         } else if (ctx.pet != nullptr && Distance(s.position, ctx.pet->position) < s.radius + ctx.pet->Radius() * 0.7f) {
-            gone = HitPet(from, s.damage, 80.0f, s.root, ctx) || gone;
+            const bool hit = HitPet(from, s.damage, 80.0f, s.root, ctx);
+            if (hit) Afflict(false, s.poison, 0.0f, s.frost, ctx);
+            gone = hit || gone;
         }
         if (gone && s.look == BossShot::Look::Spore) bossvfx::Spores(*ctx.effects, s.position, 24.0f, 5, kSporeGlow);
         if (gone) s.age = s.life;
@@ -906,11 +1017,105 @@ void BossSystem::UpdatePatches(float dt, const Context& ctx, Report& report) {
         if (onPet && p.slow > 0.0f) ctx.pet->status.Apply(StatusType::Chill, 0.3f, p.slow);
         if ((onPlayer || onPet) && p.tick <= 0.0f) {
             p.tick = 0.6f;
-            if (onPlayer) HitPlayer(*d, p.position, p.damage, 0.0f, 0.0f, ctx, report);
-            if (onPet) HitPet(p.position, p.damage, 0.0f, 0.0f, ctx);
+            if (onPlayer && HitPlayer(*d, p.position, p.damage, 0.0f, 0.0f, ctx, report)) Afflict(true, p.poison, 0.0f, p.frost, ctx);
+            if (onPet && HitPet(p.position, p.damage, 0.0f, 0.0f, ctx)) Afflict(false, p.poison, 0.0f, p.frost, ctx);
         }
     }
     patches_.erase(std::remove_if(patches_.begin(), patches_.end(), [](const BossPatch& p) { return p.age >= p.life; }), patches_.end());
+}
+
+// ---------------------------------------------------------------------------------------------
+// Elements: poison (Shadow Woods), stun (Golden Dunes), frost -> freeze (Frozen Tundra), regeneration (Azure Coast)
+// ---------------------------------------------------------------------------------------------
+void BossSystem::StampMove(int slot, BossShot& shot) const {
+    if (slot < 0 || slot >= static_cast<int>(bosses_.size())) return;
+    const Boss& b = bosses_[static_cast<std::size_t>(slot)];
+    const BossDef* d = DefOf(b);
+    const BossMove* m = d != nullptr ? d->Move(b.move) : nullptr;
+    if (m == nullptr) return;
+    if (shot.poison <= 0.0f) shot.poison = m->poison;
+    if (shot.frost <= 0) shot.frost = m->frost;
+}
+
+void BossSystem::Afflict(bool player, float poison, float stun, int frost, const Context& ctx) {
+    if (poison <= 0.0f && stun <= 0.0f && frost <= 0) return;
+    StatusEffects* st = nullptr;
+    Vector2 at{0.0f, 0.0f};
+    if (player) {
+        if (ctx.player->IsDead()) return;
+        st = &ctx.player->Status();
+        at = ctx.player->Position();
+    } else {
+        if (ctx.pet == nullptr || ctx.pet->IsKnockedOut()) return;
+        st = &ctx.pet->status;
+        at = ctx.pet->position;
+    }
+    const std::size_t i = player ? 0 : 1;
+    EffectsSystem& fx = *ctx.effects;
+    const float lift = player ? 70.0f : 62.0f;
+    if (poison > 0.0f) {
+        const int stacks = std::max(1, static_cast<int>(std::lround(poison)));
+        for (int k = 0; k < stacks; ++k) st->Apply(StatusType::Poison, kPoisonSeconds, kPoisonDps, 0.0f, kPoisonMaxStacks);
+        bossvfx::Venom(fx, at, 26.0f, 8 + 3 * stacks);
+        const StatusEffect* e = st->Find(StatusType::Poison);
+        fx.Text({at.x, at.y - lift}, "Poison x" + std::to_string(e != nullptr ? e->stacks : stacks), StatusColor(StatusType::Poison), 18.0f, 0.8f);
+        fx.Sound("boss/poison_hit", at, 3, 0.7f, 0.06f);
+    }
+    if (stun > 0.0f && stunGuard_[i] <= 0.0f && !st->Has(StatusType::Shock) && !st->Has(StatusType::Freeze)) {
+        const float seconds = std::min(stun, kStunMax);
+        st->Apply(StatusType::Shock, seconds, 1.0f);
+        stunGuard_[i] = seconds + kStunGuard;
+        bossvfx::StunDust(fx, at, 30.0f);
+        fx.Text({at.x, at.y - lift - 22.0f}, "STUNNED!", kStunText, 24.0f, 1.0f);
+        fx.Sound("boss/stun_hit", at, 4, 0.9f, 0.05f);
+    }
+    if (frost > 0 && !st->Has(StatusType::Freeze)) {
+        frost_[i] += frost;
+        frostTimer_[i] = kFrostWindow;
+        if (frost_[i] >= kFrostToFreeze) {
+            frost_[i] = 0;
+            st->Apply(StatusType::Freeze, kFreezeSeconds, 1.0f);
+            bossvfx::FreezeBurst(fx, at, player ? 36.0f : 30.0f);
+            fx.Text({at.x, at.y - lift - 22.0f}, "FROZEN!", kFrostText, 26.0f, 1.2f);
+            fx.Sound("boss/freeze_lock", at, 4, 1.0f, 0.04f);
+        } else {
+            // Each stack slows a little more: the warning before the freeze.
+            st->Apply(StatusType::Chill, kFrostWindow * 0.5f, 0.12f + 0.12f * static_cast<float>(frost_[i]));
+            bossvfx::FrostMotes(fx, at, 22.0f, 6 + 2 * frost_[i]);
+            fx.Text({at.x, at.y - lift}, "Frost " + std::to_string(frost_[i]) + "/" + std::to_string(kFrostToFreeze), kFrostText, 18.0f, 0.8f);
+        }
+    }
+}
+
+void BossSystem::UpdateAfflictions(float dt, const Context& ctx) {
+    for (std::size_t i = 0; i < 2; ++i) {
+        stunGuard_[i] = std::max(0.0f, stunGuard_[i] - dt);
+        if (frost_[i] > 0) {
+            frostTimer_[i] -= dt;
+            if (frostTimer_[i] <= 0.0f) frost_[i] = 0;
+        }
+    }
+    if (ctx.player->IsDead()) frost_[0] = 0;
+    if (ctx.pet == nullptr || ctx.pet->IsKnockedOut()) frost_[1] = 0;
+}
+
+void BossSystem::Regenerate(Boss& b, float dt, const Context& ctx) {
+    const BossDef& d = *DefOf(b);
+    Unit* u = ctx.units->Get(b.unit);
+    if (d.regen <= 0.0f || u == nullptr || !u->alive || b.state == BossState::Emerge) return;
+    const float before = u->hp;
+    u->hp = std::min(u->maxHp, u->hp + u->maxHp * d.regen * dt * u->status.HealingMultiplier());
+    b.regenShown += u->hp - before;
+    b.regenTimer += dt;
+    if (b.regenTimer < 1.5f) return;
+    b.regenTimer = 0.0f;
+    if (b.regenShown >= 1.0f) {
+        const bool cut = u->status.HealingMultiplier() < 0.99f;
+        ctx.effects->Text({u->position.x + Rand(-40.0f, 40.0f), u->position.y - u->radius * 0.6f},
+                          "+" + std::to_string(static_cast<int>(b.regenShown + 0.5f)), cut ? Color{150, 170, 160, 255} : kRegenText, cut ? 18.0f : 22.0f, 1.0f);
+        bossvfx::TideHeal(*ctx.effects, u->position, u->radius, cut);
+    }
+    b.regenShown = 0.0f;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -934,6 +1139,13 @@ void BossSystem::BreakNode(Boss& b, int nodeUnit, const Context& ctx) {
     if (b.nodesBroken < static_cast<int>(b.nodes.size())) return;
     // Every node is open: the bark splits, the giant slumps and its heart lies bare.
     CancelStrikes(static_cast<int>(&b - bosses_.data()));
+    if (b.burrowed || b.airborne) {  // caught mid-move (the King's Shift under the mycelium): it is thrown up where it is
+        b.burrowed = b.airborne = false;
+        if (const Unit* u = ctx.units->Get(b.unit)) {
+            bossvfx::Soil(*ctx.effects, u->position, 18, u->radius * 2.2f);
+            if (d.biome == Biome::ShadowWoods) bossvfx::Spores(*ctx.effects, u->position, u->radius * 1.2f, 40, kSporeGlow);
+        }
+    }
     b.exposed = b.exposedTotal = d.exposedSeconds;
     SetState(b, BossState::Stagger, d.exposedSeconds);
     b.move.clear();
@@ -982,6 +1194,9 @@ void BossSystem::DropMinion(Boss& b, std::size_t index, UnitSystem& units, Effec
         if (m.kind == BossMinion::Kind::Shade) {
             bossvfx::Shadow(fx, u->position, 60.0f, 16);
             fx.Sound("boss/shade_pop", u->position, 4, 1.0f, 0.08f);
+        } else if (m.kind == BossMinion::Kind::Tentacle) {
+            bossvfx::Splash(fx, u->position, 70.0f, 26);
+            bossvfx::InkCloud(fx, u->position, 60.0f, 10);
         } else {
             bossvfx::Spores(fx, u->position, 40.0f, 12, kSporeGlow);
             fx.Sound("boss/sporeling_pop", u->position, 4, 0.9f, 0.1f);
@@ -999,7 +1214,9 @@ int BossSystem::OnDeath(const UnitSystem::Death& death, const Context& ctx) {
         if (death.kind == UnitKind::BossPart) {
             for (std::size_t m = 0; m < b.minions.size(); ++m) {
                 if (b.minions[m].unit != death.id) continue;
+                const bool tentacle = b.minions[m].kind == BossMinion::Kind::Tentacle;
                 DropMinion(b, m, *ctx.units, *ctx.effects, true);  // a shade or sporeling cut down: it puffs away harmlessly
+                if (tentacle) SeverTentacle(b, death.position, ctx);  // a Kraken tentacle cut off: one step to surfacing it
                 return -1;
             }
             if (std::find(b.nodes.begin(), b.nodes.end(), death.id) == b.nodes.end()) continue;
@@ -1045,6 +1262,10 @@ void BossSystem::Withdraw(Boss& b, const Context& ctx, Report& report) {
             bossvfx::Shadow(*ctx.effects, u->position, u->radius, 40);
             bossvfx::Spores(*ctx.effects, u->position, u->radius, 40, kSporeGlow);
             ctx.effects->Sound("boss/shadow_sink", u->position, 5, 1.0f);
+        } else if (d != nullptr && d->biome == Biome::AzureCoast) {
+            bossvfx::Splash(*ctx.effects, u->position, u->radius, 50);
+            bossvfx::WaterRing(*ctx.effects, u->position, u->radius * 0.5f, u->radius * 2.4f, 0.8f);
+            ctx.effects->Sound("boss/undertow", u->position, 5, 1.0f);
         } else if (d != nullptr && d->biome == Biome::FrozenTundra) {
             bossvfx::Snow(*ctx.effects, u->position, u->radius, 50);
             bossvfx::Motes(*ctx.effects, u->position, u->radius, 30, Color{140, 230, 255, 255});

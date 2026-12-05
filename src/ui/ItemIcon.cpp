@@ -42,6 +42,10 @@ void DrawItemIcon(const AssetManager& assets, ItemId id, int tier, Vector2 cente
         case ItemId::Stone: draw(sprites::kIconStone, 0.3f, 0.0f); break;
         case ItemId::ElementalShard: draw(sprites::kIconShard, 0.3f, 0.0f); break;
         case ItemId::BossCore: draw(sprites::kIconCore, 0.3f, 0.0f); break;
+        case ItemId::SerpentFang: draw(ItemSpriteId(id), 0.56f, 0.0f); break;  // a long thin blade: drawn larger
+        case ItemId::ExecutionCleaver: draw(ItemSpriteId(id), 0.6f, 0.0f); break;
+        case ItemId::DuckFeedBoots: draw(ItemSpriteId(id), 0.44f, 0.0f); break;
+        case ItemId::PetFloat: draw(ItemSpriteId(id), 0.42f, 0.0f); break;
         case ItemId::None:
         case ItemId::Count: break;
         default: draw(ItemSpriteId(id), 0.34f, 0.0f); break;
@@ -54,6 +58,7 @@ const char* ItemShortName(ItemId id) {
         case ItemId::ElementalShard: return "Shard";
         case ItemId::BossCore: return "Core";
         case ItemId::HealingSalve: return "Salve";
+        case ItemId::ExecutionCleaver: return "Cleaver";
         case ItemId::None:
         case ItemId::Count: return "";
         default: return GetItemInfo(id).name.c_str();

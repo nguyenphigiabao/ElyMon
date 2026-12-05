@@ -132,6 +132,23 @@ public:
     void InventoryQuickMove(int from);
     void InventorySplit(int from);
     void InventorySort();
+    // Equipment (Inventory tabs "Player Equipments" / "Pet Equipments"). The player's gear is part of the
+    // Inventory (lost on death); the pet's gear stays on whichever pet is active and is kept on death.
+    bool EquipFromSlot(int slot);               // the Equipment item in that inventory slot goes on (old one comes back)
+    bool UnequipGear(bool pet, int gearSlot);   // back into the inventory (false: no room)
+    const std::array<ItemId, kPetGearSlots>& PetGear() const { return petGear_; }
+    ItemId PetWorn(PetGearSlot slot) const { return petGear_[static_cast<std::size_t>(slot)]; }
+    void SyncGear();                            // DuckFeed Boots / Pet Float -> water walking
+    void DevWaterGear();                        // dev: wear the boots + float, carry the Serpent Fang
+    bool HoldingSerpentFang() const;
+    bool HoldingCleaver() const;
+    void CrushArmor(Unit& target, bool shieldBroke, Vector2 dir);  // one Armor Crush stack (+ shatter)
+    // Execution Cleaver (owner, 2026-12-05; trial numbers): heavier and slower than a sword, crushes armour.
+    static constexpr float kCleaverDamage = 180.0f;
+    static constexpr float kCleaverSwings = 1.1f;     // swings per second (the sword: 2)
+    static constexpr float kSerpentFangDamage = 110.0f;    // trial numbers (Phase 4G buff round)
+    static constexpr float kSerpentFangDecay = 0.7f;       // healing cut on what it hits
+    static constexpr float kSerpentFangDecaySeconds = 5.0f;
     // Gives items to the player; what does not fit drops as a loot bag at `where` (Q6).
     void GiveItem(ItemId item, int amount, Vector2 where, bool showText = true);
 
@@ -246,7 +263,7 @@ public:
     const std::vector<FoodToss>& FoodTosses() const { return foodTosses_; }
 
     int CurrentTier() const { return equipment_.TierIndexForLevel(player_.Level()); }
-    ToolStats SelectedToolStats() const { return equipment_.Stats(equipment_.Selected(), player_.Level()); }
+    ToolStats SelectedToolStats() const;
     float AppleCooldown() const { return appleCooldown_; }
     float FeederCooldown() const { return feederCooldown_; }
     float EatAnim() const { return eatAnim_; }
@@ -338,6 +355,10 @@ private:
     void Deny(const std::string& message, float cooldown = 1.2f);
     void Play(SoundId sound, float volume = 1.0f);
     void SprintDust(float dt, const World& world);
+    void WaterWake(float dt, const World& world);
+public:
+    bool OnWater(const World& world, Vector2 p) const;  // open water (not ice, not lava): drawing of walkers
+private:
     void UpdateSoundLoops(float dt);
     void UpdateExploration(const World& world);
     void UpdateRotation(float dt, World& world);
@@ -382,6 +403,7 @@ private:
     std::vector<FoodToss> foodTosses_;
     bool dead_ = false;
     int selectedSlot_ = 3;
+    std::array<ItemId, kPetGearSlots> petGear_{};
     std::vector<LootBag> bags_;
     std::vector<ArrowShot> arrows_;
     float bowDraw_ = 0.0f;
@@ -402,6 +424,7 @@ private:
     Vector2 aimPoint_{0.0f, 0.0f};
     float denyCooldown_ = 0.0f;
     float sprintDust_ = 0.0f;
+    float wakeTimer_ = 0.0f;   // splashes behind a player / pet walking on water
     std::string lastDeny_;
     float appleCooldown_ = 0.0f;
     float feederCooldown_ = 0.0f;

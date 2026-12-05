@@ -24,6 +24,11 @@ struct BossMove {
     float slow = 0.0f;
     float root = 0.0f;      // seconds held in place
     int count = 1;
+    // Elemental afflictions on whatever the move hits (stamped onto its strikes, shots and patches):
+    float poison = 0.0f;    // poison stacks (Shadow Woods)
+    float stun = 0.0f;      // seconds stunned (Golden Dunes, earth)
+    int frost = 0;          // frost stacks; BossSystem::kFrostToFreeze of them freeze the target (Frozen Tundra)
+    float bind = 0.0f;      // seconds bound by vines (Verdant Forest)
 };
 
 struct BossDrop {
@@ -63,6 +68,10 @@ struct BossDef {
     float exposedBonus = 1.5f;
     float airborneTaken = 0.3f;     // share of damage taken while flying (Frostwing Dragon)
     float nodeRing = 0.0f;          // > 0: the weak points stand round the arena at this share of its radius (Mycelium King nests)
+    int severs = 0;                 // > 0 (json "tentacles"): cut this many attack tentacles (nodeHp each) to expose the body (Abyssal Kraken)
+    float regen = 0.0f;             // share of max HP healed per second while it lives (Azure Coast; Decay cuts it)
+    float enrageShield = 0.0f;      // share of max HP given as a shield when it becomes enraged (Thorn Colossus)
+    bool aquatic = false;           // lives in the open sea: land blocks it (Azure Coast)
     // Presentation (bosses.json): offering, words for its openings, sound names.
     ItemId summonItem = ItemId::None;  // Main Boss: offered at its shrine
     std::string shrineName = "Shrine";

@@ -59,7 +59,8 @@ void BossBrain::Walk(Boss& b, Unit& u, Vector2 to, float speed, float turn, floa
     Vector2 dir = FromAngle(base);
     for (float off : kOffsets) {
         const Vector2 f = FromAngle(base + off);
-        const float free = t.Free(Add(u.position, Scale(f, u.radius + 60.0f)));
+        const Vector2 ahead = Add(u.position, Scale(f, u.radius + 60.0f));
+        const float free = u.aquatic ? t.SeaFree(ahead) + u.radius * 0.5f : t.Free(ahead);
         const float score = std::cos(off) * 1.2f + Clamp((free - u.radius) / 80.0f, -3.0f, 0.3f);
         if (score > best) {
             best = score;
@@ -81,6 +82,18 @@ BossStrike& BossBrain::Strike(BossSystem& s, int slot, StrikeShape shape, Strike
     k.damage = damage;
     k.boss = slot;
     k.seed = s.Rand(0.0f, 100.0f);
+    // The running move's element rides on every strike it makes (bosses.json poison / stun / frost / bind).
+    if (slot >= 0 && slot < static_cast<int>(s.bosses_.size())) {
+        const Boss& owner = s.bosses_[static_cast<std::size_t>(slot)];
+        const BossDef* d = s.DefOf(owner);
+        const BossMove* m = d != nullptr ? d->Move(owner.move == "burrow_land" ? std::string("burrow") : owner.move) : nullptr;
+        if (m != nullptr) {
+            k.poison = m->poison;
+            k.stun = m->stun;
+            k.frost = m->frost;
+            k.root = m->bind;
+        }
+    }
     s.strikes_.push_back(k);
     return s.strikes_.back();
 }
@@ -119,6 +132,7 @@ void BossBrain::Think(BossSystem& s, Boss& b, int slot, float dt, const Ctx& ctx
     else if (d.id == "duskweaver") Duskweaver(s, b, slot, dt, ctx, report);
     else if (d.id == "mycelium_king") MyceliumKing(s, b, slot, dt, ctx, report);
     else if (d.biome == Biome::GoldenDunes) Dunes(s, b, slot, dt, ctx, report);
+    else if (d.biome == Biome::AzureCoast) Coast(s, b, slot, dt, ctx, report);
     else Brambleback(s, b, slot, dt, ctx, report);
 }
 
@@ -694,6 +708,10 @@ void BossBrain::Pose(BossSystem& s, Boss& b, float dt, const Ctx& ctx) {
         DunesPose(s, b, dt, ctx);
         return;
     }
+    if (d.biome == Biome::AzureCoast) {
+        CoastPose(s, b, dt, ctx);
+        return;
+    }
     if (d.biome == Biome::ShadowWoods) {
         ShadowPose(s, b, dt, ctx);
         return;
@@ -864,6 +882,23 @@ void BossBrain::Dying(BossSystem& s, Boss& b, float dt, const Ctx& ctx) {
     u->velocity = Scale(u->velocity, std::exp(-5.0f * dt));
     b.dropTimer += dt;
     const bool main = d.tier == BossTier::Main;
+    if (d.biome == Biome::AzureCoast) {  // water pours off it; the Kraken sinks back into the deep in a swirl of ink
+        if (b.dropTimer > (main ? 0.15f : 0.2f)) {
+            b.dropTimer = 0.0f;
+            const Vector2 at = Add(u->position, Scale(FromAngle(s.Rand(0, kTau)), s.Rand(0, u->radius)));
+            bossvfx::Splash(fx, at, 40.0f, main ? 8 : 5);
+            if (main) bossvfx::InkCloud(fx, at, 50.0f, 3);
+            bossvfx::Bubbles(fx, at, 40.0f, 4);
+        }
+        if (b.step != 99 && b.stateTime > b.stateLength - 0.5f) {
+            b.step = 99;
+            bossvfx::WaterRing(fx, u->position, u->radius * 0.4f, u->radius * (main ? 3.0f : 2.2f), 0.9f);
+            bossvfx::Splash(fx, u->position, u->radius, main ? 70 : 40);
+            bossvfx::Motes(fx, u->position, u->radius * 1.3f, main ? 50 : 26, Color{125, 240, 255, 255});
+            fx.Sound("boss/splash_land", u->position, 5, 0.9f);
+        }
+        return;
+    }
     if (d.biome == Biome::GoldenDunes) {
         if (b.dropTimer > 0.19f) {
             b.dropTimer = 0.0f;

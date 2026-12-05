@@ -209,3 +209,15 @@ Review 2026-12-03 (Snow Burrow của Rimefang): thêm 3 recipe `boss/wolf_dig` (
 ## Golden Dunes — Phase 4G (2026-12-04)
 
 Mười âm gốc tổng hợp trong `src/systems/BossAudio.cpp`. Bọ cạp dùng `sand_rattle` (các tấm giáp cọ liên tiếp), `plate_chip` (va đá) và `shell_collapse` (vỏ sụp). Cát và tinh thể dùng `dune_gust`, `amber_resonance`. Colossus dùng `solar_horn`, `solar_charge`, `solar_impact`, `thorn_snap` và `monolith_fall`. Tất cả mang tiền tố `boss/`. Test đã kiểm tra tín hiệu hữu hạn, có âm lượng và đỉnh trong giới hạn. Chất âm, âm lượng tương đối trong trận chờ nghe thử.
+
+## Azure Coast — Phase 4G (2026-12-04)
+
+21 âm gốc tổng hợp mới trong `src/systems/BossAudio.cpp`, tiền tố `boss/`. Cá đuối: `ray_cry`, `ray_hurt`, `ray_die`, `wing_slap`, `wave_crash`, `undertow`, `breach`, `splash_land`. Kraken: `kraken_roar`, `kraken_growl`, `kraken_hurt`, `kraken_die`, `tentacle_rise`, `tentacle_slam`, `tentacle_cut`, `ink_spit`, `ink_splat`, `whirlpool`, `geyser`, `tsunami`, `tide_awaken` (thổi Conch). Không thêm file CC0. Bên triển khai chưa nghe; chờ chủ dự án.
+
+## Buff boss + trang bị (2026-12-05)
+
+Năm âm gốc tổng hợp mới trong `src/systems/BossAudio.cpp`: `boss/poison_hit` (2 biến thể, sủi độc khi trúng), `boss/stun_hit` (2 biến thể, đập đá khi bị choáng), `boss/freeze_lock` (băng khoá lại khi FROZEN!), `boss/amber_shatter` (giáp hổ phách vỡ, dựng trên recipe va chạm cát), `ui/equip` (mặc/tháo trang bị). Không thêm file CC0. Bên triển khai chưa nghe; chờ chủ dự án.
+
+## Execution Cleaver (2026-12-05)
+
+Hai âm gốc tổng hợp mới trong `src/systems/BossAudio.cpp`: `item/crush_stack` (2 biến thể, sắt cắn vào giáp và nghiến; mỗi stack phát cao hơn một chút, 0,89 → 1,24) và `item/armor_shatter` (giáp/khiên vỡ vụn, mảnh rơi lách cách). Không thêm file CC0. Bên triển khai chưa nghe; chờ chủ dự án.

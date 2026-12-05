@@ -1,4 +1,5 @@
 #include "core/GameSession.h"
+#include "systems/BossVfx.h"
 
 #include <algorithm>
 #include <cctype>
@@ -62,6 +63,7 @@ void GameSession::StartNewRun(World& world, const std::string& starterPetId, con
     if (!playerName.empty()) playerConfig.defaultName = playerName;
     player_.Reset(playerConfig, config_.progression, world.SpawnPoint());
     equipment_.Reset();
+    petGear_.fill(ItemId::None);
     MutableItemInfo(ItemId::Apple).stack = std::max(1, config_.items.appleMaxStack);
     GiveStarterItems();
     world.Buildings().clear();
@@ -215,7 +217,7 @@ void GameSession::DevKillPlayer(bool sample) {
 
 void GameSession::DevTeleport(Vector2 where, World& world) {
     Vector2 p = where;
-    collision_.ResolveCircle(world, p, player_.Radius(), 8);
+    collision_.ResolveCircle(world, p, player_.Radius(), 8, CollisionSystem::WalkMode(player_.WaterWalker()));
     player_.SetPosition(p);
     if (pet_.Valid()) petController_.PlaceNear(pet_, player_, world);
 }
@@ -480,6 +482,28 @@ void GameSession::SprintDust(float dt, const World& world) {
     effects_.Emit(dust, Add(player_.Position(), Scale(FromAngle(back), player_.Radius() * 0.6f)), 2);
 }
 
+bool GameSession::OnWater(const World& world, Vector2 p) const {
+    const Terrain& t = world.GetTerrain();
+    if (t.Water(p) <= 0.0f) return false;
+    const Terrain::Liquid l = t.LiquidAt(p);
+    return l != Terrain::Liquid::Lava && l != Terrain::Liquid::Ice;
+}
+
+void GameSession::WaterWake(float dt, const World& world) {
+    // Drops and foam kicked up by DuckFeed Boots / a Pet Float on open water (visual only).
+    wakeTimer_ -= dt;
+    if (wakeTimer_ > 0.0f) return;
+    wakeTimer_ = 0.12f;
+    auto wake = [&](Vector2 at, Vector2 v, float radius) {
+        if (LengthSq(v) < 400.0f || !OnWater(world, at)) return;
+        const float back = std::atan2(-v.y, -v.x);
+        bossvfx::Splash(effects_, Add(at, Scale(FromAngle(back), radius * 0.7f)), radius * 0.35f, 3, back, 1.1f);
+        bossvfx::Foam(effects_, Add(at, Scale(FromAngle(back), radius * 0.9f)), radius * 0.4f, 1);
+    };
+    if (player_.WaterWalker()) wake(player_.Position(), player_.Velocity(), player_.Radius());
+    if (pet_.Valid() && pet_.waterWalk && !pet_.IsKnockedOut()) wake(pet_.position, pet_.velocity, pet_.Radius());
+}
+
 void GameSession::SilenceWorld() {
     if (audio_ != nullptr) audio_->StopWorld();
     soundLoops_.clear();
@@ -494,15 +518,28 @@ void GameSession::Deny(const std::string& message, float cooldown) {
     denyCooldown_ = cooldown;
 }
 
-void GameSession::Update(float dt, const FrameInput& input, World& world) {
+void GameSession::Update(float dt, const FrameInput& rawInput, World& world) {
     if (dead_) return;  // the Death Screen holds the world still until Respawn
+    // Stunned or frozen by a boss: no swings, no bow, no items (moving is already stopped by the status).
+    FrameInput input = rawInput;
+    if (!player_.Status().CanAct()) {
+        input.useHeld = input.usePressed = false;
+        input.cancelBowDraw = true;
+        input.sprint = false;
+    }
     protection_ = std::max(0.0f, protection_ - dt);
     if (input.selectItem >= 0 && input.selectItem < kHotbarSlotCount) SelectSlot(input.selectItem);
 
+    SyncGear();
     player_.Update(dt, input.move, input.aimWorld, input.sprint);
+    if (const float dot = player_.TakeDotReport(); dot > 0.5f) {
+        effects_.Text({player_.Position().x, player_.Position().y - 44.0f}, "-" + std::to_string(static_cast<int>(dot + 0.5f)),
+                      StatusColor(StatusType::Poison), 22.0f, 0.8f);
+    }
     SprintDust(dt, world);
+    WaterWake(dt, world);
     Vector2 position = player_.Position();
-    lastCollision_ = collision_.ResolveCircle(world, position, player_.Radius());
+    lastCollision_ = collision_.ResolveCircle(world, position, player_.Radius(), 4, CollisionSystem::WalkMode(player_.WaterWalker()));
     player_.SetPosition(position);
     UpdateExploration(world);
     UpdateRotation(dt, world);
@@ -955,9 +992,35 @@ bool GameSession::HitWildAnimal(Vector2 hitCenter, const ToolStats& stats) {
     if (best < 0) return false;
     best = units_.WeakPoint(best, hitCenter);
     Unit* u = units_.Get(best);
-    const float damage = stats.damage + player_.AttackBonus();
+    float damage = stats.damage + player_.AttackBonus();
     const Vector2 dir = Normalize(Sub(u->position, player_.Position()));
+    const bool cleaver = HoldingCleaver();
+    const bool shielded = u->status.ShieldAmount() > 0.5f;
+    // The cleaver bites into a shield harder with every Armor Crush stack (+10 % each).
+    if (cleaver && shielded) damage *= 1.0f + Unit::kCrushPerStack * static_cast<float>(u->crush);
     units_.Damage(best, damage, Color{255, 236, 200, 255}, effects_, false, DamageSource::Player);
+    if (cleaver) {
+        const int owner = bosses_.OwnerOf(best);
+        CrushArmor(*u, shielded && u->alive && u->status.ShieldAmount() <= 0.5f, dir);
+        if (owner >= 0 && owner != best) {
+            if (Unit* body = units_.Get(owner)) CrushArmor(*body, false, dir);
+        }
+    }
+    if (HoldingSerpentFang()) {
+        // The fang's rot: the wound (and the boss it belongs to) heals far less for a while.
+        auto rot = [&](Unit& t) {
+            if (!t.alive) return;
+            const bool fresh = !t.status.Has(StatusType::Decay);
+            t.status.Apply(StatusType::Decay, kSerpentFangDecaySeconds, kSerpentFangDecay, 0.0f, 1, t.isBoss);
+            if (fresh) effects_.Text({t.position.x, t.position.y - t.radius - 30.0f}, "Healing -70%", StatusColor(StatusType::Decay), 20.0f, 1.0f);
+            bossvfx::Venom(effects_, t.position, t.radius * 0.3f, 6);
+        };
+        rot(*u);
+        const int owner = bosses_.OwnerOf(best);
+        if (owner >= 0 && owner != best) {
+            if (Unit* body = units_.Get(owner)) rot(*body);
+        }
+    }
     if (u->alive && u->kind == UnitKind::Wild) u->knockVelocity = Add(u->knockVelocity, Scale(dir, 260.0f * Clamp(24.0f / u->radius, 0.5f, 1.4f)));
     BurstStyle tufts;
     tufts.colorA = Color{255, 244, 222, 255};
@@ -1090,7 +1153,7 @@ void GameSession::Respawn(World& world) {
     dead_ = false;
     player_.Revive();
     Vector2 at = world.SpawnPoint();
-    collision_.ResolveCircle(world, at, player_.Radius(), 8);
+    collision_.ResolveCircle(world, at, player_.Radius(), 8, CollisionSystem::WalkMode(player_.WaterWalker()));
     player_.SetPosition(at);
     // The pet comes along with the HP and knock-out timer it had (no free heal).
     if (pet_.Valid()) petController_.PlaceNear(pet_, player_, world);
@@ -1234,6 +1297,110 @@ void GameSession::InventoryQuickMove(int from) {
 void GameSession::InventorySplit(int from) {
     player_.Items().Split(from);
     RefreshHeld();
+}
+
+ToolStats GameSession::SelectedToolStats() const {
+    ToolStats stats = equipment_.Stats(equipment_.Selected(), player_.Level());
+    if (HoldingSerpentFang()) stats.damage = std::max(stats.damage, kSerpentFangDamage);
+    if (HoldingCleaver()) {
+        stats.damage = std::max(stats.damage, kCleaverDamage);
+        stats.swingsPerSecond = kCleaverSwings;
+        stats.reach += 10.0f;
+        stats.hitRadius += 10.0f;
+        stats.impactTime = 0.5f;
+    }
+    return stats;
+}
+
+bool GameSession::HoldingCleaver() const {
+    const ItemStack& s = player_.Items().Slot(selectedSlot_);
+    return !s.Empty() && s.id == ItemId::ExecutionCleaver;
+}
+
+void GameSession::CrushArmor(Unit& t, bool shieldBroke, Vector2 dir) {
+    if (!t.alive) return;
+    const int before = t.crush;
+    t.crush = std::min(Unit::kCrushMax, t.crush + 1);
+    t.crushTimer = Unit::kCrushSeconds;
+    const Vector2 head{t.position.x, t.position.y - t.radius - 34.0f};
+    const Vector2 at = Add(t.position, Scale(dir, -t.radius * 0.6f));  // where the blade bit in
+    bossvfx::ArmorCrush(effects_, at, std::min(60.0f, t.radius * 0.5f), t.crush, dir);
+    if (shieldBroke) {
+        // The shield gives way under the cleaver: it shatters.
+        bossvfx::ArmorShatter(effects_, t.position, t.radius);
+        effects_.Text(head, "SHIELD SHATTERED!", Color{255, 120, 96, 255}, 26.0f, 1.2f);
+        effects_.Sound("item/armor_shatter", t.position, 5, 1.0f);
+        effects_.Shake(0.3f);
+    } else if (t.crush == Unit::kCrushMax && before < Unit::kCrushMax) {
+        bossvfx::ArmorShatter(effects_, t.position, t.radius * 0.8f);
+        effects_.Text(head, "ARMOR CRUSHED!", Color{255, 120, 96, 255}, 26.0f, 1.2f);
+        effects_.Sound("item/armor_shatter", t.position, 5, 0.9f);
+        effects_.Shake(0.2f);
+    } else if (t.crush > before) {
+        effects_.Text(head, "Armor -" + std::to_string(t.crush * 10) + "%", Color{230, 150, 130, 255}, 20.0f, 0.9f);
+        // Each stack grinds a little higher: the player hears the crush building up.
+        effects_.SoundPitched("item/crush_stack", t.position, 0.82f + 0.07f * static_cast<float>(t.crush), 4, 0.9f);
+    } else {
+        effects_.SoundPitched("item/crush_stack", t.position, 1.3f, 3, 0.5f, 0.15f);  // already crushed: kept fresh
+    }
+}
+
+bool GameSession::HoldingSerpentFang() const {
+    const ItemStack& s = player_.Items().Slot(selectedSlot_);
+    return !s.Empty() && s.id == ItemId::SerpentFang;
+}
+
+void GameSession::SyncGear() {
+    player_.SetWaterWalker(player_.Items().Worn(GearSlot::Boots) == ItemId::DuckFeedBoots);
+    if (pet_.Valid()) pet_.waterWalk = PetWorn(PetGearSlot::Accessory) == ItemId::PetFloat;
+}
+
+bool GameSession::EquipFromSlot(int slot) {
+    if (slot < 0 || slot >= Inventory::kSlots) return false;
+    Inventory& inv = player_.Items();
+    ItemStack& st = inv.Slot(slot);
+    if (st.Empty()) return false;
+    const ItemInfo& info = GetItemInfo(st.id);
+    if (info.category != ItemCategory::Equipment || info.gearSlot < 0) {
+        Deny(info.name + " is not something to wear.", 1.5f);
+        return false;
+    }
+    if (info.petGear && !pet_.Valid()) {
+        Deny("You have no pet to equip.", 1.5f);
+        return false;
+    }
+    ItemId& worn = info.petGear ? petGear_[static_cast<std::size_t>(info.gearSlot)] : inv.gear[static_cast<std::size_t>(info.gearSlot)];
+    const ItemId put = st.id;
+    const ItemId old = worn;
+    worn = put;
+    if (--st.count <= 0) st = ItemStack{};
+    if (old != ItemId::None) {  // the old one comes back to the inventory (the slot just freed, if it is empty)
+        if (inv.Slot(slot).Empty()) inv.Slot(slot) = ItemStack{old, 1};
+        else GiveItem(old, 1, player_.Position(), false);
+    }
+    SyncGear();
+    RefreshHeld();
+    const std::string who = info.petGear ? pet_.Data()->name : std::string("You");
+    notifications_.Push(info.petGear ? who + " wears the " + info.name + "." : "Equipped " + info.name + ".", kGoodText, 2.0f);
+    PlaySfx("ui/equip", player_.Position(), SoundPriority::Ui, 0.8f);
+    return true;
+}
+
+bool GameSession::UnequipGear(bool pet, int gearSlot) {
+    if (gearSlot < 0 || gearSlot >= (pet ? kPetGearSlots : kGearSlots)) return false;
+    Inventory& inv = player_.Items();
+    ItemId& worn = pet ? petGear_[static_cast<std::size_t>(gearSlot)] : inv.gear[static_cast<std::size_t>(gearSlot)];
+    if (worn == ItemId::None) return false;
+    if (inv.SpaceFor(worn) <= 0) {
+        Deny("No room in the inventory.", 1.5f);
+        return false;
+    }
+    inv.Add(worn, 1);
+    worn = ItemId::None;
+    SyncGear();
+    RefreshHeld();
+    PlaySfx("ui/equip", player_.Position(), SoundPriority::Ui, 0.6f);
+    return true;
 }
 
 void GameSession::InventorySort() {

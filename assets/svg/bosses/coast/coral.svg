@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -56 80 100" data-units="4" data-pivot="0 38">
+<path d="M-4,40 Q-8,10 -24,-6 Q-34,-16 -30,-30 Q-22,-34 -16,-24 Q-10,-12 -4,-2 Q-2,-24 -8,-40 Q-4,-52 6,-48 Q10,-36 6,-12 Q14,-22 22,-36 Q32,-40 34,-30 Q30,-16 16,0 Q8,14 8,40 Z" fill="#F07A6C" stroke="#2B1D1A" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M-22,-22 Q-14,-14 -6,4 L-4,30 Q-8,8 -20,-10 Z M2,-42 Q6,-30 2,-6 L0,-6 Q2,-26 -2,-42 Z" fill="#FFB3A0"/>
+<circle cx="-24" cy="-26" r="4" fill="#FFD7CC"/>
+<circle cx="2" cy="-44" r="4" fill="#FFD7CC"/>
+<circle cx="28" cy="-32" r="4" fill="#FFD7CC"/>
+</svg>

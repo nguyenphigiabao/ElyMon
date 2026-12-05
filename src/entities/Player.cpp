@@ -27,6 +27,7 @@ void Player::Reset(const PlayerConfig& config, const ProgressionConfig& progress
     hp_ = MaxHp();
     inventory_ = Inventory{};
     status_.Clear();
+    dotReport_ = 0.0f;
 
     position_ = spawn;
     velocity_ = {0.0f, 0.0f};
@@ -76,7 +77,13 @@ void Player::Update(float dt, Vector2 moveInput, Vector2 aimWorld, bool sprint) 
     const float speed = Length(velocity_);
     const float speedRatio = moveSpeed_ > 0.0f ? speed / moveSpeed_ : 0.0f;
     const StatusTick tick = status_.Update(dt);
-    if (tick.ready && tick.heal > 0.0f) hp_ = std::min(MaxHp(), hp_ + tick.heal);
+    if (tick.ready && tick.heal > 0.0f) hp_ = std::min(MaxHp(), hp_ + tick.heal);  // tick.heal already carries the Decay cut
+    if (tick.ready && tick.damage > 0.0f && hp_ > 0.0f) {  // boss poison: ignores Defense and shields, can kill
+        const float dealt = std::min(hp_, tick.damage);
+        hp_ -= dealt;
+        if (hp_ < 0.5f) hp_ = 0.0f;
+        dotReport_ += dealt;
+    }
     moveBlend_ = Approach(moveBlend_, speedRatio > 0.15f ? 1.0f : 0.0f, dt * 6.0f);
     walkPhase_ = std::fmod(walkPhase_ + speed * dt * 0.045f, kTau);
     animTime_ += dt;

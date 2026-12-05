@@ -61,6 +61,22 @@ std::array<ItemInfo, kItemCount>& Table() {
             ItemCategory::Special, 10);
         set(ItemId::SunscarRelic, "sunscar_relic", "Sunscar Relic", "An amber sun seal. Offer it at the Ancient Altar in the Golden Dunes to awaken Thorn Colossus.", ItemCategory::Special, 10);
         set(ItemId::SubBossCore, "sub_boss_core", "Sub Boss Core", "A dense elemental core recovered from a lesser biome guardian.", ItemCategory::Special, 99);
+        set(ItemId::DuckFeedBoots, "duckfeed_boots", "DuckFeed Boots",
+            "Webbed boots: walk on water as fast as on land. Equip them in the Player Equipments tab.", ItemCategory::Equipment, 1);
+        t[static_cast<std::size_t>(ItemId::DuckFeedBoots)].gearSlot = static_cast<int>(GearSlot::Boots);
+        set(ItemId::PetFloat, "pet_float", "Pet Float",
+            "A float ring for your pet: it swims on water. Equip it in the Pet Equipments tab.", ItemCategory::Equipment, 1);
+        t[static_cast<std::size_t>(ItemId::PetFloat)].gearSlot = static_cast<int>(PetGearSlot::Accessory);
+        t[static_cast<std::size_t>(ItemId::PetFloat)].petGear = true;
+        set(ItemId::SerpentFang, "serpent_fang", "Serpent Fang",
+            "A sword carved from a sea serpent's fang. Hits rot the wound: the target heals 70% less for 5 s. Counters the sea bosses.",
+            ItemCategory::Weapon, 1, 0, true);
+        set(ItemId::ExecutionCleaver, "execution_cleaver", "Execution Cleaver",
+            "A heavy war cleaver: hits harder than a sword but swings slower. Each hit crushes 10% of the target's armor "
+            "(up to 6 stacks, 60%) and hits harder against shields. Counters the Thorn Colossus.",
+            ItemCategory::Weapon, 1, 0, true);
+        set(ItemId::AbyssalConch, "abyssal_conch", "Abyssal Conch", "A deep-sea conch that hums with the tide. Blow it at the Tidal Altar on the Azure Coast to call the Abyssal Kraken.",
+            ItemCategory::Special, 10);
         return t;
     }();
     return table;
@@ -73,9 +89,10 @@ int CategoryOrder(ItemCategory c) {
         case ItemCategory::Consumable: return 2;
         case ItemCategory::Resource: return 3;
         case ItemCategory::Material: return 4;
-        case ItemCategory::Special: return 5;
+        case ItemCategory::Equipment: return 5;
+        case ItemCategory::Special: return 6;
     }
-    return 6;
+    return 7;
 }
 
 }  // namespace
@@ -88,6 +105,28 @@ const char* ItemCategoryName(ItemCategory category) {
         case ItemCategory::Resource: return "Resource";
         case ItemCategory::Material: return "Material";
         case ItemCategory::Special: return "Special";
+        case ItemCategory::Equipment: return "Equipment";
+    }
+    return "";
+}
+
+const char* GearSlotName(GearSlot slot) {
+    switch (slot) {
+        case GearSlot::Helmet: return "Helmet";
+        case GearSlot::Armor: return "Armor";
+        case GearSlot::Boots: return "Boots";
+        case GearSlot::Accessory: return "Accessory";
+        case GearSlot::Count: break;
+    }
+    return "";
+}
+
+const char* PetGearSlotName(PetGearSlot slot) {
+    switch (slot) {
+        case PetGearSlot::Armor: return "Armor";
+        case PetGearSlot::Collar: return "Collar";
+        case PetGearSlot::Accessory: return "Accessory";
+        case PetGearSlot::Count: break;
     }
     return "";
 }
@@ -225,6 +264,7 @@ void Inventory::Set(ItemId id, int amount) {
 
 void Inventory::Clear() {
     slots_.fill(ItemStack{});
+    gear.fill(ItemId::None);
     gold = 0;
 }
 

@@ -72,6 +72,10 @@ public:
     static constexpr float kBossArenaClear = 640.0f;
     bool HasBossSite(int region) const { return bossSiteOk_[static_cast<std::size_t>(region)]; }
     Vector2 BossSite(int region) const { return bossSites_[static_cast<std::size_t>(region)]; }
+    // Azure Coast: the Kraken's arena (= BossSite of the coast region) and the Reefbreaker's lair lie out in the
+    // open sea; `SeaLair` is the second spot, well away from the first.
+    bool HasSeaLair() const { return seaLairOk_; }
+    Vector2 SeaLair() const { return seaLair_; }
 
     // --- Biome rotation state (presentation and gameplay read the blended weights) ---
     const BiomeAssignment& Assignment() const { return assignNew_; }        // current (target while shifting)
@@ -90,6 +94,12 @@ public:
     // (deep water, lava or the world border); < 0 is blocked. Frozen water is walkable ice.
     float Free(Vector2 p) const;
     Vector2 FreeGradient(Vector2 p) const;  // points away from blocking terrain (normalised)
+    // Water walkers (DuckFeed Boots, the pet float): water is ground, only the border and lava block.
+    float WalkerFree(Vector2 p) const;
+    Vector2 WalkerGradient(Vector2 p) const;
+    // Sea creatures (Azure Coast bosses): > 0 in open water (distance to the shore), land and the border block.
+    float SeaFree(Vector2 p) const;
+    Vector2 SeaGradient(Vector2 p) const;
     bool IsWater(Vector2 p) const { return Water(p) > 0.0f; }
     Biome BiomeAt(Vector2 p) const;         // biome with the largest weight
     // What the water is here (visual meaning and ambient sound).
@@ -151,6 +161,7 @@ private:
     void BuildShowcase(Vector2 spawn);
     void BuildRegionStats();
     void BuildBossSites(Vector2 spawn, Vector2 trainingCenter);
+    void BuildSeaSites(Vector2 landmark);
     float WeightOf(Vector2 p, Biome biome, const BiomeAssignment& a) const;
 
     TerrainConfig cfg_;
@@ -181,6 +192,8 @@ private:
     std::vector<float> wipe_;
     std::array<Vector2, kRegionCount> bossSites_{};
     std::array<bool, kRegionCount> bossSiteOk_{};
+    Vector2 seaLair_{0.0f, 0.0f};
+    bool seaLairOk_ = false;
     std::array<float, kRegionCount> regionArea_{};
     std::array<Rectangle, kRegionCount> regionBounds_{};
     BiomeAssignment assignOld_{};

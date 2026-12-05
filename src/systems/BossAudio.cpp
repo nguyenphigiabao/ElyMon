@@ -960,7 +960,248 @@ Buffer DuneGust(Rng& rng) {
     Normalize(b, 0.67f);
     return b;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Azure Coast: water (wash, splash, spout, whirl), a ray's whistling cry and a kraken's deep groan.
+// ---------------------------------------------------------------------------------------------
+// A wave breaking: a surge of filtered noise that swells, a low rumble under it, foam fizzing after.
+Buffer Wash(Rng& rng, float length, float bright, float rumble, float fizz) {
+    Buffer b = Make(length + 0.4f);
+    Noise(b, rng, 0.0f, length, 0.75f, {length * 0.25f, length * 0.2f, length * 0.35f}, Filter::LowPass, bright * 0.4f, bright, 0.7f);
+    Noise(b, rng, length * 0.2f, length * 0.8f, 0.35f, {0.05f, length * 0.3f, length * 0.3f}, Filter::BandPass, 2600.0f, 1400.0f, 0.9f);
+    if (rumble > 0.0f) Tone(b, 0.0f, length, rumble, rumble * 0.7f, 0.45f, {length * 0.2f, length * 0.3f, length * 0.4f}, Wave::Sine);
+    if (fizz > 0.0f) Crackle(b, rng, length * 0.4f, length * 0.6f + 0.3f, 90.0f * fizz, 0.18f, 0.012f, 5200.0f, 2000.0f);
+    LowPass(b, 7000.0f);
+    FadeOut(b, 0.25f);
+    Normalize(b, 0.72f);
+    return b;
+}
+
+// Something heavy lands in water / wet sand: a thump, a splash crown, drops falling back.
+Buffer WaterHit(Rng& rng, float thump, float weight) {
+    const float length = 0.6f + 0.5f * weight;
+    Buffer b = Make(length);
+    Tone(b, 0.0f, 0.3f + 0.2f * weight, thump, thump * 0.45f, 0.7f, {0.002f, 0.03f, 0.12f + 0.1f * weight}, Wave::Sine);
+    Noise(b, rng, 0.0f, 0.35f + 0.2f * weight, 0.7f, {0.003f, 0.04f, 0.12f + 0.08f * weight}, Filter::BandPass, 2400.0f, 700.0f, 0.9f);
+    Bubbles(b, rng, 0.08f, length - 0.15f, 26.0f, 0.22f, 500.0f, 1500.0f);
+    Crackle(b, rng, 0.15f, length - 0.2f, 40.0f, 0.15f, 0.01f, 4200.0f, 1800.0f);
+    FadeOut(b, 0.15f);
+    Normalize(b, 0.74f);
+    return b;
+}
+
+// Reefbreaker's voice: a hollow, whistling cry that bends down (pain: shorter and broken).
+Buffer RayCry(Rng& rng, float length, float hi, float lo, bool broken) {
+    Buffer b = Make(length + 0.3f);
+    Tone(b, 0.0f, length, hi, lo, 0.42f, {0.05f, length * 0.4f, length * 0.3f}, Wave::Sine, 5.5f, 0.04f);
+    Tone(b, 0.0f, length, hi * 1.5f, lo * 1.5f, 0.12f, {0.06f, length * 0.3f, length * 0.25f}, Wave::Triangle, 5.5f, 0.04f);
+    Tone(b, 0.0f, length * 0.8f, hi * 0.25f, lo * 0.25f, 0.3f, {0.08f, length * 0.3f, length * 0.3f}, Wave::Saw, 3.0f, 0.03f);
+    Noise(b, rng, 0.0f, length, 0.16f, {0.06f, length * 0.4f, length * 0.3f}, Filter::BandPass, 1800.0f, 900.0f, 1.6f);
+    if (broken) Tremolo(b, 0.0f, length, 14.0f, 0.6f);
+    LowPass(b, 5200.0f);
+    Echo(b, 0.11f, 0.3f, 0.25f);
+    FadeOut(b, 0.25f);
+    Normalize(b, 0.68f);
+    return b;
+}
+
+// The Kraken: a huge, bubbling groan from under the water.
+Buffer KrakenVoice(Rng& rng, float length, float f0, float f1, float bubbles, float rough) {
+    Buffer b = Make(length + 0.5f);
+    Tone(b, 0.0f, length, f0, f1, 0.6f, {length * 0.15f, length * 0.4f, length * 0.35f}, Wave::Saw, 4.0f, 0.05f);
+    Tone(b, 0.0f, length, f0 * 0.5f, f1 * 0.5f, 0.5f, {length * 0.2f, length * 0.4f, length * 0.4f}, Wave::Sine);
+    Tone(b, 0.05f, length * 0.8f, f0 * 2.02f, f1 * 1.9f, 0.14f, {0.1f, length * 0.3f, length * 0.3f}, Wave::Triangle, 6.0f, 0.06f);
+    Noise(b, rng, 0.0f, length, 0.3f * rough, {length * 0.2f, length * 0.3f, length * 0.4f}, Filter::BandPass, 520.0f, 300.0f, 1.2f);
+    if (rough > 0.0f) Tremolo(b, 0.0f, length, 23.0f, 0.35f * rough);
+    if (bubbles > 0.0f) Bubbles(b, rng, 0.0f, length + 0.3f, 30.0f * bubbles, 0.2f, 180.0f, 700.0f);
+    LowPass(b, 2400.0f);
+    Echo(b, 0.17f, 0.32f, 0.28f);
+    FadeOut(b, 0.35f);
+    Normalize(b, 0.76f);
+    return b;
+}
+
+// A tentacle sliding up out of a hole: wet sucking, water streaming off.
+Buffer TentacleRise(Rng& rng) {
+    const float length = 0.9f;
+    Buffer b = Make(length);
+    Noise(b, rng, 0.0f, 0.8f, 0.5f, {0.25f, 0.2f, 0.25f}, Filter::BandPass, 500.0f, 1800.0f, 1.4f);
+    Bubbles(b, rng, 0.0f, 0.8f, 40.0f, 0.3f, 300.0f, 1100.0f);
+    Tone(b, 0.0f, 0.7f, 70.0f, 110.0f, 0.3f, {0.2f, 0.2f, 0.2f}, Wave::Sine);
+    FadeOut(b, 0.2f);
+    Normalize(b, 0.6f);
+    return b;
+}
+
+// A rubbery whip-crack into water.
+Buffer TentacleSlam(Rng& rng) {
+    const float length = 0.8f;
+    Buffer b = Make(length);
+    Noise(b, rng, 0.0f, 0.05f, 0.6f, {0.001f, 0.01f, 0.03f}, Filter::HighPass, 3000.0f, 1500.0f, 0.8f);
+    Tone(b, 0.01f, 0.35f, 120.0f, 48.0f, 0.75f, {0.002f, 0.04f, 0.14f}, Wave::Sine);
+    Noise(b, rng, 0.02f, 0.5f, 0.6f, {0.004f, 0.05f, 0.16f}, Filter::BandPass, 2000.0f, 600.0f, 0.9f);
+    Bubbles(b, rng, 0.12f, 0.6f, 22.0f, 0.18f, 400.0f, 1200.0f);
+    FadeOut(b, 0.15f);
+    Normalize(b, 0.76f);
+    return b;
+}
+
+// A tentacle cut through: a wet chop and a squelch.
+Buffer TentacleCut(Rng& rng) {
+    const float length = 0.6f;
+    Buffer b = Make(length);
+    Noise(b, rng, 0.0f, 0.08f, 0.7f, {0.001f, 0.01f, 0.05f}, Filter::BandPass, 3200.0f, 1200.0f, 1.0f);
+    Tone(b, 0.0f, 0.25f, 260.0f, 90.0f, 0.4f, {0.002f, 0.03f, 0.08f}, Wave::Triangle);
+    Noise(b, rng, 0.05f, 0.4f, 0.45f, {0.01f, 0.05f, 0.12f}, Filter::LowPass, 1200.0f, 300.0f, 1.8f);
+    Bubbles(b, rng, 0.1f, 0.45f, 30.0f, 0.2f, 300.0f, 900.0f);
+    FadeOut(b, 0.1f);
+    Normalize(b, 0.72f);
+    return b;
+}
+
+// Ink: a thick spit (rising gurgle) or a splat (low wet slap).
+Buffer Ink(Rng& rng, bool spit) {
+    const float length = spit ? 0.7f : 0.5f;
+    Buffer b = Make(length);
+    if (spit) {
+        Noise(b, rng, 0.0f, 0.5f, 0.5f, {0.15f, 0.1f, 0.15f}, Filter::BandPass, 300.0f, 1400.0f, 2.0f);
+        Bubbles(b, rng, 0.0f, 0.5f, 45.0f, 0.3f, 200.0f, 700.0f);
+        Tone(b, 0.35f, 0.25f, 160.0f, 70.0f, 0.5f, {0.005f, 0.03f, 0.1f}, Wave::Sine);
+    } else {
+        Tone(b, 0.0f, 0.2f, 140.0f, 55.0f, 0.6f, {0.002f, 0.02f, 0.08f}, Wave::Sine);
+        Noise(b, rng, 0.0f, 0.3f, 0.6f, {0.002f, 0.02f, 0.1f}, Filter::LowPass, 1600.0f, 400.0f, 1.6f);
+        Bubbles(b, rng, 0.05f, 0.35f, 30.0f, 0.18f, 200.0f, 600.0f);
+    }
+    FadeOut(b, 0.1f);
+    Normalize(b, 0.66f);
+    return b;
+}
+
+// A swirling current: a rising, phasing roar of water.
+Buffer Whirl(Rng& rng, float length) {
+    Buffer b = Make(length + 0.3f);
+    Noise(b, rng, 0.0f, length, 0.7f, {length * 0.5f, length * 0.2f, length * 0.25f}, Filter::BandPass, 400.0f, 1600.0f, 1.8f);
+    Noise(b, rng, 0.0f, length, 0.35f, {length * 0.4f, length * 0.2f, length * 0.25f}, Filter::LowPass, 300.0f, 700.0f, 0.8f);
+    Tremolo(b, 0.0f, length, 5.0f, 0.4f);
+    Bubbles(b, rng, length * 0.3f, length * 0.7f, 35.0f, 0.2f, 300.0f, 1200.0f);
+    Tone(b, 0.0f, length, 55.0f, 80.0f, 0.3f, {length * 0.4f, length * 0.3f, length * 0.3f}, Wave::Sine);
+    FadeOut(b, 0.3f);
+    Normalize(b, 0.68f);
+    return b;
+}
+
+// A geyser: a hiss climbing to a burst, water raining back.
+Buffer GeyserBurst(Rng& rng) {
+    const float length = 1.0f;
+    Buffer b = Make(length);
+    Noise(b, rng, 0.0f, 0.35f, 0.4f, {0.25f, 0.05f, 0.05f}, Filter::HighPass, 1500.0f, 4000.0f, 0.8f);
+    Noise(b, rng, 0.3f, 0.6f, 0.75f, {0.005f, 0.06f, 0.2f}, Filter::BandPass, 2600.0f, 800.0f, 0.8f);
+    Tone(b, 0.3f, 0.3f, 90.0f, 50.0f, 0.5f, {0.003f, 0.03f, 0.12f}, Wave::Sine);
+    Crackle(b, rng, 0.45f, 0.5f, 120.0f, 0.2f, 0.01f, 4800.0f, 2000.0f);
+    FadeOut(b, 0.2f);
+    Normalize(b, 0.7f);
+    return b;
+}
+
+// The conch is answered: a long horn-like call over a swelling tide.
+Buffer TideAwaken(Rng& rng) {
+    const float length = 3.0f;
+    Buffer b = Make(length);
+    Tone(b, 0.0f, 1.6f, 196.0f, 196.0f, 0.38f, {0.25f, 1.0f, 0.4f}, Wave::Triangle, 4.5f, 0.012f);
+    Tone(b, 0.0f, 1.6f, 293.0f, 293.0f, 0.16f, {0.3f, 1.0f, 0.4f}, Wave::Sine, 4.5f, 0.012f);
+    Tone(b, 1.2f, 1.6f, 62.0f, 40.0f, 0.55f, {0.4f, 0.6f, 0.6f}, Wave::Saw, 3.0f, 0.04f);
+    Noise(b, rng, 0.8f, 2.0f, 0.5f, {0.8f, 0.5f, 0.6f}, Filter::LowPass, 400.0f, 1800.0f, 0.7f);
+    Bubbles(b, rng, 1.4f, 1.5f, 30.0f, 0.2f, 150.0f, 600.0f);
+    LowPass(b, 5000.0f);
+    Echo(b, 0.22f, 0.35f, 0.3f);
+    FadeOut(b, 0.5f);
+    Normalize(b, 0.74f);
+    return b;
+}
 }  // namespace
+
+// Afflictions (boss buff round): what the player hears when a boss move sticks.
+// Poison: a wet, sizzling gulp.
+Buffer PoisonHit(Rng& rng) {
+    Buffer b = Make(0.55f);
+    Tone(b, 0.0f, 0.18f, 360.0f, 150.0f, 0.45f, {0.003f, 0.04f, 0.1f}, Wave::Sine, 9.0f, 0.04f);
+    Bubbles(b, rng, 0.02f, 0.4f, 26.0f, 0.24f, 380.0f, 1100.0f);
+    Noise(b, rng, 0.05f, 0.45f, 0.22f, {0.02f, 0.1f, 0.3f}, Filter::BandPass, 3200.0f, 1800.0f, 1.1f);
+    FadeOut(b, 0.12f);
+    Normalize(b, 0.48f);
+    return b;
+}
+
+// Stun: a heavy knock and a ringing daze.
+Buffer StunHit(Rng& rng) {
+    Buffer b = Make(0.9f);
+    Tone(b, 0.0f, 0.16f, 160.0f, 70.0f, 0.6f, {0.001f, 0.03f, 0.1f}, Wave::Sine);
+    Noise(b, rng, 0.0f, 0.12f, 0.4f, {0.001f, 0.02f, 0.08f}, Filter::LowPass, 900.0f, 300.0f, 0.8f);
+    Tone(b, 0.08f, 0.75f, 1320.0f, 1180.0f, 0.12f, {0.01f, 0.2f, 0.5f}, Wave::Triangle, 7.0f, 0.02f);
+    Tone(b, 0.12f, 0.7f, 1760.0f, 1580.0f, 0.08f, {0.01f, 0.2f, 0.45f}, Wave::Sine, 6.0f, 0.02f);
+    FadeOut(b, 0.15f);
+    Normalize(b, 0.5f);
+    return b;
+}
+
+// Freeze: frost snaps shut around the target.
+Buffer FreezeLock(Rng& rng) {
+    Buffer b = Make(0.8f);
+    Crackle(b, rng, 0.0f, 0.35f, 140.0f, 0.3f, 0.01f, 6200.0f, 0.5f);
+    Noise(b, rng, 0.0f, 0.5f, 0.3f, {0.005f, 0.08f, 0.3f}, Filter::HighPass, 4200.0f, 2600.0f, 0.9f);
+    Tone(b, 0.02f, 0.6f, 2400.0f, 2100.0f, 0.1f, {0.005f, 0.1f, 0.4f}, Wave::Sine);
+    Tone(b, 0.0f, 0.1f, 220.0f, 120.0f, 0.35f, {0.001f, 0.02f, 0.06f}, Wave::Sine);
+    FadeOut(b, 0.15f);
+    Normalize(b, 0.5f);
+    return b;
+}
+
+// Amber Armor breaks: a resin shell cracks and rains down.
+Buffer AmberShatter(Rng& rng) {
+    Buffer b = DuneImpact(rng, 150, 1.0f, true);
+    Crackle(b, rng, 0.05f, 0.7f, 90.0f, 0.35f, 0.015f, 4800.0f, 0.6f);
+    Tone(b, 0.0f, 0.9f, 880.0f, 620.0f, 0.12f, {0.005f, 0.2f, 0.6f}, Wave::Triangle);
+    FadeOut(b, 0.2f);
+    Normalize(b, 0.55f);
+    return b;
+}
+
+// Gear equipped: a soft buckle click.
+Buffer Equip(Rng& rng) {
+    Buffer b = Make(0.3f);
+    Noise(b, rng, 0.0f, 0.05f, 0.35f, {0.001f, 0.005f, 0.03f}, Filter::BandPass, 2600.0f, 2000.0f, 1.2f);
+    Tone(b, 0.03f, 0.2f, 660.0f, 990.0f, 0.25f, {0.003f, 0.03f, 0.1f}, Wave::Triangle);
+    FadeOut(b, 0.05f);
+    Normalize(b, 0.4f);
+    return b;
+}
+
+// Execution Cleaver (2026-12-05): a stack of Armor Crush = iron biting and grinding into plate (played at a
+// rising pitch per stack); breaking the armour or a shield = a heavy plate shattering.
+Buffer CrushStack(Rng& rng) {
+    Buffer b = Make(0.5f);
+    Tone(b, 0.0f, 0.12f, 140.0f, 70.0f, 0.55f, {0.001f, 0.02f, 0.08f}, Wave::Sine);
+    Noise(b, rng, 0.0f, 0.22f, 0.45f, {0.001f, 0.03f, 0.15f}, Filter::BandPass, 1800.0f, 900.0f, 1.3f);
+    Crackle(b, rng, 0.02f, 0.2f, 120.0f, 0.3f, 0.008f, 3200.0f, 0.5f);
+    Tone(b, 0.01f, 0.4f, 620.0f, 560.0f, 0.12f, {0.002f, 0.05f, 0.3f}, Wave::Triangle, 11.0f, 0.03f);
+    Tone(b, 0.01f, 0.35f, 1480.0f, 1390.0f, 0.06f, {0.002f, 0.04f, 0.25f}, Wave::Sine);
+    FadeOut(b, 0.1f);
+    Normalize(b, 0.5f);
+    return b;
+}
+
+Buffer ArmorShatterSound(Rng& rng) {
+    Buffer b = Make(1.3f);
+    Tone(b, 0.0f, 0.25f, 110.0f, 45.0f, 0.7f, {0.001f, 0.03f, 0.18f}, Wave::Sine);
+    Noise(b, rng, 0.0f, 0.5f, 0.5f, {0.001f, 0.05f, 0.35f}, Filter::LowPass, 2600.0f, 500.0f, 0.8f);
+    Crackle(b, rng, 0.03f, 0.9f, 160.0f, 0.4f, 0.012f, 4200.0f, 0.55f);
+    Crackle(b, rng, 0.25f, 0.9f, 60.0f, 0.25f, 0.02f, 2400.0f, 0.5f);  // pieces landing
+    Tone(b, 0.0f, 1.0f, 980.0f, 760.0f, 0.12f, {0.002f, 0.1f, 0.8f}, Wave::Triangle, 6.0f, 0.02f);
+    Tone(b, 0.0f, 0.9f, 1630.0f, 1320.0f, 0.07f, {0.002f, 0.1f, 0.7f}, Wave::Sine);
+    FadeOut(b, 0.25f);
+    Normalize(b, 0.6f);
+    return b;
+}
 
 std::vector<SkillSoundRecipe> BossSoundRecipes() {
     return {
@@ -1048,6 +1289,34 @@ std::vector<SkillSoundRecipe> BossSoundRecipes() {
         {"boss/sporeling_swell", [](Rng& r, int) { return SporelingSwell(r); }, 2},
         {"boss/lash", [](Rng& r, int) { return Lash(r); }, 2},
         {"boss/spore_spiral", [](Rng& r, int) { return SporeSpiral(r); }, 1},
+        {"boss/ray_cry", [](Rng& r, int) { return RayCry(r, 1.1f, 920.0f, 520.0f, false); }, 2},
+        {"boss/ray_hurt", [](Rng& r, int) { return RayCry(r, 0.45f, 1100.0f, 700.0f, true); }, 2},
+        {"boss/ray_die", [](Rng& r, int) { return RayCry(r, 1.8f, 760.0f, 260.0f, true); }, 1},
+        {"boss/wing_slap", [](Rng& r, int) { return WaterHit(r, 110.0f, 0.2f); }, 2},
+        {"boss/wave_crash", [](Rng& r, int) { return Wash(r, 0.9f, 3200.0f, 60.0f, 1.0f); }, 2},
+        {"boss/undertow", [](Rng& r, int) { return Whirl(r, 1.6f); }, 1},
+        {"boss/breach", [](Rng& r, int) { return Wash(r, 0.7f, 2600.0f, 0.0f, 0.6f); }, 1},
+        {"boss/splash_land", [](Rng& r, int) { return WaterHit(r, 70.0f, 1.0f); }, 2},
+        {"boss/kraken_roar", [](Rng& r, int) { return KrakenVoice(r, 2.2f, 58.0f, 42.0f, 1.0f, 1.0f); }, 1},
+        {"boss/kraken_growl", [](Rng& r, int) { return KrakenVoice(r, 0.9f, 72.0f, 60.0f, 0.6f, 0.6f); }, 2},
+        {"boss/kraken_hurt", [](Rng& r, int) { return KrakenVoice(r, 0.6f, 110.0f, 70.0f, 0.4f, 1.0f); }, 2},
+        {"boss/kraken_die", [](Rng& r, int) { return KrakenVoice(r, 3.2f, 64.0f, 30.0f, 1.5f, 0.8f); }, 1},
+        {"boss/tentacle_rise", [](Rng& r, int) { return TentacleRise(r); }, 2},
+        {"boss/tentacle_slam", [](Rng& r, int) { return TentacleSlam(r); }, 2},
+        {"boss/tentacle_cut", [](Rng& r, int) { return TentacleCut(r); }, 2},
+        {"boss/ink_spit", [](Rng& r, int) { return Ink(r, true); }, 1},
+        {"boss/ink_splat", [](Rng& r, int) { return Ink(r, false); }, 2},
+        {"boss/whirlpool", [](Rng& r, int) { return Whirl(r, 2.2f); }, 1},
+        {"boss/geyser", [](Rng& r, int) { return GeyserBurst(r); }, 2},
+        {"boss/tsunami", [](Rng& r, int) { return Wash(r, 2.0f, 2200.0f, 45.0f, 1.4f); }, 1},
+        {"boss/tide_awaken", [](Rng& r, int) { return TideAwaken(r); }, 1},
+        {"boss/poison_hit", [](Rng& r, int) { return PoisonHit(r); }, 2},
+        {"boss/stun_hit", [](Rng& r, int) { return StunHit(r); }, 2},
+        {"boss/freeze_lock", [](Rng& r, int) { return FreezeLock(r); }, 1},
+        {"boss/amber_shatter", [](Rng& r, int) { return AmberShatter(r); }, 1},
+        {"ui/equip", [](Rng& r, int) { return Equip(r); }, 1},
+        {"item/crush_stack", [](Rng& r, int) { return CrushStack(r); }, 2},
+        {"item/armor_shatter", [](Rng& r, int) { return ArmorShatterSound(r); }, 1},
     };
 }
 

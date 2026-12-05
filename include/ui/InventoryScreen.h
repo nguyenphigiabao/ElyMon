@@ -16,14 +16,16 @@ class InputManager;
 //  - drag a stack onto another slot: move / merge / swap      - Shift + click: hotbar <-> backpack
 //  - right click a stack: split it in half                     - Sort: tidy the backpack
 //  - filter tabs dim what does not match                       - Statistics tab: player and pet tables
+//  - Player Equipments / Pet Equipments tabs: gear slots beside the bag; drag an item onto its slot (or right
+//    click it) to wear it, click a worn item to take it off
 class InventoryScreen {
 public:
-    enum class Tab { Items, Statistics };
+    enum class Tab { Items, PlayerGear, PetGear, Statistics };
     enum class Filter { All, Gear, Food, Materials };
     struct Request {
-        enum class Kind { None, Move, QuickMove, Split, Sort, Close } kind = Kind::None;
-        int from = -1;
-        int to = -1;
+        enum class Kind { None, Move, QuickMove, Split, Sort, Close, Equip, Unequip } kind = Kind::None;
+        int from = -1;   // Equip: inventory slot. Unequip: gear slot
+        int to = -1;     // Unequip: 0 player, 1 pet
     };
 
     void Init(const AssetManager& assets) { assets_ = &assets; }
@@ -33,12 +35,16 @@ public:
     }
     Request Draw(ui::Context& ctx, const InputManager& input, const GameSession& session);
     Tab CurrentTab() const { return tab_; }
+    void SetTab(Tab tab) { tab_ = tab; }  // screenshots / tests
     bool Dragging() const { return drag_ >= 0; }
     // Whole panel (gameplay ignores mouse clicks inside it).
     static Rectangle PanelRect(const ui::Context& ctx);
 
 private:
     static Rectangle SlotRect(const ui::Context& ctx, int slot);
+    static Rectangle BagRect(const ui::Context& ctx, int slot);              // compact bag on the gear tabs
+    static Rectangle GearRect(const ui::Context& ctx, int gearSlot, bool pet);
+    Request DrawGear(ui::Context& ctx, const GameSession& session, bool pet);
     bool Matches(ItemId id) const;
 
     const AssetManager* assets_ = nullptr;

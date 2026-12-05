@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -50 100 100" data-units="4" data-pivot="0 0">
+<circle cx="0" cy="0" r="30" fill="none" stroke="#2B1D1A" stroke-width="24"/>
+<circle cx="0" cy="0" r="30" fill="none" stroke="#F7F3EC" stroke-width="17"/>
+<path d="M28.2,-10.3 Q29.7,-6.1 29.9,-1.7 Q30.2,2.6 29.2,6.9 Q28.2,11.2 26.0,15.0" fill="none" stroke="#E2453C" stroke-width="17" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M10.3,28.2 Q6.1,29.7 1.7,29.9 Q-2.6,30.2 -6.9,29.2 Q-11.2,28.2 -15.0,26.0" fill="none" stroke="#E2453C" stroke-width="17" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M-28.2,10.3 Q-29.7,6.1 -29.9,1.7 Q-30.2,-2.6 -29.2,-6.9 Q-28.2,-11.2 -26.0,-15.0" fill="none" stroke="#E2453C" stroke-width="17" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M-10.3,-28.2 Q-6.1,-29.7 -1.7,-29.9 Q2.6,-30.2 6.9,-29.2 Q11.2,-28.2 15.0,-26.0" fill="none" stroke="#E2453C" stroke-width="17" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M-28.2,-10.3 Q-26.8,-14.0 -24.6,-17.2 Q-22.3,-20.4 -19.3,-23.0 Q-16.3,-25.5 -12.7,-27.2" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M10.3,-28.2 Q13.6,-27.0 16.5,-25.1 Q19.4,-23.1 21.8,-20.6 Q24.2,-18.0 26.0,-15.0" fill="none" stroke="#F9B8B0" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M34.6,22.8 Q42.6,19.9 39.7,11.9" fill="none" stroke="#C9A06A" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M-22.8,34.6 Q-19.9,42.6 -11.9,39.7" fill="none" stroke="#C9A06A" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M-34.6,-22.8 Q-42.6,-19.9 -39.7,-11.9" fill="none" stroke="#C9A06A" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M22.8,-34.6 Q19.9,-42.6 11.9,-39.7" fill="none" stroke="#C9A06A" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

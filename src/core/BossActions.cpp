@@ -125,15 +125,23 @@ bool GameSession::DevSpawnBoss(const std::string& id, World& world) {
     player_.SetLevel(50);  // clamped to the level cap
     player_.Items().Add(BossSystem::SummonItem(*d), 3);
     DevPrepareLab(std::min(40, config_.pets.maxLevel), player_.Position(), world);
+    if (d->aquatic) DevWaterGear();  // the sea bosses are fought out on the water
+    if (d->enrageShield > 0.0f && !player_.Items().Has(ItemId::ExecutionCleaver)) {
+        player_.Items().Add(ItemId::ExecutionCleaver, 1);  // its Amber Armor calls for the cleaver
+        for (int i = 0; i < Inventory::kHotbar; ++i)
+            if (player_.Items().Slot(i).id == ItemId::ExecutionCleaver) SelectSlot(i);  // starts with it in hand
+        RefreshHeld();
+    }
     if (d->tier == BossTier::Main) {
         Vector2 at;
         if (!bosses_.Shrine(world, d->biome, at)) return false;
         if (d->biome == Biome::GoldenDunes) DevTeleport({at.x - 315, at.y + 210}, world);
+        else if (d->biome == Biome::AzureCoast) DevTeleport({at.x - 120.0f, at.y + 470.0f}, world);
         else DevTeleport({at.x, at.y + 420.0f}, world);
         return bosses_.Summon(def, BossContext(&world));
     }
     Vector2 at;
-    if (d->biome == Biome::GoldenDunes && bosses_.Lair(world, def, at)) {
+    if ((d->biome == Biome::GoldenDunes || d->biome == Biome::AzureCoast) && bosses_.Lair(world, def, at)) {
         DevTeleport({at.x - 370.0f, at.y + 80.0f}, world);
         // It starts asleep in its lair so the test shows its entrance: it bursts out of the sand at once.
         return bosses_.Spawn(def, at, units_, false) >= 0;
@@ -143,11 +151,22 @@ bool GameSession::DevSpawnBoss(const std::string& id, World& world) {
     return bosses_.Spawn(def, at, units_, true) >= 0;
 }
 
+void GameSession::DevWaterGear() {
+    player_.Items().gear[static_cast<std::size_t>(GearSlot::Boots)] = ItemId::DuckFeedBoots;
+    petGear_[static_cast<std::size_t>(PetGearSlot::Accessory)] = ItemId::PetFloat;
+    if (!player_.Items().Has(ItemId::SerpentFang)) player_.Items().Add(ItemId::SerpentFang, 1);
+    SyncGear();
+    RefreshHeld();
+}
+
 void GameSession::DevDamageBoss(const std::string& id, float damage, bool weakPoints) {
     const int def = bosses_.Enabled() ? bosses_.Database()->IndexOf(id) : -1;
     for (const Boss& b : bosses_.Bosses()) {
         if (b.def != def || def < 0) continue;
-        const std::vector<int> targets = weakPoints ? b.nodes : std::vector<int>{b.unit};
+        std::vector<int> targets = weakPoints ? b.nodes : std::vector<int>{b.unit};
+        if (weakPoints)  // the Kraken's weak points are the tentacles out on the sand
+            for (const BossMinion& m : b.minions)
+                if (m.kind == BossMinion::Kind::Tentacle && m.step < 2) targets.push_back(m.unit);
         for (int unit : targets) units_.Damage(unit, damage, WHITE, effects_, false, DamageSource::Player);
         break;
     }

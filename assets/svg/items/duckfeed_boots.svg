@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -50 100 100" data-units="4" data-pivot="0 0">
+<g transform="translate(-6,8)">
+<g transform="translate(-30,6)">
+<path d="M-4,-4 L24,-4 L44,-7 Q40,2 48,8 Q40,13 45,23 Q34,18 28,25 Q12,23 -2,18 Q-9,8 -4,-4 Z" fill="#E4781C" stroke="#2B1D1A" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M20,4 L40,-2 M20,9 L43,9 M20,14 L39,20" fill="none" stroke="#A9500F" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1,-40 L27,-40 L28,2 Q14,6 0,2 Z" fill="#E3A934" stroke="#2B1D1A" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M5,-34 L8,-6" fill="none" stroke="#FFF3C4" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M-2,-46 L30,-46 Q33,-46 33,-42 L33,-36 L-5,-36 L-5,-42 Q-5,-46 -2,-46 Z" fill="#F4CF6C" stroke="#2B1D1A" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+<g transform="translate(2,-2)">
+<path d="M-4,-4 L24,-4 L44,-7 Q40,2 48,8 Q40,13 45,23 Q34,18 28,25 Q12,23 -2,18 Q-9,8 -4,-4 Z" fill="#F59A2E" stroke="#2B1D1A" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M20,4 L40,-2 M20,9 L43,9 M20,14 L39,20" fill="none" stroke="#B85A12" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1,-40 L27,-40 L28,2 Q14,6 0,2 Z" fill="#F6C445" stroke="#2B1D1A" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M5,-34 L8,-6" fill="none" stroke="#FFF3C4" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M-2,-46 L30,-46 Q33,-46 33,-42 L33,-36 L-5,-36 L-5,-42 Q-5,-46 -2,-46 Z" fill="#FFE08A" stroke="#2B1D1A" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
+</g>
+</svg>

@@ -24,7 +24,8 @@ class EffectsSystem;
 //   BossShot    something in flight (thrown log, thorn quill, razor leaf)
 //   BossPatch   ground that stays (brambles, ice, gloom, spore clouds)
 //   BossMinion  a helper unit of the boss (Duskweaver's shades, the Mycelium King's sporelings)
-// Brains live in src/systems/VerdantBosses.cpp, TundraBosses.cpp and ShadowBosses.cpp (one file per biome).
+// Brains live in src/systems/VerdantBosses.cpp, TundraBosses.cpp, ShadowBosses.cpp, DunesBosses.cpp and
+// CoastBosses.cpp (one file per biome).
 enum class BossState : unsigned char { Idle, Emerge, Hunt, Windup, Act, Recover, Stagger, Return, Dying };
 const char* BossStateName(BossState state);
 
@@ -32,7 +33,9 @@ enum class StrikeShape : unsigned char { Circle, Lane, Cone, Ring };
 enum class StrikeLook : unsigned char { Slam, Gore, Charge, RootSpike, RootLine, Grasp, RootRing, Log,
                                        IcePillar, Hail, Snowball, FrostCone, Bite, Dive, Crash, Claw, Tail, FrostRing, Erupt,
                                        Rend, WebLine, ShadowRise, Pounce, Lash, SporePop, FungalRing, Vein, Sprout,
-                                       SandBreak, AmberRing, SandLane, ThornBloom, SolarHammer, Sandstorm, Awakening };
+                                       SandBreak, AmberRing, SandLane, ThornBloom, SolarHammer, Sandstorm, Awakening,
+                                       TideWing, TideWave, Undertow, Breach, Ripple, TentacleSlam, TentacleSweep, InkSplash,
+                                       Whirlpool, Geyser, Tsunami };
 
 struct BossStrike {
     StrikeShape shape = StrikeShape::Circle;
@@ -52,6 +55,9 @@ struct BossStrike {
     float root = 0.0f;
     float patch = 0.0f;       // > 0: leaves a bramble / frost patch of this radius
     float chill = 0.0f;       // > 0: slows what it hits by this much for 2 s (frost)
+    float poison = 0.0f;      // > 0: poison stacks added to what it hits (Shadow Woods)
+    float stun = 0.0f;        // > 0: stuns what it hits for this long (Golden Dunes, earth)
+    int frost = 0;            // > 0: frost stacks added (Frozen Tundra); enough of them freeze the target
     int boss = -1;            // owner slot
     bool bound = true;        // cancelled when the boss is staggered or dies
     bool quiet = false;       // no telegraph of its own (a lane already shows it)
@@ -65,7 +71,7 @@ struct BossStrike {
 };
 
 struct BossShot {
-    enum class Look : unsigned char { Log, Quill, Leaf, Snowball, Icicle, Shard, Web, SporePod, Spore };
+    enum class Look : unsigned char { Log, Quill, Leaf, Snowball, Icicle, Shard, Web, SporePod, Spore, Ink, Venom, Spray };
     Look look = Look::Log;
     Vector2 from{0.0f, 0.0f}, to{0.0f, 0.0f};  // Log: an arc that lands on a strike
     Vector2 position{0.0f, 0.0f};
@@ -75,12 +81,14 @@ struct BossShot {
     float radius = 16.0f;
     float damage = 0.0f;
     float root = 0.0f;        // Web: holds what it hits in place
+    float poison = 0.0f;      // poison stacks on a hit
+    int frost = 0;            // frost stacks on a hit
     float spin = 0.0f;
     int boss = -1;
 };
 
 struct BossPatch {
-    enum class Look : unsigned char { Bramble, Frost, Gloom, Spores };
+    enum class Look : unsigned char { Bramble, Frost, Gloom, Spores, Ink };
     Look look = Look::Bramble;
     Vector2 position{0.0f, 0.0f};
     float radius = 70.0f;
@@ -88,6 +96,8 @@ struct BossPatch {
     float life = 6.0f;
     float damage = 8.0f;
     float slow = 0.5f;
+    float poison = 0.0f;      // poison stacks per tick (spore clouds)
+    int frost = 0;            // frost stacks per tick (frost ground)
     float tick = 0.0f;
     float rotation = 0.0f;
     int boss = -1;
@@ -120,9 +130,10 @@ struct BossPose {
     float flinch = 0.0f;      // 1 when just hit, fades out
 };
 
-// A helper unit driven by its boss (UnitKind::BossPart, not a weak point): a Duskweaver shade or a sporeling.
+// A helper unit driven by its boss (UnitKind::BossPart, not a weak point): a Duskweaver shade, a sporeling or an
+// Abyssal Kraken tentacle (rises from a hole, slams along its lane, lies there to be cut, sinks back).
 struct BossMinion {
-    enum class Kind : unsigned char { Shade, Sporeling };
+    enum class Kind : unsigned char { Shade, Sporeling, Tentacle };
     Kind kind = Kind::Shade;
     int unit = -1;
     float angle = 0.0f;       // shade: place on the circle round the prey
@@ -131,6 +142,9 @@ struct BossMinion {
     int step = 0;             // 0 moving, 1 winding up, 2 striking
     Vector2 to{0.0f, 0.0f};   // where it strikes
     float walk = 0.0f;        // gait phase (drawing)
+    Vector2 from{0.0f, 0.0f}; // tentacle: the hole it rises from (its lane runs from here along `angle`)
+    float length = 0.0f;      // tentacle: lane length
+    float lie = 0.0f;         // tentacle: seconds it lies on the ground after the slam
 };
 
 struct Boss {
@@ -167,6 +181,11 @@ struct Boss {
     std::vector<BossMinion> minions; // shades, sporelings
     float regrow = 99.0f;            // seconds since the weak points last grew back (drawing)
     float clock = 0.0f;              // UnitSystem clock when the running move began (who hit it since)
+    float regenShown = 0.0f;         // healing not yet shown as a floating number (Azure Coast)
+    float regenTimer = 0.0f;
+    int shieldPhase = 1;             // last phase that granted the enrage shield (Thorn Colossus)
+    int leaps = 0;                   // Thorn Colossus Leaps this fight: one per phase at most (owner, 2026-12-05)
+    bool shielded = false;           // the enrage shield is up (drawing, HUD, "ARMOR BROKEN!")
     BossPose pose;
 };
 
@@ -221,6 +240,7 @@ public:
 
     const std::vector<Boss>& Bosses() const { return bosses_; }
     const Boss* ActiveBoss() const;                     // the one on the HUD (null = none)
+    int OwnerOf(int unit) const;                        // boss body unit of a boss / weak point / helper (-1 = none)
     const std::vector<BossStrike>& Strikes() const { return strikes_; }
     const std::vector<BossShot>& Shots() const { return shots_; }
     const std::vector<BossPatch>& Patches() const { return patches_; }
@@ -235,6 +255,17 @@ public:
     static Vector2 NodeOffset(int node);
     void DevForceMove(const std::string& move) { forced_ = move; }  // screenshots / tests: next move
 
+    // Elemental afflictions from boss attacks (trial numbers, docs/BOSS_DESIGN.md "Hieu ung nguyen to").
+    static constexpr int kFrostToFreeze = 4;       // frost stacks that freeze the player / pet
+    static constexpr float kFrostWindow = 6.0f;    // stacks fade this long after the last one
+    static constexpr float kFreezeSeconds = 1.6f;
+    static constexpr float kPoisonDps = 4.0f;      // per stack
+    static constexpr float kPoisonSeconds = 5.0f;
+    static constexpr int kPoisonMaxStacks = 4;
+    static constexpr float kStunMax = 1.2f;
+    static constexpr float kStunGuard = 1.4f;      // after a stun ends, no new stun for this long
+    int FrostStacks(bool player) const { return frost_[player ? 0 : 1]; }
+
 private:
     friend struct BossBrain;
     Boss* Find(int def);
@@ -247,6 +278,11 @@ private:
     void Withdraw(Boss& b, const Context& ctx, Report& report);
     bool HitPlayer(const BossDef& def, Vector2 from, float damage, float push, float root, const Context& ctx, Report& report);
     bool HitPet(Vector2 from, float damage, float push, float root, const Context& ctx);
+    void StampMove(int slot, BossShot& shot) const;  // afflictions of the boss's running move
+    // Poison stacks, a stun and frost stacks on the player (true) or the pet (false), after a hit landed.
+    void Afflict(bool player, float poison, float stun, int frost, const Context& ctx);
+    void UpdateAfflictions(float dt, const Context& ctx);
+    void Regenerate(Boss& b, float dt, const Context& ctx);  // Azure Coast bosses heal over time (Decay cuts it)
     void HitBuildings(Vector2 at, float radius, float damage, const Context& ctx);
     void FireStrike(BossStrike& s, const Context& ctx, Report& report);
     void AddPatch(int slot, Vector2 at, float radius, const char* kind = nullptr);
@@ -254,6 +290,7 @@ private:
     void DropMinion(Boss& b, std::size_t index, UnitSystem& units, EffectsSystem& fx, bool pop);
     void CancelStrikes(int slot);
     void BreakNode(Boss& b, int nodeUnit, const Context& ctx);
+    void SeverTentacle(Boss& b, Vector2 at, const Context& ctx);  // Abyssal Kraken (src/systems/CoastBosses.cpp)
     void SetState(Boss& b, BossState state, float length);
     void PlaceNodes(Boss& b, UnitSystem& units, bool create);
     float Rand(float lo, float hi) { return std::uniform_real_distribution<float>(lo, hi)(rng_); }
@@ -270,6 +307,9 @@ private:
     int groupHitPlayer_ = 0, groupHitPet_ = 0;  // newest group that already hurt the player / the pet
     Vector2 pushPlayer_{0.0f, 0.0f};
     Vector2 pushPet_{0.0f, 0.0f};
+    std::array<int, 2> frost_{0, 0};             // player, pet
+    std::array<float, 2> frostTimer_{0.0f, 0.0f};
+    std::array<float, 2> stunGuard_{0.0f, 0.0f};
     std::string forced_;
     std::mt19937 rng_{20261202u};
 };

@@ -2625,7 +2625,7 @@ void TestInventory(PetDatabase& db) {
     Check(meatSlot >= 0 && player.Hp() > hp0 + 20.0f && player.Items().Count(ItemId::Meat) == 1, "eating Meat heals and uses one");
 
     const auto offers = LoadShopOffers(Paths::Data("economy.json"));
-    Check(offers.size() == 19, "shop loads supplies, taming foods and sell-only materials");
+    Check(offers.size() == 23, "shop loads supplies, taming foods, water gear, the Serpent Fang, the Execution Cleaver and sell-only materials");
     for (auto food : {ItemId::Berries, ItemId::Fish, ItemId::FrostBerry, ItemId::GlowGrub, ItemId::DesertEgg, ItemId::CactusFruit})
         Check(std::any_of(offers.begin(), offers.end(), [food](const ShopOffer& o) {
             return o.item == food && o.buyGold > 0;
@@ -3637,6 +3637,204 @@ void TestDunesBosses(const PetDatabase& db) {
           items.gold == before + md.gold && bosses.Defeats(main) == 1, "Colossus pays the main core, gold and shards exactly once");
 }
 
+void TestCoastBosses(const PetDatabase& db) {
+    std::printf("[Azure Coast bosses]\n");
+    BossDatabase defs;
+    Check(defs.Load(Paths::Data("bosses.json")) && defs.Errors().empty(), "bosses.json loads cleanly with the Coast bosses");
+    const int sub = defs.IndexOf("reefbreaker"), main = defs.IndexOf("abyssal_kraken");
+    Check(sub >= 0 && main >= 0, "Azure Coast has Reefbreaker and the Abyssal Kraken");
+    if (sub < 0 || main < 0) return;
+    const BossDef& sd = defs.Bosses()[static_cast<std::size_t>(sub)];
+    const BossDef& md = defs.Bosses()[static_cast<std::size_t>(main)];
+    Check(sd.biome == Biome::AzureCoast && md.biome == sd.biome && sd.tier == BossTier::Sub && sd.level == 20 &&
+              md.tier == BossTier::Main && md.level == 40 && md.artRadius > 1.6f * sd.artRadius,
+          "Coast tiers, levels, and a giant Kraken");
+    Check(BossSystem::SummonItem(md) == ItemId::AbyssalConch && GetItemInfo(ItemId::AbyssalConch).name == std::string("Abyssal Conch") &&
+              std::any_of(sd.drops.begin(), sd.drops.end(), [](const BossDrop& d) { return d.item == ItemId::AbyssalConch; }),
+          "Reefbreaker drops the Abyssal Conch that calls the Kraken");
+    bool windups = true;
+    for (const BossDef* d : {&sd, &md})
+        for (const BossMove& m : d->moves) windups = windups && m.windup >= 0.6f;
+    Check(windups && sd.moves.size() >= 4 && md.moves.size() >= 6 && md.severs == 3 && md.armor > 0.5f,
+          "Coast attacks warn for 0.6 s+; three tentacles to sever, armoured under water");
+
+    GameConfig cfg;
+    LoadGameConfig(Paths::Data("balance.json"), cfg);
+    World world;
+    world.Generate(cfg.world);
+    GameSession session;
+    session.SetBosses(&defs);
+    session.Init(cfg, EquipmentConfig::Defaults(), &db, world, nullptr);
+    session.StartNewRun(world, "red_fox");
+    auto& player = session.GetPlayer();
+    auto& items = player.Items();
+    const auto& bosses = session.Bosses();
+    auto find = [&](int def) -> const Boss* {
+        for (const auto& b : bosses.Bosses()) if (b.def == def) return &b;
+        return nullptr;
+    };
+    auto fight = [&](float seconds, auto&& each) {
+        for (int i = 0; i < static_cast<int>(seconds * 60.0f); ++i) {
+            player.Heal(1000.0f);
+            session.Update(1.0f / 60.0f, {}, world);
+            if (session.PlayerDead()) session.Respawn(world);
+            if (!each()) break;
+        }
+    };
+    Run(session, world, {}, 0.1f);
+    const Boss* ray = find(sub);
+    Check(ray && !find(main), "only Reefbreaker spawns naturally");
+    if (!ray) return;
+    const Vector2 lair = ray->home;
+    Check(world.GetTerrain().BiomeWeight(lair, sd.biome) > 0.6f, "its lair is on the Azure Coast");
+    player.SetLevel(30);
+    session.DevWaterGear();  // the Coast bosses live out at sea: DuckFeed Boots + Pet Float
+    session.DevTeleport(Add(lair, {0.0f, 380.0f}), world);
+    Run(session, world, {}, 1.5f);
+    Check(find(sub) && find(sub)->engaged, "coming close wakes it");
+
+    // Breach: it leaps onto its marked spot and lies DAZED there (x1.3 damage).
+    for (int i = 0; i < 60 * 6 && find(sub) && find(sub)->state != BossState::Hunt; ++i) fight(1.0f / 60.0f, [] { return true; });
+    session.DevForceBossMove("breach");
+    bool marked = false, airborne = false, landed = false, beached = false;
+    Vector2 mark{};
+    fight(5.0f, [&] {
+        const Boss* b = find(sub);
+        if (!b) return false;
+        for (const auto& k : bosses.Strikes())
+            if (k.look == StrikeLook::Breach && k.shape == StrikeShape::Circle && !k.fired) { marked = true; mark = k.position; }
+        airborne |= b->airborne && session.Units().Get(b->unit)->damageTaken <= sd.airborneTaken + 0.01f;
+        if (b->state == BossState::Stagger && b->move == "breach") {
+            landed |= marked && Distance(session.Units().Get(b->unit)->position, mark) < 40.0f;
+            beached |= session.Units().Get(b->unit)->damageTaken >= 1.29f;
+        }
+        return !beached;
+    });
+    Check(marked && airborne && landed && beached, "breach: a marked landing, hard to hit in the air, DAZED where it lands");
+
+    // Wave and undertow: rolling bands, then a current that pulls slower than a walk.
+    for (int i = 0; i < 60 * 6 && find(sub) && find(sub)->state != BossState::Hunt; ++i) fight(1.0f / 60.0f, [] { return true; });
+    session.DevForceBossMove("wave");
+    std::size_t bands = 0;
+    fight(2.0f, [&] {
+        std::size_t n = 0;
+        for (const auto& k : bosses.Strikes()) n += k.look == StrikeLook::TideWave && !k.fired ? 1 : 0;
+        bands = std::max(bands, n);
+        return true;
+    });
+    Check(bands >= 4, "wave: four bands roll out one after another");
+    for (int i = 0; i < 60 * 6 && find(sub) && find(sub)->state != BossState::Hunt; ++i) fight(1.0f / 60.0f, [] { return true; });
+    session.DevForceBossMove("undertow");
+    bool zone = false;
+    fight(2.5f, [&] {
+        for (const auto& k : bosses.Strikes()) zone |= k.look == StrikeLook::Undertow && k.damage <= 0.0f && !k.fired;
+        return find(sub) != nullptr;
+    });
+    Check(zone, "undertow: a current zone warns before the crash");
+
+    const int gold = items.gold;
+    session.DevDamageBoss(sd.id, 1.0e6f, false);
+    Check(items.Count(ItemId::AbyssalConch) == 1 && items.Count(ItemId::SubBossCore) == 1 &&
+              items.Count(ItemId::ElementalShard) == sd.shards && items.gold == gold + sd.gold && bosses.Defeats(sub) == 1,
+          "Reefbreaker pays the conch, lesser core, shards and gold once");
+
+    // --- Abyssal Kraken ---
+    Vector2 altar;
+    if (!bosses.Shrine(world, sd.biome, altar)) { Check(false, "Tidal Altar found"); return; }
+    session.DevTeleport(Add(altar, {0.0f, 145.0f}), world);
+    player.SetLevel(39);
+    Check(session.NearbyShrine(world) == main && !session.OfferSummonItem(world) && items.Count(ItemId::AbyssalConch) == 1,
+          "altar rejects level 39 without taking the conch");
+    player.SetLevel(40);
+    items.Add(ItemId::AbyssalConch, 1);
+    Check(session.OfferSummonItem(world) && items.Count(ItemId::AbyssalConch) == 1 && bosses.Engaged() && bosses.MainActive(),
+          "blowing the conch at level 40 calls the Kraken");
+    Check(!session.OfferSummonItem(world) && items.Count(ItemId::AbyssalConch) == 1, "duplicate offering is rejected");
+    if (!find(main)) return;
+    const auto mid = session.CaptureSave(world);
+    {
+        World otherWorld;
+        otherWorld.Generate(cfg.world);
+        GameSession other;
+        other.SetBosses(&defs);
+        other.Init(cfg, EquipmentConfig::Defaults(), &db, otherWorld, nullptr);
+        std::string error;
+        Check(other.RestoreSave(mid, otherWorld, &error) && other.GetPlayer().Items().Count(ItemId::AbyssalConch) == 2 &&
+                  other.Bosses().Defeats(sub) == 1 && !other.Bosses().MainActive(),
+              "mid-encounter save returns the conch on reload");
+    }
+    Run(session, world, {}, 3.7f);
+    const Boss* k = find(main);
+    Check(k && Distance(session.Units().Get(k->unit)->position, k->home) < 2.0f, "the Kraken stays in its pool");
+    if (!k) return;
+    Check(std::fabs(session.Units().Get(k->unit)->damageTaken - (1.0f - md.armor)) < 0.01f, "under water it takes only 40 %");
+
+    // Tentacle slam: tentacles rise from holes and lie on the sand as targets; three cut = SURFACED.
+    session.DevForceBossMove("slam");
+    int tentacles = 0, severed = 0;
+    bool safeParts = true, surfaced = false;
+    float surfacedTaken = 0.0f;
+    fight(12.0f, [&] {
+        const Boss* b = find(main);
+        if (!b) return false;
+        int n = 0;
+        for (const BossMinion& m : b->minions) {
+            if (m.kind != BossMinion::Kind::Tentacle) continue;
+            ++n;
+            const Unit* q = session.Units().Get(m.unit);
+            safeParts = safeParts && q != nullptr && q->kind == UnitKind::BossPart && q->ownerUnit == -1;
+        }
+        tentacles = std::max(tentacles, n);
+        if (n > 0 && b->exposed <= 0.0f && severed < md.severs) {
+            const int before = b->nodesBroken;
+            session.DevDamageBoss(md.id, 1.0e5f, true);
+            const Boss* after = find(main);
+            severed += after->exposed > 0.0f ? md.severs - before : after->nodesBroken - before;
+        }
+        b = find(main);
+        if (b->exposed > 0.0f && b->state == BossState::Stagger) {
+            surfaced = true;
+            surfacedTaken = std::max(surfacedTaken, session.Units().Get(b->unit)->damageTaken);
+            if (surfacedTaken > 1.0f) return false;
+        }
+        if (severed < md.severs && b->state == BossState::Hunt && b->move.empty()) session.DevForceBossMove("slam");
+        return true;
+    });
+    Check(tentacles >= 2 && safeParts, "slam: tentacles rise as their own targets (not a hit on the Kraken)");
+    Check(surfaced && surfacedTaken >= md.exposedBonus - 0.01f, "three tentacles severed: SURFACED, x1.6 damage");
+
+    // Phases: whirlpool from phase two, tsunami (always a safe lane) from phase three.
+    for (int i = 0; i < 60 * 9 && find(main) && find(main)->exposed > 0.0f; ++i) fight(1.0f / 60.0f, [] { return true; });
+    auto hurt = [&](float fraction) {  // take this share of max HP off, whatever its damage multiplier is now
+        const Boss* b = find(main);
+        const float taken = std::max(0.05f, session.Units().Get(b->unit)->damageTaken);
+        session.DevDamageBoss(md.id, md.hp * fraction * (1.0f + md.defense / 100.0f) / taken, false);
+    };
+    hurt(0.4f);
+    bool phase2 = false, phase3 = false, whirl = false, tsunami = false, safeLane = false, forcedW = false, forcedT = false;
+    fight(40.0f, [&] {
+        const Boss* b = find(main);
+        if (!b) return false;
+        phase2 |= b->phase == 2;
+        phase3 |= b->phase == 3;
+        if (phase2 && !forcedW) { session.DevForceBossMove("whirlpool"); forcedW = true; }
+        whirl |= b->move == "whirlpool";
+        if (whirl && b->phase == 2 && session.Units().Get(b->unit)->hp > md.hp * md.enrageAt)
+            hurt(0.32f);
+        if (phase3 && !forcedT) { session.DevForceBossMove("tsunami"); forcedT = true; }
+        if (b->move == "tsunami") tsunami = true;
+        for (const auto& s : bosses.Strikes()) safeLane |= s.look == StrikeLook::Tsunami && s.part == 99;
+        return !(phase3 && tsunami && safeLane);
+    });
+    Check(phase2 && whirl && phase3 && tsunami && safeLane, "phase two adds the whirlpool, phase three the tsunami with a safe lane");
+
+    const int before = items.gold;
+    session.DevDamageBoss(md.id, 1.0e7f, false);
+    session.DevDamageBoss(md.id, 1.0e7f, false);
+    Check(items.Count(ItemId::BossCore) == 1 && items.Count(ItemId::ElementalShard) == sd.shards + md.shards &&
+              items.gold == before + md.gold && bosses.Defeats(main) == 1, "the Kraken pays its core, gold and shards exactly once");
+}
+
 void TestShadowBosses(const PetDatabase& db) {
     std::printf("[shadow bosses]\n");
     BossDatabase bdb;
@@ -3863,6 +4061,25 @@ void TestShadowBosses(const PetDatabase& db) {
         }
         Check(b->exposed <= 0.0f && b->state != BossState::Stagger && alive == 3, "it recovers and three new nests sprout");
     }
+    // Owner's bug (2026-12-05): breaking the last nest while the King slid underground (Shift) left it stuck below,
+    // stunned, and no hit reached its HP. It must surface, wilt and take the bonus damage.
+    for (int i = 0; i < 60 * 8 && find(king) != nullptr && find(king)->state != BossState::Hunt; ++i) fight(1.0f / 60.0f, [] {});
+    session.DevForceBossMove("shift");
+    {
+        bool under = false;
+        for (int i = 0; i < 60 * 4 && !under; ++i) {
+            fight(1.0f / 60.0f, [] {});
+            under = find(king) != nullptr && find(king)->burrowed;
+        }
+        Check(under, "shift: the King slides underground");
+        session.DevDamageBoss("mycelium_king", 1.0e6f, true);
+        Run(session, world, {}, 0.1f);
+        const Boss* b = find(king);
+        Check(b != nullptr && !b->burrowed && !b->airborne && b->state == BossState::Stagger && b->exposed > 0.0f,
+              "last nest broken mid-Shift: the King surfaces and wilts");
+        Check(std::fabs(dealt(500.0f) - plain * kd.exposedBonus) < 1.0f, "... and hits reach its HP with the bonus");
+        fight(kd.exposedSeconds + 1.5f, [] {});
+    }
     // Every move, phases.
     for (int i = 0; i < 60 * 8 && find(king) != nullptr && find(king)->state != BossState::Hunt; ++i) fight(1.0f / 60.0f, [] {});
     session.DevDamageBoss("mycelium_king", kd.hp * 0.38f * (1.0f + kd.defense / 100.0f) / (1.0f - kd.armor), false);
@@ -3878,6 +4095,7 @@ void TestShadowBosses(const PetDatabase& db) {
             session.DevDamageBoss("mycelium_king", kd.hp * 0.36f * (1.0f + kd.defense / 100.0f) / (1.0f - kd.armor), false);
             for (int i = 0; i < 60 * 3 && find(king) != nullptr && find(king)->phase < 3; ++i) fight(1.0f / 60.0f, [] {});
         }
+        session.DevTeleport(Add(ring, {0.0f, 480.0f}), world);  // knock-backs must not carry the player out of the arena
         session.DevForceBossMove(move);
         fight(move == std::string("swarm") ? 9.0f : 4.5f, [&] {
             const Boss* b = find(king);
@@ -3931,6 +4149,477 @@ void TestShadowBosses(const PetDatabase& db) {
     Check(count(ItemId::BossCore) == cores + 1 && bosses.Defeats(king) == 1, "defeat: one Boss Core");
     Run(session, world, {}, 5.0f);
     Check(find(king) == nullptr && session.NearbyShrine(world) == king, "the Fungal Ring can be used again");
+}
+
+// Boss buff round (2026-12-05): afflictions per biome, sea bosses with regeneration, water gear, Serpent Fang,
+// the Colossus' Amber Armor and the new moves.
+void TestBossBuffs(const PetDatabase& db) {
+    using namespace elymon::math;
+    std::printf("[boss buffs: afflictions, sea bosses, water gear]\n");
+    BossDatabase defs;
+    Check(defs.Load(Paths::Data("bosses.json")) && defs.Errors().empty(), "bosses.json loads with the buff fields");
+    auto def = [&](const char* id) -> const BossDef* {
+        const int i = defs.IndexOf(id);
+        return i >= 0 ? &defs.Bosses()[static_cast<std::size_t>(i)] : nullptr;
+    };
+    auto movesWith = [&](const char* id, auto field) {
+        int n = 0;
+        if (const BossDef* d = def(id))
+            for (const BossMove& m : d->moves) n += field(m) > 0.0f ? 1 : 0;
+        return n;
+    };
+    auto hasMove = [&](const char* id, const char* move) { return def(id) != nullptr && def(id)->Move(move) != nullptr; };
+    auto bind = [](const BossMove& m) { return m.bind; };
+    auto poison = [](const BossMove& m) { return m.poison; };
+    auto stun = [](const BossMove& m) { return m.stun; };
+    auto frost = [](const BossMove& m) { return static_cast<float>(m.frost); };
+    Check(movesWith("ancient_treant", bind) >= 5 && movesWith("brambleback", bind) == 0, "Ancient Treant: its blows bind with vines (Brambleback unchanged)");
+    Check(movesWith("duskweaver", poison) >= 4 && movesWith("mycelium_king", poison) >= 6 && hasMove("duskweaver", "venom") &&
+              hasMove("mycelium_king", "rot"),
+          "Shadow Woods: venomous moves, new Venom Spit and Rot Bloom");
+    Check(movesWith("sandscar_scorpion", stun) >= 4 && movesWith("thorn_colossus", stun) >= 5 && hasMove("sandscar_scorpion", "sting") &&
+              hasMove("thorn_colossus", "rush") && hasMove("thorn_colossus", "leap") && def("thorn_colossus")->enrageShield > 0.05f,
+          "Golden Dunes: stunning moves, Sting, Rush, Leap and the Amber Armor");
+    Check(movesWith("rimefang", frost) >= 4 && movesWith("frostwing_dragon", frost) >= 6, "Frozen Tundra: frost stacks on most moves");
+    Check(def("reefbreaker")->aquatic && def("abyssal_kraken")->aquatic && def("reefbreaker")->regen > 0.0f && def("abyssal_kraken")->regen > 0.0f &&
+              hasMove("reefbreaker", "spouts"),
+          "Azure Coast: both live at sea and heal over time; Reefbreaker has Spouts");
+    bool warned = true;
+    for (const char* id : {"duskweaver", "mycelium_king", "sandscar_scorpion", "thorn_colossus", "reefbreaker"})
+        for (const char* mv : {"venom", "rot", "sting", "rush", "leap", "spouts"})
+            if (const BossDef* d = def(id); d != nullptr && d->Move(mv) != nullptr) warned = warned && d->Move(mv)->windup >= 0.6f;
+    Check(warned, "every new move warns for 0.6 s or more");
+
+    GameConfig cfg;
+    LoadGameConfig(Paths::Data("balance.json"), cfg);
+    World world;
+    world.Generate(cfg.world);
+    const Terrain& t = world.GetTerrain();
+    // --- Sea sites ---
+    const Vector2 site = t.BossSite(kCoastRegion), lair = t.SeaLair();
+    Check(t.HasBossSite(kCoastRegion) && t.HasSeaLair() && t.LiquidAt(site) == Terrain::Liquid::Sea && t.LiquidAt(lair) == Terrain::Liquid::Sea &&
+              t.SeaFree(site) > 600.0f && t.SeaFree(lair) > 600.0f && Distance(site, lair) >= 2600.0f,
+          "the Kraken's altar and Reefbreaker's lair are out in open sea, far apart");
+    Check(t.Free(site) < 0.0f && t.WalkerFree(site) > 0.0f, "open sea blocks walking, but not DuckFeed Boots");
+
+    auto fresh = [&](GameSession& s) {
+        s.SetBosses(&defs);
+        s.Init(cfg, EquipmentConfig::Defaults(), &db, world, nullptr);
+        s.StartNewRun(world, "otter");
+    };
+    // --- Water gear ---
+    {
+        GameSession s;
+        fresh(s);
+        Player& p = s.GetPlayer();
+        Inventory& inv = p.Items();
+        s.DevTeleport(site, world);
+        Check(Distance(p.Position(), site) > 300.0f, "without boots the sea pushes the player back to shore");
+        inv.Add(ItemId::DuckFeedBoots, 1);
+        inv.Add(ItemId::PetFloat, 1);
+        inv.Add(ItemId::Wood, 5);
+        auto slotOf = [&](ItemId id) {
+            for (int i = 0; i < Inventory::kSlots; ++i)
+                if (inv.Slot(i).id == id) return i;
+            return -1;
+        };
+        Check(!s.EquipFromSlot(slotOf(ItemId::Wood)), "only equipment can be worn");
+        Check(s.EquipFromSlot(slotOf(ItemId::DuckFeedBoots)) && inv.Worn(GearSlot::Boots) == ItemId::DuckFeedBoots &&
+                  inv.Count(ItemId::DuckFeedBoots) == 0 && p.WaterWalker(),
+              "DuckFeed Boots go on the Boots slot: the player walks on water");
+        Check(s.EquipFromSlot(slotOf(ItemId::PetFloat)) && s.PetWorn(PetGearSlot::Accessory) == ItemId::PetFloat && s.ActivePet().waterWalk,
+              "the Pet Float goes on the pet's Accessory slot: the pet swims");
+        // Speed on land and on water.
+        GameSession::FrameInput walk;
+        walk.move = {1.0f, 0.0f};
+        const Vector2 a0 = p.Position();
+        Run(s, world, walk, 1.0f);
+        const float onLand = Distance(a0, p.Position());
+        s.DevTeleport(site, world);
+        Check(Distance(p.Position(), site) < 5.0f, "with boots the player stands on the open sea");
+        const Vector2 b0 = p.Position();
+        Run(s, world, walk, 1.0f);
+        const float onWater = Distance(b0, p.Position());
+        Check(onWater > 0.9f * onLand && onWater > 50.0f, "walking on water is as fast as on land");
+        Run(s, world, {}, 3.0f);
+        Check(Distance(s.ActivePet().position, p.Position()) < 400.0f && t.LiquidAt(s.ActivePet().position) == Terrain::Liquid::Sea,
+              "the floating pet follows out onto the sea");
+        // Save and load keep both.
+        const auto saved = s.CaptureSave(world);
+        {
+            GameSession other;
+            other.SetBosses(&defs);
+            other.Init(cfg, EquipmentConfig::Defaults(), &db, world, nullptr);
+            std::string error;
+            Check(other.RestoreSave(saved, world, &error) && other.GetPlayer().Items().Worn(GearSlot::Boots) == ItemId::DuckFeedBoots &&
+                      other.PetWorn(PetGearSlot::Accessory) == ItemId::PetFloat && other.GetPlayer().WaterWalker() &&
+                      other.ActivePet().waterWalk,
+                  "worn gear survives save and load " + error);
+        }
+        s.DevTeleport(Add(s.GetPlayer().Position(), {0.0f, 0.0f}), world);
+        Check(s.UnequipGear(false, static_cast<int>(GearSlot::Boots)) && inv.Count(ItemId::DuckFeedBoots) == 1 && !p.WaterWalker(),
+              "taking the boots off puts them back in the bag");
+        s.EquipFromSlot(slotOf(ItemId::DuckFeedBoots));
+        s.DevKillPlayer(false);
+        Check(s.GetPlayer().Items().Worn(GearSlot::Boots) == ItemId::None && s.PetWorn(PetGearSlot::Accessory) == ItemId::PetFloat,
+              "death: Player Equipments are lost with the bag, Pet Equipments are kept");
+    }
+    // --- Shop ---
+    {
+        const auto offers = LoadShopOffers(Paths::Data("economy.json"));
+        auto offer = [&](ItemId id) -> const ShopOffer* {
+            for (const ShopOffer& o : offers)
+                if (o.item == id) return &o;
+            return nullptr;
+        };
+        const ShopOffer* boots = offer(ItemId::DuckFeedBoots);
+        const ShopOffer* fl = offer(ItemId::PetFloat);
+        const ShopOffer* fang = offer(ItemId::SerpentFang);
+        Check(boots && boots->buyGold == 150 && fl && fl->buyGold == 200 && fang && fang->buyGold == 1000 && fang->costItem == ItemId::Fang &&
+                  fang->costCount == 50,
+              "shop: DuckFeed Boots 150, Pet Float 200, Serpent Fang 1000 Gold + 50 Fang");
+        if (fang != nullptr) {
+            Inventory inv;
+            inv.gold = 1000;
+            inv.Add(ItemId::Fang, 49);
+            Check(Trade(inv, *fang, TradeSide::Buy) == TradeResult::InsufficientItems && inv.gold == 1000 && inv.Count(ItemId::Fang) == 49,
+                  "49 Fang is not enough: nothing is taken");
+            inv.Add(ItemId::Fang, 1);
+            Check(Trade(inv, *fang, TradeSide::Buy) == TradeResult::Success && inv.gold == 0 && inv.Count(ItemId::Fang) == 0 &&
+                      inv.Count(ItemId::SerpentFang) == 1,
+                  "1000 Gold + 50 Fang buys the Serpent Fang");
+        }
+        Check(HeldOf(ItemId::SerpentFang) == HeldItem::Sword && GetItemInfo(ItemId::DuckFeedBoots).category == ItemCategory::Equipment &&
+                  GetItemInfo(ItemId::PetFloat).petGear,
+              "the Fang swings like a sword; boots and float are equipment");
+    }
+    // --- Afflictions in a fight: the player stands still and is healed every frame ---
+    struct Seen {
+        int poison = 0;
+        bool petPoison = false, stun = false, freeze = false, chill = false, root = false;
+    };
+    auto watch = [&](const char* boss, const char* move, float seconds) {
+        Seen seen;
+        GameSession s;
+        fresh(s);
+        if (!s.DevSpawnBoss(boss, world)) return seen;
+        Run(s, world, {}, 4.0f);  // past the entrance
+        s.DevForceBossMove(move);
+        for (int i = 0; i < static_cast<int>(seconds * 60.0f); ++i) {
+            s.GetPlayer().Heal(10000.0f);
+            if (s.ActivePet().Valid() && s.ActivePet().IsKnockedOut()) s.ActivePet().Revive();
+            Tap(s, world, {});
+            if (s.PlayerDead()) s.Respawn(world);
+            const StatusEffects& st = s.GetPlayer().Status();
+            if (const StatusEffect* e = st.Find(StatusType::Poison)) seen.poison = std::max(seen.poison, e->stacks);
+            seen.petPoison |= s.ActivePet().status.Has(StatusType::Poison);
+            seen.stun |= st.Has(StatusType::Shock);
+            seen.freeze |= st.Has(StatusType::Freeze);
+            seen.chill |= st.Has(StatusType::Chill);
+            seen.root |= st.Has(StatusType::Root);
+        }
+        return seen;
+    };
+    const Seen treant = watch("ancient_treant", "roots", 6.0f);
+    Check(treant.root, "Ancient Treant: a root strike binds the player in vines");
+    const Seen dusk = watch("duskweaver", "venom", 6.0f);
+    Check(dusk.poison >= 1 && dusk.poison <= BossSystem::kPoisonMaxStacks, "Duskweaver: venom poisons the player (stacks capped)");
+    const Seen scorp = watch("sandscar_scorpion", "sting", 5.0f);
+    Check(scorp.stun, "Sandscar Scorpion: Sting stuns");
+    const Seen rush = watch("thorn_colossus", "rush", 6.0f);
+    Check(rush.stun, "Thorn Colossus: Rush tramples and stuns");
+    const Seen rime = watch("rimefang", "snowball", 14.0f);
+    Check(rime.chill && rime.freeze, "Rimefang: frost stacks slow, four of them freeze");
+    // Stun cannot chain: a guard window follows every stun.
+    {
+        GameSession s;
+        fresh(s);
+        s.DevSpawnBoss("sandscar_scorpion", world);
+        Run(s, world, {}, 4.0f);
+        int stuns = 0;
+        bool was = false;
+        for (int i = 0; i < 60 * 12; ++i) {
+            s.GetPlayer().Heal(10000.0f);
+            Tap(s, world, {});
+            const bool now = s.GetPlayer().Status().Has(StatusType::Shock);
+            stuns += now && !was ? 1 : 0;
+            was = now;
+        }
+        Check(stuns <= 12 / 2, "stuns never chain back to back (a guard window follows)");
+    }
+    // Poison ticks on its own and can kill; it ignores shields.
+    {
+        GameSession s;
+        fresh(s);
+        Player& p = s.GetPlayer();
+        p.Status().Apply(StatusType::Poison, 5.0f, BossSystem::kPoisonDps, 0.0f, BossSystem::kPoisonMaxStacks);
+        p.Status().Apply(StatusType::Shield, 5.0f, 1000.0f);
+        const float hp = p.Hp();
+        Run(s, world, {}, 2.0f);
+        Check(p.Hp() < hp - BossSystem::kPoisonDps * 1.4f, "poison eats HP over time through a shield");
+    }
+    // --- Sea bosses ---
+    {
+        GameSession s;
+        fresh(s);
+        Check(s.DevSpawnBoss("reefbreaker", world), "Reefbreaker spawns for the test");
+        const Boss* ray = nullptr;
+        for (const Boss& b : s.Bosses().Bosses()) ray = b.def == defs.IndexOf("reefbreaker") ? &b : ray;
+        Check(ray != nullptr && Distance(ray->home, lair) < 1.0f && s.GetPlayer().WaterWalker(),
+              "Reefbreaker's lair is the open-sea lair; the test player wears the boots");
+        if (ray != nullptr) {
+            const int uid = ray->unit;
+            auto unit = [&] { return const_cast<Unit*>(s.Units().Get(uid)); };
+            Run(s, world, {}, 3.0f);
+            s.ActivePet().TakeDamage(1.0e6f);  // keep the pet out of it
+            unit()->hp = unit()->maxHp * 0.5f;
+            const float h0 = unit()->hp;
+            for (int i = 0; i < 120; ++i) {
+                s.GetPlayer().Heal(10000.0f);
+                Tap(s, world, {});
+            }
+            const float healed = unit()->hp - h0;
+            Check(healed > unit()->maxHp * def("reefbreaker")->regen * 1.6f, "Reefbreaker heals over time");
+            unit()->status.Apply(StatusType::Decay, 5.0f, 0.7f);
+            const float h1 = unit()->hp;
+            for (int i = 0; i < 120; ++i) {
+                s.GetPlayer().Heal(10000.0f);
+                Tap(s, world, {});
+            }
+            Check(unit()->hp - h1 < healed * 0.45f, "healing reduction (the Serpent Fang's wound) cuts its regeneration");
+            // The Fang itself: swing at it and the wound sticks.
+            unit()->status.Remove(StatusType::Decay);
+            int fangSlot = -1;
+            for (int i = 0; i < Inventory::kHotbar; ++i)
+                if (s.GetPlayer().Items().Slot(i).id == ItemId::SerpentFang) fangSlot = i;
+            if (fangSlot < 0) {
+                s.GetPlayer().Items().Remove(ItemId::SerpentFang, 1);
+                s.GetPlayer().Items().Slot(8) = {ItemId::SerpentFang, 1};
+                fangSlot = 8;
+            }
+            GameSession::FrameInput pick;
+            pick.selectItem = fangSlot;
+            Tap(s, world, pick);
+            Check(s.HoldingSerpentFang(), "the Serpent Fang can be held from the hotbar");
+            GameSession::FrameInput swing;
+            bool cut = false;
+            for (int i = 0; i < 60 * 4 && !cut; ++i) {
+                s.GetPlayer().Heal(10000.0f);
+                s.DevTeleport(Add(unit()->position, {unit()->radius + 30.0f, 0.0f}), world);
+                swing.aimWorld = unit()->position;
+                swing.useHeld = true;
+                Tap(s, world, swing);
+                cut = unit()->status.HealingMultiplier() < 0.5f;
+            }
+            Check(cut, "a Serpent Fang hit cuts the boss' healing");
+        }
+    }
+    {
+        GameSession s;
+        fresh(s);
+        Check(s.DevSpawnBoss("abyssal_kraken", world), "the Kraken is called at the Tidal Altar");
+        const Boss* k = nullptr;
+        for (const Boss& b : s.Bosses().Bosses()) k = b.def == defs.IndexOf("abyssal_kraken") ? &b : k;
+        Check(k != nullptr && Distance(k->home, site) < 1.0f && t.LiquidAt(k->home) == Terrain::Liquid::Sea,
+              "the Kraken rises out of the open sea");
+    }
+    // --- Thorn Colossus: Amber Armor when it grows furious, Leap through the air ---
+    {
+        GameSession s;
+        fresh(s);
+        s.DevSpawnBoss("thorn_colossus", world);
+        Run(s, world, {}, 5.0f);
+        const BossDef& cd = *def("thorn_colossus");
+        const Boss* c = nullptr;
+        for (const Boss& b : s.Bosses().Bosses()) c = b.def == defs.IndexOf("thorn_colossus") ? &b : c;
+        if (c != nullptr) {
+            const int uid = c->unit;
+            auto unit = [&] { return const_cast<Unit*>(s.Units().Get(uid)); };
+            unit()->hp = cd.hp * 0.6f;
+            bool shield = false, broke = false;
+            float amount = 0.0f;
+            for (int i = 0; i < 60 && !shield; ++i) {
+                s.GetPlayer().Heal(10000.0f);
+                Tap(s, world, {});
+                amount = unit()->status.ShieldAmount();
+                shield = amount > 0.0f;
+            }
+            Check(shield && std::fabs(amount - cd.hp * cd.enrageShield) < cd.hp * 0.02f, "phase two: Amber Armor soaks 12 % of its HP");
+            const float hp = unit()->hp;
+            for (int i = 0; i < 60 * 3; ++i) {
+                s.GetPlayer().Heal(10000.0f);
+                Tap(s, world, {});
+            }
+            Check(unit()->status.ShieldAmount() > amount * 0.9f || unit()->hp < hp, "the armour holds until it is broken (not on a timer)");
+            const float before = unit()->hp;
+            s.DevDamageBoss("thorn_colossus", 100.0f, false);
+            Check(std::fabs(unit()->hp - before) < 0.5f, "small hits land on the armour, not on its HP");
+            s.DevDamageBoss("thorn_colossus", amount * 2.5f, false);
+            for (int i = 0; i < 6; ++i) Tap(s, world, {});
+            c = nullptr;
+            for (const Boss& b : s.Bosses().Bosses()) c = b.def == defs.IndexOf("thorn_colossus") ? &b : c;
+            broke = c != nullptr && !c->shielded && c->state == BossState::Stagger && unit()->hp > 0.0f;
+            Check(broke, "breaking the armour staggers it");
+        }
+        GameSession s2;
+        fresh(s2);
+        s2.DevSpawnBoss("thorn_colossus", world);
+        Run(s2, world, {}, 4.0f);
+        s2.DevForceBossMove("leap");
+        bool air = false, hammer = false;
+        for (int i = 0; i < 60 * 5; ++i) {
+            s2.GetPlayer().Heal(10000.0f);
+            Tap(s2, world, {});
+            for (const Boss& b : s2.Bosses().Bosses()) air |= b.airborne && b.altitude > 0.5f && b.move == "leap";
+            for (const BossStrike& k : s2.Bosses().Strikes()) hammer |= k.look == StrikeLook::SolarHammer;
+        }
+        Check(air && hammer, "Leap: the Colossus flies through the air and slams down where it lands");
+
+        // Owner's nerf (2026-12-05): the Leap is its finisher, at most once per phase (1-3 a fight).
+        GameSession s3;
+        fresh(s3);
+        s3.DevSpawnBoss("thorn_colossus", world);
+        Run(s3, world, {}, 4.0f);
+        auto colossus = [&]() -> const Boss* {
+            for (const Boss& b : s3.Bosses().Bosses())
+                if (b.def == defs.IndexOf("thorn_colossus")) return &b;
+            return nullptr;
+        };
+        bool capped = colossus() != nullptr;
+        int most = 0;
+        auto fightFor = [&](float seconds, float hpShare) {
+            for (int i = 0; i < static_cast<int>(seconds * 60.0f) && colossus() != nullptr; ++i) {
+                s3.GetPlayer().Heal(10000.0f);
+                if (s3.ActivePet().Valid() && s3.ActivePet().IsKnockedOut()) s3.ActivePet().Revive();
+                if (Unit* u = const_cast<Unit*>(s3.Units().Get(colossus()->unit))) u->hp = std::min(u->hp, cd.hp * hpShare);
+                Tap(s3, world, {});
+                if (s3.PlayerDead()) s3.Respawn(world);
+                if (const Boss* b = colossus()) {
+                    capped = capped && b->leaps <= b->phase;
+                    most = std::max(most, b->leaps);
+                }
+            }
+        };
+        fightFor(45.0f, 1.0f);
+        const int phaseOne = most;
+        fightFor(50.0f, 0.2f);  // phase three
+        Check(capped && phaseOne <= 1 && most <= 3 && def("thorn_colossus")->Move("leap")->cooldown >= 20.0f,
+              "Leap comes at most once per phase (never more than 3 a fight), 20 s cooldown");
+
+        // --- Execution Cleaver: heavy, slow, crushes armour (owner, 2026-12-05) ---
+        GameSession s4;
+        fresh(s4);
+        s4.DevSpawnBoss("thorn_colossus", world);
+        Run(s4, world, {}, 5.0f);
+        const Boss* col = nullptr;
+        for (const Boss& b : s4.Bosses().Bosses()) col = b.def == defs.IndexOf("thorn_colossus") ? &b : col;
+        int cleaverSlot = -1;
+        for (int i = 0; i < Inventory::kHotbar; ++i)
+            if (s4.GetPlayer().Items().Slot(i).id == ItemId::ExecutionCleaver) cleaverSlot = i;
+        if (cleaverSlot < 0 && s4.GetPlayer().Items().Has(ItemId::ExecutionCleaver)) {
+            s4.GetPlayer().Items().Remove(ItemId::ExecutionCleaver, 1);
+            s4.GetPlayer().Items().Slot(8) = {ItemId::ExecutionCleaver, 1};
+            cleaverSlot = 8;
+        }
+        Check(col != nullptr && cleaverSlot >= 0, "the Colossus test brings an Execution Cleaver");
+        if (col != nullptr && cleaverSlot >= 0) {
+            const int uid = col->unit;
+            auto unit = [&] { return const_cast<Unit*>(s4.Units().Get(uid)); };
+            GameSession::FrameInput pick;
+            pick.selectItem = cleaverSlot;
+            Tap(s4, world, pick);
+            const ToolStats cs = s4.SelectedToolStats();
+            Check(s4.HoldingCleaver() && cs.damage >= GameSession::kCleaverDamage && cs.swingsPerSecond < 1.5f,
+                  "the Cleaver hits harder than a sword but swings slower");
+            const float def0 = unit()->EffectiveDefense();
+            GameSession::FrameInput swing;
+            int stacksSeen = 0, crushHits = 0;
+            bool grew = true;
+            for (int i = 0; i < 60 * 10 && crushHits < 9; ++i) {
+                s4.GetPlayer().Heal(10000.0f);
+                s4.DevTeleport(Add(unit()->position, {unit()->radius + 30.0f, 0.0f}), world);
+                swing.aimWorld = unit()->position;
+                swing.useHeld = true;
+                const int before = unit()->crush;
+                Tap(s4, world, swing);
+                if (unit()->crush != before) {
+                    grew = grew && unit()->crush == before + 1;
+                    ++crushHits;
+                }
+                if (unit()->crush == before && before == Unit::kCrushMax && unit()->crushTimer > Unit::kCrushSeconds - 0.05f) ++crushHits;
+                stacksSeen = std::max(stacksSeen, unit()->crush);
+            }
+            Check(grew && stacksSeen == Unit::kCrushMax && unit()->crush == Unit::kCrushMax,
+                  "each Cleaver hit adds one Armor Crush stack, capped at 6");
+            Check(std::fabs(unit()->EffectiveDefense() - def0 * 0.4f) < 0.5f, "6 stacks crush 60 % of the armour");
+            unit()->status.Apply(StatusType::Shield, 10.0f, 30.0f);
+            bool shattered = false;
+            for (int i = 0; i < 60 * 3 && !shattered; ++i) {
+                s4.GetPlayer().Heal(10000.0f);
+                s4.DevTeleport(Add(unit()->position, {unit()->radius + 30.0f, 0.0f}), world);
+                swing.aimWorld = unit()->position;
+                Tap(s4, world, swing);
+                shattered = unit()->status.ShieldAmount() <= 0.5f;
+            }
+            Check(shattered, "the Cleaver breaks a shield");
+            const float t0 = unit()->crushTimer;
+            for (int i = 0; i < static_cast<int>((t0 + 0.5f) * 60.0f); ++i) {
+                s4.GetPlayer().Heal(10000.0f);
+                Tap(s4, world, {});
+            }
+            Check(unit()->crush == 0 && std::fabs(unit()->EffectiveDefense() - def0) < 0.5f, "Armor Crush wears off 6 s after the last hit");
+        }
+        const auto shop = LoadShopOffers(Paths::Data("economy.json"));
+        const ShopOffer* cleaverOffer = nullptr;
+        for (const ShopOffer& o : shop) cleaverOffer = o.item == ItemId::ExecutionCleaver ? &o : cleaverOffer;
+        Check(cleaverOffer && cleaverOffer->buyGold == 1200 && cleaverOffer->costItem == ItemId::Chitin && cleaverOffer->costCount == 40 &&
+                  HeldOf(ItemId::ExecutionCleaver) == HeldItem::Sword && GetItemInfo(ItemId::ExecutionCleaver).category == ItemCategory::Weapon,
+              "shop: Execution Cleaver 1200 Gold + 40 Chitin, swung like a sword");
+    }
+    // --- New moves run and telegraph ---
+    auto runs = [&](const char* boss, const char* move, auto&& sawIt) {
+        GameSession s;
+        fresh(s);
+        if (!s.DevSpawnBoss(boss, world)) return false;
+        Run(s, world, {}, 4.0f);
+        s.DevForceBossMove(move);
+        bool ran = false, saw = false;
+        for (int i = 0; i < 60 * 5; ++i) {
+            s.GetPlayer().Heal(10000.0f);
+            Tap(s, world, {});
+            for (const Boss& b : s.Bosses().Bosses()) ran |= b.move == move;
+            saw |= sawIt(s.Bosses());
+        }
+        return ran && saw;
+    };
+    Check(runs("duskweaver", "venom", [](const BossSystem& b) {
+              for (const BossShot& s : b.Shots()) if (s.look == BossShot::Look::Venom) return true;
+              return false;
+          }),
+          "Duskweaver Venom Spit: lobbed globs of venom");
+    Check(runs("mycelium_king", "rot", [](const BossSystem& b) {
+              int n = 0;
+              for (const BossStrike& s : b.Strikes()) n += s.look == StrikeLook::SporePop && s.part >= 200 ? 1 : 0;
+              return n >= 6;
+          }),
+          "Mycelium King Rot Bloom: rot bursts along every lane");
+    Check(runs("sandscar_scorpion", "sting", [](const BossSystem& b) {
+              int n = 0;
+              for (const BossStrike& s : b.Strikes()) n += s.part >= 50 && s.part < 60 ? 1 : 0;
+              return n >= 3;
+          }),
+          "Sandscar Sting: three jabs, each telegraphed");
+    Check(runs("thorn_colossus", "rush", [](const BossSystem& b) {
+              for (const BossStrike& s : b.Strikes()) if (s.part == 60) return true;
+              return false;
+          }),
+          "Thorn Colossus Rush: it charges along a marked lane");
+    Check(runs("reefbreaker", "spouts", [](const BossSystem& b) {
+              int n = 0;
+              for (const BossStrike& s : b.Strikes()) n += s.part >= 100 && s.part < 120 ? 1 : 0;
+              return n >= 5;
+          }),
+          "Reefbreaker Spouts: a line of water spouts bursts through the player");
 }
 
 void TestTaming(const PetDatabase& db) {
@@ -4469,6 +5158,8 @@ int main() {
     TestTundraBosses(db);
     TestShadowBosses(db);
     TestDunesBosses(db);
+    TestCoastBosses(db);
+    TestBossBuffs(db);
     std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

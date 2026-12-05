@@ -260,6 +260,14 @@ void HUD::DrawBossBar(ui::Context& ctx, const GameSession& session, float topY) 
         DrawRectangleRounded(in, 1.0f, 12, gfx::WithAlpha(fill, alpha));
         DrawRectangleRounded({in.x + h * 0.3f, in.y + h * 0.16f, std::max(1.0f, in.width - h * 0.6f), h * 0.24f}, 1.0f, 8, gfx::WithAlpha(WHITE, 0.26f * alpha));
     }
+    // Amber Armor (enrage shield): an amber layer over the bar, as wide as the share of the armour still standing.
+    const float armour = u->status.ShieldAmount();
+    if (armour > 0.5f && d->enrageShield > 0.0f) {
+        const float share = Clamp(armour / std::max(1.0f, u->maxHp * d->enrageShield), 0.0f, 1.0f);
+        const Rectangle in{bar.x, bar.y - ctx.S(1.0f), std::max(h, w * std::max(ratio, 0.05f) * share), h + ctx.S(2.0f)};
+        DrawRectangleRounded(in, 1.0f, 12, gfx::WithAlpha(Color{255, 196, 84, 255}, 0.62f * alpha));
+        DrawRectangleRoundedLinesEx(in, 1.0f, 12, ctx.S(2.0f), gfx::WithAlpha(Color{255, 238, 170, 255}, 0.9f * alpha));
+    }
     // Phase marks of a Main Boss.
     if (main) {
         for (float at : {0.33f, 0.66f}) {
@@ -286,9 +294,28 @@ void HUD::DrawBossBar(ui::Context& ctx, const GameSession& session, float topY) 
             gfx::FillCircleOutlined({cx + ctx.S(16.0f + 28.0f * static_cast<float>(i)), ly}, ctx.S(9.0f), ctx.S(2.5f),
                                     gfx::WithAlpha(up ? Color{255, 190, 80, 255} : Color{70, 56, 44, 255}, alpha), gfx::WithAlpha(theme::kOutline, alpha));
         }
+    } else if (d->severs > 0) {  // Abyssal Kraken: how many tentacles are cut towards surfacing it
+        text(d->nodeLabel, {cx - ctx.S(52.0f), ly}, 16.0f, theme::kTextMuted);
+        for (int i = 0; i < d->severs; ++i) {
+            const bool cut = i < b->nodesBroken;
+            gfx::FillCircleOutlined({cx + ctx.S(16.0f + 28.0f * static_cast<float>(i)), ly}, ctx.S(9.0f), ctx.S(2.5f),
+                                    gfx::WithAlpha(cut ? Color{120, 240, 255, 255} : Color{40, 52, 84, 255}, alpha), gfx::WithAlpha(theme::kOutline, alpha));
+        }
+    } else if (armour > 0.5f && d->enrageShield > 0.0f) {
+        text("AMBER ARMOR  " + std::to_string(static_cast<int>(std::ceil(armour))), {cx, ly}, 18.0f, Color{255, 206, 110, 255});
     } else if (b->enraged) {
         text("ENRAGED", {cx, ly}, 18.0f, Color{255, 150, 90, 255});
     }
+    // Armor Crush (Execution Cleaver) on the left of the bar.
+    if (u->crush > 0)
+        text(u->crush >= Unit::kCrushMax ? "Armor -60%" : "Armor -" + std::to_string(u->crush * 10) + "%",
+             {bar.x - ctx.S(62.0f), bar.y + h * 0.5f}, 16.0f, u->crush >= Unit::kCrushMax ? Color{255, 130, 110, 255} : Color{230, 180, 160, 255});
+    // Healing cut (Serpent Fang) on a boss that heals over time.
+    if (d->regen > 0.0f && u->status.HealingMultiplier() < 0.99f)
+        text("Healing -" + std::to_string(static_cast<int>(std::lround((1.0f - u->status.HealingMultiplier()) * 100.0f))) + "%",
+             {bar.x + w + ctx.S(70.0f), bar.y + h * 0.5f}, 16.0f, Color{170, 230, 170, 255});
+    else if (d->regen > 0.0f)
+        text("Regen", {bar.x + w + ctx.S(48.0f), bar.y + h * 0.5f}, 16.0f, Color{140, 210, 255, 255});
 }
 
 void HUD::DrawPlayerPanel(ui::Context& ctx, const GameSession& session) {

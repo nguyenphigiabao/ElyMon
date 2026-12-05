@@ -14,8 +14,13 @@ std::vector<ShopOffer> LoadShopOffers(const std::string& path) {
     try {
         const auto root = nlohmann::json::parse(file);
         for (const auto& row : root.at("offers")) {
-            const ShopOffer offer{ItemFromKey(row.at("item").get<std::string>()), row.at("quantity").get<int>(),
-                                  row.at("buy").get<int>(), row.at("sell").get<int>()};
+            ShopOffer offer{ItemFromKey(row.at("item").get<std::string>()), row.at("quantity").get<int>(),
+                            row.at("buy").get<int>(), row.at("sell").get<int>()};
+            if (row.contains("costItem")) {
+                offer.costItem = ItemFromKey(row.at("costItem").get<std::string>());
+                offer.costCount = row.value("costCount", 0);
+                if (offer.costItem == ItemId::None || offer.costItem == offer.item || offer.costCount <= 0) return {};
+            }
             const auto index = static_cast<std::size_t>(offer.item);
             if (offer.item == ItemId::None || seen[index] || offer.quantity <= 0 || offer.buyGold < 0 ||
                 offer.sellGold <= 0 || (offer.buyGold > 0 && offer.sellGold > offer.buyGold)) return {};
@@ -34,7 +39,13 @@ TradeResult CheckTrade(const Inventory& inventory, const ShopOffer& offer, Trade
     if (side == TradeSide::Buy) {
         if (offer.buyGold <= 0) return TradeResult::Unavailable;
         if (inventory.gold < offer.buyGold) return TradeResult::InsufficientGold;
-        if (inventory.SpaceFor(offer.item) < offer.quantity) return TradeResult::InsufficientSpace;
+        if (offer.costItem != ItemId::None && !inventory.Has(offer.costItem, offer.costCount)) return TradeResult::InsufficientItems;
+        if (inventory.SpaceFor(offer.item) < offer.quantity) {
+            // Paying with items can free the room the bought item needs (a stack of 50 Fang going away).
+            Inventory after = inventory;
+            if (offer.costItem != ItemId::None) after.Remove(offer.costItem, offer.costCount);
+            if (after.SpaceFor(offer.item) < offer.quantity) return TradeResult::InsufficientSpace;
+        }
     } else {
         if (offer.sellGold <= 0) return TradeResult::Unavailable;
         if (!inventory.Has(offer.item, offer.quantity)) return TradeResult::InsufficientItems;
@@ -47,6 +58,7 @@ TradeResult Trade(Inventory& inventory, const ShopOffer& offer, TradeSide side) 
     const TradeResult result = CheckTrade(inventory, offer, side);
     if (result != TradeResult::Success) return result;
     if (side == TradeSide::Buy) {
+        if (offer.costItem != ItemId::None) inventory.Remove(offer.costItem, offer.costCount);
         inventory.Add(offer.item, offer.quantity);
         inventory.gold -= offer.buyGold;
     } else {

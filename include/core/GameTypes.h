@@ -67,7 +67,9 @@ inline ItemId ToolItem(ToolKind kind) {
 inline ItemId ResourceItem(ResourceType type) { return type == ResourceType::Wood ? ItemId::Wood : ItemId::Stone; }
 inline HeldItem HeldOf(ItemId id) {
     switch (id) {
-        case ItemId::Sword: return HeldItem::Sword;
+        case ItemId::Sword:
+        case ItemId::SerpentFang:
+        case ItemId::ExecutionCleaver: return HeldItem::Sword;
         case ItemId::Axe: return HeldItem::Axe;
         case ItemId::Pickaxe: return HeldItem::Pickaxe;
         case ItemId::Apple: return HeldItem::Apple;

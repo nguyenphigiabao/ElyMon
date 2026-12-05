@@ -9,11 +9,11 @@ namespace elymon {
 
 using namespace elymon::math;
 
-CollisionResult CollisionSystem::ResolveCircle(const World& world, Vector2& position, float radius, int iterations) {
+CollisionResult CollisionSystem::ResolveCircle(const World& world, Vector2& position, float radius, int iterations, Mode mode) {
     CollisionResult result;
     for (int iteration = 0; iteration < iterations; ++iteration) {
         // Terrain first, props last: a trunk standing near a shore wins the final push.
-        bool moved = PushOutOfTerrain(world, position, radius);
+        bool moved = PushOutOfTerrain(world, position, radius, mode);
         if (moved) ++result.contacts;
         world.QueryColliders(position, radius, scratch_);
         for (int id : scratch_) {
@@ -48,16 +48,18 @@ CollisionResult CollisionSystem::ResolveCircle(const World& world, Vector2& posi
     return result;
 }
 
-bool CollisionSystem::PushOutOfTerrain(const World& world, Vector2& position, float radius) {
+bool CollisionSystem::PushOutOfTerrain(const World& world, Vector2& position, float radius, Mode mode) {
     // Deep water and the edge of the playable forest (Phase 4A): the terrain stores the distance
     // to the nearest blocking ground, so the circle slides along shores like along a trunk.
     const Terrain& terrain = world.GetTerrain();
     if (!terrain.Valid()) return false;
     bool moved = false;
     for (int step = 0; step < 3; ++step) {
-        const float free = terrain.Free(position);
+        const float free = mode == Mode::Walker ? terrain.WalkerFree(position) : mode == Mode::Sea ? terrain.SeaFree(position) : terrain.Free(position);
         if (free >= radius) break;
-        const Vector2 away = terrain.FreeGradient(position);
+        const Vector2 away = mode == Mode::Walker ? terrain.WalkerGradient(position)
+                             : mode == Mode::Sea  ? terrain.SeaGradient(position)
+                                                  : terrain.FreeGradient(position);
         if (LengthSq(away) < 1e-6f) break;
         position = Add(position, Scale(away, radius - free + 0.25f));
         moved = true;

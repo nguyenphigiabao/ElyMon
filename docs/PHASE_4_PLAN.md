@@ -1073,3 +1073,69 @@ Chỉ làm lại phần hình của Sandscar Scorpion và Thorn Colossus, giữ 
 **Kiểm chứng.** Release và Debug build sạch; CTest 1.321 kiểm tra mỗi bản, 0 lỗi (không đổi test vì không đổi gameplay). Ảnh chụp trên màn hình laptop (`--monitor laptop --fixed-step`) nằm trong `outputs/4g_dunes_fx/after/`: lúc boss xuất hiện (`scorp_entry_*`, `col_*`), lúc ra chiêu và khi chiêu kết thúc (`pin_*`, `surge_*`, `burrow_*`, `amber_*`, `quake_*`, `thorn_*`, `ham_*`, `storm_*`, `wake_*`), trạng thái lõi (`vent_750`/`vent_1200` mở, `vent_1050` đóng 2/3, `vent_1140` sắp mở). Đã đọc lại từng ảnh; đã sửa các chỗ thấy trong ảnh (hạt cát quá dài che thân, ụ cát giống lá cây, ụ khi Colossus trồi quá to, phiến Quake quá nhỏ, vầng sáng búa ngả xanh, gai Thorn quá dài, vòng Awakening phủ trắng cả player).
 
 **Còn mở.** Chưa chơi tay để cảm nhận nhịp và độ dễ đọc khi di chuyển thật. Âm thanh không đổi nhưng chưa nghe lại cùng hình mới. Chưa đo FPS riêng; trong lượt chụp không giới hạn FPS thấy khoảng 250–550 FPS ở cảnh nhiều hiệu ứng (khung chụp có lúc báo rất thấp vì đang ghi file). Một điểm ghi nhận, không đổi: Burrow đặt trạng thái chui xuống ngay khi bắt đầu, còn hình lún mất 0,4 s; nếu muốn khớp tuyệt đối phải đổi thời điểm trong AI, cần chủ dự án duyệt.
+
+## 30. Phase 4G — Azure Coast (2026-12-04, chờ chơi thử, chưa commit)
+
+Chủ dự án yêu cầu "Làm tiếp 2 boss Azure Coast". Hình dựa theo ảnh minh hoạ chủ dự án gửi: Reefbreaker là cá đuối xanh ngọc, mắt và vân phát sáng cyan, bụng trắng; Abyssal Kraken là bạch tuộc xanh đen khổng lồ với vân rune cyan. Hai boss dùng chung khung boss, khóa xoay biome, lịch hồi sinh, túi đồ và save v5. Không đụng boss của biome khác, không đổi số liệu chung.
+
+**Code.**
+- Dữ liệu: `data/bosses.json` (`reefbreaker`, `abyssal_kraken`; mọi số là số thử), vật phẩm mới `abyssal_conch` (`core/Inventory`, `data/items.json`). Trường mới `tentacles` → `BossDef::severs` (số xúc tu phải cắt).
+- AI: `src/systems/CoastBosses.cpp` (`BossBrain::Coast`, `CoastAttack`, `UpdateTentacles`, `Pull`, `CoastPose`, `BossSystem::SeverTentacle`). Xúc tu là `BossMinion` loại `Tentacle` (Unit BossPart, `ownerUnit = -1`: đánh xúc tu không tính là đánh Kraken).
+- VFX: `src/systems/CoastVfx.cpp` (`Splash`, `Foam`, `WaterRing`, `Bubbles`, `InkCloud`, `Spout`, `CoastImpact`). Hạt nước dùng RNG riêng của `EffectsSystem`.
+- Hình: `src/render/CoastBossRenderer.cpp` (thân cá đuối xoay theo hướng, Kraken đứng thẳng trong hồ có mép nước che phần dưới, xúc tu vẽ thành dải đốt có giác hút, hồ nước, vành san hô, cảnh báo và dư âm riêng từng chiêu, vũng mực, đạn mực bay vòng cung).
+- SVG: 11 file trong `assets/svg/bosses/{reefbreaker,abyssal_kraken,coast}` sinh từ `tools/gen_boss_coast_svg.py` (thân, cánh, đuôi cá đuối; mũ, mặt, mắt Kraken; bàn thờ, san hô, vũng mực, cục mực, icon Abyssal Conch).
+- Âm: 21 recipe tổng hợp mới trong `src/systems/BossAudio.cpp`.
+- HUD: Kraken hiện "Tentacles" với ba chấm (cyan = đã cắt). Minimap: dấu bàn thờ màu cyan ở Coast; sửa luôn dấu bàn thờ Golden Dunes từ xanh lá sang hổ phách.
+- `--boss-hit <frame> -1` với Kraken cắt các xúc tu đang trồi.
+- Tidal Altar cần player Lv 40 như Ancient Altar (`summonLevel` 40).
+
+**Kiểm chứng.** Release/Debug **1343 checks/bản, 0 failures** (+22 `TestCoastBosses`): định nghĩa, chỉ cá đuối tự xuất hiện ở Coast, Breach đáp đúng điểm đánh dấu và BEACHED ×1,3, Wave 4 dải, Undertow có vùng hút, thưởng một lần, bàn thờ từ chối Lv 39, trừ một Conch, từ chối dâng trùng, tải lại giữa trận trả Conch, Kraken đứng yên trong hồ và nhận 40 %, xúc tu là mục tiêu riêng, cắt 3 thì SURFACED ×1,6, GĐ2 Whirlpool, GĐ3 Tsunami có lối an toàn, Kraken trả thưởng đúng một lần. Ảnh ở `outputs/4g_coast/` (xem trên màn hình laptop): cá đuối trong hang, Wing Slam, Breach + BEACHED, Kraken trong hồ, xúc tu trồi và quật, cắt 2/3 xúc tu, mực, Whirlpool, cảnh báo Tsunami.
+
+**Còn mở.** Âm chưa nghe. Độ khó chưa chơi tay: player Lv 50 đứng yên trong Boss Test chết sau khoảng 25 s trước Kraken. Chưa chụp được cảnh SURFACED (cần cắt đủ 3 xúc tu trong một lượt chụp; test đã kiểm tra logic).
+
+## 31. Buff boss theo biome + trang bị Player/Pet (2026-12-05, chờ chơi thử, chưa commit)
+
+Chủ dự án báo lỗi Mycelium King kẹt dưới đất và yêu cầu buff boss của năm biome đã làm (né quá dễ khi có stamina, chạy nhanh, Lv 50), đồng thời thêm DuckFeed Boots, Serpent Fang, Pet Float và hai thẻ Player Equipments / Pet Equipments trong Tab. Azure Coast round trước (§30) cũng chưa commit nên gộp chung.
+
+**Sửa lỗi.** Phá ổ bào tử cuối khi King đang Shift dưới đất: King choáng nhưng vẫn ở trạng thái chìm, không nhận sát thương, lặp lại ở các lần sau. `BossSystem::BreakNode` nay bỏ cờ `burrowed/airborne` trước khi vào WILTED!. Giáp hổ phách vỡ cũng làm như vậy.
+
+**Buff** (chi tiết `docs/BOSS_DESIGN.md` mục "Buff boss + hiệu ứng nguyên tố"):
+- Hệ thống chung `BossSystem::Afflict`: độc, choáng (có miễn choáng 1,4 s sau mỗi lần), stack băng → FROZEN!, trói dây leo. Trường dữ liệu theo từng chiêu.
+- Verdant: Ancient Treant trói player và pet (0,8–1,3 s). Brambleback giữ nguyên.
+- Shadow Woods: mọi chiêu gây độc. Duskweaver thêm Venom Spit, King thêm Rot Bloom; thêm hạt độc, mây độc.
+- Golden Dunes: mọi chiêu gây choáng. Scorpion thêm Sting Barrage. Colossus đi nhanh hơn (65 → 95), thêm Rush và Leap, khoác Amber Armor 12 % HP mỗi lần chuyển giai đoạn.
+- Frozen Tundra: mọi chiêu cộng stack băng, đủ 4 thì đóng băng 1,6 s.
+- Azure Coast: hai boss dời ra biển (Terrain `BuildSeaSites`, va chạm `CollisionSystem::Mode::Sea`), hồi máu 0,6 %/s và 0,35 %/s, Reefbreaker thêm Spouts, BEACHED! → DAZED!.
+
+**Trang bị** (chi tiết `docs/INVENTORY_DESIGN.md` §8): Player Equipments (Helmet, Armor, Boots, Accessory) và Pet Equipments (Armor, Collar, Accessory). DuckFeed Boots 150 Gold, Pet Float 200 Gold, Serpent Fang 1000 Gold + 50 Fang. Va chạm mới `Walker` (nước là đất, dung nham và biên vẫn chặn). Save vẫn v5.
+
+**Sửa thêm khi kiểm chứng.**
+- Player hồi máu bị nhân giảm hồi máu hai lần (`Player.cpp`).
+- Death Screen tràn chữ khi túi đồ dài: nay xuống dòng trong cột (lỗi có từ trước).
+- Continue bản lưu: pet không đi được trên nước sau khi tải. `SyncGear` nay chạy cuối `RestoreSave`.
+- Độc ban đầu quá mạnh (player Lv 50 đứng yên chết rất nhanh) → chỉnh còn 4/s mỗi stack, tối đa 4 stack.
+
+**Code.** Mới: `src/systems/ElementBossVfx.cpp`, `tools/gen_gear_svg.py`, `assets/svg/items/`. Sửa: `data/bosses.json`, `data/economy.json` (file được ghi lại nhiều dòng), `data/items.json`, `BossSystem`, `ShadowBosses`, `DunesBosses`, `CoastBosses`, `VerdantBosses`, `BossAudio` (5 âm), `BossRenderer` (Colossus trên không), `Terrain` (biển, `WalkerFree`, `SeaFree`), `CollisionSystem`, `Inventory`, `InventoryScreen`, `ItemIcon`, `ShopMenu`, `HUD` (thanh máu: Amber Armor, Regen / Healing -70%), `DeathScreen`, `SessionSave`, `GameSession`, `BossActions` (`DevWaterGear`), `Player`, `Pet`, `PetController`, `EquipmentSystem`, `UnitSystem`, `Minimap`. Cờ dev mới `--inventory-tab N`, `--water-gear`.
+
+**Kiểm chứng.** Release/Debug **1395 checks/bản, 0 failures** (+52): test tái hiện lỗi King (Shift → phá ổ → không còn chìm, choáng, nhận sát thương ×bonus), `TestBossBuffs` (dữ liệu từng biome, chỗ ngoài biển, mặc/tháo trang bị, tốc độ trên nước, pet theo ra biển, save giữ trang bị, chết mất đồ player giữ đồ pet, giá cửa hàng và Fang, từng loại hiệu ứng trên player/pet, miễn choáng, độc xuyên khiên, hồi máu và Decay, Serpent Fang gây Decay, Amber Armor và vỡ giáp, Leap trên không, các chiêu mới chạy được). Ảnh ở `outputs/buff/` (màn hình laptop): thẻ trang bị player/pet, cửa hàng, hai boss biển ngoài khơi với Boots + Float, chữ Regen của Kraken, Frost 3/4 và FROZEN!, STUNNED!, Poison x4, Colossus nhảy và thanh AMBER ARMOR, Reefbreaker DAZED! và Spouts, Sting Barrage, Rot Bloom (mây độc, Poison x4), Death Screen xuống dòng.
+
+**Còn mở.**
+- Âm chưa nghe.
+- Độ khó chưa chơi tay. Trong Boss Test, player Lv 50 đứng yên trước King chết sau khoảng 7 s giao chiến.
+- Khiên Amber Armor trên thân Colossus vẫn dùng bong bóng khiên chung màu xanh nhạt; chỉ thanh máu có màu hổ phách.
+- Chưa chụp rõ dây leo Treant quấn player (test đã kiểm tra Root).
+
+
+## 32. Chỉnh sau chơi thử: Colossus Leap, Execution Cleaver, vị trí boss biển (2026-12-05, chờ chơi thử, chưa commit)
+
+Chủ dự án thấy Thorn Colossus sau buff hơi quá mạnh, muốn thêm vũ khí khắc chế giáp và dời hai boss Azure Coast ra ngoài khơi xa theo hai vùng đã khoanh. Các boss khác giữ nguyên.
+
+**Colossus Leap.** Tối đa một lần mỗi giai đoạn (1–3 lần một trận, `Boss::leaps` trong `DunesBosses.cpp`), hồi chiêu 9,5 → 20 s. Sát thương và vùng đập không đổi.
+
+**Execution Cleaver** (`ItemId::ExecutionCleaver`, số thử): 1200 Gold + 40 Chitin ở cửa hàng; sát thương 180, chém 1,1 lần/s, tầm +10. Mỗi đòn cộng một stack Armor Crush trên mục tiêu (`Unit::crush`, giảm 10 % defense mỗi stack, tối đa 6 = 60 %, mất sau 6 s); đánh vào khiên mạnh hơn 10 %/stack; phá khiên → SHIELD SHATTERED!, đủ 6 stack → ARMOR CRUSHED!. Chữ "Armor -N%" trên đầu mục tiêu và bên trái thanh máu boss. Hiệu ứng tia lửa sắt, mảnh giáp, quầng đỏ lớn dần (`bossvfx::ArmorCrush`, `ArmorShatter`). Âm `item/crush_stack` (cao dần mỗi stack), `item/armor_shatter`. Hình lấy cảm hứng ảnh mẫu của chủ dự án nhưng vẽ mới: rìu chiến lưỡi trăng khuyết thép xanh bạc, móc ngược phía sau, khung xương có đá đỏ, cán sắt quấn đai (`tools/gen_gear_svg.py` → `execution_cleaver.svg`, `execution_cleaver_held.svg`). Boss Test Colossus cầm sẵn Cleaver.
+
+**Boss biển.** `Terrain::BuildSeaSites` chỉ chọn chỗ nước mở xung quanh (vòng 600 và 1100 đều là biển, cách đảo ≥ bán kính + 1200, cách landmark ≥ 2000). Kraken: mép đông xa nhất của vùng nước sâu (góc đông nam bản đồ, cách biên ≥ 1200). Reefbreaker: phía tây xa của dải biển phía nam, lùi 1000 khỏi chỗ tây nhất để không sát bờ Inferno. Biển nhỏ thì dùng chỗ nước mở gần nhất như cũ.
+
+**Kiểm chứng.** Release/Debug **1403 checks/bản, 0 failures** (+8): Leap ≤ 1 ở GĐ1 và ≤ 3 cả trận, hồi chiêu 20 s; Cleaver mạnh hơn và chậm hơn kiếm; mỗi đòn +1 stack, tối đa 6; 6 stack giảm 60 % giáp; phá được khiên; stack hết sau 6 s; giá cửa hàng; Colossus test có Cleaver. Test vị trí biển cũ vẫn đạt (nước biển, cách nhau ≥ 2600). Ảnh `outputs/cleaver/` (màn hình laptop): đánh Colossus bằng Cleaver (tia lửa, "Armor -40%", thanh máu "Armor -60%"), Cleaver trên tay, icon trên hotbar, cửa hàng, World Map hai vị trí mới, Kraken và Reefbreaker giữa biển mở.
+
+**Còn mở.** Âm chưa nghe. Chưa chụp được cảnh SHIELD SHATTERED / ARMOR CRUSHED (test đã kiểm tra). Tần suất Leap trong trận thật chưa chơi tay.

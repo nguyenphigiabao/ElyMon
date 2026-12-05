@@ -186,6 +186,10 @@ void Terrain::BuildBossSites(Vector2 spawn, Vector2 trainingCenter) {
         bossSites_[static_cast<std::size_t>(r)] = landmarks_[static_cast<std::size_t>(r)];
         const Rectangle b = regionBounds_[static_cast<std::size_t>(r)];
         const Vector2 mark = landmarks_[static_cast<std::size_t>(r)];
+        if (r == kCoastRegion) {
+            BuildSeaSites(mark);
+            continue;
+        }
         for (float y = b.y; y <= b.y + b.height; y += 128.0f) {
             for (float x = b.x; x <= b.x + b.width; x += 128.0f) {
                 const Vector2 p{x, y};
@@ -207,6 +211,86 @@ void Terrain::BuildBossSites(Vector2 spawn, Vector2 trainingCenter) {
             showcase_.push_back({"arena" + std::to_string(r), bossSites_[static_cast<std::size_t>(r)]});
         }
     }
+}
+
+void Terrain::BuildSeaSites(Vector2 landmark) {
+    // Far out at sea (the owner's map, 2026-12-05): well past the islands, deep water over the whole arena (the
+    // player needs DuckFeed Boots to get there), never against the world border. The Reefbreaker's lair is the
+    // far west of that open water, the Kraken's Tidal Altar the far east.
+    const std::size_t r = static_cast<std::size_t>(kCoastRegion);
+    bossSiteOk_[r] = seaLairOk_ = false;
+    const Rectangle b = regionBounds_[r];
+    const float pad = 5000.0f;
+    struct Spot {
+        Vector2 p;
+        float depth;
+    };
+    std::vector<Spot> spots, near;  // near: open water that misses the 'far out' rules (small seas)
+    float deepest = 0.0f;
+    for (float y = b.y - pad; y <= b.y + b.height + pad; y += 160.0f) {
+        for (float x = b.x - pad; x <= b.x + b.width + pad; x += 160.0f) {
+            const Vector2 p{x, y};
+            const float depth = Water(p);
+            if (depth < 900.0f || Edge(p) < 800.0f || LiquidAt(p) != Liquid::Sea) continue;
+            near.push_back({p, depth});
+            bool clear = Distance(p, landmark) > 2000.0f;
+            // Open water all round (no shore, island or other biome close by).
+            for (int k = 0; k < 16 && clear; ++k) {
+                for (float ring : {600.0f, 1100.0f}) {
+                    const Vector2 q = Add(p, Scale(FromAngle(kTau * static_cast<float>(k) / 16.0f), ring));
+                    if (Edge(q) < 150.0f) continue;  // the world border is not a shore
+                    if (Water(q) < 100.0f || LiquidAt(q) != Liquid::Sea) clear = false;
+                }
+            }
+            for (const Lake& isle : islands_) clear = clear && Distance(p, isle.center) > isle.radius + 1200.0f;
+            if (!clear) continue;
+            spots.push_back({p, depth});
+            deepest = std::max(deepest, depth);
+        }
+    }
+    if (spots.size() < 2) spots = near;  // a small sea: the open water there is
+    // The Kraken: the far east of the open water well out from the shore ("ngoai khoi xa"). Reefbreaker: the
+    // far west of the open sea, where the coast bends away (the owner's map, 2026-12-05).
+    const float far = std::max(900.0f, deepest * 0.45f);
+    float west = 1e9f, east = -1e9f;
+    for (const Spot& s : spots) {
+        const float tie = s.depth * 0.02f;  // equal x: the deeper spot
+        if (s.depth >= 1300.0f && s.p.x - tie < west) {
+            west = s.p.x - tie;
+            seaLair_ = s.p;
+            seaLairOk_ = true;
+        }
+        if (s.depth >= far && Edge(s.p) >= 1200.0f && s.p.x + tie > east) {  // room for the Tsunami walls
+            east = s.p.x + tie;
+            bossSites_[r] = s.p;
+            bossSiteOk_[r] = true;
+        }
+    }
+    if (seaLairOk_) {
+        // One step back out from the far west shore, so the lair sits in open water and not by the next coast.
+        const float from = seaLair_.x + 1000.0f;
+        float bestX = 1e9f;
+        for (const Spot& s : spots) {
+            if (s.depth < 1300.0f || s.p.x < from || s.p.x - s.depth * 0.02f >= bestX) continue;
+            bestX = s.p.x - s.depth * 0.02f;
+            seaLair_ = s.p;
+        }
+    }
+    if (bossSiteOk_[r] && (!seaLairOk_ || Distance(seaLair_, bossSites_[r]) < 2600.0f)) {
+        // A narrow sea: the lair goes to the open water farthest from the altar instead.
+        seaLairOk_ = false;
+        float bestGap = 2600.0f;
+        for (const Spot& s : spots) {
+            const float gap = Distance(s.p, bossSites_[r]);
+            if (gap >= bestGap) {
+                bestGap = gap;
+                seaLair_ = s.p;
+                seaLairOk_ = true;
+            }
+        }
+    }
+    if (bossSiteOk_[r]) showcase_.push_back({"arena" + std::to_string(kCoastRegion), bossSites_[r]});
+    if (seaLairOk_) showcase_.push_back({"sealair", seaLair_});
 }
 
 void Terrain::BuildRegionStats() {
@@ -958,6 +1042,31 @@ float Terrain::BiomeWeight(Vector2 p, Biome biome) const {
 Vector2 Terrain::FreeGradient(Vector2 p) const {
     const float h = cell_ * 0.5f;
     const Vector2 g{Free({p.x + h, p.y}) - Free({p.x - h, p.y}), Free({p.x, p.y + h}) - Free({p.x, p.y - h})};
+    return LengthSq(g) > 1e-8f ? Normalize(g) : Vector2{0.0f, 0.0f};
+}
+
+float Terrain::WalkerFree(Vector2 p) const {
+    if (!Valid()) return 1e6f;
+    const float edge = Sample(edge_, p);
+    // Lava still burns: where the liquid is lava the normal rule holds (Free < 0 on it).
+    if (Sample(water_, p) > -cell_ && LiquidAt(p) == Liquid::Lava) return std::min(edge, Free(p));
+    return edge;
+}
+
+Vector2 Terrain::WalkerGradient(Vector2 p) const {
+    const float h = cell_ * 0.5f;
+    const Vector2 g{WalkerFree({p.x + h, p.y}) - WalkerFree({p.x - h, p.y}), WalkerFree({p.x, p.y + h}) - WalkerFree({p.x, p.y - h})};
+    return LengthSq(g) > 1e-8f ? Normalize(g) : Vector2{0.0f, 0.0f};
+}
+
+float Terrain::SeaFree(Vector2 p) const {
+    if (!Valid()) return 1e6f;
+    return std::min(Sample(edge_, p), Sample(water_, p));
+}
+
+Vector2 Terrain::SeaGradient(Vector2 p) const {
+    const float h = cell_ * 0.5f;
+    const Vector2 g{SeaFree({p.x + h, p.y}) - SeaFree({p.x - h, p.y}), SeaFree({p.x, p.y + h}) - SeaFree({p.x, p.y - h})};
     return LengthSq(g) > 1e-8f ? Normalize(g) : Vector2{0.0f, 0.0f};
 }
 

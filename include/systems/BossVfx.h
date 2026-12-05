@@ -5,6 +5,7 @@
 namespace elymon {
 
 class EffectsSystem;
+struct BossStrike;
 
 // Phase 4G: effects of the Verdant bosses (presentation only).
 namespace bossvfx {
@@ -39,6 +40,26 @@ void SandRing(EffectsSystem& fx, Vector2 at, float from, float to, float thickne
 void Thorns(EffectsSystem& fx, Vector2 at, float radius, int count);       // cactus needles flung out
 void SandSink(EffectsSystem& fx, Vector2 at, float radius, int count);     // grains pouring into a hole
 void Steam(EffectsSystem& fx, Vector2 at, float radius, int count);        // heat venting upwards
+// Azure Coast
+void Splash(EffectsSystem& fx, Vector2 at, float radius, int count, float direction = 0.0f, float spread = 6.2831853f);  // drops + spray
+void Foam(EffectsSystem& fx, Vector2 at, float radius, int count);         // white foam flecks that linger on the ground
+void WaterRing(EffectsSystem& fx, Vector2 at, float from, float to, float life);  // a ripple/shock ring of water
+void Bubbles(EffectsSystem& fx, Vector2 at, float radius, int count);      // bubbles rising and popping
+void InkCloud(EffectsSystem& fx, Vector2 at, float radius, int count);     // dark ink billowing out
+void Spout(EffectsSystem& fx, Vector2 at, float radius, int count);        // a column of water thrown straight up
+// Elements on the player / pet (src/systems/ElementBossVfx.cpp)
+void Venom(EffectsSystem& fx, Vector2 at, float radius, int count);        // poison splash, mist and bubbles
+void StunDust(EffectsSystem& fx, Vector2 at, float radius);                // earth jolt + dizzy stars
+void FrostMotes(EffectsSystem& fx, Vector2 at, float radius, int count);   // frost gathering (a stack)
+void FreezeBurst(EffectsSystem& fx, Vector2 at, float radius);             // frozen solid
+void TideHeal(EffectsSystem& fx, Vector2 at, float radius, bool cut);      // sea boss regeneration (cut: Decay)
+void VineBind(EffectsSystem& fx, Vector2 at, float radius);                // vines snapping shut
+void RotBloom(EffectsSystem& fx, Vector2 at, float radius);                // Mycelium King: a rot vein bursting
+void Geyser(EffectsSystem& fx, Vector2 at, float radius);                  // Reefbreaker: a water spout erupting
+void ArmorCrush(EffectsSystem& fx, Vector2 at, float radius, int stacks, Vector2 dir);  // Execution Cleaver: a stack bites in
+void ArmorShatter(EffectsSystem& fx, Vector2 at, float radius);           // armour / shield broken by the cleaver
+// What a Coast strike throws when it lands (presentation only; nothing for a strike that does no damage).
+void CoastImpact(EffectsSystem& fx, const BossStrike& strike);
 }  // namespace bossvfx
 
 }  // namespace elymon

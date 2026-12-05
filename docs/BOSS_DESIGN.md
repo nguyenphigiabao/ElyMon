@@ -90,7 +90,7 @@ Theo ảnh lineup: vua nấm khổng lồ, mũ nấm tím phát sáng có đốm
 Thưởng: 3400 EXP, 600 Gold, 10 Shard, 5 Glow Grub, 4 Chitin, **1 Boss Core**.
 
 ## Save
-Format **v5**: khoá tuỳ chọn `bosses` (thời gian sinh lại, số lần hạ, Main Boss đang được triệu hồi). Lưu giữa trận Main Boss rồi Continue thì được trả lại vật phẩm đã dâng (Heartseed, Rime Crystal, Dusk Spore, Sunscar Relic). Đọc v1–v4.
+Format **v5**: khoá tuỳ chọn `bosses` (thời gian sinh lại, số lần hạ, Main Boss đang được triệu hồi). Lưu giữa trận Main Boss rồi Continue thì được trả lại vật phẩm đã dâng (Heartseed, Rime Crystal, Dusk Spore, Sunscar Relic, Abyssal Conch). Đọc v1–v4.
 
 ## Code
 `data/bosses.json` → `data/BossDatabase`; `systems/BossSystem` (khung) + `systems/VerdantBosses` (AI Verdant, điều phối theo id) + `systems/TundraBosses` (AI Tundra + dáng sói/rồng) + `systems/ShadowBosses` (AI Shadow + dáng sói bóng/vua nấm); `BossVfx`, `BossAudio` (20 + 28 + 27 recipe); `core/BossActions` (nối vào GameSession); `gfx/BossArt` + `render/BossRenderer`; SVG `assets/svg/bosses/`, sinh bằng `tools/gen_boss_verdant_svg.py`, `tools/gen_boss_tundra_svg.py` và `tools/gen_boss_shadow_svg.py`.
@@ -127,3 +127,62 @@ Chữ và âm riêng từng boss nằm trong `bosses.json` (`summon`, `shrine`, 
 - Không đổi số liệu nào. Chi tiết ở `docs/PHASE_4_PLAN.md` §29.
 
 **Triệu hồi và thưởng.** Đạt player Lv 40, mang Sunscar Relic tới Ancient Altar ở Golden Dunes rồi nhấn G. Tốn một Relic khi triệu hồi thành công. Giữa trận đồng hồ xoay biome dừng. Continue từ bản lưu giữa trận trả lại một Relic theo quy tắc save v5. Hạ Colossus nhận 620 Gold, 10 Elemental Shard, 60 Stone, 6 Cactus Fruit và 1 Boss Core loại boss chính. Sub Boss Core là vật phẩm riêng, dành cho tiến hóa về sau. Chưa có hệ thống Guardian Sigil.
+
+## Azure Coast
+
+**Reefbreaker** (Sub, Lv 20, 6.600 HP) là cá đuối biển xanh ngọc, mắt và vân phát sáng cyan. Nằm vùi nửa thân trong cát ướt ở hang ven biển, khi trận bắt đầu thì vùng lên.
+- Wing Slam: hai cánh giơ cao rồi đập xuống, quạt 150° trước mặt, đẩy lùi.
+- Tidal Wave: bốn dải sóng lần lượt lăn ra trong quạt 110° (tới 760). Dưới 40 % HP có thêm một đợt sóng thứ hai.
+- Undertow: vùng nước bán kính 210 hút mục tiêu vào giữa (150/s, chậm hơn tốc độ đi bộ 280), rồi đập ở tâm.
+- Breach: nhảy tới điểm đã đánh dấu (tới 900). Trên không chỉ nhận 20 % sát thương. Đáp xuống thì nằm kẹt trên cát **BEACHED!** 2,2 s, nhận ×1,3. Dưới 40 % có thêm vòng sóng lan ra khi đáp.
+- Thưởng: 170 Gold, 3 Elemental Shard, 4 Shell, 1 Sub Boss Core, 1 Abyssal Conch.
+
+**Abyssal Kraken** (Main, Lv 40, 28.000 HP) là bạch tuộc biển sâu khổng lồ nằm trong hồ nước ở Tidal Altar. Không di chuyển. Dưới nước chỉ nhận 40 % sát thương.
+- Tentacle Slam: hai lỗ nước mở gần mục tiêu (GĐ3: ba). Xúc tu trồi lên, đổ xuống dọc làn dài 440, nằm lại 2,4 s rồi rút. Mỗi xúc tu 560 HP. Cắt khi xúc tu đang trồi thì đòn quật đó bị huỷ.
+- Cắt đủ ba xúc tu: **SURFACED!** đầu nổi lên 7 s, choáng, nhận ×1,6.
+- Sweep: một xúc tu quét quạt 170° trước hồ.
+- Ink: ba cục mực bay vòng cung, rơi xuống thành vũng mực làm chậm 45 % trong 6 s.
+- Dưới 66 %: Whirlpool (vùng xoáy 330 hút 135/s, đập ở tâm) và Geysers (mười cột nước theo vòng từ trong ra).
+- Dưới 33 %: Tsunami, hai bức tường nước chia lát lần lượt, luôn chừa một lối an toàn có mũi tên chỉ. Các chiêu chuẩn bị nhanh hơn 10 %.
+- Triệu hồi: player Lv 40 mang Abyssal Conch tới Tidal Altar rồi nhấn G. Tốn một Conch. Giữa trận đồng hồ xoay biome dừng. Continue từ bản lưu giữa trận trả lại Conch.
+- Thưởng: 640 Gold, 10 Elemental Shard, 1 Boss Core, 8 Fish, 8 Shell.
+
+Code `src/systems/CoastBosses.cpp`, `src/systems/CoastVfx.cpp`, `src/render/CoastBossRenderer.cpp`; SVG `tools/gen_boss_coast_svg.py`. Boss Test: `--spawn-boss reefbreaker` hoặc `--spawn-boss abyssal_kraken`, `--boss-move wing_slam|wave|undertow|breach|slam|sweep|ink|whirlpool|geysers|tsunami`. Mọi số là số thử, chờ chơi tay.
+
+## Buff boss + hiệu ứng nguyên tố (2026-12-05, chờ chơi thử)
+
+Chủ dự án thấy boss dễ né vì đã có stamina, chạy nhanh và player Lv 50, nên yêu cầu buff theo từng biome. Mọi số dưới đây là số thử.
+
+**Hiệu ứng nguyên tố.** Mỗi chiêu mang trường riêng trong `data/bosses.json` (`poison`, `stun`, `frost`, `bind`). Đòn trúng player hoặc pet thì `BossSystem::Afflict` áp hiệu ứng. Có hạt, chữ nổi và âm riêng.
+- **Độc** (Shadow Woods): mỗi điểm `poison` thêm một stack Poison 5 s, 4 sát thương/s mỗi stack, tối đa 4 stack (16/s). Xuyên khiên. Chữ "Poison xN".
+- **Choáng** (Golden Dunes): Shock tối đa 1,2 s. Hết choáng thì miễn choáng thêm 1,4 s để không bị khoá liên tục. Chữ "STUNNED!" và bụi đá quanh người.
+- **Băng** (Frozen Tundra): mỗi điểm `frost` là một stack. Mỗi stack làm chậm thêm (Chill 12 % + 12 %/stack). Đủ 4 stack thì **FROZEN!** đóng băng 1,6 s và stack về 0. Stack tự mất sau 6 s không trúng thêm. Chữ "Frost N/4".
+- **Trói** (Verdant, Ancient Treant): `bind` = số giây Root bằng dây leo (0,8–1,3 s tuỳ chiêu). Brambleback giữ nguyên.
+- **Hồi máu** (Azure Coast): `regen` = phần HP tối đa hồi mỗi giây (Reefbreaker 0,6 %/s, Kraken 0,35 %/s). Thanh máu ghi "Regen".
+
+**Shadow Woods.**
+- Duskweaver mọi chiêu gây độc (Step 2 stack). Chiêu mới **Venom Spit**: ngửa đầu, nhỏ dãi độc, phun 3 cục độc theo vòng cung (5 khi nổi giận). Mỗi cục nổ thành vũng và để lại mây độc nhỏ làm chậm 20 %.
+- Mycelium King mọi chiêu gây độc (Spores, Swarm 2 stack). Chiêu mới **Rot Bloom**: đập thân xuống, gân thối lan hình sao từ thân, mỗi tia nổ ba lần. Khe giữa các tia an toàn. GĐ2 thêm 1 tia, GĐ3 thêm 2 tia và xoay hình sao.
+- **Sửa lỗi:** phá ổ bào tử cuối khi King đang chìm dưới đất (Shift) làm nó kẹt dưới đất, choáng nhưng không nhận sát thương, kể cả ở các lần WILTED! sau. Nay `BreakNode` kéo boss lên mặt đất ngay chỗ đó, có hạt đất và bào tử, rồi mới vào WILTED!. Test tái hiện đúng tình huống.
+
+**Golden Dunes.**
+- Sandscar Scorpion mọi chiêu gây choáng. Chiêu mới **Sting Barrage**: đuôi chích ba nhát, nhát đầu vào mục tiêu, hai nhát sau lệch sang hai bên nên né ngang vẫn dính (choáng 0,9 s).
+- Thorn Colossus mọi chiêu gây choáng (Solar Hammer 1,1 s). Tốc độ đi 65 → 95, không còn đứng một chỗ tung chiêu.
+  - **Rush**: cúi đầu lao theo làn đã đánh dấu (tới 900), cày cát vỡ dọc đường, cuối đường đập đất.
+  - **Leap**: nhảy lên (trên không chỉ nhận 30 % sát thương), đáp xuống điểm đã đánh dấu đập vùng bán kính 230, rồi hai vòng sóng hổ phách lan ra.
+  - **Amber Armor**: mỗi lần chuyển giai đoạn khoác giáp hổ phách bằng 12 % HP tối đa, giữ tới khi bị phá. Thanh máu đổi màu hổ phách và ghi "AMBER ARMOR". Phá giáp: **ARMOR BROKEN!**, Colossus loạng choạng 2 s.
+
+**Frozen Tundra.** Rimefang và Frostwing Dragon giữ nguyên chiêu và số liệu. Mọi chiêu thêm stack băng (Burrow, Dive, Nova 2 stack). Vũng băng cũng thêm stack.
+
+**Azure Coast.**
+- Hai boss giờ ở **ngoài biển** (vùng chủ dự án khoanh). `Terrain::BuildSeaSites` chọn hai chỗ nước sâu ngoài khơi Coast: bàn thờ Tidal Altar của Kraken và hang Reefbreaker (`SeaLair`), cách xa nhau. Boss biển dùng va chạm `Sea`: chỉ bơi trong nước, không lên bờ. Player cần DuckFeed Boots, pet cần Pet Float để ra tới nơi.
+- Hai boss hồi máu theo thời gian. Serpent Fang chém trúng gây **Decay**: giảm 70 % hồi máu trong 5 s, thanh máu ghi "Healing -70%".
+- Reefbreaker: BEACHED! đổi thành **DAZED!** (đáp xuống nước). Chiêu mới **Spouts**: năm cột nước phun lần lượt dọc một đường xuyên qua mục tiêu; khi nổi giận thêm đường thứ hai cắt chéo.
+
+Code: `src/systems/BossSystem.cpp` (`Afflict`, `UpdateAfflictions`, `Regenerate`, giáp), `ShadowBosses.cpp`, `DunesBosses.cpp`, `CoastBosses.cpp`, `src/systems/ElementBossVfx.cpp` (hạt độc, bụi choáng, băng, hổ phách). Boss Test với boss biển tự mang Boots, Float và Fang (`--water-gear` cho các lượt khác). Chi tiết `docs/PHASE_4_PLAN.md` §31.
+
+## Chỉnh sau chơi thử (2026-12-05, chờ chơi thử)
+
+- **Thorn Colossus Leap (giảm sức mạnh):** chiêu nhảy lên rồi dẫm xuống giờ chỉ dùng **tối đa một lần mỗi giai đoạn**, tức 1–3 lần một trận (`Boss::leaps`). Hồi chiêu 9,5 → 20 s. Sát thương và vùng đập giữ nguyên.
+- **Vị trí hai boss Azure Coast:** dời ra ngoài khơi xa theo hai vùng chủ dự án khoanh. `Terrain::BuildSeaSites` chỉ nhận chỗ nước mở toàn bộ xung quanh (không bờ, không đảo, cách mỗi đảo ≥ bán kính + 1200, cách landmark ≥ 2000, cách biên ≥ 800). Kraken (Tidal Altar) ở **mép đông xa nhất** của vùng nước sâu (cách biên ≥ 1200 để đủ chỗ cho Tsunami). Reefbreaker ở **phía tây xa**, lùi ra 1000 so với chỗ tây nhất để không sát bờ Inferno. Biển hẹp thì dùng lại cách chọn cũ.
+- **Execution Cleaver** (vũ khí khắc chế Colossus, chi tiết `docs/INVENTORY_DESIGN.md` §8): mỗi đòn chém cộng một stack **Armor Crush**, mỗi stack giảm 10 % giáp (defense) của mục tiêu, tối đa 6 stack = 60 %, mất sau 6 s không trúng thêm. Chém vào khiên mạnh hơn 10 % mỗi stack. Phá vỡ khiên: **SHIELD SHATTERED!**; đủ 6 stack: **ARMOR CRUSHED!**. Trúng bộ phận boss thì thân boss cũng nhận stack. Pet đánh vào mục tiêu đã bị nghiền giáp cũng được lợi. Thanh máu boss ghi "Armor -N%" bên trái.

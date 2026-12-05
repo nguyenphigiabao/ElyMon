@@ -61,6 +61,10 @@ DeathScreen::Action DeathScreen::Draw(ui::Context& ctx, const InputManager& inpu
         add(d.items.Count(id), GetItemInfo(id).name.c_str());
     }
     lost.push_back(inv.empty() ? "Inventory (it was empty)" : "Inventory: " + inv);
+    std::string worn;  // Player Equipments go with the bag (Pet Equipments are kept)
+    for (ItemId g : d.items.gear)
+        if (g != ItemId::None) worn += (worn.empty() ? "" : ", ") + GetItemInfo(g).name;
+    if (!worn.empty()) lost.push_back("Worn gear: " + worn);
     if (d.tools.empty()) {
         lost.push_back("No crafted tools");
     } else {
@@ -82,7 +86,37 @@ DeathScreen::Action DeathScreen::Draw(ui::Context& ctx, const InputManager& inpu
     const float a = ui;
     const float panelW = ctx.S(1040.0f);
     const float rowH = ctx.S(34.0f);
-    const int rows = static_cast<int>(std::max(lost.size(), kept.size()));
+    // Long lines (a full bag) wrap inside their column instead of running into the other one.
+    struct Row {
+        std::string text;
+        bool bullet = true;
+    };
+    const float textW = panelW * 0.5f - ctx.S(64.0f);
+    auto wrap = [&](const std::vector<std::string>& lines) {
+        std::vector<Row> out;
+        for (const std::string& line : lines) {
+            std::string cur;
+            bool first = true;
+            std::size_t start = 0;
+            while (start <= line.size()) {
+                const std::size_t end = std::min(line.find(' ', start), line.size());
+                const std::string word = line.substr(start, end - start);
+                const std::string next = cur.empty() ? word : cur + " " + word;
+                if (!cur.empty() && ui::MeasureText(*ctx.font, next, ctx.S(22.0f)).x > textW) {
+                    out.push_back({cur, first});
+                    first = false;
+                    cur = word;
+                } else {
+                    cur = next;
+                }
+                start = end + 1;
+            }
+            if (!cur.empty()) out.push_back({cur, first});
+        }
+        return out;
+    };
+    const std::vector<Row> lostRows = wrap(lost), keptRows = wrap(kept);
+    const int rows = static_cast<int>(std::max(lostRows.size(), keptRows.size()));
     const float panelH = ctx.S(96.0f) + rowH * static_cast<float>(rows) + ctx.S(160.0f);
     const Rectangle panel{W * 0.5f - panelW * 0.5f, titleY + ctx.S(130.0f), panelW, panelH};
     ui::DrawPanel(panel, ctx.S(22.0f), ctx.S(2.5f), gfx::WithAlpha(ui::theme::kPanelSolid, 0.94f * a),
@@ -96,15 +130,15 @@ DeathScreen::Action DeathScreen::Draw(ui::Context& ctx, const InputManager& inpu
                          ctx.S(2.0f));
     DrawLineEx({panel.x + colW, panel.y + ctx.S(22.0f)}, {panel.x + colW, panel.y + ctx.S(86.0f) + rowH * static_cast<float>(rows)},
                ctx.S(1.5f), gfx::WithAlpha(ui::theme::kBorder, 0.35f * a));
-    for (std::size_t i = 0; i < lost.size(); ++i) {
+    for (std::size_t i = 0; i < lostRows.size(); ++i) {
         const Vector2 at{panel.x + ctx.S(40.0f), panel.y + ctx.S(76.0f) + rowH * static_cast<float>(i)};
-        DrawCircleV({at.x - ctx.S(14.0f), at.y + ctx.S(12.0f)}, ctx.S(4.0f), gfx::WithAlpha(kLost, a));
-        ui::DrawTextOutlined(*ctx.font, lost[i], at, ctx.S(22.0f), gfx::WithAlpha(ui::theme::kText, a), outline, ctx.S(1.5f));
+        if (lostRows[i].bullet) DrawCircleV({at.x - ctx.S(14.0f), at.y + ctx.S(12.0f)}, ctx.S(4.0f), gfx::WithAlpha(kLost, a));
+        ui::DrawTextOutlined(*ctx.font, lostRows[i].text, at, ctx.S(22.0f), gfx::WithAlpha(ui::theme::kText, a), outline, ctx.S(1.5f));
     }
-    for (std::size_t i = 0; i < kept.size(); ++i) {
+    for (std::size_t i = 0; i < keptRows.size(); ++i) {
         const Vector2 at{panel.x + colW + ctx.S(40.0f), panel.y + ctx.S(76.0f) + rowH * static_cast<float>(i)};
-        DrawCircleV({at.x - ctx.S(14.0f), at.y + ctx.S(12.0f)}, ctx.S(4.0f), gfx::WithAlpha(kKept, a));
-        ui::DrawTextOutlined(*ctx.font, kept[i], at, ctx.S(22.0f), gfx::WithAlpha(ui::theme::kText, a), outline, ctx.S(1.5f));
+        if (keptRows[i].bullet) DrawCircleV({at.x - ctx.S(14.0f), at.y + ctx.S(12.0f)}, ctx.S(4.0f), gfx::WithAlpha(kKept, a));
+        ui::DrawTextOutlined(*ctx.font, keptRows[i].text, at, ctx.S(22.0f), gfx::WithAlpha(ui::theme::kText, a), outline, ctx.S(1.5f));
     }
 
     // --- Buttons ---

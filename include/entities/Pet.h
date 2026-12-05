@@ -99,6 +99,7 @@ public:
     static constexpr float kEmergeSeconds = 0.55f;
     float respawnTimer = 0.0f;
     // Dash
+    bool waterWalk = false;   // Pet Float equipped: water is walkable ground
     bool dashing = false;
     Vector2 dashDirection{1.0f, 0.0f};
     float dashRemaining = 0.0f;

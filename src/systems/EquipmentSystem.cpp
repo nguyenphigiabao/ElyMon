@@ -35,7 +35,8 @@ bool EquipmentSystem::Select(ToolKind kind) { return SelectItem(ItemOf(kind)); }
 
 void EquipmentSystem::SyncOwnership(const Inventory& inventory) {
     for (ToolKind kind : {ToolKind::Sword, ToolKind::Axe, ToolKind::Pickaxe}) {
-        owned_[static_cast<std::size_t>(kind)] = inventory.Count(ToolItem(kind)) > 0;
+        owned_[static_cast<std::size_t>(kind)] = inventory.Count(ToolItem(kind)) > 0 ||
+                                                 (kind == ToolKind::Sword && (inventory.Count(ItemId::SerpentFang) > 0 || inventory.Count(ItemId::ExecutionCleaver) > 0));
     }
 }
 

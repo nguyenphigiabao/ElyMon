@@ -291,9 +291,11 @@ Game::Game(GameConfig config, LaunchOptions options)
         }
         if (options_.openChest && (chestId_ = session_.NearbyChest(world_)) >= 0) buildMode_ = BuildMode::Chest;
         if (options_.openBuild) buildMode_ = BuildMode::Menu;
+        if (options_.waterGear) session_.DevWaterGear();
         if (options_.openInventory) {
             inventoryOpen_ = true;
             inventoryScreen_.Reset();
+            inventoryScreen_.SetTab(static_cast<InventoryScreen::Tab>(std::clamp(options_.inventoryTab, 0, 3)));
         }
         if (options_.openShop) {
             shopMenu_.Reset(options_.shopPreviewSide);
@@ -1063,6 +1065,8 @@ void Game::Render(float dt) {
                 case InventoryScreen::Request::Kind::Split: session_.InventorySplit(r.from); break;
                 case InventoryScreen::Request::Kind::Sort: session_.InventorySort(); break;
                 case InventoryScreen::Request::Kind::Close: inventoryOpen_ = false; break;
+                case InventoryScreen::Request::Kind::Equip: session_.EquipFromSlot(r.from); break;
+                case InventoryScreen::Request::Kind::Unequip: session_.UnequipGear(r.to == 1, r.from); break;
                 case InventoryScreen::Request::Kind::None: break;
             }
         }

@@ -30,6 +30,8 @@ struct Boss;
 struct BossDef;
 struct BossStrike;
 struct BossPose;
+struct BossPatch;
+struct BossShot;
 struct WildSpecies;
 struct Projectile;
 struct GroundZone;
@@ -87,6 +89,8 @@ private:
     void DrawObjectProp(const WorldProp& prop, Vector2 position, float grow, float time);
     void DrawCanopy(const WorldProp& prop, Vector2 position, float grow, float alpha, float time, float shake);
     void DrawPlayer(const Player& player, HeldItem item, int tier, const GameSession* session);
+    // DuckFeed Boots / Pet Float on open water: ripples under the walker, the float ring round the pet.
+    void DrawWaterGear(const World& world, const GameSession& session, float time);
     void DrawEffectsBelowCanopy(const EffectsSystem& effects);
     // VFX v2 (VfxRenderer.cpp): decals, shockwaves and textured particles of one layer,
     // alpha-blended first, then additive.
@@ -160,6 +164,22 @@ private:
     void DrawDunesAfter(const BossStrike& strike, float k, float age, float time);    // what an attack leaves behind
     void DrawDuneProp(SpriteHandle sprite, Vector2 at, float size, float k, float seed, float alpha);  // upright
     void DrawSandHeap(Vector2 at, float facing, float size, float alpha);  // a soft drift of sand, long along facing
+    // Azure Coast (CoastBossRenderer.cpp)
+    void DrawReefbreaker(const Boss& boss, const BossDef& def, const Unit& unit, float time);
+    void DrawKraken(const Boss& boss, const BossDef& def, const Unit& unit, float time);
+    void DrawCoastExtras(const Boss& boss, const BossDef& def, const GameSession& session, float time);  // tentacles
+    void DrawCoastWarning(const BossStrike& strike, float t, float in, float time);  // sea art over a red telegraph
+    void DrawCoastAfter(const BossStrike& strike, float k, float age, float time);
+    void DrawKrakenPool(Vector2 at, float radius, float grow, float time);            // ground: the dark pool
+    void DrawCoastArena(Vector2 home, float radius, float grow, float time);         // coral and rocks round the fight
+    void DrawCoastPatch(const BossPatch& patch, float k, float fade, float time);    // an ink slick
+    void DrawCoastShot(const BossShot& shot, float time);                             // a lobbed glob of ink
+    // A tapered tentacle through `points` (base first): ink rim, navy flesh, a lit top, suckers, rune dots.
+    void DrawTentacle(const Vector2* points, int count, float baseWidth, float tipWidth, Color tint, float glow, float time);
+    struct RaySprites { SpriteHandle body = kInvalidSprite, wing = kInvalidSprite, tail = kInvalidSprite; } ray_;
+    struct KrakenSprites { SpriteHandle mantle = kInvalidSprite, face = kInvalidSprite, eye = kInvalidSprite; } kraken_;
+    SpriteHandle coastShrine_ = kInvalidSprite, coastCoral_ = kInvalidSprite, coastInkPool_ = kInvalidSprite,
+                 coastInkBlob_ = kInvalidSprite;
     struct ScorpionSprites { SpriteHandle body, leg, claw, tail; } scorpion_{};
     struct ColossusSprites { SpriteHandle body, arm, foot, mask, cactus, core, shutter; } colossus_{};
     SpriteHandle dunesAltar_ = kInvalidSprite, dunesWake_ = kInvalidSprite, dunesSlab_ = kInvalidSprite,
@@ -216,6 +236,9 @@ private:
     GreenForestConfig forest_;
     std::array<std::array<SpriteHandle, 4>, static_cast<std::size_t>(PropKind::Count)> propSprites_{};
     std::array<std::array<SpriteHandle, kTierCount>, 3> toolSprites_{};
+    SpriteHandle fangHeld_ = kInvalidSprite;  // Serpent Fang in the hand
+    SpriteHandle cleaverHeld_ = kInvalidSprite;  // Execution Cleaver in the hand
+    SpriteHandle petFloat_ = kInvalidSprite;  // the float ring round a swimming pet
     SpriteHandle shadow_ = kInvalidSprite;
     SpriteHandle softGlow_ = kInvalidSprite;
     SpriteHandle trunk_ = kInvalidSprite;

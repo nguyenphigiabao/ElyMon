@@ -147,6 +147,9 @@ void WorldRenderer::Init(const AssetManager& assets, const GreenForestConfig& fo
                 assets.Find(sprites::ToolSpriteId(static_cast<ToolKind>(t), tier));
         }
     }
+    fangHeld_ = assets.Find("serpent_fang_held");
+    cleaverHeld_ = assets.Has("execution_cleaver_held") ? assets.Find("execution_cleaver_held") : kInvalidSprite;
+    petFloat_ = assets.Find(ItemSpriteId(ItemId::PetFloat));
     InitCombatArt(assets);
 }
 
@@ -321,13 +324,15 @@ void WorldRenderer::Render(const World& world, const CameraController& camera, c
         view_ = view;
         DrawBossGround(*scene.session, world, time);  // Phase 4G: shrine, arena, telegraphs under every body
         DrawUnits(*scene.session, time);
+        DrawWaterGear(world, *scene.session, time);
         if (scene.session->HasPet() && !scene.session->ActivePet().IsKnockedOut()) {
             DrawActivePet(*scene.session, time);
         }
     }
     if (player != nullptr) {
         DrawPlayer(*player, scene.item, scene.toolTier, scene.session);
-        DrawStatusVisuals(player->Status(), player->Position(), player->Radius(), time, false,
+        DrawStatusVisuals(player->Status(), player->Position(), player->Radius(), time,
+                          scene.session != nullptr && scene.session->Bosses().FrostStacks(true) > 0,
                           scene.session != nullptr ? PlayerBuffElement(*scene.session) : Element::Neutral);
     }
     if (scene.session != nullptr) DrawProjectiles(*scene.session, time);
@@ -825,6 +830,30 @@ void WorldRenderer::DrawFloatingTexts(const EffectsSystem& effects, const Font& 
     }
 }
 
+void WorldRenderer::DrawWaterGear(const World& world, const GameSession& session, float time) {
+    auto ripples = [&](Vector2 at, float r, float seed) {
+        // Two rings spreading out from under the walker, a pale foam disc where it treads.
+        DrawCircleV(at, r * 1.05f, Color{235, 250, 255, 46});
+        for (int i = 0; i < 2; ++i) {
+            const float t = std::fmod(time * 0.9f + seed + 0.5f * static_cast<float>(i), 1.0f);
+            const float rr = r * (0.9f + 0.9f * t);
+            DrawRing(at, rr - 2.5f, rr, 0.0f, 360.0f, 48, gfx::WithAlpha(Color{240, 252, 255, 255}, 0.45f * (1.0f - t)));
+        }
+    };
+    const Player& player = session.GetPlayer();
+    if (player.WaterWalker() && session.OnWater(world, player.Position())) ripples(player.Position(), player.Radius(), 0.0f);
+    if (!session.HasPet()) return;
+    const Pet& pet = session.ActivePet();
+    if (!pet.waterWalk || pet.IsKnockedOut() || !session.OnWater(world, pet.position)) return;
+    const float R = pet.Radius() * palette::kPetVisualScale;
+    ripples(pet.position, R, 0.37f);
+    if (petFloat_ != kInvalidSprite) {
+        // The ring icon's outer edge is 39 of its 50 half-units (baseRadius 16 world): fit it just outside the body.
+        const float bob = 1.0f + 0.03f * std::sin(time * 3.1f);
+        DrawSpriteCentered(assets_->Get(petFloat_), pet.position, 16.0f * R * 1.12f / 9.75f * bob, pet.facing * kRadToDeg * 0.3f, WHITE);
+    }
+}
+
 void WorldRenderer::DrawPlayer(const Player& player, HeldItem item, int tier, const GameSession* session) {
     const ToolKind tool = ToolOf(item);
     const Vector2 pos = player.Position();
@@ -885,11 +914,35 @@ void WorldRenderer::DrawPlayer(const Player& player, HeldItem item, int tier, co
     // Body first; tools and hands overlap its edge (they are in front of the explorer).
     const float breathe = 1.0f + 0.015f * std::sin(t * 2.4f);
     const float bodyBob = std::fabs(std::sin(player.WalkPhase())) * R * 0.04f * player.MoveBlend();
+    if (player.WaterWalker()) {
+        // DuckFeed Boots: two orange webbed feet peeking out under the explorer, stepping with the walk.
+        for (float side : {-1.0f, 1.0f}) {
+            const float step = std::sin(player.WalkPhase() + (side > 0.0f ? kPi : 0.0f)) * R * 0.22f * player.MoveBlend();
+            const Vector2 heel = Add(pos, Rotate({R * 0.38f + step, side * R * 0.46f}, facing));
+            const Vector2 fwd = FromAngle(facing), sideV = FromAngle(facing + kPi * 0.5f);
+            const Vector2 a = Add(heel, Scale(fwd, R * 0.52f)), b = Add(heel, Add(Scale(fwd, R * 0.36f), Scale(sideV, R * 0.24f))),
+                          c = Add(heel, Sub(Scale(fwd, R * 0.36f), Scale(sideV, R * 0.24f)));
+            const Color ink{43, 29, 26, 255}, orange{245, 154, 46, 255};
+            DrawTriangle(heel, Add(heel, Scale(Sub(b, heel), 1.12f)), Add(heel, Scale(Sub(a, heel), 1.12f)), ink);
+            DrawTriangle(heel, Add(heel, Scale(Sub(a, heel), 1.12f)), Add(heel, Scale(Sub(c, heel), 1.12f)), ink);
+            DrawTriangle(heel, Add(heel, Scale(Sub(a, heel), 1.12f)), Add(heel, Scale(Sub(b, heel), 1.12f)), ink);
+            DrawTriangle(heel, Add(heel, Scale(Sub(c, heel), 1.12f)), Add(heel, Scale(Sub(a, heel), 1.12f)), ink);
+            DrawTriangle(heel, b, a, orange);
+            DrawTriangle(heel, a, c, orange);
+            DrawTriangle(heel, a, b, orange);
+            DrawTriangle(heel, c, a, orange);
+            DrawCircleV(heel, R * 0.13f, Color{246, 196, 69, 255});
+        }
+    }
     DrawSprite(assets_->Get(playerBody_), {pos.x, pos.y - bodyBob}, R * breathe, facingDeg, WHITE);
 
     if (holdingTool) {
         const std::size_t ti = static_cast<std::size_t>(ToolIndex(tool));
-        const Sprite& sprite = assets_->Get(toolSprites_[ti][static_cast<std::size_t>(std::clamp(tier, 0, kTierCount - 1))]);
+        const bool fang = tool == ToolKind::Sword && session != nullptr && session->HoldingSerpentFang() && fangHeld_ != kInvalidSprite;
+        const bool cleaver = tool == ToolKind::Sword && session != nullptr && session->HoldingCleaver() && cleaverHeld_ != kInvalidSprite;
+        const Sprite& sprite = assets_->Get(cleaver ? cleaverHeld_
+                                            : fang  ? fangHeld_
+                                                    : toolSprites_[ti][static_cast<std::size_t>(std::clamp(tier, 0, kTierCount - 1))]);
         const float length = sprite.baseRadius * 2.0f * k;
 
         // Sword slash trail during the strike.
@@ -902,7 +955,7 @@ void WorldRenderer::DrawPlayer(const Player& player, HeldItem item, int tier, co
                 const float u1 = static_cast<float>(i + 1) / steps;
                 const float b0 = Lerp(a0, a1, u0);
                 const float b1 = Lerp(a0, a1, u1);
-                const Color c = gfx::WithAlpha(WHITE, 0.55f * u1 * (1.0f - Segment(p, 0.55f, 0.7f)));
+                const Color c = gfx::WithAlpha(cleaver ? Color{255, 120, 100, 255} : fang ? Color{150, 255, 220, 255} : WHITE, 0.55f * u1 * (1.0f - Segment(p, 0.55f, 0.7f)));
                 const Vector2 i0 = Add(rightHand, Scale(FromAngle(b0), length * 0.45f));
                 const Vector2 o0 = Add(rightHand, Scale(FromAngle(b0), length * 0.98f));
                 const Vector2 i1 = Add(rightHand, Scale(FromAngle(b1), length * 0.45f));

@@ -82,7 +82,7 @@ void PetController::PlaceNear(Pet& pet, const Player& player, const World& world
     const Vector2 behind = Rotate({-rules_.followDistance, rules_.followDistance * 0.4f}, player.Facing());
     pet.position = Add(player.Position(), behind);
     CollisionSystem collision;
-    collision.ResolveCircle(world, pet.position, pet.Radius());
+    collision.ResolveCircle(world, pet.position, pet.Radius(), 4, CollisionSystem::WalkMode(pet.waterWalk));
     pet.velocity = {0.0f, 0.0f};
     pet.facing = player.Facing();
     pet.stuckTimer = 0.0f;
@@ -136,7 +136,7 @@ void PetController::UpdateDash(Pet& pet, float dt, World& world, CollisionSystem
     const float step = std::min(pet.dashRemaining, rules_.dashSpeed * dt);
     const Vector2 start = pet.position;
     Vector2 next = Add(start, Scale(pet.dashDirection, step));
-    collision.ResolveCircle(world, next, pet.Radius());
+    collision.ResolveCircle(world, next, pet.Radius(), 4, CollisionSystem::WalkMode(pet.waterWalk));
     const float moved = Distance(start, next);
 
     for (const Unit& u : units.Units()) {
@@ -226,6 +226,14 @@ bool PetController::Update(Pet& pet, float dt, World& world, CollisionSystem& co
         return false;
     }
     if (tick.ready && tick.heal > 0.0f) pet.Heal(tick.heal);
+    if (tick.ready && tick.damage > 0.0f) {  // boss poison
+        const float taken = pet.TakeDamage(tick.damage);
+        if (taken > 0.5f) {
+            effects.Text({pet.position.x, pet.position.y - 40.0f}, "-" + std::to_string(static_cast<int>(taken + 0.5f)),
+                         StatusColor(tick.mainSource), 18.0f, 0.7f);
+        }
+        if (pet.IsKnockedOut()) return false;
+    }
     skills.UpdatePassiveAura(pet, player);
     pet.sidestepTimer = std::max(0.0f, pet.sidestepTimer - dt);
 
@@ -329,7 +337,7 @@ bool PetController::Update(Pet& pet, float dt, World& world, CollisionSystem& co
     }
 
     pet.position = Add(pet.position, Scale(pet.velocity, dt));
-    collision.ResolveCircle(world, pet.position, pet.Radius(), 3);
+    collision.ResolveCircle(world, pet.position, pet.Radius(), 3, CollisionSystem::WalkMode(pet.waterWalk));
     // Soft separation so the pet does not sit on top of the player.
     const Vector2 sep = Sub(pet.position, player.Position());
     const float minDist = pet.Radius() + player.Radius();

@@ -1,11 +1,69 @@
 {
   "offers": [
-    {"item":"berries","quantity":1,"buy":15,"sell":5},
-    {"item":"fish","quantity":1,"buy":20,"sell":7},
-    {"item":"frost_berry","quantity":1,"buy":25,"sell":8},
-    {"item":"glow_grub","quantity":1,"buy":25,"sell":8},
-    {"item":"desert_egg","quantity":1,"buy":30,"sell":10},
-    {"item":"cactus_fruit","quantity":1,"buy":20,"sell":7},
+    {
+      "item": "berries",
+      "quantity": 1,
+      "buy": 15,
+      "sell": 5
+    },
+    {
+      "item": "fish",
+      "quantity": 1,
+      "buy": 20,
+      "sell": 7
+    },
+    {
+      "item": "frost_berry",
+      "quantity": 1,
+      "buy": 25,
+      "sell": 8
+    },
+    {
+      "item": "glow_grub",
+      "quantity": 1,
+      "buy": 25,
+      "sell": 8
+    },
+    {
+      "item": "desert_egg",
+      "quantity": 1,
+      "buy": 30,
+      "sell": 10
+    },
+    {
+      "item": "cactus_fruit",
+      "quantity": 1,
+      "buy": 20,
+      "sell": 7
+    },
+    {
+      "item": "duckfeed_boots",
+      "quantity": 1,
+      "buy": 150,
+      "sell": 50
+    },
+    {
+      "item": "pet_float",
+      "quantity": 1,
+      "buy": 200,
+      "sell": 60
+    },
+    {
+      "item": "serpent_fang",
+      "quantity": 1,
+      "buy": 1000,
+      "sell": 300,
+      "costItem": "fang",
+      "costCount": 50
+    },
+    {
+      "item": "execution_cleaver",
+      "quantity": 1,
+      "buy": 1200,
+      "sell": 360,
+      "costItem": "chitin",
+      "costCount": 40
+    },
     {
       "item": "apple",
       "quantity": 1,

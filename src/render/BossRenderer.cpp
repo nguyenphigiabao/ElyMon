@@ -20,8 +20,11 @@ namespace elymon {
 
 using namespace elymon::math;
 
+bool IsCoastLook(StrikeLook look);  // Azure Coast attack looks (CoastBossRenderer.cpp)
+
 namespace {
 constexpr Color kWarn{240, 82, 58, 255};
+constexpr Color kTideGlow{125, 240, 255, 255};
 constexpr Color kWarnLight{255, 190, 120, 255};
 constexpr Color kSpiritGlow{150, 255, 120, 255};
 constexpr Color kAmberGlow{255, 190, 80, 255};
@@ -86,6 +89,12 @@ void WorldRenderer::InitBossArt(const AssetManager& assets) {
     colossus_ = {find("thorn_colossus", "body"), find("thorn_colossus", "arm"), find("thorn_colossus", "foot"),
                  find("thorn_colossus", "mask"), find("thorn_colossus", "cactus"), find("thorn_colossus", "core"),
                  find("thorn_colossus", "shutter")};
+    ray_ = {find("reefbreaker", "body"), find("reefbreaker", "wing"), find("reefbreaker", "tail")};
+    kraken_ = {find("abyssal_kraken", "mantle"), find("abyssal_kraken", "face"), find("abyssal_kraken", "eye")};
+    coastShrine_ = find("coast", "shrine");
+    coastCoral_ = find("coast", "coral");
+    coastInkPool_ = find("coast", "ink_pool");
+    coastInkBlob_ = find("coast", "ink_blob");
     dunesWake_ = find("dunes", "sand_wake");
     dunesSlab_ = find("dunes", "slab");
     dunesShard_ = find("dunes", "amber_shard");
@@ -187,14 +196,15 @@ void WorldRenderer::DrawBossGround(const GameSession& session, const World& worl
         const bool ice = defs[i].biome == Biome::FrozenTundra;
         const bool dunes = defs[i].biome == Biome::GoldenDunes;
         const bool shadow = defs[i].biome == Biome::ShadowWoods;
+        const bool coast = defs[i].biome == Biome::AzureCoast;
         DrawShadow({at.x + 8.0f, at.y + 14.0f}, 190.0f, 0.3f * fade);
-        DrawSprite(assets_->Get(dunes ? dunesAltar_ : ice ? bossAltar_ : shadow ? bossFungalRing_ : bossShrine_), at, 160.0f, 0.0f,
+        DrawSprite(assets_->Get(coast ? coastShrine_ : dunes ? dunesAltar_ : ice ? bossAltar_ : shadow ? bossFungalRing_ : bossShrine_), at, 160.0f, 0.0f,
                    Tinted(awake ? Color{170, 170, 160, 255} : WHITE, fade));
         if (!awake) {
             const float pulse = 0.5f + 0.5f * std::sin(time * 1.8f);
             BeginBlendMode(BLEND_ADDITIVE);
             DrawSprite(assets_->Get(softGlow_), at, 120.0f + 14.0f * pulse, 0.0f,
-                       gfx::WithAlpha(dunes ? kAmberGlow : ice ? kFrostGlow : shadow ? kSporeGlow : kSpiritGlow, (0.16f + 0.16f * pulse) * fade));
+                       gfx::WithAlpha(coast ? kTideGlow : dunes ? kAmberGlow : ice ? kFrostGlow : shadow ? kSporeGlow : kSpiritGlow, (0.16f + 0.16f * pulse) * fade));
             EndBlendMode();
         }
     }
@@ -207,6 +217,11 @@ void WorldRenderer::DrawBossGround(const GameSession& session, const World& worl
         if (b.state == BossState::Emerge) grow = Clamp(b.stateTime / 1.6f, 0.0f, 1.0f);
         if (b.state == BossState::Dying) grow = Clamp((b.stateLength - b.stateTime) / 1.2f, 0.0f, 1.0f);
         const float r = bosses.ArenaRadius();
+        if (d->biome == Biome::AzureCoast) {  // the Kraken's dark pool and a ring of coral and wet rock
+            DrawKrakenPool(b.home, d->artRadius * 1.45f, grow, time);
+            DrawCoastArena(b.home, r, grow, time);
+            continue;
+        }
         const bool ice = d->biome == Biome::FrozenTundra;  // a ring of ice spikes instead of roots
         const bool dunes = d->biome == Biome::GoldenDunes;
         const bool shadow = d->biome == Biome::ShadowWoods;  // a ring of glowing mushrooms
@@ -232,6 +247,10 @@ void WorldRenderer::DrawBossGround(const GameSession& session, const World& worl
         if (!CheckCollisionCircleRec(p.position, p.radius * 1.4f, view_)) continue;
         const float k = PopOut(p.age / 0.25f);
         const float fade = Clamp((p.life - p.age) / 0.7f, 0.0f, 1.0f);
+        if (p.look == BossPatch::Look::Ink) {
+            DrawCoastPatch(p, k, fade, time);
+            continue;
+        }
         if (p.look == BossPatch::Look::Gloom) {  // a pool of shadow on the ground
             DrawSprite(assets_->Get(bossGloom_), p.position, p.radius * 1.2f * k, p.rotation * kRadToDeg + time * 6.0f, Tinted(WHITE, 0.85f * fade));
             BeginBlendMode(BLEND_ADDITIVE);
@@ -292,7 +311,13 @@ void WorldRenderer::DrawBossStrike(const BossStrike& s, float time) {
             EndBlendMode();
             return;
         }
-        if (s.quiet) return;
+        if (s.quiet) {  // no red of its own: a pull zone or a safe lane, drawn as sea
+            if (IsCoastLook(s.look)) {
+                DrawCoastWarning(s, Clamp(1.0f - s.delay / std::max(0.01f, s.delayTotal), 0.0f, 1.0f),
+                                 Clamp((s.delayTotal - s.delay) / 0.15f, 0.0f, 1.0f), time);
+            }
+            return;
+        }
         const float t = Clamp(1.0f - s.delay / std::max(0.01f, s.delayTotal), 0.0f, 1.0f);
         const float pulse = 0.78f + 0.22f * std::sin(time * 20.0f);
         float in = Clamp((s.delayTotal - s.delay) / 0.15f, 0.0f, 1.0f);
@@ -391,6 +416,7 @@ void WorldRenderer::DrawBossStrike(const BossStrike& s, float time) {
             }
         }
         if (IsDunesLook(s.look)) DrawDunesWarning(s, t, in, time);
+        if (IsCoastLook(s.look)) DrawCoastWarning(s, t, in, time);
         return;
     }
     // Roots standing after the hit.
@@ -399,6 +425,10 @@ void WorldRenderer::DrawBossStrike(const BossStrike& s, float time) {
     const float k = PopOut(age / 0.14f) * Clamp((s.linger - age) / 0.22f, 0.0f, 1.0f);
     if (IsDunesLook(s.look)) {
         DrawDunesAfter(s, k, age, time);
+        return;
+    }
+    if (IsCoastLook(s.look)) {
+        DrawCoastAfter(s, k, age, time);
         return;
     }
     if (s.look == StrikeLook::Erupt) {  // the crater it burst out of: a blue-grey hollow and chips of broken crust
@@ -472,6 +502,7 @@ void WorldRenderer::DrawBosses(const GameSession& session, float time) {
         const Unit* u = session.Units().Get(b.unit);
         if (d == nullptr || u == nullptr) continue;
         if (d->biome == Biome::ShadowWoods) DrawShadowExtras(b, *d, session, time);
+        if (d->biome == Biome::AzureCoast) DrawCoastExtras(b, *d, session, time);
         if (view_.width > 0.0f && !CheckCollisionCircleRec(u->position, d->artRadius * 3.0f, view_)) continue;
         if (d->id == "ancient_treant") DrawTreant(b, *d, *u, session, time);
         else if (d->id == "duskweaver") DrawDuskweaver(b, *d, *u, session, time);
@@ -480,6 +511,8 @@ void WorldRenderer::DrawBosses(const GameSession& session, float time) {
         else if (d->id == "frostwing_dragon") DrawFrostwing(b, *d, *u, time);
         else if (d->id == "sandscar_scorpion") DrawSandscar(b, *d, *u, time);
         else if (d->id == "thorn_colossus") DrawColossus(b, *d, *u, time);
+        else if (d->id == "reefbreaker") DrawReefbreaker(b, *d, *u, time);
+        else if (d->id == "abyssal_kraken") DrawKraken(b, *d, *u, time);
         else DrawBrambleback(b, *d, *u, time);
         if (u->alive) DrawStatusVisuals(u->status, u->position, u->radius, time, u->iceChillVisual > 0.0f);
     }
@@ -911,7 +944,8 @@ void WorldRenderer::DrawColossus(const Boss& b, const BossDef& d, const Unit& u,
     const float stomp = std::fabs(std::sin(p.walk)) * walk;  // the body drops as each foot lands
     const float breathe = std::sin(time * 1.7f) * 2.5f * (1.0f - walk);
     const float crouch = p.crouch;
-    const float rise = sink * 110.0f + fall * 64.0f;  // still under the sand / slumping
+    const float air = b.move == "leap" ? Clamp(b.altitude, 0.0f, 1.0f) : 0.0f;  // the Colossus leap
+    const float rise = sink * 110.0f + fall * 64.0f - air * 150.0f;  // still under the sand / slumping / in the air
     const float scaleY = std::max(0.1f, (1.0f - 0.5f * sink) * (1.0f - fall * 0.42f));
     const float bodyY = (-11.0f + breathe + 10.0f * crouch - 4.0f * stomp) * scaleY;
     const float squash = 1.0f - 0.12f * crouch;
@@ -922,7 +956,8 @@ void WorldRenderer::DrawColossus(const Boss& b, const BossDef& d, const Unit& u,
     auto part = [&](SpriteHandle handle, float x, float y, float turn, float sx, float sy, bool mirror = false) {
         DrawSpriteEx(assets_->Get(handle), at(x, y), r, turn, tint, sx, sy, mirror);
     };
-    DrawShadow(Add(u.position, {7.0f, 15.0f}), r * 1.53f * (1.0f + 0.04f * crouch), 0.36f * look.alpha * (1.0f - sink));
+    DrawShadow(Add(u.position, {7.0f, 15.0f}), r * 1.53f * (1.0f + 0.04f * crouch) * (1.0f - 0.35f * air),
+               0.36f * look.alpha * (1.0f - sink) * (1.0f - 0.45f * air));
     // Feet plant first; a foot lifts as the other carries the weight.
     for (float side : {-1.0f, 1.0f}) {
         const float lift = std::max(0.0f, std::sin(p.walk + (side > 0.0f ? kPi : 0.0f))) * 12.0f * walk;
@@ -1682,6 +1717,10 @@ void WorldRenderer::DrawMyceliumKing(const Boss& b, const BossDef& d, const Unit
 void WorldRenderer::DrawBossShots(const GameSession& session, float time) {
     for (const BossShot& s : session.Bosses().Shots()) {
         if (s.age < 0.0f || !CheckCollisionCircleRec(s.position, 260.0f, view_)) continue;
+        if (s.look == BossShot::Look::Ink) {
+            DrawCoastShot(s, time);
+            continue;
+        }
         if (s.look == BossShot::Look::Log) {
             const float t = Clamp(s.age / s.life, 0.0f, 1.0f);
             const float height = std::sin(kPi * t) * 190.0f;
@@ -1707,6 +1746,27 @@ void WorldRenderer::DrawBossShots(const GameSession& session, float time) {
             DrawSprite(assets_->Get(bossPod_), q, s.radius * 4.0f * grow, s.spin * s.age * kRadToDeg, WHITE);
             BeginBlendMode(BLEND_ADDITIVE);
             DrawSprite(assets_->Get(softGlow_), q, s.radius * 2.2f, 0.0f, gfx::WithAlpha(kSporeGlow, 0.3f));
+            EndBlendMode();
+            continue;
+        }
+        if (s.look == BossShot::Look::Venom) {  // Duskweaver's venom glob: lobbed, wobbling, dripping
+            const float t = Clamp(s.age / s.life, 0.0f, 1.0f);
+            const float height = std::sin(kPi * t) * 150.0f;
+            DrawShadow({s.position.x + 4.0f, s.position.y + 6.0f}, s.radius * 1.1f, 0.15f + 0.2f * t);
+            const Vector2 q{s.position.x, s.position.y - height};
+            const Vector2 v = Sub(s.to, s.from);
+            const float a = std::atan2(v.y - std::cos(kPi * t) * 600.0f, v.x);
+            const float wob = 1.0f + 0.15f * std::sin(time * 22.0f + s.spin);
+            for (int i = 1; i <= 3; ++i) {  // a short trail of drops
+                const float back = static_cast<float>(i) * s.radius * 0.7f;
+                DrawCircleV(Sub(q, Scale(FromAngle(a), back)), s.radius * (0.45f - 0.1f * static_cast<float>(i)), Color{118, 186, 64, 200});
+            }
+            DrawEllipse(static_cast<int>(q.x), static_cast<int>(q.y), s.radius * 1.15f * wob + 3.0f, s.radius / wob + 3.0f, Color{43, 29, 26, 255});
+            DrawEllipse(static_cast<int>(q.x), static_cast<int>(q.y), s.radius * 1.15f * wob, s.radius / wob, Color{124, 196, 70, 255});
+            DrawCircleV({q.x + s.radius * 0.2f, q.y + s.radius * 0.2f}, s.radius * 0.45f, Color{92, 54, 130, 220});
+            DrawCircleV({q.x - s.radius * 0.35f, q.y - s.radius * 0.3f}, s.radius * 0.25f, Color{214, 255, 150, 255});
+            BeginBlendMode(BLEND_ADDITIVE);
+            DrawSprite(assets_->Get(softGlow_), q, s.radius * 2.0f, 0.0f, gfx::WithAlpha(Color{176, 236, 96, 255}, 0.25f));
             EndBlendMode();
             continue;
         }
@@ -1770,6 +1830,13 @@ void WorldRenderer::DrawBossBars(const GameSession& session, const Font* font) {
             const Vector2 c{n->position.x, n->position.y - n->radius - 14.0f};
             DrawRectangleRounded({c.x - 34.0f, c.y - 5.0f, 68.0f, 10.0f}, 1.0f, 8, Color{24, 18, 12, 220});
             DrawRectangleRounded({c.x - 32.0f, c.y - 3.0f, std::max(1.0f, 64.0f * n->hp / n->maxHp), 6.0f}, 1.0f, 8, Color{255, 190, 80, 255});
+        }
+        for (const BossMinion& m : b.minions) {  // Kraken tentacles: how close each is to being cut
+            const Unit* n = session.Units().Get(m.unit);
+            if (m.kind != BossMinion::Kind::Tentacle || n == nullptr || !n->alive || m.step == 2 || (m.step == 0 && n->hp >= n->maxHp)) continue;
+            const Vector2 c{n->position.x, n->position.y - 64.0f};
+            DrawRectangleRounded({c.x - 34.0f, c.y - 5.0f, 68.0f, 10.0f}, 1.0f, 8, Color{14, 20, 40, 220});
+            DrawRectangleRounded({c.x - 32.0f, c.y - 3.0f, std::max(1.0f, 64.0f * n->hp / n->maxHp), 6.0f}, 1.0f, 8, Color{120, 236, 255, 255});
         }
         const Unit* u = session.Units().Get(b.unit);
         if (u != nullptr && font != nullptr && b.state == BossState::Stagger) {
