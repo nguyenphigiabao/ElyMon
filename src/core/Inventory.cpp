@@ -77,6 +77,9 @@ std::array<ItemInfo, kItemCount>& Table() {
             ItemCategory::Weapon, 1, 0, true);
         set(ItemId::AbyssalConch, "abyssal_conch", "Abyssal Conch", "A deep-sea conch that hums with the tide. Blow it at the Tidal Altar on the Azure Coast to call the Abyssal Kraken.",
             ItemCategory::Special, 10);
+        set(ItemId::InfernoHeart, "inferno_heart", "Inferno Heart",
+            "A molten heart still beating inside its obsidian shell, torn from Cindermaw. Offer it at the Inferno Altar in the Inferno Highlands (player level 40+) to call the Infernal Dragon.",
+            ItemCategory::Special, 10);
         return t;
     }();
     return table;

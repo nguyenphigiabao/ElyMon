@@ -11,6 +11,7 @@
 #include <nlohmann/json.hpp>
 
 #include "core/GameSession.h"
+#include "core/MathUtils.h"
 #include "world/World.h"
 
 namespace elymon {
@@ -162,6 +163,51 @@ bool InBounds(const World& world, Vector2 p) {
     return std::isfinite(p.x) && std::isfinite(p.y) && p.x >= b.x && p.y >= b.y && p.x <= b.x + b.width && p.y <= b.y + b.height;
 }
 
+// Phase 4H: saves written before the map grew (no width/height in them) were made on the 20 400^2 world.
+using namespace math;
+constexpr float kLegacyWorldSize = 20400.0f;
+
+// Phase 4H: a building carried over from a smaller map lands where the new layout may have a lake, a landmark
+// or a boss clearing: the nearest spot that would pass the build rules (terrain only: the biome layout is
+// rebuilt around the buildings afterwards).
+bool BuildingSiteOk(const World& world, const Building& b, const std::vector<Building>& placed) {
+    const BuildingSpec& s = world.BuildingSpecOf(b.kind);
+    const Terrain& t = world.GetTerrain();
+    const Vector2 p = b.position;
+    const Rectangle r = world.Bounds();
+    if (p.x < r.x + s.radius || p.y < r.y + s.radius || p.x > r.x + r.width - s.radius || p.y > r.y + r.height - s.radius) return false;
+    if (t.Water(p) > -s.radius || t.Free(p) < s.radius) return false;
+    if (Distance(p, world.SpawnPoint()) < s.radius + 60.0f + world.BuildingRules().placement.spawnClearPadding) return false;
+    if (world.HasTrainingGround() && Distance(p, world.TrainingCenter()) < s.radius + world.Config().training.radius) return false;
+    for (int i = 1; i < kRegionCount; ++i)
+        if (Distance(p, t.RegionLandmark(i)) < s.radius + world.BuildingRules().placement.landmarkClearance) return false;
+    for (int i = 0; i < kRegionCount; ++i)
+        if (t.HasBossSite(i) && Distance(p, t.BossSite(i)) < s.radius + Terrain::kBossArenaClear) return false;
+    for (const Building& o : placed)
+        if (Distance(p, o.position) < s.radius + world.BuildingSpecOf(o.kind).radius) return false;
+    return true;
+}
+
+void SettleMovedBuildings(const World& world, std::vector<Building>& buildings) {
+    std::vector<Building> placed;
+    for (Building b : buildings) {
+        if (!BuildingSiteOk(world, b, placed)) {
+            const Vector2 from = b.position;
+            bool found = false;
+            for (float ring = 40.0f; ring <= 2400.0f && !found; ring += 40.0f) {
+                const int steps = std::max(8, static_cast<int>(ring / 20.0f));
+                for (int k = 0; k < steps && !found; ++k) {
+                    b.position = Add(from, Scale(FromAngle(kTau * static_cast<float>(k) / static_cast<float>(steps)), ring));
+                    found = BuildingSiteOk(world, b, placed);
+                }
+            }
+            if (!found) b.position = from;  // nowhere better: it stays (still inside the world)
+        }
+        placed.push_back(b);
+    }
+    buildings = std::move(placed);
+}
+
 }  // namespace
 
 std::uint32_t GameSession::SavedWorldSeed(const json& data) {
@@ -179,6 +225,8 @@ json GameSession::CaptureSave(const World& world) const {
     // index is already advanced) and resumes calm on it.
     json& w = d["world"];
     w["seed"] = world.Config().seed;
+    w["width"] = world.Bounds().width;  // Phase 4H: lets a later map size move old positions with the camp
+    w["height"] = world.Bounds().height;
     w["rotationIndex"] = rotationIndex_;
     w["phase"] = PhaseName(shiftPhase_);
     w["secondsToShift"] = shiftTimer_;
@@ -319,10 +367,18 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
     std::uint32_t discovered = 1u;
     std::vector<std::uint8_t> explored;
     DeathReport report;
+    Vector2 moved{0.0f, 0.0f};  // Phase 4H: offset of a save made on a map of another size
     try {
         Require(data.is_object(), "the save has no data");
         const json& w = Field(data, "world");
         Require(SavedWorldSeed(data) == world.Config().seed, "the save belongs to another world seed");
+        // Phase 4H: a save from a map of another size keeps everything where it was around the camp
+        // (the camp is the centre of every map).
+        float savedW = kLegacyWorldSize, savedH = kLegacyWorldSize;
+        if (const auto sw = w.find("width"); sw != w.end() && sw->is_number()) savedW = sw->get<float>();
+        if (const auto sh = w.find("height"); sh != w.end() && sh->is_number()) savedH = sh->get<float>();
+        Require(std::isfinite(savedW) && std::isfinite(savedH) && savedW > 0.0f && savedH > 0.0f, "bad world size");
+        moved = {world.Bounds().width * 0.5f - savedW * 0.5f, world.Bounds().height * 0.5f - savedH * 0.5f};
         rotation = Int(w, "rotationIndex");
         Require(rotation >= 0 && rotation < 1000000, "rotation index out of range");
         phase = Str(w, "phase");
@@ -358,7 +414,7 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
         experience = Int(p, "experience");
         Require(experience >= 0, "negative EXP");
         hp = Num(p, "hp");
-        position = {Num(p, "x"), Num(p, "y")};
+        position = Add({Num(p, "x"), Num(p, "y")}, moved);
         gold = Int(p, "gold");
         Require(gold >= 0, "negative Gold");
         selected = Int(p, "selectedSlot");
@@ -437,7 +493,7 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
             b.kind = static_cast<BuildingKind>(k);
             const BuildingSpec& spec = world.BuildingSpecOf(b.kind);
             Require(++perKind[static_cast<std::size_t>(k)] <= spec.limit, "more " + spec.name + "s than the limit");
-            b.position = {Num(e, "x"), Num(e, "y")};
+            b.position = Add({Num(e, "x"), Num(e, "y")}, moved);
             Require(InBounds(world, b.position), "building outside the world");
             b.hp = Num(e, "hp");
             Require(b.hp > 0.0f, "destroyed building in the save");
@@ -458,7 +514,7 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
         Require(gs.is_array(), "loot bags are not a list");
         for (const json& e : gs) {
             LootBag bag;
-            bag.position = {Num(e, "x"), Num(e, "y")};
+            bag.position = Add({Num(e, "x"), Num(e, "y")}, moved);
             Require(InBounds(world, bag.position), "loot bag outside the world");
             bag.life = std::clamp(Num(e, "life"), 1.0f, std::max(1.0f, config_.items.bagLifetime));
             const json& list = Field(e, "items");
@@ -508,6 +564,7 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
     collision_.ResolveCircle(world, position, player_.Radius(), 8, CollisionSystem::Mode::Walker);
     player_.SetPosition(position);
 
+    if (moved.x != 0.0f || moved.y != 0.0f) SettleMovedBuildings(world, buildings);
     world.Buildings() = std::move(buildings);
     nextBuildingId_ = 1;
     for (const Building& b : world.Buildings()) nextBuildingId_ = std::max(nextBuildingId_, b.id + 1);

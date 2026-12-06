@@ -92,6 +92,7 @@ BossStrike& BossBrain::Strike(BossSystem& s, int slot, StrikeShape shape, Strike
             k.stun = m->stun;
             k.frost = m->frost;
             k.root = m->bind;
+            k.burn = m->burn;
         }
     }
     s.strikes_.push_back(k);
@@ -133,6 +134,7 @@ void BossBrain::Think(BossSystem& s, Boss& b, int slot, float dt, const Ctx& ctx
     else if (d.id == "mycelium_king") MyceliumKing(s, b, slot, dt, ctx, report);
     else if (d.biome == Biome::GoldenDunes) Dunes(s, b, slot, dt, ctx, report);
     else if (d.biome == Biome::AzureCoast) Coast(s, b, slot, dt, ctx, report);
+    else if (d.biome == Biome::InfernoHighlands) Inferno(s, b, slot, dt, ctx, report);
     else Brambleback(s, b, slot, dt, ctx, report);
 }
 
@@ -708,6 +710,10 @@ void BossBrain::Pose(BossSystem& s, Boss& b, float dt, const Ctx& ctx) {
         DunesPose(s, b, dt, ctx);
         return;
     }
+    if (d.biome == Biome::InfernoHighlands) {
+        InfernoPose(s, b, dt, ctx);
+        return;
+    }
     if (d.biome == Biome::AzureCoast) {
         CoastPose(s, b, dt, ctx);
         return;
@@ -882,6 +888,10 @@ void BossBrain::Dying(BossSystem& s, Boss& b, float dt, const Ctx& ctx) {
     u->velocity = Scale(u->velocity, std::exp(-5.0f * dt));
     b.dropTimer += dt;
     const bool main = d.tier == BossTier::Main;
+    if (d.biome == Biome::InfernoHighlands) {
+        InfernoDying(s, b, dt, ctx);
+        return;
+    }
     if (d.biome == Biome::AzureCoast) {  // water pours off it; the Kraken sinks back into the deep in a swirl of ink
         if (b.dropTimer > (main ? 0.15f : 0.2f)) {
             b.dropTimer = 0.0f;

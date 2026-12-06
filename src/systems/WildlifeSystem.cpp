@@ -82,6 +82,11 @@ bool WildlifeSystem::NestSpot(const World& world, int region, const WildSpecies&
         if (t.Free(p) < s.radius * 2.0f + 40.0f || t.Edge(p) < 260.0f) continue;
         if (Distance(p, camp_) < campClear + 120.0f) continue;
         if (world.HasTrainingGround() && Distance(p, training_) < kTrainingClear) continue;
+        // Phase 4H: the boss clearings (altars, lairs) stay free of nests: animals wandering into a boss fight.
+        bool arena = false;
+        for (int r = 0; r < kRegionCount && !arena; ++r)
+            arena = t.HasBossSite(r) && Distance(p, t.BossSite(r)) < Terrain::kBossArenaClear + s.territory;
+        if (arena) continue;
         // Hunters keep away from the landmark at the end of each trail (where explorers arrive).
         if (s.behavior == WildBehavior::Aggressive && Distance(p, t.RegionLandmark(region)) < (s.elite ? 1100.0f : 700.0f)) continue;
         bool crowded = false;
@@ -122,7 +127,8 @@ void WildlifeSystem::BuildNests(const World& world, const BiomeAssignment& assig
     for (int r = 0; r < kRegionCount; ++r) {
         const Biome biome = assignment[static_cast<std::size_t>(r)];
         // perRegion counts nests in a reference-sized region: a bigger region (or map) gets more nests.
-        const float scale = Clamp(t.RegionArea(r) / db_->Rules().referenceRegionArea, 0.5f, 4.0f);
+        // Upper bound well above the 40 800^2 map (Phase 4H): density stays the same as the world grows.
+        const float scale = Clamp(t.RegionArea(r) / db_->Rules().referenceRegionArea, 0.5f, 12.0f);
         for (std::size_t si = 0; si < species.size(); ++si) {
             const WildSpecies& s = species[si];
             if (!s.enabled || s.biome != biome) continue;
@@ -659,7 +665,12 @@ void WildlifeSystem::Think(Unit& u, const WildSpecies& s, float dt, const Contex
             u.position = Add(u.position, Scale(u.velocity, dt));
             if (u.stateTimer <= 0.0f) {
                 const float r = Roll();
-                if (r < 0.6f) {
+                if (bonding) {
+                    // Being fed: it waits by the player for the next bite instead of wandering out of reach
+                    // (Phase 4H QA: a fed fox walked off mid-bond and its trust ran out).
+                    u.wildState = WildState::Idle;
+                    u.stateTimer = Rand(rng_, 1.5f, 3.0f);
+                } else if (r < 0.6f) {
                     // Wander to a free spot inside the territory.
                     for (int attempt = 0; attempt < 6; ++attempt) {
                         const float a = Rand(rng_, 0.0f, kTau);

@@ -1718,14 +1718,15 @@ void TestTerrain() {
     std::printf("[Phase 4A terrain]\n");
     GameConfig cfg;
     Check(LoadGameConfig(Paths::Data("balance.json"), cfg), "balance.json loads with the terrain block");
-    Check(cfg.world.width == 20400.0f && cfg.world.height == 20400.0f, "world is 20400 x 20400 (owner: double the 14400^2 area)");
+    Check(cfg.world.width == 40800.0f && cfg.world.height == 40800.0f, "world is 40800 x 40800 (Phase 4H: twice as wide and tall as 20400^2)");
     World a;
     World b;
     a.Generate(cfg.world);
     b.Generate(cfg.world);
     const Terrain& t = a.GetTerrain();
-    Check(t.Valid() && t.Columns() == 639 && t.Rows() == 639, "terrain grid covers the map (639 x 639 samples)");
-    Check(std::fabs(t.AreaScale() - 2.0f) < 0.02f, "map area is twice the 14400^2 world");
+    Check(t.Valid() && t.Columns() == 1276 && t.Rows() == 1276, "terrain grid covers the map (1276 x 1276 samples)");
+    Check(std::fabs(t.AreaScale() - 8.03f) < 0.05f, "map area is eight times the 14400^2 world (four times 20400^2)");
+    Check(std::fabs(cfg.world.terrain.verdantRadius - 3700.0f * t.MapScale()) < 30.0f, "the Verdant Forest grows with the map (same share of it)");
     Check(t.WaterGrid() == b.GetTerrain().WaterGrid() && t.EdgeGrid() == b.GetTerrain().EdgeGrid() &&
               t.PathGrid() == b.GetTerrain().PathGrid() && t.FreeGrid() == b.GetTerrain().FreeGrid(),
           "same seed gives the same terrain");
@@ -2240,7 +2241,8 @@ void TestWildlife(PetDatabase& db) {
 
     // --- Spawning: nests in their biome's region, away from the camp, never in water ---
     const int alive = wl.AliveCount(session.Units());
-    Check(alive >= 250 && alive <= 700, "a new run fills the nests of all six biomes (" + std::to_string(alive) + " animals)");
+    // Phase 4H: four times the land, the same density (about 2 000 animals, most of them asleep far away).
+    Check(alive >= 1500 && alive <= 2800, "a new run fills the nests of all six biomes (" + std::to_string(alive) + " animals)");
     bool inBiome = true, campClear = true, wolvesFar = true, dry = true;
     for (const WildlifeSystem::Nest& n : wl.Nests()) {
         const WildSpecies* s = wl.Species(n.species);
@@ -2313,7 +2315,9 @@ void TestWildlife(PetDatabase& db) {
     // Neutral: the boar ignores the player until hit, then fights back.
     session.DevClearWildlife();
     session.DevTeleport(spot, world);
-    const int boar = session.DevSpawnWild("wild_boar", {P.x + 260.0f, P.y});
+    // On the side away from the pet: the charge must reach the player, not the pet standing in between.
+    const float boarSide = session.ActivePet().position.x > session.GetPlayer().Position().x ? -1.0f : 1.0f;
+    const int boar = session.DevSpawnWild("wild_boar", {P.x + 260.0f * boarSide, P.y});
     Run(session, world, idle, 2.0f);
     const Unit* b = WildUnit(session, boar);
     Check(b != nullptr && b->wildState != WildState::Chase && b->wildState != WildState::Attack, "a calm boar leaves the player alone");
@@ -3340,6 +3344,157 @@ void TestBosses(const PetDatabase& db) {
           "after a biome shift the shrine stands in Verdant's new region");
 }
 
+// ---------------------------------------------------------------------------------------------
+// Phase 4H: the world twice as wide and twice as tall (40 800^2). Every biome, boss site and lair
+// still has a place; saves made on the 20 400^2 map keep everything where it was around the camp.
+// ---------------------------------------------------------------------------------------------
+void TestWorldExpansion(const PetDatabase& db) {
+    using namespace elymon::math;
+    std::printf("[Phase 4H world expansion]\n");
+    GameConfig cfg;
+    LoadGameConfig(Paths::Data("balance.json"), cfg);
+    BossDatabase defs;
+    defs.Load(Paths::Data("bosses.json"));
+    WildlifeDatabase wdb;
+    wdb.Load(Paths::Data("wildlife.json"));
+    World world;
+    world.Generate(cfg.world);
+    const Terrain& t = world.GetTerrain();
+    const Rectangle bounds = world.Bounds();
+    const Vector2 camp = world.SpawnPoint();
+    auto inside = [&](Vector2 p, float pad) {
+        return p.x > bounds.x + pad && p.y > bounds.y + pad && p.x < bounds.x + bounds.width - pad && p.y < bounds.y + bounds.height - pad;
+    };
+    Check(bounds.width == 40800.0f && bounds.height == 40800.0f, "the world is 40 800 x 40 800");
+    Check(Distance(camp, {bounds.width * 0.5f, bounds.height * 0.5f}) < 1.0f, "the camp stays at the centre of the map");
+
+    // Six regions, each with its biome, landmark and boss clearing, spread over the whole map.
+    float farthest = 0.0f;
+    bool landmarks = true, sites = true;
+    for (int r = 0; r < kRegionCount; ++r) {
+        landmarks = landmarks && inside(t.RegionLandmark(r), 400.0f);
+        sites = sites && t.HasBossSite(r) && inside(t.BossSite(r), 800.0f);
+        if (r != 0) farthest = std::max(farthest, Distance(camp, t.RegionLandmark(r)));
+        const Rectangle rb = t.RegionBounds(r);
+        Check(rb.width > 6000.0f && rb.height > 6000.0f, std::string("region ") + std::to_string(r) + " covers a wide part of the map");
+    }
+    Check(landmarks, "every trail landmark lies inside the world");
+    Check(sites, "every region keeps a boss clearing well inside the world");
+    Check(farthest > 12000.0f, "the outer biomes reach out into the new space (" + std::to_string(static_cast<int>(farthest)) + " to the farthest landmark)");
+    for (int r = 0; r < kRegionCount; ++r) {
+        if (r == kCoastRegion) continue;
+        Check(t.Free(t.BossSite(r)) > 420.0f, std::string("boss clearing ") + std::to_string(r) + " is dry and open");
+    }
+    Check(t.LiquidAt(t.BossSite(kCoastRegion)) == Terrain::Liquid::Sea && t.Water(t.BossSite(kCoastRegion)) > 900.0f,
+          "the Tidal Altar is out in deep sea");
+    Check(t.HasSeaLair() && t.LiquidAt(t.SeaLair()) == Terrain::Liquid::Sea && inside(t.SeaLair(), 800.0f), "the Reefbreaker's lair is in open sea");
+    Check(t.Free(camp) > 400.0f && t.Edge(camp) > 8000.0f, "the camp is dry, open and far from the border");
+
+    // All twelve bosses: every Main Boss has its altar, every Sub Boss its lair, inside the world.
+    GameSession session;
+    session.SetBosses(&defs);
+    session.SetWildlife(&wdb);
+    session.Init(cfg, EquipmentConfig::Defaults(), &db, world, nullptr);
+    session.StartNewRun(world, "red_fox");
+    int mains = 0, subs = 0;
+    for (std::size_t i = 0; i < defs.Bosses().size(); ++i) {
+        const BossDef& d = defs.Bosses()[i];
+        Vector2 at;
+        if (d.tier == BossTier::Main) {
+            const bool ok = session.Bosses().Shrine(world, d.biome, at) && inside(at, 600.0f);
+            mains += ok ? 1 : 0;
+            Check(ok, d.name + ": its altar has a place on the bigger map");
+        } else {
+            const bool ok = session.Bosses().Lair(world, static_cast<int>(i), at) && inside(at, 400.0f) &&
+                            (d.biome == Biome::AzureCoast ? t.LiquidAt(at) == Terrain::Liquid::Sea : t.Free(at) > d.radius);
+            subs += ok ? 1 : 0;
+            Check(ok, d.name + ": its lair has a place on the bigger map");
+        }
+    }
+    Check(mains == 6 && subs == 6, "all 12 bosses keep their summoning altar / lair");
+
+    // Animals: the same density as before over four times the land.
+    int alive = 0;
+    float farAnimal = 0.0f;
+    for (const Unit& u : session.Units().Units()) {
+        if (u.kind != UnitKind::Wild || !u.alive) continue;
+        ++alive;
+        farAnimal = std::max(farAnimal, Distance(u.position, camp));
+    }
+    Check(alive >= 1500, "wildlife fills the bigger map (" + std::to_string(alive) + " animals)");
+    Check(farAnimal > 14000.0f, "animals live out in the new far lands too");
+
+    // --- A save from the 20 400^2 map: positions come along with the camp ---
+    using nlohmann::json;
+    Vector2 dry = camp;
+    for (float r = 700.0f; r < 3000.0f && dry.x == camp.x; r += 100.0f) {
+        for (int k = 0; k < 24; ++k) {
+            const Vector2 p = Add(camp, Scale(FromAngle(kTau * static_cast<float>(k) / 24.0f), r));
+            if (t.Free(p) > 200.0f && t.Water(p) < -200.0f && Distance(p, world.TrainingCenter()) > 1200.0f) {
+                dry = p;
+                break;
+            }
+        }
+    }
+    Check(dry.x != camp.x, "found a dry building spot near the camp");
+    const BuildingSpec& chest = world.BuildingSpecOf(BuildingKind::Chest);
+    const BuildingSpec& spike = world.BuildingSpecOf(BuildingKind::Spike);
+    Building a;
+    a.id = 1;
+    a.kind = BuildingKind::Chest;
+    a.position = dry;
+    a.hp = static_cast<float>(chest.hp);
+    Building wet;
+    wet.id = 2;
+    wet.kind = BuildingKind::Spike;
+    wet.position = t.Lakes()[0].center;  // on the old map this spot was dry land; here it is a lake
+    wet.hp = static_cast<float>(spike.hp);
+    world.Buildings() = {a, wet};
+    session.DevTeleport(Add(dry, {150.0f, 0.0f}), world);
+    const Vector2 playerAt = session.GetPlayer().Position();
+    json data = session.CaptureSave(world);
+    Check(data["world"].contains("width") && data["world"]["width"].get<float>() == 40800.0f, "new saves record the map size");
+
+    json legacy = data;
+    legacy["world"].erase("width");
+    legacy["world"].erase("height");
+    const float old = 20400.0f, shift = (40800.0f - old) * 0.5f;
+    legacy["player"]["x"] = playerAt.x - shift;
+    legacy["player"]["y"] = playerAt.y - shift;
+    for (json& b : legacy["buildings"]) {
+        b["x"] = b["x"].get<float>() - shift;
+        b["y"] = b["y"].get<float>() - shift;
+    }
+    World world2;
+    world2.Generate(cfg.world);
+    GameSession restored;
+    restored.SetBosses(&defs);
+    restored.SetWildlife(&wdb);
+    restored.Init(cfg, EquipmentConfig::Defaults(), &db, world2, nullptr);
+    std::string error;
+    Check(restored.RestoreSave(legacy, world2, &error), "a save from the 20 400 map loads (" + error + ")");
+    Check(Distance(restored.GetPlayer().Position(), playerAt) < 40.0f, "old save: the player is back where they stood, next to the camp");
+    const Building* chestBack = nullptr;
+    const Building* spikeBack = nullptr;
+    for (const Building& b : world2.Buildings()) {
+        if (b.id == 1) chestBack = &b;
+        if (b.id == 2) spikeBack = &b;
+    }
+    Check(chestBack != nullptr && Distance(chestBack->position, dry) < 1.0f, "old save: a building on dry land keeps its spot");
+    Check(spikeBack != nullptr && world2.GetTerrain().Water(spikeBack->position) < -spike.radius &&
+              world2.GetTerrain().Free(spikeBack->position) >= spike.radius && Distance(spikeBack->position, wet.position) < 2400.0f,
+          "old save: a building that would stand in the new lake moves to the nearest dry land");
+
+    World world3;
+    world3.Generate(cfg.world);
+    GameSession again;
+    again.SetBosses(&defs);
+    again.SetWildlife(&wdb);
+    again.Init(cfg, EquipmentConfig::Defaults(), &db, world3, nullptr);
+    Check(again.RestoreSave(data, world3, &error) && Distance(again.GetPlayer().Position(), playerAt) < 40.0f,
+          "a save from the new map loads with nothing moved");
+}
+
 void TestTundraBosses(const PetDatabase& db) {
     std::printf("[tundra bosses]\n");
     BossDatabase bdb;
@@ -3880,6 +4035,267 @@ void TestCoastBosses(const PetDatabase& db) {
     session.DevDamageBoss(md.id, 1.0e7f, false);
     Check(items.Count(ItemId::BossCore) == 1 && items.Count(ItemId::ElementalShard) == sd.shards + md.shards &&
               items.gold == before + md.gold && bosses.Defeats(main) == 1, "the Kraken pays its core, gold and shards exactly once");
+}
+
+void TestInfernoBosses(const PetDatabase& db) {
+    std::printf("[Inferno Highlands bosses]\n");
+    BossDatabase defs;
+    Check(defs.Load(Paths::Data("bosses.json")) && defs.Errors().empty(), "bosses.json loads cleanly with the Inferno bosses");
+    const int sub = defs.IndexOf("cindermaw"), main = defs.IndexOf("infernal_dragon");
+    Check(sub >= 0 && main >= 0, "Inferno Highlands has Cindermaw and the Infernal Dragon");
+    if (sub < 0 || main < 0) return;
+    const BossDef& sd = defs.Bosses()[static_cast<std::size_t>(sub)];
+    const BossDef& md = defs.Bosses()[static_cast<std::size_t>(main)];
+    Check(sd.biome == Biome::InfernoHighlands && md.biome == sd.biome && sd.tier == BossTier::Sub && sd.level == 20 &&
+              md.tier == BossTier::Main && md.level == 40 && md.artRadius > 1.6f * sd.artRadius && sd.artRadius > 120.0f,
+          "Inferno tiers, levels, a huge salamander and a far bigger dragon");
+    Check(BossSystem::SummonItem(md) == ItemId::InfernoHeart && GetItemInfo(ItemId::InfernoHeart).name == std::string("Inferno Heart") &&
+              md.summonLevel == 40 && std::any_of(sd.drops.begin(), sd.drops.end(), [](const BossDrop& d) { return d.item == ItemId::InfernoHeart; }),
+          "Cindermaw drops the Inferno Heart that calls the dragon at level 40");
+    bool windups = true, burns = true;
+    for (const BossDef* d : {&sd, &md}) {
+        for (const BossMove& m : d->moves) {
+            windups = windups && m.windup >= 0.6f;
+            if (m.damage > 0.0f) burns = burns && m.burn > 0.0f;
+        }
+    }
+    Check(windups && sd.moves.size() >= 6 && md.moves.size() >= 7, "Inferno attacks warn for 0.6 s+");
+    Check(burns && std::fabs(md.scaleArmor - 0.35f) < 0.01f && md.exposedBonus >= 1.6f, "every Inferno hit burns; the dragon's scales turn 35 %");
+
+    GameConfig cfg;
+    LoadGameConfig(Paths::Data("balance.json"), cfg);
+    World world;
+    world.Generate(cfg.world);
+    GameSession session;
+    session.SetBosses(&defs);
+    session.Init(cfg, EquipmentConfig::Defaults(), &db, world, nullptr);
+    session.StartNewRun(world, "red_fox");
+    auto& player = session.GetPlayer();
+    auto& items = player.Items();
+    const auto& bosses = session.Bosses();
+    auto find = [&](int def) -> const Boss* {
+        for (const auto& b : bosses.Bosses()) if (b.def == def) return &b;
+        return nullptr;
+    };
+    bool burned = false;
+    auto fight = [&](float seconds, auto&& each) {
+        for (int i = 0; i < static_cast<int>(seconds * 60.0f); ++i) {
+            player.Heal(1000.0f);
+            session.Update(1.0f / 60.0f, {}, world);
+            burned |= player.Status().Find(StatusType::Burn) != nullptr;
+            if (session.PlayerDead()) session.Respawn(world);
+            if (!each()) break;
+        }
+    };
+    auto settle = [&](int def) {  // wait until it is hunting again, ready for the next forced move
+        for (int i = 0; i < 60 * 10; ++i) {
+            const Boss* b = find(def);
+            if (!b || b->state == BossState::Hunt) return;
+            fight(1.0f / 60.0f, [] { return true; });
+        }
+    };
+    Run(session, world, {}, 0.1f);
+    const Boss* sal = find(sub);
+    Check(sal && !find(main), "only Cindermaw spawns naturally");
+    if (!sal) return;
+    const Vector2 lair = sal->home;
+    Check(world.GetTerrain().BiomeWeight(lair, sd.biome) > 0.6f, "its lair is in the Inferno Highlands");
+    player.SetLevel(30);
+    session.DevTeleport(Add(lair, {0.0f, 380.0f}), world);
+    Run(session, world, {}, 1.5f);
+    Check(find(sub) && find(sub)->engaged, "coming close wakes it out of its magma bed");
+
+    // Magma Charge: a lane warning, a dash that leaves lava, then OVERHEATED (x1.3) at the end.
+    settle(sub);
+    session.DevForceBossMove("magma_charge");
+    bool lane = false, dashed = false, lavaTrail = false, overheated = false;
+    fight(6.0f, [&] {
+        const Boss* b = find(sub);
+        if (!b) return false;
+        for (const auto& k : bosses.Strikes()) lane |= k.look == StrikeLook::MagmaLane && k.shape == StrikeShape::Lane && !k.fired;
+        dashed |= b->state == BossState::Act && b->move == "magma_charge";
+        for (const auto& p : bosses.Patches()) lavaTrail |= dashed && p.look == BossPatch::Look::Lava && p.burn > 0.0f;
+        if (b->state == BossState::Stagger && b->move == "magma_charge")
+            overheated |= session.Units().Get(b->unit)->damageTaken >= 1.29f;
+        return !overheated;
+    });
+    Check(lane && dashed && lavaTrail && overheated, "magma charge: warned lane, lava left behind, OVERHEATED at the end");
+
+    // Coal Barrage: coals lobbed in arcs, each landing on its own marked circle.
+    settle(sub);
+    session.DevForceBossMove("coal_barrage");
+    std::size_t coals = 0, marks = 0;
+    fight(3.0f, [&] {
+        std::size_t c = 0, m = 0;
+        for (const auto& s : bosses.Shots()) c += s.look == BossShot::Look::Coal ? 1 : 0;
+        for (const auto& k : bosses.Strikes()) m += k.look == StrikeLook::CoalImpact && !k.fired && k.burn > 0.0f ? 1 : 0;
+        coals = std::max(coals, c);
+        marks = std::max(marks, m);
+        return true;
+    });
+    Check(coals >= 9 && marks >= 9, "coal barrage: nine burning coals, every one marked where it lands");
+
+    // Burning Ground: the ground splits under the prey and lava stays.
+    settle(sub);
+    session.DevForceBossMove("burning_ground");
+    std::size_t erupts = 0;
+    bool pools = false;
+    fight(4.0f, [&] {
+        std::size_t n = 0;
+        for (const auto& k : bosses.Strikes()) n += k.look == StrikeLook::LavaErupt && !k.fired && k.patch > 0.0f ? 1 : 0;
+        erupts = std::max(erupts, n);
+        for (const auto& p : bosses.Patches()) pools |= p.look == BossPatch::Look::Lava && p.radius >= 90.0f;
+        return true;
+    });
+    Check(erupts >= 4 && pools, "burning ground: four marked eruptions leave lava pools");
+
+    // Infernal Roar: a blast at its feet, then a ring of heat rolling out.
+    settle(sub);
+    session.DevForceBossMove("infernal_roar");
+    bool blast = false, ring = false;
+    fight(3.0f, [&] {
+        for (const auto& k : bosses.Strikes()) {
+            blast |= k.look == StrikeLook::HeatWave && k.shape == StrikeShape::Circle;
+            ring |= k.look == StrikeLook::HeatWave && k.shape == StrikeShape::Ring && k.inner > 0.0f;
+        }
+        return true;
+    });
+    Check(blast && ring, "infernal roar: a heat blast and a rolling heat ring");
+    Check(burned, "Cindermaw's fire leaves Burn on the player");
+
+    const int gold = items.gold;
+    const int embers = items.Count(ItemId::Ember);
+    session.DevDamageBoss(sd.id, 1.0e6f, false);
+    session.DevDamageBoss(sd.id, 1.0e6f, false);
+    Check(items.Count(ItemId::InfernoHeart) == 1 && items.Count(ItemId::SubBossCore) == 1 && items.Count(ItemId::Ember) > embers &&
+              items.Count(ItemId::ElementalShard) == sd.shards && items.gold == gold + sd.gold && bosses.Defeats(sub) == 1,
+          "Cindermaw pays the Inferno Heart, lesser core, embers, shards and gold once");
+
+    // --- Infernal Dragon ---
+    Vector2 altar;
+    if (!bosses.Shrine(world, sd.biome, altar)) { Check(false, "Inferno Altar found"); return; }
+    session.DevTeleport(Add(altar, {0.0f, 145.0f}), world);
+    player.SetLevel(39);
+    Check(session.NearbyShrine(world) == main && !session.OfferSummonItem(world) && items.Count(ItemId::InfernoHeart) == 1,
+          "altar rejects level 39 without taking the heart");
+    player.SetLevel(40);
+    items.Add(ItemId::InfernoHeart, 1);
+    Check(session.OfferSummonItem(world) && items.Count(ItemId::InfernoHeart) == 1 && bosses.Engaged() && bosses.MainActive(),
+          "offering the Inferno Heart at level 40 calls the Infernal Dragon (one heart consumed)");
+    Check(!session.OfferSummonItem(world) && items.Count(ItemId::InfernoHeart) == 1, "a second dragon cannot be called");
+    if (!find(main)) return;
+    const auto mid = session.CaptureSave(world);
+    {
+        World otherWorld;
+        otherWorld.Generate(cfg.world);
+        GameSession other;
+        other.SetBosses(&defs);
+        other.Init(cfg, EquipmentConfig::Defaults(), &db, otherWorld, nullptr);
+        std::string error;
+        Check(other.RestoreSave(mid, otherWorld, &error) && other.GetPlayer().Items().Count(ItemId::InfernoHeart) == 2 &&
+                  other.Bosses().Defeats(sub) == 1 && !other.Bosses().MainActive(),
+              "mid-encounter save returns the heart on reload");
+    }
+    Run(session, world, {}, 3.7f);
+    const Boss* dr = find(main);
+    if (!dr) return;
+    Check(std::fabs(session.Units().Get(dr->unit)->damageTaken - (1.0f - md.scaleArmor)) < 0.01f, "obsidian scales: only 65 % gets through");
+
+    // Infernal Breath: a warned cone, the fire in pulses, then the spent dragon bares its core (x1.6).
+    settle(main);
+    session.DevForceBossMove("breath");
+    bool warnCone = false, exposed = false;
+    std::size_t pulses = 0;
+    fight(7.0f, [&] {
+        const Boss* b = find(main);
+        if (!b) return false;
+        std::size_t n = 0;
+        for (const auto& k : bosses.Strikes()) {
+            warnCone |= k.look == StrikeLook::FireBreath && k.damage <= 0.0f && k.part == 1 && !k.fired;
+            n += k.look == StrikeLook::FireBreath && k.quiet && k.damage > 0.0f ? 1 : 0;
+        }
+        pulses = std::max(pulses, n);
+        if (b->state == BossState::Stagger && b->exposed > 0.0f)
+            exposed |= session.Units().Get(b->unit)->damageTaken >= md.exposedBonus - 0.01f;
+        return !exposed;
+    });
+    Check(warnCone && pulses >= 6, "breath: one warning cone, then the fire in pulses");
+    Check(exposed, "after the breath the core is exposed: x1.6 damage");
+
+    // Lava Dominion: two opposite quarters flood with lava that stays for a while.
+    settle(main);
+    session.DevForceBossMove("dominion");
+    std::size_t quarters = 0, floods = 0;
+    float longest = 0.0f;
+    fight(4.5f, [&] {
+        std::size_t q = 0, f = 0;
+        for (const auto& k : bosses.Strikes()) {
+            q += k.look == StrikeLook::LavaFlood && k.shape == StrikeShape::Cone && !k.fired ? 1 : 0;
+            f += k.look == StrikeLook::LavaFlood && k.shape == StrikeShape::Circle && k.patch > 0.0f && !k.fired ? 1 : 0;
+        }
+        quarters = std::max(quarters, q);
+        floods = std::max(floods, f);
+        for (const auto& p : bosses.Patches()) if (p.look == BossPatch::Look::Lava) longest = std::max(longest, p.life);
+        return true;
+    });
+    Check(quarters == 2 && floods >= 10 && longest >= 6.0f, "lava dominion: two opposite quarters warned, flooded with lasting lava");
+
+    // Phases: meteors and wrath work from the start; phase three brings the Cataclysm flight.
+    settle(main);
+    session.DevForceBossMove("meteors");
+    std::size_t meteors = 0;
+    fight(3.0f, [&] {
+        std::size_t n = 0;
+        for (const auto& s : bosses.Shots()) n += s.look == BossShot::Look::Meteor ? 1 : 0;
+        meteors = std::max(meteors, n);
+        return true;
+    });
+    Check(meteors >= 7, "meteor fall: meteors out of the sky on marked spots");
+    settle(main);
+    session.DevForceBossMove("wrath");
+    bool tail = false, gust = false;
+    fight(3.0f, [&] {
+        for (const auto& k : bosses.Strikes()) {
+            tail |= k.look == StrikeLook::TailSweep;
+            gust |= k.look == StrikeLook::WingGust;
+        }
+        return true;
+    });
+    Check(tail && gust, "dragon's wrath: tail sweep behind, wing gust in front");
+
+    auto hurt = [&](float fraction) {  // take this share of max HP off, whatever its damage multiplier is now
+        const Boss* b = find(main);
+        const float taken = std::max(0.05f, session.Units().Get(b->unit)->damageTaken);
+        session.DevDamageBoss(md.id, md.hp * fraction * (1.0f + md.defense / 100.0f) / taken, false);
+    };
+    settle(main);
+    hurt(0.4f);
+    bool phase2 = false, phase3 = false, forced = false, flew = false, crash = false, landedOpen = false;
+    fight(40.0f, [&] {
+        const Boss* b = find(main);
+        if (!b) return false;
+        phase2 |= b->phase == 2;
+        phase3 |= b->phase == 3;
+        if (phase2 && !phase3 && b->state == BossState::Hunt && session.Units().Get(b->unit)->hp > md.hp * md.enrageAt) hurt(0.3f);
+        if (phase3 && !forced && b->state == BossState::Hunt) {
+            session.DevForceBossMove("cataclysm");
+            forced = true;
+        }
+        if (b->move == "cataclysm") {
+            flew |= b->airborne && std::fabs(session.Units().Get(b->unit)->damageTaken - md.airborneTaken) < 0.01f;
+            for (const auto& k : bosses.Strikes()) crash |= k.look == StrikeLook::SkyCrash;
+            landedOpen |= flew && crash && b->state == BossState::Stagger && b->exposed > 0.0f && !b->airborne;
+        }
+        return !landedOpen;
+    });
+    Check(phase2 && phase3, "the dragon passes into phase two and three");
+    Check(flew && crash && landedOpen, "cataclysm: flies high (hard to hit), dives with a marked crash, lands with its core open");
+
+    const int before = items.gold;
+    session.DevDamageBoss(md.id, 1.0e7f, false);
+    session.DevDamageBoss(md.id, 1.0e7f, false);
+    Check(items.Count(ItemId::BossCore) == 1 && items.Count(ItemId::ElementalShard) == sd.shards + md.shards &&
+              items.gold == before + md.gold && bosses.Defeats(main) == 1, "the dragon pays its core, gold and shards exactly once");
 }
 
 void TestShadowBosses(const PetDatabase& db) {
@@ -5292,6 +5708,7 @@ int main() {
     TestShopTransactions();
     TestBuildings(db);
     TestSaveSystem(db);
+    TestWorldExpansion(db);
     TestTaming(db);
     TestPetSwap(db);
     TestBosses(db);
@@ -5300,6 +5717,7 @@ int main() {
     TestShadowBosses(db);
     TestDunesBosses(db);
     TestCoastBosses(db);
+    TestInfernoBosses(db);
     TestBossBuffs(db);
     std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;

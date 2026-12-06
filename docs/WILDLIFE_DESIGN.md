@@ -157,6 +157,7 @@ cần chủ dự án nghe duyệt.
 - **Elite vùng ngoài** (Polar Bear, Crocodile, Magma Beetle) theo độ hiếm của gấu/hổ/sư tử: 1 tổ/vùng chuẩn, respawn 300 s; Magma Beetle thành elite thật
   (HP 900, DEF 30, EXP 380).
 - **Tổ thú hung dữ tránh landmark** cuối đường mòn (700, elite 1100) để người chơi đến nơi không bị phục ngay.
+- Phase 4H, bản đồ 40 800²: hệ số tổ mỗi vùng kẹp 0,5–12 (cũ 0,5–4) để mật độ giữ nguyên: 1180 tổ / 1991 con. Tổ không đặt trong bãi boss (`kBossArenaClear` + lãnh thổ loài). Thú đang được thuần (đã cho ăn, người chơi trong 120) đứng chờ, không đi lang thang.
 - Bản đồ 20 400²: 283 tổ / 474 con trên toàn bản đồ (LOD: chỉ con trong 2400 quanh player chạy AI đầy đủ).
 
 ## 9. Câu hỏi mở cho chủ dự án

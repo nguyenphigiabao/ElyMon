@@ -43,6 +43,10 @@ public:
                         const std::vector<TreeDot>& trees);
     static std::vector<TreeDot> TreesOf(const std::vector<WorldProp>& props);
     void Upload(const Picture& picture);
+    // Phase 4H: a new picture of the same size goes up a band of rows per frame (the 40 800^2 map's
+    // picture is 2550^2: one upload at the end of a biome shift stalled a frame). Call once per frame.
+    void UploadQueued(Picture picture);
+    void Pump();
     void Unload();
     bool Ready() const { return texture_.id != 0; }
 
@@ -69,6 +73,8 @@ private:
     int fogRevision_ = -1;
     int fogColumns_ = 0;
     float unitsPerPixel_ = 16.0f;
+    Picture queued_;
+    int queuedRow_ = 0;
 };
 
 }  // namespace elymon

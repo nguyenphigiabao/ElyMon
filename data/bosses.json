@@ -192,6 +192,41 @@
         {"id": "tsunami",   "damage": 104, "windup": 1.6,  "recover": 1.4, "cooldown": 14.0, "range": 1700, "width": 120},
         {"id": "ink_pool",  "damage": 8,   "radius": 110, "duration": 6.0, "slow": 0.45}
       ]
+    },
+    {
+      "id": "cindermaw", "name": "Cindermaw", "title": "Magma Salamander of the Highlands", "biome": "InfernoHighlands", "tier": "sub", "level": 20,
+      "hp": 7000, "defense": 22, "speed": 185, "radius": 98, "artRadius": 134, "detect": 600, "leash": 1500, "enrageAt": 0.4,
+      "openText": "OVERHEATED!", "exposedMessage": "", "airborneTaken": 0.2,
+      "roarSound": "boss/cinder_roar", "hurtSound": "boss/cinder_hurt", "dieSound": "boss/cinder_die",
+      "exp": 950, "petExp": 950, "gold": 180, "shards": 3, "bossCores": 0,
+      "drops": [{"item": "inferno_heart", "count": 1}, {"item": "sub_boss_core", "count": 1}, {"item": "ember", "count": 6}],
+      "moves": [
+        {"id": "bite",           "damage": 54, "windup": 0.65, "recover": 0.6, "cooldown": 2.2,  "range": 285, "spread": 120, "burn": 1},
+        {"id": "coal_barrage",   "damage": 44, "windup": 0.85, "recover": 0.7, "cooldown": 6.0,  "range": 820, "radius": 78, "count": 9, "burn": 1},
+        {"id": "magma_charge",   "damage": 72, "windup": 1.0,  "recover": 0.5, "cooldown": 8.0,  "range": 880, "width": 88, "speed": 960, "duration": 1.8, "burn": 1},
+        {"id": "burning_ground", "damage": 42, "windup": 1.1,  "recover": 0.8, "cooldown": 9.0,  "range": 760, "radius": 110, "count": 4, "burn": 1},
+        {"id": "infernal_roar",  "damage": 60, "windup": 1.0,  "recover": 0.9, "cooldown": 10.0, "range": 420, "radius": 230, "width": 190, "burn": 2},
+        {"id": "lava",           "damage": 8,  "radius": 96, "duration": 6.0, "slow": 0.2, "burn": 1}
+      ]
+    },
+    {
+      "id": "infernal_dragon", "name": "Infernal Dragon", "title": "Ancient Tyrant of the Inferno", "biome": "InfernoHighlands", "tier": "main", "level": 40,
+      "hp": 30000, "defense": 36, "speed": 80, "radius": 165, "artRadius": 220, "detect": 1200, "leash": 780, "enrageAt": 0.33,
+      "summon": "inferno_heart", "shrine": "Inferno Altar", "summonLevel": 40,
+      "openText": "CORE EXPOSED!", "exposedLabel": "MAGMA CORE EXPOSED", "exposedMessage": "The magma core is exposed! Strike now!",
+      "scaleArmor": 0.35, "exposedSeconds": 3.0, "exposedBonus": 1.6, "airborneTaken": 0.25,
+      "roarSound": "boss/infernal_roar", "hurtSound": "boss/infernal_hurt", "dieSound": "boss/infernal_die",
+      "exp": 3800, "petExp": 3800, "gold": 680, "shards": 12, "bossCores": 1,
+      "drops": [{"item": "ember", "count": 20}, {"item": "chitin", "count": 6}],
+      "moves": [
+        {"id": "claw",      "damage": 92,  "windup": 0.8, "recover": 0.7, "cooldown": 2.4,  "range": 390,  "spread": 130, "burn": 1},
+        {"id": "breath",    "damage": 20,  "windup": 1.2, "recover": 0.6, "cooldown": 9.0,  "range": 720,  "spread": 80, "count": 6, "burn": 1},
+        {"id": "wrath",     "damage": 112, "windup": 1.2, "recover": 0.6, "cooldown": 8.0,  "range": 480,  "spread": 210, "burn": 1},
+        {"id": "meteors",   "damage": 84,  "windup": 1.0, "recover": 0.8, "cooldown": 10.0, "range": 1400, "radius": 105, "count": 7, "burn": 2},
+        {"id": "dominion",  "damage": 66,  "windup": 1.8, "recover": 0.6, "cooldown": 15.0, "range": 1400, "radius": 150, "duration": 6.5, "burn": 2},
+        {"id": "cataclysm", "damage": 80,  "windup": 1.4, "recover": 0.6, "cooldown": 22.0, "range": 1400, "radius": 96, "count": 18, "duration": 3.6, "width": 240, "burn": 2},
+        {"id": "lava",      "damage": 8,   "radius": 110, "duration": 5.0, "slow": 0.25, "burn": 1}
+      ]
     }
   ]
 }

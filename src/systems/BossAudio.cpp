@@ -1204,7 +1204,7 @@ Buffer ArmorShatterSound(Rng& rng) {
 }
 
 std::vector<SkillSoundRecipe> BossSoundRecipes() {
-    return {
+    std::vector<SkillSoundRecipe> list = {
         {"boss/sand_rattle", [](Rng& r, int) { return SandRattle(r, false); }, 2},
         {"boss/plate_chip", [](Rng& r, int) { return DuneImpact(r, 110, 0.38f, false); }, 2},
         {"boss/shell_collapse", [](Rng& r, int) { return SandRattle(r, true); }, 1},
@@ -1318,6 +1318,8 @@ std::vector<SkillSoundRecipe> BossSoundRecipes() {
         {"item/crush_stack", [](Rng& r, int) { return CrushStack(r); }, 2},
         {"item/armor_shatter", [](Rng& r, int) { return ArmorShatterSound(r); }, 1},
     };
+    for (auto& r : InfernoBossRecipes()) list.push_back(std::move(r));
+    return list;
 }
 
 void RegisterBossSounds(AudioSystem& audio) {

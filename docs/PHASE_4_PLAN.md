@@ -1161,3 +1161,43 @@ Chủ dự án yêu cầu: không có đồ chân vịt thì qua sông/suối b�
 **Còn mở.** Âm chưa nghe. Chưa chụp được bụi tuyết lúc trượt (cần di chuyển). Cảm giác trượt và tốc độ bơi chưa chơi tay.
 
 **Sửa sau chơi thử (cùng ngày): sinh vật đi trên băng.** Chủ dự án thấy Snow Wolf đuổi tới mép hồ băng thì dừng. Thú hoang, boss, minion giờ di chuyển bằng `Terrain::MoveFree`: như `Free` nhưng ở vùng đang là Frozen Tundra chỉ biên thế giới chặn (mọi nước ở đó là băng). Dùng cho va chạm `Mode::Ground`, lái hướng và chọn chỗ đi lang thang của thú, cú vồ, các kiểm tra di chuyển trong file AI boss. `Free` giữ nguyên cho sinh tổ, đặt prop, chọn chỗ boss phụ (không mọc gì trên băng, vì băng tan khi biome xoay). Sinh vật không bị trơn trên băng. Test +3 (va chạm trên băng, nước thường vẫn chặn, Snow Wolf đuổi ra giữa hồ băng 208 đơn vị). Release/Debug **1424 checks/bản, 0 failures**. Ảnh `outputs/swim/ice_wolves.png`: hai Snow Wolf cắn player giữa sông băng.
+
+## 34. Phase 4G — Inferno Highlands: Cindermaw + Infernal Dragon (2026-12-06, chờ chơi thử, chưa commit)
+
+Chủ dự án yêu cầu hai boss cuối của 4G ở Inferno Highlands. Thiết kế, chiêu và số liệu: `docs/BOSS_DESIGN.md` mục Inferno Highlands. Không viết lại Boss System, không đổi gameplay mười boss cũ.
+
+**Gameplay.** `src/systems/InfernoBosses.cpp` (một file AI như các biome khác, `BossBrain::Inferno` + `InfernoPose`). Khung chung chỉ thêm phần cần thiết: trường `burn` cho chiêu/strike/shot/patch, trạng thái Bỏng (4/s mỗi stack, 4 s, tối đa 3 stack, bỏ qua giáp) trong `BossSystem::Afflict`, 12 `StrikeLook` mới, đạn `Coal`/`Meteor`, vũng `Lava`. Vật phẩm mới **Inferno Heart** (`data/items.json`, `ItemId::InfernoHeart`). Boss Test của Inferno đặt player cạnh hang Cindermaw như Dunes/Coast (`BossActions.cpp`). Minimap tô bàn thờ Inferno màu cam.
+
+**Cân bằng (số thử).** Đo bằng một bài chẩn đoán tạm (player đứng yên cạnh bàn thờ, tự hồi máu, 36 s) rồi gỡ khỏi test: Frostwing ~17,7 sát thương/s, Thorn Colossus ~19,3/s, Infernal Dragon lúc đầu ~26,3/s, sau khi chỉnh còn **~24,3/s** (cao hơn Colossus ~25 %, hợp với boss cuối). Đã chỉnh: Bỏng 5 → 4/s mỗi stack, Claw 98 → 92, Breath 26 → 20 mỗi nhịp, dung nham 10 → 8, `artRadius` 236 → 220, thiên thạch không còn dồn hết vào mục tiêu (viên đầu vào mục tiêu, cứ viên thứ ba quanh mục tiêu, còn lại khắp bãi). Cindermaw hạ người đứng yên trong ~25 s như Sandscar Scorpion.
+
+**Hình.** `tools/gen_boss_inferno_svg.py` sinh 23 SVG: `assets/svg/bosses/cindermaw/` (6 phần), `infernal_dragon/` (10 phần: thân, gai lưng, lõi, tấm giáp ngực, cổ, đầu, cánh, chân, đuôi, mũi đuôi), `inferno/` (bàn thờ, vũng dung nham, than, thiên thạch, đá magma, vết nứt, icon Inferno Heart). `src/render/InfernoBossRenderer.cpp` vẽ bãi đấu (đá bazan, lỗ phun, viền), vũng dung nham sủi bọt, cảnh báo và dấu sau đòn cho từng chiêu, than và thiên thạch (vệt lửa), Cindermaw (chân đi chéo cặp, đuôi uốn, ổ magma khi ngủ, vòng OVERHEATED), rồng (khe nứt khi trồi lên, chân theo đòn, ba đốt đuôi + chuỳ, cánh theo tư thế với mép cháy, tấm giáp ngực mở theo `vent`, cổ dài, mắt vàng, vòng lõi lộ). VFX `src/systems/InfernoVfx.cpp`: than hồng, tro, tia lửa, sóng nhiệt, hơi nước, đá vỡ, lửa phun từ hàm. Hiệu ứng đi qua `EffectsSystem` nên theo VFX Quality; rung màn hình qua `Shake` nên theo Settings Shake.
+
+**Âm.** 26 âm tổng hợp mới, `src/systems/InfernoAudio.cpp` (danh sách ở `docs/AUDIO_ASSET_MANIFEST.md`). Phát qua `AudioSystem` nên theo Volume. Bên triển khai chưa nghe.
+
+**Kiểm chứng.** Release/Debug **1452 checks/bản, 0 failures** (+28, `TestInfernoBosses`): dữ liệu, tier, cỡ hình, vật phẩm gọi boss và rơi, chuẩn bị ≥ 0,6 s, mọi đòn gây Bỏng, vảy giảm sát thương; chỉ Cindermaw tự xuất hiện, hang trong biome, tới gần thì thức; Magma Charge (làn, lao, vệt dung nham, OVERHEATED ≥ ×1,29); Coal Barrage ≥ 9 cục; Burning Ground ≥ 4 chỗ phun + vũng; Infernal Roar nổ + vòng, player bị Bỏng; thưởng Cindermaw trả một lần; bàn thờ từ chối Lv 39, gọi ở Lv 40 và tốn Heart, không gọi rồng thứ hai, lưu giữa trận trả Heart; rồng nhận 65 %, Breath cảnh báo + ≥ 6 nhịp, lõi lộ ×1,6; Dominion 2 góc + ≥ 10 ô ngập + vũng ≥ 6 s; Meteors ≥ 7; Wrath đuôi + cánh; lên GĐ2, GĐ3; Cataclysm bay, lao, đáp lộ lõi; thưởng rồng trả một lần. Build không cảnh báo.
+
+**Ảnh** (`outputs/inferno/`, màn hình laptop, `--fixed-step`): Cindermaw ngủ, đánh, Coal Barrage, OVERHEATED sau Magma Charge; rồng trồi lên, Infernal Breath (lửa ra từ hàm), Lava Dominion, Cataclysm, CORE EXPOSED (tấm giáp mở); Inferno Altar với yêu cầu "Requires player Lv 40"; túi đồ trong Boss Test; ảnh so cỡ với Frostwing, Colossus, Scorpion, Reefbreaker. Đã sửa sau khi xem: vệt lửa Breath dài ~1000 px, lửa xuất phát từ thân thay vì hàm, than/thiên thạch vẽ quá nhỏ.
+
+**Còn mở.** Âm chưa nghe. Số liệu chưa chơi tay. Chưa xem trên VFX Quality thấp.
+
+## 35. Phase 4H — mở rộng bản đồ ×2 mỗi chiều + QA (2026-12-06, chờ chơi thử, chưa commit)
+
+Chủ dự án yêu cầu Phase 4H: bản đồ gấp đôi chiều rộng và chiều cao, giữ 6 biome, phân bố lại nội dung, rồi QA và sửa lỗi. Không thêm boss/biome.
+
+**Mở rộng.** `data/balance.json`: `world.width/height` 20 400 → **40 800**, `terrain.verdantRadius` 5230 → **10 460** (đúng 3700 × `MapScale()`). Hệ thống co giãn có sẵn từ lần ×2 diện tích (§18) lo phần còn lại: khoảng cách vùng ngoài, đường mòn, landmark, số hồ/đảo/kênh dung nham/chỗ lội nhân theo `MapScale()`/`AreaScale()`; kích thước hồ, sông, đảo giữ nguyên nên thế giới rộng ra chứ không phóng to. Kết quả: 1397 cây, 1199 đá, 565 khúc gỗ, 3197 bụi, 41 713 scenery, **94 307 prop**, 141 hồ/vũng, 14 đảo, 8 chỗ lội. Lưới địa hình 1276², texture nền 24,8 MB. World Map giữ bố cục cũ theo tỉ lệ (ảnh `map_v1.png` so `map_old.png`).
+
+**Thú hoang.** `WildlifeSystem::BuildNests` kẹp hệ số tổ mỗi vùng ở 4 nên trên bản đồ mới mật độ chỉ còn một nửa. Nâng kẹp lên **12**: 1180 tổ / **1991 con** (cũ 283 / 474), cùng mật độ. LOD có sẵn nên chi phí cập nhật không đổi (`update_ms` 0,05–0,07). Tổ mới **không đặt trong bãi boss** (bán kính `kBossArenaClear` + lãnh thổ loài): trước đó heo rừng, hươu đứng ngay mép bãi Ancient Treant.
+
+**Boss.** 6 bàn thờ Main Boss và 6 hang Sub Boss đều tìm được chỗ (Tidal Altar và hang Reefbreaker ngoài biển sâu). Boss Test Treant, Kraken, Infernal Dragon chạy đúng trên bản đồ mới.
+
+**Bản lưu.** Save giờ ghi `world.width/height`. Save cũ không có hai khoá này được coi là bản đồ 20 400: người chơi, công trình, túi đồ dời theo trại (+10 200, +10 200). Công trình rơi vào nước, bãi boss, landmark, Training Ground hoặc chồng nhau được dời ra chỗ hợp lệ gần nhất (vòng tìm tới 2400). Sương mù World Map của save cũ bắt đầu lại (lưới khác cỡ, như trước). Save vẫn v5.
+
+**Hiệu năng.** Minimap 16 đơn vị/pixel nên ảnh 2550² (26 MB); tải nguyên ảnh lúc hết xoay biome làm một khung giật. Nay `Minimap::UploadQueued/Pump` tải 256 hàng mỗi khung (~10 khung). Một lần xoay biome thật (`--rotation-interval 70`, 82 s): khung chậm nhất 8,9 ms, BeginShift 7,5 ms, UpdateShift ≤ 6,8 ms/khung trong 6 s chuyển, EndShift 2,7 ms. Khởi động Release 3,2 → ~4,2 s, Debug ~7,7 s; RAM ~310 → ~380 MB; FPS uncapped khi đi bộ không đổi (404 → 410).
+
+**QA, lỗi đã sửa.**
+- Thú đang được thuần (đã cho ăn, người chơi trong 120) hết 2 s nhai thì có thể đi lang thang ra ngoài tầm, tiến độ thuần giảm dần về 0 và khi biome xoay thì bỏ đi. Nay nó đứng chờ cạnh người chơi.
+- Test cũ phụ thuộc vị trí: heo rừng lao trúng pet đứng chắn thay vì player (đặt heo phía đối diện pet); Cataclysm chờ `move` rỗng nhưng boss giữ tên chiêu cũ (chỉ chờ trạng thái Hunt).
+
+**Kiểm chứng.** Release/Debug **1613 checks/bản, 0 failures**. Test mới `TestWorldExpansion` (+~25): bản đồ 40 800, trại ở tâm, 6 vùng rộng, landmark/bãi boss trong bản đồ, bãi boss khô và thoáng, Tidal Altar và hang Reefbreaker ngoài biển sâu, đủ 12 bàn thờ/hang, ≥ 1500 thú và có thú xa trại > 14 000, save mới ghi kích thước, save cũ dời người chơi và công trình đúng chỗ, công trình rơi xuống hồ được dời lên đất khô, save mới không dời gì. Ảnh `outputs/4h/` (màn hình laptop): World Map, trại, Tundra, Coast, Inferno, Boss Test Treant (trước/sau luật tổ), Kraken, Infernal Dragon.
+
+**Còn mở.** Chưa chơi tay: thời gian đi bộ giữa các biome gấp đôi (trại tới landmark xa nhất > 12 000 đơn vị). Chưa cân bằng lại độ khó/phần thưởng giữa các biome (không thấy lỗi số liệu khi QA tự động; các số boss vẫn là số thử). Không nghe âm.

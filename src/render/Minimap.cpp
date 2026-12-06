@@ -117,6 +117,28 @@ void Minimap::Upload(const Picture& picture) {
     }
 }
 
+void Minimap::UploadQueued(Picture picture) {
+    if (texture_.id == 0 || texture_.width != picture.width || texture_.height != picture.height) {
+        queued_ = {};
+        Upload(picture);
+        return;
+    }
+    queued_ = std::move(picture);
+    queuedRow_ = 0;
+}
+
+void Minimap::Pump() {
+    if (queued_.pixels.empty() || texture_.id == 0) return;
+    const int rows = std::min(256, queued_.height - queuedRow_);
+    UpdateTextureRec(texture_, Rectangle{0.0f, static_cast<float>(queuedRow_), static_cast<float>(queued_.width), static_cast<float>(rows)},
+                     queued_.pixels.data() + static_cast<std::size_t>(queuedRow_) * static_cast<std::size_t>(queued_.width));
+    queuedRow_ += rows;
+    if (queuedRow_ >= queued_.height) {
+        queued_ = {};
+        queuedRow_ = 0;
+    }
+}
+
 void Minimap::Init(const World& world, const TerrainConfig& c) {
     if (!world.GetTerrain().Valid() || !IsWindowReady()) return;
     unitsPerPixel_ = 16.0f;
@@ -241,6 +263,7 @@ bool Minimap::DrawWorldMap(ui::Context& ctx, const World& world, const GameSessi
                          : d.biome == Biome::ShadowWoods ? Color{200, 140, 255, 255}
                          : d.biome == Biome::GoldenDunes ? Color{255, 196, 92, 255}
                          : d.biome == Biome::AzureCoast  ? Color{110, 236, 255, 255}
+                         : d.biome == Biome::InfernoHighlands ? Color{255, 140, 60, 255}
                                                          : Color{150, 255, 120, 255},
                      (d.shrineName == "shrine" ? std::string("Shrine") : d.shrineName) + " of the " + d.name);
             }

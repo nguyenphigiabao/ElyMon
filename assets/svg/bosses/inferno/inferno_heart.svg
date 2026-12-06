@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-60 -72 120 124" data-units="4" data-pivot="0 0">
+  <!-- Inferno Heart - offered at the Inferno Altar to call the Infernal Dragon. -->
+  <path d="M 0,40 C -30,22 -48,2 -48,-18 C -48,-36 -32,-46 -18,-46 C -8,-46 -2,-40 0,-32 C 2,-40 8,-46 18,-46 C 32,-46 48,-36 48,-18 C 48,2 30,22 0,40 Z" fill="#3A2F36" stroke="#2B1D1A" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M -40,-20 C -40,-34 -28,-40 -18,-40 C -10,-40 -4,-34 -4,-28" fill="none" stroke="#5D4E57" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 0,34 C -14,24 -24,14 -26,0 C -14,4 -6,-6 0,-18 C 6,-6 14,4 26,0 C 24,14 14,24 0,34 Z" fill="#D8331C"/>
+  <path d="M 0,26 C -8,18 -14,10 -16,2 C -8,4 -3,-2 0,-8 C 3,-2 8,4 16,2 C 14,10 8,18 0,26 Z" fill="#FF7A1F"/>
+  <ellipse cx="0.0" cy="8.0" rx="6.0" ry="8.0" fill="#FFC23A"/>
+  <ellipse cx="-1.0" cy="6.0" rx="2.5" ry="3.5" fill="#FFF1B8"/>
+  <path d="M -30.0,-30.0 L -24.3,-21.2 L -15.8,-14.8 L -10.0,-6.0" fill="none" stroke="#D8331C" stroke-width="5.699999999999999" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M -30.0,-30.0 L -24.3,-21.2 L -15.8,-14.8 L -10.0,-6.0" fill="none" stroke="#FF7A1F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M -30.0,-30.0 L -24.3,-21.2 L -15.8,-14.8 L -10.0,-6.0" fill="none" stroke="#FFC23A" stroke-width="1.1400000000000001" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 30.0,-26.0 L 22.4,-20.0 L 15.9,-13.1 L 12.0,-4.0" fill="none" stroke="#D8331C" stroke-width="5.699999999999999" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 30.0,-26.0 L 22.4,-20.0 L 15.9,-13.1 L 12.0,-4.0" fill="none" stroke="#FF7A1F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 30.0,-26.0 L 22.4,-20.0 L 15.9,-13.1 L 12.0,-4.0" fill="none" stroke="#FFC23A" stroke-width="1.1400000000000001" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M -9.0,-30.0 C -11.2,-40.2 -3.6,-50.4 -0.9,-64.0 C 1.8,-53.8 10.8,-45.3 9.0,-30.0 Z" fill="#FF7A1F" opacity="0.95"/>
+  <path d="M -5.4,-30.7 C -6.5,-39.5 -1.8,-47.0 0.0,-54.5 C 2.2,-46.3 6.5,-40.2 5.4,-30.7 Z" fill="#FFC23A"/>
+  <path d="M -2.5,-31.4 C -2.9,-36.8 -0.7,-40.9 0.0,-44.3 C 1.1,-40.2 2.9,-36.1 2.5,-31.4 Z" fill="#FFF1B8" opacity="0.9"/>
+</svg>

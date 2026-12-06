@@ -221,3 +221,7 @@ Năm âm gốc tổng hợp mới trong `src/systems/BossAudio.cpp`: `boss/poiso
 ## Execution Cleaver (2026-12-05)
 
 Hai âm gốc tổng hợp mới trong `src/systems/BossAudio.cpp`: `item/crush_stack` (2 biến thể, sắt cắn vào giáp và nghiến; mỗi stack phát cao hơn một chút, 0,89 → 1,24) và `item/armor_shatter` (giáp/khiên vỡ vụn, mảnh rơi lách cách). Không thêm file CC0. Bên triển khai chưa nghe; chờ chủ dự án.
+
+## Inferno Highlands — Phase 4G (2026-12-06)
+
+26 âm gốc tổng hợp mới trong `src/systems/InfernoAudio.cpp` (`InfernoBossRecipes()`, nối vào `BossSoundRecipes()`), tiền tố `boss/`. Cindermaw: `cinder_roar`, `cinder_growl`, `cinder_hurt`, `cinder_die`, `cinder_bite`, `coal_spit`, `coal_land`, `magma_charge`. Dung nham và đá: `lava_erupt`, `rock_crack`, `sizzle`, `heat_wave`. Infernal Dragon: `infernal_roar`, `infernal_growl`, `infernal_hurt`, `infernal_die`, `wing_flap`, `fire_breath`, `meteor_fall`, `meteor_impact`, `tail_sweep`, `dragon_claw`, `lava_dominion`, `core_pulse`, `inferno_awaken` (dâng Inferno Heart). Chung: `burn_hit` (trúng Bỏng). Test kiểm tín hiệu hữu hạn, có âm lượng, đỉnh trong giới hạn. Không thêm file CC0. Bên triển khai chưa nghe; chờ chủ dự án.

@@ -250,7 +250,7 @@ bool BossSystem::Summon(int def, const Context& ctx) {
     const Vector2 to = Sub(ctx.player->Position(), at);
     u->facing = std::atan2(to.y, to.x);
     u->damageTaken = 0.0f;
-    ctx.effects->Sound(d->biome == Biome::GoldenDunes ? "boss/solar_horn" : d->biome == Biome::FrozenTundra ? "boss/frost_awaken" : d->biome == Biome::ShadowWoods ? "boss/fungal_awaken" : d->biome == Biome::AzureCoast ? "boss/tide_awaken" : "boss/awaken",
+    ctx.effects->Sound(d->biome == Biome::GoldenDunes ? "boss/solar_horn" : d->biome == Biome::FrozenTundra ? "boss/frost_awaken" : d->biome == Biome::ShadowWoods ? "boss/fungal_awaken" : d->biome == Biome::AzureCoast ? "boss/tide_awaken" : d->biome == Biome::InfernoHighlands ? "boss/inferno_awaken" : "boss/awaken",
                        at, 5, 1.0f);
     pending_.push_back({Event::Kind::Engaged, def, 0});
     return true;
@@ -452,6 +452,7 @@ void BossSystem::UpdateBoss(Boss& b, int slot, float dt, const Context& ctx, Rep
                      : b.exposed > 0.0f              ? d.exposedBonus
                      : b.state == BossState::Stagger ? 1.3f
                      : nodesUp || d.severs > 0       ? 1.0f - d.armor   // Kraken: under water until it surfaces
+                     : d.scaleArmor > 0.0f           ? 1.0f - d.scaleArmor  // Infernal Dragon: scales while the core is shut
                                                      : 1.0f;
     // Hard crowd control holds the boss still and its wind-up with it (StatusRules cut it by 70 %).
     if (!u->status.CanAct()) {
@@ -554,7 +555,7 @@ void BossSystem::AddPatch(int slot, Vector2 at, float radius, const char* kind) 
     if (kind != nullptr) {  // Shadow Woods: "gloom" (Duskweaver's dark spots) or "cloud" (spores); Coast: "ink_pool"
         m = d->Move(kind);
         const std::string k = kind;
-        look = k == "gloom" ? BossPatch::Look::Gloom : k == "ink_pool" ? BossPatch::Look::Ink : BossPatch::Look::Spores;
+        look = k == "gloom" ? BossPatch::Look::Gloom : k == "ink_pool" ? BossPatch::Look::Ink : k == "lava" ? BossPatch::Look::Lava : BossPatch::Look::Spores;
     } else if ((m = d->Move("bramble")) == nullptr && (m = d->Move("frost")) != nullptr) {
         look = BossPatch::Look::Frost;
     }
@@ -575,6 +576,7 @@ void BossSystem::AddPatch(int slot, Vector2 at, float radius, const char* kind) 
     p.slow = m->slow;
     p.poison = m->poison;
     p.frost = m->frost;
+    p.burn = m->burn;
     p.rotation = Rand(0.0f, kTau);
     p.boss = slot;
     patches_.push_back(p);
@@ -780,6 +782,20 @@ void BossSystem::FireStrike(BossStrike& s, const Context& ctx, Report& report) {
         case StrikeLook::Tsunami:
             bossvfx::CoastImpact(fx, s);
             break;
+        case StrikeLook::MoltenBite:
+        case StrikeLook::CoalImpact:
+        case StrikeLook::MagmaLane:
+        case StrikeLook::LavaErupt:
+        case StrikeLook::HeatWave:
+        case StrikeLook::DragonClaw:
+        case StrikeLook::FireBreath:
+        case StrikeLook::TailSweep:
+        case StrikeLook::WingGust:
+        case StrikeLook::Meteor:
+        case StrikeLook::LavaFlood:
+        case StrikeLook::SkyCrash:
+            bossvfx::InfernoImpact(fx, s);
+            break;
         case StrikeLook::Slam:
             bossvfx::Slam(fx, s.position, s.radius);
             fx.Sound("boss/slam", s.position, 5, 1.0f, 0.08f);
@@ -928,7 +944,12 @@ void BossSystem::FireStrike(BossStrike& s, const Context& ctx, Report& report) {
     }
     if (s.patch > 0.0f) {
         const bool spores = s.look == StrikeLook::SporePop || s.look == StrikeLook::FungalRing || s.look == StrikeLook::Sprout;
-        AddPatch(s.boss, s.position, s.patch, s.look == StrikeLook::InkSplash ? "ink_pool" : spores ? "cloud" : nullptr);
+        const bool lava = s.look == StrikeLook::LavaErupt || s.look == StrikeLook::LavaFlood || s.look == StrikeLook::Meteor ||
+                          s.look == StrikeLook::CoalImpact || s.look == StrikeLook::SkyCrash;
+        const std::size_t before = patches_.size();
+        AddPatch(s.boss, s.position, s.patch, s.look == StrikeLook::InkSplash ? "ink_pool" : spores ? "cloud" : lava ? "lava" : nullptr);
+        // Inferno: a circle strike may give its lava its own lifetime in `length` (a short trail, a long flood).
+        if (lava && patches_.size() > before && s.length > 0.0f && s.shape == StrikeShape::Circle) patches_.back().life = s.length;
     }
     const BossDef* d = s.boss >= 0 && s.boss < static_cast<int>(bosses_.size()) ? DefOf(bosses_[static_cast<std::size_t>(s.boss)]) : nullptr;
     if (s.damage <= 0.0f || d == nullptr) return;
@@ -942,6 +963,7 @@ void BossSystem::FireStrike(BossStrike& s, const Context& ctx, Report& report) {
             bossvfx::DustSettle(fx, mid, r * 0.6f, 3);
         }
         if (s.frost > 0) bossvfx::FrostMotes(fx, mid, r * 0.5f, 8);
+        if (s.burn > 0.0f) bossvfx::Cinders(fx, mid, r * 0.4f, 6);
         if (s.root > 0.0f && d->biome == Biome::VerdantForest) bossvfx::Leaves(fx, mid, r * 0.5f, 6);
     }
     if ((s.group == 0 || s.group != groupHitPlayer_) && Inside(s, ctx.player->Position(), ctx.player->Radius()) &&
@@ -949,13 +971,13 @@ void BossSystem::FireStrike(BossStrike& s, const Context& ctx, Report& report) {
         groupHitPlayer_ = s.group;
         s.hitPlayer = true;
         if (s.chill > 0.0f) ctx.player->Status().Apply(StatusType::Chill, 2.0f, s.chill);
-        Afflict(true, s.poison, s.stun, s.frost, ctx);
+        Afflict(true, s.poison, s.stun, s.frost, ctx, s.burn);
     }
     if ((s.group == 0 || s.group != groupHitPet_) && ctx.pet != nullptr && Inside(s, ctx.pet->position, ctx.pet->Radius()) &&
         HitPet(s.position, s.damage, s.push, s.root, ctx)) {
         groupHitPet_ = s.group;
         if (s.chill > 0.0f && !ctx.pet->IsKnockedOut()) ctx.pet->status.Apply(StatusType::Chill, 2.0f, s.chill);
-        Afflict(false, s.poison, s.stun, s.frost, ctx);
+        Afflict(false, s.poison, s.stun, s.frost, ctx, s.burn);
     }
     if (s.shape == StrikeShape::Circle) HitBuildings(s.position, s.radius, s.damage, ctx);
     if (s.shape == StrikeShape::Cone) HitBuildings(Add(s.position, Scale(FromAngle(s.angle), s.radius * 0.6f)), s.radius * 0.45f, s.damage, ctx);
@@ -976,7 +998,8 @@ void BossSystem::UpdateShots(float dt, const Context& ctx, Report& report) {
         if (s.age <= 0.0f) StampMove(s.boss, s);
         s.age += dt;
         if (s.look == BossShot::Look::Log || s.look == BossShot::Look::Snowball || s.look == BossShot::Look::Icicle ||
-            s.look == BossShot::Look::SporePod || s.look == BossShot::Look::Ink || s.look == BossShot::Look::Venom) {
+            s.look == BossShot::Look::SporePod || s.look == BossShot::Look::Ink || s.look == BossShot::Look::Venom ||
+            s.look == BossShot::Look::Coal || s.look == BossShot::Look::Meteor) {
             s.position = Lerp(s.from, s.to, Clamp(s.age / s.life, 0.0f, 1.0f));
             continue;  // the strike at its landing spot does the damage
         }
@@ -986,7 +1009,7 @@ void BossSystem::UpdateShots(float dt, const Context& ctx, Report& report) {
         const Vector2 from = Sub(s.position, Scale(Normalize(s.velocity), 60.0f));
         if (d != nullptr && Distance(s.position, ctx.player->Position()) < s.radius + ctx.player->Radius() * 0.75f) {
             const bool hit = HitPlayer(*d, from, s.damage, s.root > 0.0f ? 40.0f : 120.0f, s.root, ctx, report);
-            if (hit) Afflict(true, s.poison, 0.0f, s.frost, ctx);
+            if (hit) Afflict(true, s.poison, 0.0f, s.frost, ctx, s.burn);
             if (hit && s.look == BossShot::Look::Web) {
                 bossvfx::WebSnare(*ctx.effects, ctx.player->Position());
                 ctx.effects->Sound("boss/web_snare", ctx.player->Position(), 4, 1.0f, 0.05f);
@@ -994,7 +1017,7 @@ void BossSystem::UpdateShots(float dt, const Context& ctx, Report& report) {
             gone = hit || gone;
         } else if (ctx.pet != nullptr && Distance(s.position, ctx.pet->position) < s.radius + ctx.pet->Radius() * 0.7f) {
             const bool hit = HitPet(from, s.damage, 80.0f, s.root, ctx);
-            if (hit) Afflict(false, s.poison, 0.0f, s.frost, ctx);
+            if (hit) Afflict(false, s.poison, 0.0f, s.frost, ctx, s.burn);
             gone = hit || gone;
         }
         if (gone && s.look == BossShot::Look::Spore) bossvfx::Spores(*ctx.effects, s.position, 24.0f, 5, kSporeGlow);
@@ -1017,8 +1040,8 @@ void BossSystem::UpdatePatches(float dt, const Context& ctx, Report& report) {
         if (onPet && p.slow > 0.0f) ctx.pet->status.Apply(StatusType::Chill, 0.3f, p.slow);
         if ((onPlayer || onPet) && p.tick <= 0.0f) {
             p.tick = 0.6f;
-            if (onPlayer && HitPlayer(*d, p.position, p.damage, 0.0f, 0.0f, ctx, report)) Afflict(true, p.poison, 0.0f, p.frost, ctx);
-            if (onPet && HitPet(p.position, p.damage, 0.0f, 0.0f, ctx)) Afflict(false, p.poison, 0.0f, p.frost, ctx);
+            if (onPlayer && HitPlayer(*d, p.position, p.damage, 0.0f, 0.0f, ctx, report)) Afflict(true, p.poison, 0.0f, p.frost, ctx, p.burn);
+            if (onPet && HitPet(p.position, p.damage, 0.0f, 0.0f, ctx)) Afflict(false, p.poison, 0.0f, p.frost, ctx, p.burn);
         }
     }
     patches_.erase(std::remove_if(patches_.begin(), patches_.end(), [](const BossPatch& p) { return p.age >= p.life; }), patches_.end());
@@ -1035,10 +1058,11 @@ void BossSystem::StampMove(int slot, BossShot& shot) const {
     if (m == nullptr) return;
     if (shot.poison <= 0.0f) shot.poison = m->poison;
     if (shot.frost <= 0) shot.frost = m->frost;
+    if (shot.burn <= 0.0f) shot.burn = m->burn;
 }
 
-void BossSystem::Afflict(bool player, float poison, float stun, int frost, const Context& ctx) {
-    if (poison <= 0.0f && stun <= 0.0f && frost <= 0) return;
+void BossSystem::Afflict(bool player, float poison, float stun, int frost, const Context& ctx, float burn) {
+    if (poison <= 0.0f && stun <= 0.0f && frost <= 0 && burn <= 0.0f) return;
     StatusEffects* st = nullptr;
     Vector2 at{0.0f, 0.0f};
     if (player) {
@@ -1053,6 +1077,15 @@ void BossSystem::Afflict(bool player, float poison, float stun, int frost, const
     const std::size_t i = player ? 0 : 1;
     EffectsSystem& fx = *ctx.effects;
     const float lift = player ? 70.0f : 62.0f;
+    if (burn > 0.0f) {  // Inferno Highlands: stacking burn (StatusType::Burn ticks through Defense and shields)
+        const int stacks = std::max(1, static_cast<int>(std::lround(burn)));
+        for (int k = 0; k < stacks; ++k) st->Apply(StatusType::Burn, kBurnSeconds, kBurnDps, 0.0f, kBurnMaxStacks);
+        bossvfx::BurnFlare(fx, at, 24.0f, 6 + 2 * stacks);
+        const StatusEffect* e = st->Find(StatusType::Burn);
+        fx.Text({at.x, at.y - lift - (poison > 0.0f ? 20.0f : 0.0f)}, "Burn x" + std::to_string(e != nullptr ? e->stacks : stacks),
+                StatusColor(StatusType::Burn), 18.0f, 0.8f);
+        fx.Sound("boss/burn_hit", at, 3, 0.7f, 0.08f);
+    }
     if (poison > 0.0f) {
         const int stacks = std::max(1, static_cast<int>(std::lround(poison)));
         for (int k = 0; k < stacks; ++k) st->Apply(StatusType::Poison, kPoisonSeconds, kPoisonDps, 0.0f, kPoisonMaxStacks);
@@ -1266,6 +1299,10 @@ void BossSystem::Withdraw(Boss& b, const Context& ctx, Report& report) {
             bossvfx::Splash(*ctx.effects, u->position, u->radius, 50);
             bossvfx::WaterRing(*ctx.effects, u->position, u->radius * 0.5f, u->radius * 2.4f, 0.8f);
             ctx.effects->Sound("boss/undertow", u->position, 5, 1.0f);
+        } else if (d != nullptr && d->biome == Biome::InfernoHighlands) {  // sinks back into the magma in a gout of smoke
+            bossvfx::LavaBurst(*ctx.effects, u->position, u->radius, 40);
+            bossvfx::AshSmoke(*ctx.effects, u->position, u->radius, 24);
+            ctx.effects->Sound("boss/lava_erupt", u->position, 5, 1.0f);
         } else if (d != nullptr && d->biome == Biome::FrozenTundra) {
             bossvfx::Snow(*ctx.effects, u->position, u->radius, 50);
             bossvfx::Motes(*ctx.effects, u->position, u->radius, 30, Color{140, 230, 255, 255});

@@ -25,7 +25,7 @@ class EffectsSystem;
 //   BossPatch   ground that stays (brambles, ice, gloom, spore clouds)
 //   BossMinion  a helper unit of the boss (Duskweaver's shades, the Mycelium King's sporelings)
 // Brains live in src/systems/VerdantBosses.cpp, TundraBosses.cpp, ShadowBosses.cpp, DunesBosses.cpp and
-// CoastBosses.cpp (one file per biome).
+// CoastBosses.cpp and InfernoBosses.cpp (one file per biome).
 enum class BossState : unsigned char { Idle, Emerge, Hunt, Windup, Act, Recover, Stagger, Return, Dying };
 const char* BossStateName(BossState state);
 
@@ -35,7 +35,10 @@ enum class StrikeLook : unsigned char { Slam, Gore, Charge, RootSpike, RootLine,
                                        Rend, WebLine, ShadowRise, Pounce, Lash, SporePop, FungalRing, Vein, Sprout,
                                        SandBreak, AmberRing, SandLane, ThornBloom, SolarHammer, Sandstorm, Awakening,
                                        TideWing, TideWave, Undertow, Breach, Ripple, TentacleSlam, TentacleSweep, InkSplash,
-                                       Whirlpool, Geyser, Tsunami };
+                                       Whirlpool, Geyser, Tsunami,
+                                       // Inferno Highlands (src/systems/InfernoBosses.cpp)
+                                       MoltenBite, CoalImpact, MagmaLane, LavaErupt, HeatWave, DragonClaw, FireBreath,
+                                       TailSweep, WingGust, Meteor, LavaFlood, SkyCrash };
 
 struct BossStrike {
     StrikeShape shape = StrikeShape::Circle;
@@ -58,6 +61,7 @@ struct BossStrike {
     float poison = 0.0f;      // > 0: poison stacks added to what it hits (Shadow Woods)
     float stun = 0.0f;        // > 0: stuns what it hits for this long (Golden Dunes, earth)
     int frost = 0;            // > 0: frost stacks added (Frozen Tundra); enough of them freeze the target
+    float burn = 0.0f;        // > 0: burn stacks added (Inferno Highlands)
     int boss = -1;            // owner slot
     bool bound = true;        // cancelled when the boss is staggered or dies
     bool quiet = false;       // no telegraph of its own (a lane already shows it)
@@ -71,7 +75,7 @@ struct BossStrike {
 };
 
 struct BossShot {
-    enum class Look : unsigned char { Log, Quill, Leaf, Snowball, Icicle, Shard, Web, SporePod, Spore, Ink, Venom, Spray };
+    enum class Look : unsigned char { Log, Quill, Leaf, Snowball, Icicle, Shard, Web, SporePod, Spore, Ink, Venom, Spray, Coal, Meteor };
     Look look = Look::Log;
     Vector2 from{0.0f, 0.0f}, to{0.0f, 0.0f};  // Log: an arc that lands on a strike
     Vector2 position{0.0f, 0.0f};
@@ -83,12 +87,13 @@ struct BossShot {
     float root = 0.0f;        // Web: holds what it hits in place
     float poison = 0.0f;      // poison stacks on a hit
     int frost = 0;            // frost stacks on a hit
+    float burn = 0.0f;        // burn stacks on a hit
     float spin = 0.0f;
     int boss = -1;
 };
 
 struct BossPatch {
-    enum class Look : unsigned char { Bramble, Frost, Gloom, Spores, Ink };
+    enum class Look : unsigned char { Bramble, Frost, Gloom, Spores, Ink, Lava };
     Look look = Look::Bramble;
     Vector2 position{0.0f, 0.0f};
     float radius = 70.0f;
@@ -98,6 +103,7 @@ struct BossPatch {
     float slow = 0.5f;
     float poison = 0.0f;      // poison stacks per tick (spore clouds)
     int frost = 0;            // frost stacks per tick (frost ground)
+    float burn = 0.0f;        // burn stacks per tick (lava)
     float tick = 0.0f;
     float rotation = 0.0f;
     int boss = -1;
@@ -264,6 +270,9 @@ public:
     static constexpr int kPoisonMaxStacks = 4;
     static constexpr float kStunMax = 1.2f;
     static constexpr float kStunGuard = 1.4f;      // after a stun ends, no new stun for this long
+    static constexpr float kBurnDps = 4.0f;        // per stack (Inferno Highlands)
+    static constexpr float kBurnSeconds = 4.0f;
+    static constexpr int kBurnMaxStacks = 3;
     int FrostStacks(bool player) const { return frost_[player ? 0 : 1]; }
 
 private:
@@ -280,7 +289,7 @@ private:
     bool HitPet(Vector2 from, float damage, float push, float root, const Context& ctx);
     void StampMove(int slot, BossShot& shot) const;  // afflictions of the boss's running move
     // Poison stacks, a stun and frost stacks on the player (true) or the pet (false), after a hit landed.
-    void Afflict(bool player, float poison, float stun, int frost, const Context& ctx);
+    void Afflict(bool player, float poison, float stun, int frost, const Context& ctx, float burn = 0.0f);
     void UpdateAfflictions(float dt, const Context& ctx);
     void Regenerate(Boss& b, float dt, const Context& ctx);  // Azure Coast bosses heal over time (Decay cuts it)
     void HitBuildings(Vector2 at, float radius, float damage, const Context& ctx);

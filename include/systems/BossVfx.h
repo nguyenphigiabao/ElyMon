@@ -47,6 +47,21 @@ void WaterRing(EffectsSystem& fx, Vector2 at, float from, float to, float life);
 void Bubbles(EffectsSystem& fx, Vector2 at, float radius, int count);      // bubbles rising and popping
 void InkCloud(EffectsSystem& fx, Vector2 at, float radius, int count);     // dark ink billowing out
 void Spout(EffectsSystem& fx, Vector2 at, float radius, int count);        // a column of water thrown straight up
+// Inferno Highlands (src/systems/InfernoVfx.cpp). Fire is the energy group (flat flame sprites, a little additive
+// light, no ink); molten rock is the solid group (obsidian chips with ink, glowing on the inside).
+void Flames(EffectsSystem& fx, Vector2 at, float radius, int count, float direction = -1.5707963f, float spread = 1.2f);  // flame tongues
+void Cinders(EffectsSystem& fx, Vector2 at, float radius, int count);     // embers drifting up, cooling gold -> red
+void MagmaChunks(EffectsSystem& fx, Vector2 at, int count, float speed, float direction = 0.0f, float spread = 6.2831853f);  // molten rock
+void LavaBurst(EffectsSystem& fx, Vector2 at, float radius, int count);   // lava thrown up in gobbets + flames
+void AshSmoke(EffectsSystem& fx, Vector2 at, float radius, int count);    // dark volcanic smoke
+void HeatHaze(EffectsSystem& fx, Vector2 at, float radius, int count);    // pale shimmering wisps rising off hot things
+void FireRing(EffectsSystem& fx, Vector2 at, float from, float to, float life);  // a rolling ring of heat
+void Scorched(EffectsSystem& fx, Vector2 at, float radius, float life);   // burnt ground + glowing cracks
+void FireBreath(EffectsSystem& fx, Vector2 from, float angle, float range, float spread, int count);  // a stream of flame
+void MeteorBlast(EffectsSystem& fx, Vector2 at, float radius);            // a meteor strikes: flash, rock, fire, ring
+void BurnFlare(EffectsSystem& fx, Vector2 at, float radius, int count);   // burn catching on the player / pet
+// What an Inferno strike throws when it lands (presentation only).
+void InfernoImpact(EffectsSystem& fx, const BossStrike& strike);
 // Elements on the player / pet (src/systems/ElementBossVfx.cpp)
 void Venom(EffectsSystem& fx, Vector2 at, float radius, int count);        // poison splash, mist and bubbles
 void StunDust(EffectsSystem& fx, Vector2 at, float radius);                // earth jolt + dizzy stars

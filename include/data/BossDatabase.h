@@ -29,6 +29,7 @@ struct BossMove {
     float stun = 0.0f;      // seconds stunned (Golden Dunes, earth)
     int frost = 0;          // frost stacks; BossSystem::kFrostToFreeze of them freeze the target (Frozen Tundra)
     float bind = 0.0f;      // seconds bound by vines (Verdant Forest)
+    float burn = 0.0f;      // burn stacks (Inferno Highlands)
 };
 
 struct BossDrop {
@@ -71,6 +72,7 @@ struct BossDef {
     int severs = 0;                 // > 0 (json "tentacles"): cut this many attack tentacles (nodeHp each) to expose the body (Abyssal Kraken)
     float regen = 0.0f;             // share of max HP healed per second while it lives (Azure Coast; Decay cuts it)
     float enrageShield = 0.0f;      // share of max HP given as a shield when it becomes enraged (Thorn Colossus)
+    float scaleArmor = 0.0f;        // share of damage its scales turn while the core is shut (Infernal Dragon)
     bool aquatic = false;           // lives in the open sea: land blocks it (Azure Coast)
     // Presentation (bosses.json): offering, words for its openings, sound names.
     ItemId summonItem = ItemId::None;  // Main Boss: offered at its shrine

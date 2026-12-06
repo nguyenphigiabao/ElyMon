@@ -183,6 +183,19 @@ private:
     struct KrakenSprites { SpriteHandle mantle = kInvalidSprite, face = kInvalidSprite, eye = kInvalidSprite; } kraken_;
     SpriteHandle coastShrine_ = kInvalidSprite, coastCoral_ = kInvalidSprite, coastInkPool_ = kInvalidSprite,
                  coastInkBlob_ = kInvalidSprite;
+    // Inferno Highlands (InfernoBossRenderer.cpp)
+    void InitInfernoArt(const AssetManager& assets);
+    void DrawCindermaw(const Boss& boss, const BossDef& def, const Unit& unit, float time);
+    void DrawInfernalDragon(const Boss& boss, const BossDef& def, const Unit& unit, float time);
+    void DrawInfernoWarning(const BossStrike& strike, float t, float in, float time);  // fire art over a red telegraph
+    void DrawInfernoAfter(const BossStrike& strike, float k, float age, float time);
+    void DrawInfernoArena(Vector2 home, float radius, float grow, float time);         // basalt and lava round the fight
+    void DrawInfernoPatch(const BossPatch& patch, float k, float fade, float time);    // a lava pool
+    void DrawInfernoShot(const BossShot& shot, float time);                             // a coal or a meteor
+    struct CinderSprites { SpriteHandle body, spikes, head, leg, tail, tailTip; } cinder_{};
+    struct InfernalSprites { SpriteHandle body, spines, core, plate, neck, head, wing, leg, tail, tailTip; } infernal_{};
+    SpriteHandle infernoAltar_ = kInvalidSprite, infernoLava_ = kInvalidSprite, infernoCoal_ = kInvalidSprite,
+                 infernoMeteor_ = kInvalidSprite, infernoRock_ = kInvalidSprite, infernoCrack_ = kInvalidSprite;
     struct ScorpionSprites { SpriteHandle body, leg, claw, tail; } scorpion_{};
     struct ColossusSprites { SpriteHandle body, arm, foot, mask, cactus, core, shutter; } colossus_{};
     SpriteHandle dunesAltar_ = kInvalidSprite, dunesWake_ = kInvalidSprite, dunesSlab_ = kInvalidSprite,

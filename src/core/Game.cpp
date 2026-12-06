@@ -979,10 +979,11 @@ void Game::SyncMinimap() {
             return Minimap::Bake(*terrain, bounds, cfg, assignment, trees);
         });
     }
+    minimap_.Pump();
     if (world_.ShiftRevision() == mapRevision_) return;
     mapRevision_ = world_.ShiftRevision();
     if (mapJob_.valid() && mapJobIndex_ == session_.RotationIndex()) {
-        minimap_.Upload(mapJob_.get());
+        minimap_.UploadQueued(mapJob_.get());
     } else {
         if (mapJob_.valid()) mapJob_.wait();
         mapJob_ = {};

@@ -97,6 +97,7 @@ bool BossDatabase::Load(const std::string& path) {
             d.severs = Int(n, "tentacles", 0);
             d.regen = Num(n, "regen", 0.0f);
             d.enrageShield = Num(n, "enrageShield", 0.0f);
+            d.scaleArmor = Num(n, "scaleArmor", 0.0f);
             d.aquatic = n.contains("aquatic") && n.at("aquatic").is_boolean() && n.at("aquatic").get<bool>();
             if (n.contains("summon")) {
                 d.summonItem = ItemFromKey(Str(n, "summon"));
@@ -138,6 +139,7 @@ bool BossDatabase::Load(const std::string& path) {
                 m.stun = Num(x, "stun", 0.0f);
                 m.frost = Int(x, "frost", 0);
                 m.bind = Num(x, "bind", 0.0f);
+                m.burn = Num(x, "burn", 0.0f);
                 d.moves.push_back(m);
             }
             bosses_.push_back(std::move(d));

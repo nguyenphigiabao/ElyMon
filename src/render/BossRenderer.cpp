@@ -21,6 +21,7 @@ namespace elymon {
 using namespace elymon::math;
 
 bool IsCoastLook(StrikeLook look);  // Azure Coast attack looks (CoastBossRenderer.cpp)
+bool IsInfernoLook(StrikeLook look);  // Inferno Highlands attack looks (InfernoBossRenderer.cpp)
 
 namespace {
 constexpr Color kWarn{240, 82, 58, 255};
@@ -31,6 +32,7 @@ constexpr Color kAmberGlow{255, 190, 80, 255};
 constexpr Color kFrostGlow{150, 228, 255, 255};
 constexpr Color kFrostCrack{120, 180, 230, 255};
 constexpr Color kSporeGlow{196, 120, 255, 255};
+constexpr Color kMagmaGlow{255, 128, 40, 255};
 
 float Hash(float n) {
     const float s = std::sin(n * 127.1f) * 43758.5453f;
@@ -135,6 +137,7 @@ void WorldRenderer::InitBossArt(const AssetManager& assets) {
     bossGloom_ = find("shadow", "gloom");
     bossCloud_ = find("shadow", "spore_cloud");
     bossWeb_ = find("shadow", "web");
+    InitInfernoArt(assets);
 }
 
 // An ice spike bursting out of the ground (upright, never rotated). k = 0 hidden .. 1 fully out.
@@ -197,14 +200,15 @@ void WorldRenderer::DrawBossGround(const GameSession& session, const World& worl
         const bool dunes = defs[i].biome == Biome::GoldenDunes;
         const bool shadow = defs[i].biome == Biome::ShadowWoods;
         const bool coast = defs[i].biome == Biome::AzureCoast;
+        const bool inferno = defs[i].biome == Biome::InfernoHighlands;
         DrawShadow({at.x + 8.0f, at.y + 14.0f}, 190.0f, 0.3f * fade);
-        DrawSprite(assets_->Get(coast ? coastShrine_ : dunes ? dunesAltar_ : ice ? bossAltar_ : shadow ? bossFungalRing_ : bossShrine_), at, 160.0f, 0.0f,
+        DrawSprite(assets_->Get(inferno ? infernoAltar_ : coast ? coastShrine_ : dunes ? dunesAltar_ : ice ? bossAltar_ : shadow ? bossFungalRing_ : bossShrine_), at, 160.0f, 0.0f,
                    Tinted(awake ? Color{170, 170, 160, 255} : WHITE, fade));
         if (!awake) {
             const float pulse = 0.5f + 0.5f * std::sin(time * 1.8f);
             BeginBlendMode(BLEND_ADDITIVE);
             DrawSprite(assets_->Get(softGlow_), at, 120.0f + 14.0f * pulse, 0.0f,
-                       gfx::WithAlpha(coast ? kTideGlow : dunes ? kAmberGlow : ice ? kFrostGlow : shadow ? kSporeGlow : kSpiritGlow, (0.16f + 0.16f * pulse) * fade));
+                       gfx::WithAlpha(inferno ? kMagmaGlow : coast ? kTideGlow : dunes ? kAmberGlow : ice ? kFrostGlow : shadow ? kSporeGlow : kSpiritGlow, (0.16f + 0.16f * pulse) * fade));
             EndBlendMode();
         }
     }
@@ -220,6 +224,10 @@ void WorldRenderer::DrawBossGround(const GameSession& session, const World& worl
         if (d->biome == Biome::AzureCoast) {  // the Kraken's dark pool and a ring of coral and wet rock
             DrawKrakenPool(b.home, d->artRadius * 1.45f, grow, time);
             DrawCoastArena(b.home, r, grow, time);
+            continue;
+        }
+        if (d->biome == Biome::InfernoHighlands) {  // basalt outcrops and lava vents round the fight
+            DrawInfernoArena(b.home, r, grow, time);
             continue;
         }
         const bool ice = d->biome == Biome::FrozenTundra;  // a ring of ice spikes instead of roots
@@ -249,6 +257,10 @@ void WorldRenderer::DrawBossGround(const GameSession& session, const World& worl
         const float fade = Clamp((p.life - p.age) / 0.7f, 0.0f, 1.0f);
         if (p.look == BossPatch::Look::Ink) {
             DrawCoastPatch(p, k, fade, time);
+            continue;
+        }
+        if (p.look == BossPatch::Look::Lava) {
+            DrawInfernoPatch(p, k, fade, time);
             continue;
         }
         if (p.look == BossPatch::Look::Gloom) {  // a pool of shadow on the ground
@@ -315,6 +327,10 @@ void WorldRenderer::DrawBossStrike(const BossStrike& s, float time) {
             if (IsCoastLook(s.look)) {
                 DrawCoastWarning(s, Clamp(1.0f - s.delay / std::max(0.01f, s.delayTotal), 0.0f, 1.0f),
                                  Clamp((s.delayTotal - s.delay) / 0.15f, 0.0f, 1.0f), time);
+            }
+            if (IsInfernoLook(s.look)) {  // lava welling up where Lava Dominion will flood
+                DrawInfernoWarning(s, Clamp(1.0f - s.delay / std::max(0.01f, s.delayTotal), 0.0f, 1.0f),
+                                   Clamp((s.delayTotal - s.delay) / 0.15f, 0.0f, 1.0f), time);
             }
             return;
         }
@@ -417,6 +433,7 @@ void WorldRenderer::DrawBossStrike(const BossStrike& s, float time) {
         }
         if (IsDunesLook(s.look)) DrawDunesWarning(s, t, in, time);
         if (IsCoastLook(s.look)) DrawCoastWarning(s, t, in, time);
+        if (IsInfernoLook(s.look)) DrawInfernoWarning(s, t, in, time);
         return;
     }
     // Roots standing after the hit.
@@ -429,6 +446,10 @@ void WorldRenderer::DrawBossStrike(const BossStrike& s, float time) {
     }
     if (IsCoastLook(s.look)) {
         DrawCoastAfter(s, k, age, time);
+        return;
+    }
+    if (IsInfernoLook(s.look)) {
+        DrawInfernoAfter(s, k, age, time);
         return;
     }
     if (s.look == StrikeLook::Erupt) {  // the crater it burst out of: a blue-grey hollow and chips of broken crust
@@ -513,6 +534,8 @@ void WorldRenderer::DrawBosses(const GameSession& session, float time) {
         else if (d->id == "thorn_colossus") DrawColossus(b, *d, *u, time);
         else if (d->id == "reefbreaker") DrawReefbreaker(b, *d, *u, time);
         else if (d->id == "abyssal_kraken") DrawKraken(b, *d, *u, time);
+        else if (d->id == "cindermaw") DrawCindermaw(b, *d, *u, time);
+        else if (d->id == "infernal_dragon") DrawInfernalDragon(b, *d, *u, time);
         else DrawBrambleback(b, *d, *u, time);
         if (u->alive) DrawStatusVisuals(u->status, u->position, u->radius, time, u->iceChillVisual > 0.0f);
     }
@@ -1719,6 +1742,10 @@ void WorldRenderer::DrawBossShots(const GameSession& session, float time) {
         if (s.age < 0.0f || !CheckCollisionCircleRec(s.position, 260.0f, view_)) continue;
         if (s.look == BossShot::Look::Ink) {
             DrawCoastShot(s, time);
+            continue;
+        }
+        if (s.look == BossShot::Look::Coal || s.look == BossShot::Look::Meteor) {
+            DrawInfernoShot(s, time);
             continue;
         }
         if (s.look == BossShot::Look::Log) {

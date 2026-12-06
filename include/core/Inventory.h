@@ -24,6 +24,7 @@ enum class ItemId : std::uint8_t {
     PetFloat,       // pet equipment: swim on water
     SerpentFang,    // a sword whose wounds cut healing (Decay)
     ExecutionCleaver,  // a heavy cleaver whose hits crush armour (Armor Crush stacks)
+    InfernoHeart,      // calls the Infernal Dragon (dropped by Cindermaw)
     Count
 };
 constexpr int kItemCount = static_cast<int>(ItemId::Count);

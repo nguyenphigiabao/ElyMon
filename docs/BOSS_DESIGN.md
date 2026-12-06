@@ -186,3 +186,26 @@ Code: `src/systems/BossSystem.cpp` (`Afflict`, `UpdateAfflictions`, `Regenerate`
 - **Thorn Colossus Leap (giảm sức mạnh):** chiêu nhảy lên rồi dẫm xuống giờ chỉ dùng **tối đa một lần mỗi giai đoạn**, tức 1–3 lần một trận (`Boss::leaps`). Hồi chiêu 9,5 → 20 s. Sát thương và vùng đập giữ nguyên.
 - **Vị trí hai boss Azure Coast:** dời ra ngoài khơi xa theo hai vùng chủ dự án khoanh. `Terrain::BuildSeaSites` chỉ nhận chỗ nước mở toàn bộ xung quanh (không bờ, không đảo, cách mỗi đảo ≥ bán kính + 1200, cách landmark ≥ 2000, cách biên ≥ 800). Kraken (Tidal Altar) ở **mép đông xa nhất** của vùng nước sâu (cách biên ≥ 1200 để đủ chỗ cho Tsunami). Reefbreaker ở **phía tây xa**, lùi ra 1000 so với chỗ tây nhất để không sát bờ Inferno. Biển hẹp thì dùng lại cách chọn cũ.
 - **Execution Cleaver** (vũ khí khắc chế Colossus, chi tiết `docs/INVENTORY_DESIGN.md` §8): mỗi đòn chém cộng một stack **Armor Crush**, mỗi stack giảm 10 % giáp (defense) của mục tiêu, tối đa 6 stack = 60 %, mất sau 6 s không trúng thêm. Chém vào khiên mạnh hơn 10 % mỗi stack. Phá vỡ khiên: **SHIELD SHATTERED!**; đủ 6 stack: **ARMOR CRUSHED!**. Trúng bộ phận boss thì thân boss cũng nhận stack. Pet đánh vào mục tiêu đã bị nghiền giáp cũng được lợi. Thanh máu boss ghi "Armor -N%" bên trái.
+
+## Inferno Highlands (2026-12-06, chờ chơi thử)
+
+Luật chung thêm **Bỏng (Burn)**: mỗi chiêu trong `bosses.json` có trường `burn` = số stack thêm khi trúng player/pet (`BossSystem::Afflict`). Mỗi stack 4 sát thương/s trong 4 s, tối đa 3 stack (12/s), bỏ qua giáp. Vũng dung nham (`BossPatch::Look::Lava`) làm chậm và thêm stack mỗi nhịp. Âm `boss/burn_hit`.
+
+**Cindermaw** (Sub, Lv 20, 7.000 HP, giáp 22, tốc độ 185) là kỳ nhông dung nham khổng lồ: da bazan, khe nứt magma phát sáng, hàm đỏ rực, gai lưng. Ngủ nửa thân trong ổ magma ở hang (`Lair`), tới gần thì nó trồi lên. Dưới 40 % HP nổi giận.
+- Bite: ngửa đầu rồi đớp, quạt 120° tầm 285.
+- Coal Barrage: ngửa cổ, phun 9 cục than bay vòng cung, 3 cục vào mục tiêu, còn lại rải quanh nó. Mỗi cục có vòng cảnh báo riêng.
+- Magma Charge: đánh dấu làn (tới 880), cúi đầu lao theo, bụng nóng để lại vệt dung nham ngắn. Nổi giận thì quay lại lao thêm một lượt. Lao xong đứng **OVERHEATED!** 1,8 s (khe nứt trắng, xả hơi), là cửa phản công.
+- Burning Ground: đập hai chân trước, đất nứt dưới và quanh mục tiêu, 4 chỗ phun dung nham rồi để lại vũng.
+- Infernal Roar: gầm, nổ nhiệt dưới chân rồi các vòng nhiệt lăn ra (2 stack Bỏng).
+- Thưởng: 180 Gold, 3 Elemental Shard, 6 Ember, 1 Sub Boss Core, 1 **Inferno Heart**.
+
+**Infernal Dragon** (Main, Lv 40, 30.000 HP, giáp 36, boss lớn nhất: `artRadius` 220) là rồng cổ đại: vảy obsidian có vết nứt magma, cánh lửa (mép sau cháy), sừng, mắt vàng (giai đoạn 3 trắng nóng), lõi magma trong ngực. Cánh, đầu/cổ, thân, chân và ba đốt đuôi chuyển động riêng. Vảy chặn bớt mọi đòn (chỉ nhận 65 %), trên không nhận 25 %.
+- Xuất hiện: trèo lên từ khe nứt dưới bàn thờ, giang cánh, gầm.
+- **Lõi lộ ra:** sau mỗi đòn lớn (Infernal Breath, Dragon's Wrath, Lava Dominion, Cataclysm) các tấm giáp ngực tách ra, **CORE EXPOSED!** 3 s (Cataclysm ×1,7, giai đoạn 3 ×1,15), nhận ×1,6. Thanh máu ghi "MAGMA CORE EXPOSED".
+- GĐ1 (trên 66 %): Claw (cào quạt 130°, tầm 390), Infernal Breath (ngửa cổ, lửa phun từ hàm thành 6 nhịp trong quạt 80°, tầm ~720 tính từ miệng), Dragon's Wrath (đuôi quét phía sau và hai bên rồi cánh đập xuống phía trước), Meteor Fall (7 thiên thạch: viên đầu vào mục tiêu, cứ viên thứ ba rơi quanh mục tiêu chặn lối, còn lại rơi khắp bãi).
+- GĐ2 (66–33 %): Breath quét ngang 110°, hố thiên thạch thành vũng dung nham, thêm **Lava Dominion**: hai góc phần tư đối nhau của bãi (một góc dưới chân mục tiêu) ngập dung nham 6,5 s.
+- GĐ3 (dưới 33 %): đi nhanh hơn 30 %, thêm **Cataclysm**: bay lên trời giữa bãi, thiên thạch rơi ba đợt (18 viên), rồi lao xuống chỗ mục tiêu (đánh dấu khi bắt đầu lao), đáp xuống nằm lộ lõi.
+- Triệu hồi: player Lv 40 mang Inferno Heart tới **Inferno Altar** rồi nhấn G. Tốn một Heart. Chỉ một rồng cùng lúc. Giữa trận đồng hồ xoay biome dừng. Continue từ bản lưu giữa trận trả lại Heart.
+- Thưởng: 680 Gold, 12 Elemental Shard, 1 Boss Core, 20 Ember, 6 Chitin.
+
+Code `src/systems/InfernoBosses.cpp`, `src/systems/InfernoVfx.cpp`, `src/systems/InfernoAudio.cpp`, `src/render/InfernoBossRenderer.cpp`; SVG `tools/gen_boss_inferno_svg.py`. Boss Test: `--spawn-boss cindermaw` hoặc `--spawn-boss infernal_dragon`, `--view arena5`, `--boss-move bite|coal_barrage|magma_charge|burning_ground|infernal_roar|claw|breath|wrath|meteors|dominion|cataclysm`. Mọi số là số thử, chờ chơi tay.
