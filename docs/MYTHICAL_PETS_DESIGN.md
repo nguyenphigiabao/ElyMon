@@ -1,6 +1,6 @@
 # ELYMON – Mythical Pets (thiết kế và triển khai)
 
-Trạng thái 2026-12-09: **đợt MAGMA** (Phoenix, Magma Chimera, Cerberus) đã triển khai, chờ chủ dự án xem và chơi thử, chưa commit.
+Trạng thái 2026-12-09: **đợt MAGMA** (Phoenix, Magma Chimera, Cerberus) + tab Base / Mythical đã commit `698df8a` theo yêu cầu chủ dự án.
 Các đợt sau (GLACIAL, TIDAL, QUAKE, THUNDER, VENOM) chỉ làm khi chủ dự án xác nhận.
 
 ## 1. Quyết định của chủ dự án
