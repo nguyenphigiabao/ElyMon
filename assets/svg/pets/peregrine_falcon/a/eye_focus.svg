@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="20 -40 52 52" data-units="4" data-pivot="46 -14">
+  <!-- Raptor spirit - left eye, alarmed / angry: lowered lid, narrow pupil. -->
+  <ellipse cx="46" cy="-14" rx="8.5" ry="7.0" fill="#2B1D1A"/>
+  <ellipse cx="47.5" cy="-14" rx="4.5" ry="3.5" fill="#FFD23A"/>
+  <ellipse cx="50" cy="-14" rx="2.73" ry="1.17" fill="#3A2A00"/>
+  <path d="M 24,-26.5 L 45,-18.5 Q 41,-14 45,-9.5 L 24,-1.5 Z" fill="#FFD23A"/>
+  <path d="M 45,-19.5 Q 41,-14 46,-8.5" fill="none" stroke="#2B1D1A" stroke-width="5"/>
+  <circle cx="54" cy="-9" r="2" fill="#FFFFFF"/>
+</svg>

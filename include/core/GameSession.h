@@ -33,7 +33,9 @@ class World;
 
 // Why a pet cannot be equipped right now (Phase 4F).
 enum class PetSwapBlock { None, PlayerDead, NotOwned, AlreadyActive, KnockedOut, Cooldown, Busy };
-enum class PetOrigin { Starter, Tamed };
+enum class PetOrigin { Starter, Tamed, Purchased };
+// Base Pet Expansion: why the Advanced Pet Shop will not sell a pet right now.
+enum class PetBuyResult { Success, NotForSale, Locked, Owned, NoGold, NoItem };
 
 enum class CastMode { Indicator, Instant };  // Settings: Quick Cast with Indicator / Instant Quick Cast
 
@@ -240,7 +242,20 @@ public:
         float fxAccum = 0.0f;
     };
     const PetSwapVisual& SwapVisual() const { return petSwap_; }
-    void DevOwnPet(const std::string& petId, int level);  // tests / screenshots: adds a tamed pet
+    // tests / screenshots: adds a tamed pet; allRanks spends every skill point (Pet Test in the VFX Lab).
+    void DevOwnPet(const std::string& petId, int level, bool allRanks = false);
+
+    // --- Base Pet Expansion: Advanced Pet Shop (src/core/PetShop.cpp, docs/BASE_PETS_DESIGN.md) ---
+    // An element's page opens for good once any pet of that element reaches kPetShopUnlockLevel.
+    static constexpr int kPetShopUnlockLevel = 25;
+    bool PetShopUnlocked(Element element) const;
+    std::uint32_t PetShopMask() const { return petShopUnlocked_; }
+    PetBuyResult CheckBuyPet(const std::string& petId) const;
+    std::string PetBuyMessage(PetBuyResult result, const std::string& petId) const;
+    PetBuyResult BuyPet(const std::string& petId, World& world);  // pays once, adds the pet to the collection
+    // Opens the pages earned by the pets' levels; `announce` = one notification per newly opened element.
+    void CheckPetShopUnlocks(bool announce);
+    void DevUnlockPetShop(std::uint32_t mask) { petShopUnlocked_ |= mask; }
 
     const Unit* NearbyTameable(float maxRange = kTameIndicatorRange) const;
 
@@ -277,6 +292,8 @@ public:
     // VFX Lab (--vfx-lab, Phase 3.5H-D): a throw-away run used to preview skills.
     // Pet at `petLevel` with every rank it can learn, player + pet moved next to `where`.
     void DevPrepareLab(int petLevel, Vector2 where, World& world);
+    void DevSetPetLevel(int level);  // test runs: pet at this level, every skill point spent, full HP
+    void DevClearCooldowns();            // --no-cooldown: pet skill cooldowns cleared every frame
     void DevLabTick();                   // unlimited casting: cooldowns cleared, pet kept healthy
     void DevVfxDemo(Vector2 where);
     // --view (Phase 4A screenshots): moves the player (and the pet beside them) to a spot.
@@ -424,6 +441,7 @@ private:
     Pet pet_;
     mutable std::vector<OwnedPetRecord> petCollection_;
     float switchCooldown_ = 0.0f;
+    std::uint32_t petShopUnlocked_ = 0;  // bit = Element (Advanced Pet Shop pages, saved as "petShop")
     PetSwapVisual petSwap_;
     std::vector<BondVisual> bondVisuals_;
     std::vector<FoodToss> foodTosses_;

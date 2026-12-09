@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-14 -74 50 56" data-units="4" data-pivot="20 -30">
+  <!-- Rhinoceros - tubular ear with a bristle rim. -->
+  <defs>
+    <path id="sil" d="M 26,-28 C 22,-42 14,-58 4,-66 C -4,-68 -8,-60 -6,-50 C -2,-40 6,-30 16,-24 C 22,-22 28,-24 26,-28 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#8C8478"/>
+  <g clip-path="url(#clip)">
+    <path d="M 18,-30 C 12,-40 6,-50 0,-58" fill="none" stroke="#4E473F" stroke-width="3" stroke-linecap="round"/>
+    <ellipse cx="4" cy="-60" rx="8" ry="6" fill="#6C645A"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="8"/>
+</svg>

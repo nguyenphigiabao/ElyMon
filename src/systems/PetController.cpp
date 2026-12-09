@@ -12,6 +12,7 @@
 #include "systems/UnitSystem.h"
 #include "systems/VfxLibrary.h"
 #include "systems/ElementVfx.h"
+#include "systems/BeastVfx.h"
 #include "world/CollisionSystem.h"
 #include "world/World.h"
 
@@ -134,19 +135,25 @@ void PetController::MoveTowards(Pet& pet, Vector2 goal, float speed, float dt, f
 
 void PetController::UpdateDash(Pet& pet, float dt, World& world, CollisionSystem& collision, UnitSystem& units,
                                CombatSystem& combat, EffectsSystem& effects) {
+    const vfx::BeastSignature signature(pet.Data() != nullptr ? pet.Data()->id : std::string(), pet.dashUltimate);  // personal hit marks
     const float step = std::min(pet.dashRemaining, rules_.dashSpeed * dt);
     const Vector2 start = pet.position;
     Vector2 next = Add(start, Scale(pet.dashDirection, step));
     collision.ResolveCircle(world, next, pet.Radius(), 4, CollisionSystem::Mode::Walker);
     const float moved = Distance(start, next);
 
+    const bool beast = !pet.dashStyle.empty();
     for (const Unit& u : units.Units()) {
+        if (pet.dashLeap) break;  // a pounce only hits where it lands
         if (!u.alive || std::find(pet.dashHits.begin(), pet.dashHits.end(), u.id) != pet.dashHits.end()) continue;
         if (DistanceToSegment(u.position, start, next) <= pet.dashPathWidth * 0.5f + u.radius) {
+            const Vector2 at = u.position;
             combat.ApplyHit(u.id, pet.dashPayload, start, units, effects);
             pet.dashHits.push_back(u.id);
-            if (pet.dashPayload.element == Element::Lightning) {
-                vfx::ElectricStrike(effects,start,u.position);
+            if (beast) {
+                vfx::BeastDashHit(effects, pet.dashStyle, pet.dashPayload.element, at);
+            } else if (pet.dashPayload.element == Element::Lightning) {
+                vfx::ElectricStrike(effects,start,at);
             }
         }
     }
@@ -173,7 +180,9 @@ void PetController::UpdateDash(Pet& pet, float dt, World& world, CollisionSystem
 
     const bool fire = pet.dashPayload.element == Element::Fire;  // Blazing Dash: VFX v2 (D3)
     const float dirAngle = std::atan2(pet.dashDirection.y, pet.dashDirection.x);
-    if (fire) {
+    if (beast) {
+        vfx::BeastDashStep(effects, pet.dashStyle, pet.dashPayload.element, start, dirAngle, pet.dashLeap, dt, pet.dashFx);
+    } else if (fire) {
         vfx::BlazingDashStep(effects, start, dirAngle, dt, pet.dashFx);
     } else if(pet.dashPayload.element==Element::Lightning) {
         vfx::ElementTravel(effects,Element::Lightning,start,pet.dashDirection,false,dt,pet.dashFx);
@@ -194,8 +203,26 @@ void PetController::UpdateDash(Pet& pet, float dt, World& world, CollisionSystem
         pet.dashing = false;
         pet.dashRemaining = 0.0f;
         pet.velocity = {0.0f, 0.0f};
-        if (fire) vfx::BlazingDashEnd(effects, pet.position);
-        if (pet.dashPayload.element == Element::Lightning) vfx::DashArrive(effects, pet.position);
+        if (beast) {
+            if (pet.dashImpactRadius > 0.0f) {
+                HitPayload impact = pet.dashImpactPayload;
+                if (!pet.dashLeap) impact.damage *= 0.5f;  // a charge already hit on the way; the end slam is a bonus
+                std::vector<int> hit;
+                for (const Unit& u : units.Units()) {
+                    const float r = pet.dashImpactRadius + u.radius;
+                    if (u.alive && DistanceSq(u.position, pet.position) <= r * r) hit.push_back(u.id);
+                }
+                for (int id : hit) combat.ApplyHit(id, impact, pet.position, units, effects);
+            }
+            vfx::BeastImpact(effects, pet.dashStyle, pet.dashPayload.element, pet.position,
+                             std::max(pet.dashImpactRadius, pet.Radius() * 1.6f));
+            pet.dashStyle.clear();
+            pet.dashUltimate = false;
+            pet.dashLeap = false;
+        } else {
+            if (fire) vfx::BlazingDashEnd(effects, pet.position);
+            if (pet.dashPayload.element == Element::Lightning) vfx::DashArrive(effects, pet.position);
+        }
     }
 }
 
@@ -206,6 +233,8 @@ bool PetController::Update(Pet& pet, float dt, World& world, CollisionSystem& co
     pet.attackAnim = std::max(0.0f, pet.attackAnim - dt * 4.0f);
     pet.castAnim = std::max(0.0f, pet.castAnim - dt * 3.0f);
     pet.levelUpGlow = std::max(0.0f, pet.levelUpGlow - dt * 0.8f);
+    pet.hurtAnim = std::max(0.0f, pet.hurtAnim - dt * 5.0f);
+    pet.faintAnim = std::max(0.0f, pet.faintAnim - dt * 1.4f);
     markerTime_ = std::max(0.0f, markerTime_ - dt * 1.4f);
     pet.TickCooldowns(dt);
 
@@ -235,7 +264,14 @@ bool PetController::Update(Pet& pet, float dt, World& world, CollisionSystem& co
         }
         if (pet.IsKnockedOut()) return false;
     }
-    skills.UpdatePassiveAura(pet, player);
+    skills.UpdatePassiveAura(pet, player, dt, &effects);
+    if (const float steal = combat.TakeLifesteal(pet.Tag()); steal > 0.0f) {  // Base Pet Expansion lifesteal
+        const float healed = pet.Heal(steal);
+        if (healed >= 1.0f) {
+            effects.Text({pet.position.x + 18.0f, pet.position.y - 34.0f}, "+" + std::to_string(static_cast<int>(healed + 0.5f)),
+                         Color{120, 240, 130, 255}, 16.0f, 0.7f);
+        }
+    }
     pet.sidestepTimer = std::max(0.0f, pet.sidestepTimer - dt);
 
     if (pet.dashing) {

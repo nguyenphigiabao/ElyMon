@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-262 -40 140 80" data-units="4" data-pivot="-128 0">
+  <!-- African Wild Dog - bushy tail, dark middle, white tip. -->
+  <defs>
+    <path id="sil" d="M -126,0 C -126,-14 -140,-24 -164,-26 C -192,-28 -222,-22 -244,-12 C -254,-6 -256,-2 -256,0 C -256,2 -254,6 -244,12 C -222,22 -192,28 -164,26 C -140,24 -126,14 -126,0 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#D8743A"/>
+  <g clip-path="url(#clip)">
+    <path d="M -170,-40 L -205,-40 L -205,40 L -170,40 Z" fill="#2A1C18"/>
+    <path d="M -205,-40 L -270,-40 L -270,40 L -205,40 Z" fill="#FFE27A"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="10"/>
+</svg>

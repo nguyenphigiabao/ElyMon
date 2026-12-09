@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-120 -110 170 220" data-units="4" data-pivot="0 0">
+  <!-- ELYMON Scorpion (Spirit) - flat segmented body, eight legs. -->
+  <defs>
+    <path id="sil" d="M 30,0 C 30,-22 18,-34 0,-34 C -30,-34 -70,-28 -96,-18 C -106,-12 -110,-6 -110,0 C -110,6 -106,12 -96,18 C -70,28 -30,34 0,34 C 18,34 30,22 30,0 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <path d="M 20,-18 L 44,-58 L 66,-78 M 20,18 L 44,58 L 66,78 M 4,-22 L 16,-66 L 24,-98 M 4,22 L 16,66 L 24,98 M -14,-22 L -20,-66 L -28,-98 M -14,22 L -20,66 L -28,98 M -34,-20 L -56,-60 L -76,-86 M -34,20 L -56,60 L -76,86 " fill="none" stroke="#2B1D1A" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 20,-18 L 44,-58 L 66,-78 M 20,18 L 44,58 L 66,78 M 4,-22 L 16,-66 L 24,-98 M 4,22 L 16,66 L 24,98 M -14,-22 L -20,-66 L -28,-98 M -14,22 L -20,66 L -28,98 M -34,-20 L -56,-60 L -76,-86 M -34,20 L -56,60 L -76,86 " fill="none" stroke="#C258C5" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <use href="#sil" fill="#9E3BA2"/>
+  <g clip-path="url(#clip)">
+    <ellipse cx="-40" cy="-28" rx="72" ry="10" fill="#752B78"/>
+    <ellipse cx="-40" cy="28" rx="72" ry="10" fill="#752B78"/>
+    <ellipse cx="-40" cy="0" rx="62" ry="10" fill="#C258C5"/>
+    <path d="M -18,-30 Q -26,0 -18,30" fill="none" stroke="#461A48" stroke-width="3"/>
+    <path d="M -42,-30 Q -50,0 -42,30" fill="none" stroke="#461A48" stroke-width="3"/>
+    <path d="M -66,-30 Q -74,0 -66,30" fill="none" stroke="#461A48" stroke-width="3"/>
+    <path d="M -88,-30 Q -96,0 -88,30" fill="none" stroke="#461A48" stroke-width="3"/>
+    <circle cx="-30" cy="0" r="8.06" fill="#5E2A8E"/>
+    <circle cx="-30" cy="0" r="4.94" fill="#B6F05A"/>
+    <circle cx="-31.3" cy="-1.56" r="1.82" fill="#EAFFB0"/>
+    <circle cx="-70" cy="0" r="8.06" fill="#5E2A8E"/>
+    <circle cx="-70" cy="0" r="4.94" fill="#B6F05A"/>
+    <circle cx="-71.3" cy="-1.56" r="1.82" fill="#EAFFB0"/>
+    <circle cx="-50" cy="-20" r="5.58" fill="#5E2A8E"/>
+    <circle cx="-50" cy="-20" r="3.42" fill="#B6F05A"/>
+    <circle cx="-50.9" cy="-21.08" r="1.26" fill="#EAFFB0"/>
+    <circle cx="-50" cy="20" r="5.58" fill="#5E2A8E"/>
+    <circle cx="-50" cy="20" r="3.42" fill="#B6F05A"/>
+    <circle cx="-50.9" cy="18.92" r="1.26" fill="#EAFFB0"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="11"/>
+</svg>

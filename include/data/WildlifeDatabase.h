@@ -29,10 +29,20 @@ struct WildDrop {
 struct WildSpecies {
     std::string id;
     std::string name;
-    Biome biome = Biome::VerdantForest;
-    std::string art;            // SVG rig id (assets/svg/pets/<art>/a); empty = no art yet
+    Biome biome = Biome::VerdantForest; // home biome (the first of `biomes`)
+    // Every biome it lives in (owner 2026-12-09: some species live in two, e.g. the African Wild Dog in the
+    // Golden Dunes and the Verdant Forest). JSON: "biomes": [...] or the single "biome".
+    std::vector<Biome> biomes{Biome::VerdantForest};
+    bool LivesIn(Biome b) const {
+        for (Biome x : biomes) {
+            if (x == b) return true;
+        }
+        return false;
+    }
+    std::string art;           // SVG rig id (assets/svg/pets/<art>/a); empty = no art yet
     std::string tame;           // pet id it awakens into (Phase 4E); empty = not tameable
     std::vector<ItemId> tameFoods; // accepted foods for taming (Phase 4E)
+    float tameChance = 0.5f;    // chance one completed feeding round ends in a bond (Base Pets: 0.2)
     bool IsTameable() const { return !tame.empty() && !tameFoods.empty(); }
     bool AcceptsFood(ItemId item) const {
         for (ItemId f : tameFoods) {

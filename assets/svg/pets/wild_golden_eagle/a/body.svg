@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-120 -52 170 104" data-units="4" data-pivot="0 0">
+  <!-- ELYMON Golden Eagle - streamlined feathered body. -->
+  <defs>
+    <path id="sil" d="M 40,0 C 40,-24 24,-40 0,-42 C -40,-44 -84,-34 -104,-16 C -110,-10 -112,-4 -112,0 C -112,4 -110,10 -104,16 C -84,34 -40,44 0,42 C 24,40 40,24 40,0 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#6E4A2C"/>
+  <g clip-path="url(#clip)">
+    <ellipse cx="-40" cy="-34" rx="80" ry="10" fill="#54361E"/>
+    <ellipse cx="-40" cy="34" rx="80" ry="10" fill="#54361E"/>
+    <ellipse cx="-40" cy="0" rx="60" ry="16" fill="#8E6438" opacity="0.6"/>
+    <path d="M -80,-25 Q -87,-18 -80,-11" fill="none" stroke="#3A2412" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M -80,-7 Q -87,0 -80,7" fill="none" stroke="#3A2412" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M -80,11 Q -87,18 -80,25" fill="none" stroke="#3A2412" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M -64,-25 Q -71,-18 -64,-11" fill="none" stroke="#3A2412" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M -64,-7 Q -71,0 -64,7" fill="none" stroke="#3A2412" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M -64,11 Q -71,18 -64,25" fill="none" stroke="#3A2412" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M -48,-25 Q -55,-18 -48,-11" fill="none" stroke="#3A2412" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M -48,-7 Q -55,0 -48,7" fill="none" stroke="#3A2412" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M -48,11 Q -55,18 -48,25" fill="none" stroke="#3A2412" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M -32,-25 Q -39,-18 -32,-11" fill="none" stroke="#3A2412" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M -32,-7 Q -39,0 -32,7" fill="none" stroke="#3A2412" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M -32,11 Q -39,18 -32,25" fill="none" stroke="#3A2412" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M -16,-25 Q -23,-18 -16,-11" fill="none" stroke="#3A2412" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M -16,-7 Q -23,0 -16,7" fill="none" stroke="#3A2412" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M -16,11 Q -23,18 -16,25" fill="none" stroke="#3A2412" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M 0,-25 Q -7,-18 0,-11" fill="none" stroke="#3A2412" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M 0,-7 Q -7,0 0,7" fill="none" stroke="#3A2412" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M 0,11 Q -7,18 0,25" fill="none" stroke="#3A2412" stroke-width="2.5" stroke-linecap="round"/>
+    <ellipse cx="16" cy="0" rx="26" ry="30" fill="#E0A848"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="12"/>
+</svg>

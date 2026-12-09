@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-16 -72 46 52" data-units="4" data-pivot="14 -38">
+  <!-- Arctic Fox - small rounded ear (keeps the heat in). -->
+  <defs>
+    <path id="sil" d="M 24,-36 C 22,-52 12,-64 0,-66 C -10,-66 -14,-56 -10,-46 C -6,-38 4,-32 14,-30 C 20,-29 24,-32 24,-36 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#BFD7E5"/>
+  <g clip-path="url(#clip)">
+    <ellipse cx="6" cy="-48" rx="6" ry="9" fill="#B4ECFF"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="9"/>
+</svg>

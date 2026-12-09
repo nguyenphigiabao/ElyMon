@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-13.2 -19.2 57.6 38.4" data-units="4" data-pivot="30 0">
+  <!-- Elephant - glowing earth sigil on the brow (Spirit series signature). Flickers. -->
+  <path d="M 13.2,-3.6 C 3.6,-14.4 -6,-12 -8.4,-7.2 C -1.2,-3.6 6,-2.4 13.2,-3.6 Z M 13.2,3.6 C 3.6,14.4 -6,12 -8.4,7.2 C -1.2,3.6 6,2.4 13.2,3.6 Z" fill="#7DB64A"/>
+  <path d="M 39.6,0 L 32.4,-9.6 L 18,-9.6 L 10.8,0 L 18,9.6 L 32.4,9.6 Z" fill="#B8641E"/>
+  <path d="M 34.8,0 L 30,-6 L 20.4,-6 L 15.6,0 L 20.4,6 L 30,6 Z" fill="#F2B04E"/>
+  <ellipse cx="27.6" cy="-2.4" rx="3.12" ry="2.16" fill="#FFF0B8"/>
+</svg>

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-112 -74 172 148" data-units="4" data-pivot="0 0">
+  <!-- ELYMON Sea Turtle (Spirit) - domed shell with scutes. -->
+  <defs>
+    <path id="sil" d="M 50,0 C 50,-40 20,-62 -20,-62 C -70,-62 -100,-36 -100,0 C -100,36 -70,62 -20,62 C 20,62 50,40 50,0 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#38A092"/>
+  <g clip-path="url(#clip)">
+    <ellipse cx="-24" cy="-54" rx="74" ry="14" fill="#297970"/>
+    <ellipse cx="-24" cy="54" rx="74" ry="14" fill="#297970"/>
+    <ellipse cx="-24" cy="0" rx="58" ry="34" fill="#4EC2B1"/>
+    <path d="M -10,-22 L 14,-12 L 14,12 L -10,22 L -34,12 L -34,-12 Z M -34,-12 L -58,-22 L -78,-8 L -78,8 L -58,22 L -34,12 M 14,-12 L 34,-26 M 14,12 L 34,26 M -10,-22 L -14,-50 M -10,22 L -14,50 M -58,-22 L -64,-48 M -58,22 L -64,48" fill="none" stroke="#7FE0F8" stroke-width="4" stroke-linejoin="round"/>
+    <ellipse cx="-30" cy="-8" rx="24" ry="8" fill="#7FD5C7" opacity="0.6"/>
+    <path transform="translate(-60 -40) rotate(180)" d="M -4,1 C 1,-5 7,-5 9,-0.5 C 11,3.5 16,3 19,-1" fill="none" stroke="#1F6FC0" stroke-width="3.6" stroke-linecap="round"/>
+    <path transform="translate(-60 -40) rotate(180)" d="M -4,1 C 1,-5 7,-5 9,-0.5 C 11,3.5 16,3 19,-1" fill="none" stroke="#7FE0F8" stroke-width="1.5" stroke-linecap="round"/>
+    <path transform="translate(-60 40) rotate(-180)" d="M -4,1 C 1,-5 7,-5 9,-0.5 C 11,3.5 16,3 19,-1" fill="none" stroke="#1F6FC0" stroke-width="3.6" stroke-linecap="round"/>
+    <path transform="translate(-60 40) rotate(-180)" d="M -4,1 C 1,-5 7,-5 9,-0.5 C 11,3.5 16,3 19,-1" fill="none" stroke="#7FE0F8" stroke-width="1.5" stroke-linecap="round"/>
+    <path transform="translate(0 -40) rotate(160)" d="M -4,1 C 1,-5 7,-5 9,-0.5 C 11,3.5 16,3 19,-1" fill="none" stroke="#1F6FC0" stroke-width="3.6" stroke-linecap="round"/>
+    <path transform="translate(0 -40) rotate(160)" d="M -4,1 C 1,-5 7,-5 9,-0.5 C 11,3.5 16,3 19,-1" fill="none" stroke="#7FE0F8" stroke-width="1.5" stroke-linecap="round"/>
+    <path transform="translate(0 40) rotate(-160)" d="M -4,1 C 1,-5 7,-5 9,-0.5 C 11,3.5 16,3 19,-1" fill="none" stroke="#1F6FC0" stroke-width="3.6" stroke-linecap="round"/>
+    <path transform="translate(0 40) rotate(-160)" d="M -4,1 C 1,-5 7,-5 9,-0.5 C 11,3.5 16,3 19,-1" fill="none" stroke="#7FE0F8" stroke-width="1.5" stroke-linecap="round"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="13"/>
+</svg>

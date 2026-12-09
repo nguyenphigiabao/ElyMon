@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-132 -34 172 68" data-units="4" data-pivot="0 0">
+  <!-- ELYMON Electric Eel - long smooth body (the tail continues it). -->
+  <defs>
+    <path id="sil" d="M 34,0 C 34,-14 26,-22 12,-24 C -30,-26 -80,-24 -124,-20 L -124,20 C -80,24 -30,26 12,24 C 26,22 34,14 34,0 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#4A4A3A"/>
+  <g clip-path="url(#clip)">
+    <ellipse cx="-44" cy="-22" rx="90" ry="6" fill="#D88A3A"/>
+    <ellipse cx="-44" cy="22" rx="90" ry="6" fill="#D88A3A"/>
+    <ellipse cx="-44" cy="0" rx="86" ry="8" fill="#24241A"/>
+    <ellipse cx="-40" cy="-4" rx="70" ry="3" fill="#6A6A52" opacity="0.6"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="11"/>
+</svg>

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-214 -16 108 32" data-units="4" data-pivot="-112 0">
+  <!-- Armadillo - thick armoured tail with rings. -->
+  <defs>
+    <path id="sil" d="M -112,-11 C -140,-10 -170,-7 -196,-3 C -204,-2 -206,0 -206,0 C -206,0 -204,2 -196,3 C -170,7 -140,10 -112,11 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#B4947A"/>
+  <g clip-path="url(#clip)">
+    <ellipse cx="-150" cy="-6" rx="40" ry="3" fill="#D2B698"/>
+    <path d="M -124,-12 L -124,12" fill="none" stroke="#6A503E" stroke-width="3" stroke-linecap="round"/>
+    <path d="M -136,-12 L -136,12" fill="none" stroke="#6A503E" stroke-width="3" stroke-linecap="round"/>
+    <path d="M -148,-12 L -148,12" fill="none" stroke="#6A503E" stroke-width="3" stroke-linecap="round"/>
+    <path d="M -160,-12 L -160,12" fill="none" stroke="#6A503E" stroke-width="3" stroke-linecap="round"/>
+    <path d="M -172,-12 L -172,12" fill="none" stroke="#6A503E" stroke-width="3" stroke-linecap="round"/>
+    <path d="M -184,-12 L -184,12" fill="none" stroke="#6A503E" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="8"/>
+</svg>

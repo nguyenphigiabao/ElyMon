@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="7 -12 36 24" data-units="4" data-pivot="34 0">
+  <!-- Scorpion - glowing poison sigil on the brow (Spirit series signature). Flickers. -->
+  <path d="M 40,0 C 40,-5.25 35.5,-6.75 31,-6 C 25,-4.5 19,-1.5 16,0 C 19,1.5 25,4.5 31,6 C 35.5,6.75 40,5.25 40,0 Z" fill="#5E2A8E"/>
+  <ellipse cx="34" cy="0" rx="3.75" ry="3.3" fill="#B6F05A"/>
+  <ellipse cx="34.375" cy="0" rx="0.9" ry="2.55" fill="#2A1240"/>
+</svg>

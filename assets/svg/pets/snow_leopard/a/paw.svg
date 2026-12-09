@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-32 -27 69 55" data-units="4" data-pivot="0 0">
+  <!-- Snow Leopard - wide furry snowshoe paw. -->
+  <defs>
+    <path id="sil" d="M -18.9,0 C -18.9,-14.7 -6.3,-17.85 5.25,-16.8 C 13.65,-17.85 21,-13.65 23.1,-7.35 C 26.25,-3.15 26.25,3.15 23.1,7.35 C 21,13.65 13.65,17.85 5.25,16.8 C -6.3,17.85 -18.9,14.7 -18.9,0 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#B8C6D8"/>
+  <g clip-path="url(#clip)">
+    <ellipse cx="-4.2" cy="-5.25" rx="9.45" ry="4.2" fill="#FFFFFF" opacity="0.16"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="9"/>
+  <path d="M 21,-9.45 L 31.5,-11.8125" stroke="#2B1D1A" stroke-width="6" stroke-linecap="round"/>
+  <path d="M 21,-9.45 L 30.45,-11.8125" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+  <path d="M 21,0 L 31.5,0" stroke="#2B1D1A" stroke-width="6" stroke-linecap="round"/>
+  <path d="M 21,0 L 30.45,0" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+  <path d="M 21,9.45 L 31.5,11.8125" stroke="#2B1D1A" stroke-width="6" stroke-linecap="round"/>
+  <path d="M 21,9.45 L 30.45,11.8125" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>
+</svg>

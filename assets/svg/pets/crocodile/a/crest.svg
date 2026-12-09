@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="23.6 -14.4 43.2 28.8" data-units="4" data-pivot="56 0">
+  <!-- Crocodile - glowing water sigil on the brow (Spirit series signature). Flickers. -->
+  <path d="M 63.2,0 C 63.2,-6.3 57.8,-9 50.6,-8.1 C 43.4,-6.3 38,-2.7 32.6,0 C 38,2.7 43.4,6.3 50.6,8.1 C 57.8,9 63.2,6.3 63.2,0 Z" fill="#1F6FC0"/>
+  <path d="M 59.6,1.8 C 57.8,-3.6 50.6,-4.5 47,-0.9" fill="none" stroke="#7FE0F8" stroke-width="2.34" stroke-linecap="round"/>
+  <ellipse cx="57.8" cy="-2.7" rx="2.16" ry="1.62" fill="#D2FCFF"/>
+</svg>

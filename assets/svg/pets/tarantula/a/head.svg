@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="14 -36 92 72" data-units="4" data-pivot="26 0">
+  <!-- Tarantula - hairy head, short pedipalps, fangs. -->
+  <defs>
+    <path id="sil" d="M 74,0 C 74,-14 64,-22 50,-22 C 36,-22 26,-14 26,0 C 26,14 36,22 50,22 C 64,22 74,14 74,0 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#2E2240"/>
+  <g clip-path="url(#clip)">
+    <ellipse cx="46" cy="0" rx="16" ry="10" fill="#4E3A6A"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="10"/>
+  <path d="M 66,-14 L 88,-24 M 66,14 L 88,24" fill="none" stroke="#2B1D1A" stroke-width="12" stroke-linecap="round"/>
+  <path d="M 66,-14 L 88,-24 M 66,14 L 88,24" fill="none" stroke="#5A4478" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="88" cy="-24" r="4" fill="#B6F05A"/>
+  <circle cx="88" cy="24" r="4" fill="#B6F05A"/>
+  <path d="M 72,-6 L 82,-3 L 72,0 M 72,6 L 82,3 L 72,0" fill="none" stroke="#2B1D1A" stroke-width="4" stroke-linecap="round"/>
+</svg>

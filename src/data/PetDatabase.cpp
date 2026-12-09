@@ -104,6 +104,31 @@ const std::vector<SkillStatInfo>& SkillStatRegistry() {
         {"auraRadius", "Aura Radius", "", false, false},
         {"hastePct", "Haste", "%", true, false},
         {"strikeRadius", "Strike Radius", "", false, false},
+        // Base Pet Expansion (beast mechanics)
+        {"lifestealPct", "Lifesteal", "%", true, false},
+        {"pull", "Pull", "", true, false},
+        {"everyNth", "Empowered Every", " attacks", true, false},
+        {"bonusPct", "Bonus Damage", "%", true, false},
+        {"bonusVsStatus", "Bonus Target", "", false, false},
+        {"executeBelowPct", "Execute Below", "% HP", true, false},
+        {"damageReductionPct", "Damage Reduction", "%", true, false},
+        {"selfShield", "Self Shield", "", true, false},
+        {"selfHeal", "Self Heal", "", true, false},
+        {"playerShield", "Partner Shield", "", true, false},
+        {"shieldInterval", "Shield Every", "s", true, true},
+        {"shieldPerLevel", "Shield per Level", "", false, false},
+        {"impactRadius", "Impact Radius", "", true, false},
+        {"leap", "Leap", "", false, false},
+        {"count", "Projectiles", "", true, false},
+        {"spreadAngle", "Spread", "", false, false},
+        {"poolDuration", "Pool Duration", "s", true, false},
+        {"poolDps", "Pool Damage", " per second", true, false},
+        {"poolRadius", "Pool Radius", "", false, false},
+        {"blink", "Blink", "", false, false},
+        {"splashRadius", "Splash Radius", "", true, false},
+        {"splashPct", "Splash Damage", "%", true, false},
+        {"critPct", "Critical Chance", "%", true, false},          // Jaguar (2026-12-07)
+        {"critMultiplier", "Critical Damage", "x", true, false},
     };
     return registry;
 }
@@ -141,6 +166,9 @@ PassiveEffect PassiveEffectFromName(const std::string& n) {
     if (n == "playerRegen") return PassiveEffect::PlayerRegen;
     if (n == "playerDefense") return PassiveEffect::PlayerDefense;
     if (n == "playerHaste") return PassiveEffect::PlayerHaste;
+    if (n == "everyNth") return PassiveEffect::EveryNth;
+    if (n == "petArmor") return PassiveEffect::PetArmor;
+    if (n == "shieldPulse") return PassiveEffect::ShieldPulse;
     return PassiveEffect::None;
 }
 
@@ -196,6 +224,8 @@ bool PetDatabase::LoadSkills(const std::string& path) {
         s.targeting = SkillTargetingFromName(ReadString(node, "targeting"));
         s.passive = PassiveEffectFromName(ReadString(node, "passive"));
         s.element = ElementFromName(ReadString(node, "element", "Neutral"));
+        s.fx = ReadString(node, "fx");
+        s.look = ReadString(node, "look");
         if (s.behavior == SkillBehavior::Unknown) errors_.push_back("Skill '" + s.id + "' has an unknown behavior");
 
         if (node.contains("stats") && node.at("stats").is_object()) {
@@ -250,8 +280,12 @@ bool PetDatabase::LoadPets(const std::string& path) {
         p.starter = node.contains("starter") && node.at("starter").is_boolean() && node.at("starter").get<bool>();
         p.price = static_cast<int>(ReadFloat(node, "price", 0.0f));
         p.radius = ReadFloat(node, "radius", 28.0f);
+        p.shopPrice = static_cast<int>(ReadFloat(node, "shopPrice", 0.0f));
+        p.shopItem = ReadString(node, "shopItem");
         if (node.contains("stats")) p.base = ReadStats(node.at("stats"), p.base);
         p.mythical = p.base;
+        // Base pets have no Mythical form (Phase 5): "peak" = their Level 40 stats.
+        if (node.contains("peak")) p.mythical = ReadStats(node.at("peak"), p.base);
         if (node.contains("mythical") && node.at("mythical").is_object()) {
             const json& m = node.at("mythical");
             p.mythicalId = ReadString(m, "id");
@@ -299,6 +333,14 @@ const PetData* PetDatabase::Pet(const std::string& id) const {
 const SkillData* PetDatabase::Skill(const std::string& id) const {
     const auto it = skillIndex_.find(id);
     return it == skillIndex_.end() ? nullptr : &skills_[it->second];
+}
+
+std::vector<const PetData*> PetDatabase::OfElement(Element element) const {
+    std::vector<const PetData*> out;
+    for (const PetData& p : pets_) {
+        if (p.element == element) out.push_back(&p);
+    }
+    return out;
 }
 
 std::vector<const PetData*> PetDatabase::Starters() const {

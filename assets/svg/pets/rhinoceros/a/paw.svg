@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-29 -29 59 59" data-units="4" data-pivot="0 0">
+  <!-- Rhinoceros - three-toed stumpy foot. -->
+  <defs>
+    <path id="sil" d="M -21,0 C -21,-14.7 -10.5,-23.1 2.1,-23.1 C 14.7,-23.1 23.1,-12.6 23.1,0 C 23.1,12.6 14.7,23.1 2.1,23.1 C -10.5,23.1 -21,14.7 -21,0 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#8E6A46"/>
+  <g clip-path="url(#clip)">
+    <ellipse cx="-5.25" cy="-6.3" rx="10.5" ry="5.25" fill="#FFFFFF" opacity="0.15"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="9"/>
+  <path d="M 14.7,-14.7 C 22.05,-13.65 22.05,-7.35 14.7,-6.3 Z" fill="#F2B04E" stroke="#2B1D1A" stroke-width="3"/>
+  <path d="M 14.7,-4.2 C 22.05,-3.15 22.05,3.15 14.7,4.2 Z" fill="#F2B04E" stroke="#2B1D1A" stroke-width="3"/>
+  <path d="M 14.7,6.3 C 22.05,7.35 22.05,13.65 14.7,14.7 Z" fill="#F2B04E" stroke="#2B1D1A" stroke-width="3"/>
+</svg>

@@ -2,6 +2,8 @@
 
 #include <array>
 #include <cstdint>
+#include <utility>
+#include <string>
 #include <vector>
 
 #include "combat/HitPayload.h"
@@ -18,7 +20,8 @@ class World;
 // How a projectile looks; behaviour comes from its fields.
 // FlameBolt / Fireball: layered fire look (Red Fox, Phase 3.5H-D).
 // Venom = Cobra basic glob, PoisonOrb = Cobra Q (both VFX v2 since D4).
-enum class ProjectileLook : std::uint8_t { Orb, Shard, Feather, Bubble, Stone, Boulder, Venom, Apple, FlameBolt, Fireball, PoisonOrb, InfernoOrb, WaterJet, TidalWave };
+enum class ProjectileLook : std::uint8_t { Orb, Shard, Feather, Bubble, Stone, Boulder, Venom, Apple, FlameBolt, Fireball, PoisonOrb, InfernoOrb, WaterJet, TidalWave,
+                                          StormFeather, Plasma, WebBall };  // last three: Base Pet signatures (2026-12-07)
 
 struct Projectile {
     ProjectileLook look = ProjectileLook::Orb;
@@ -37,9 +40,15 @@ struct Projectile {
     float groundDuration = 0.0f; // explosion leaves a timed burning area (Inferno)
     float groundDps = 0.0f;
     float groundTickInterval = 0.5f;
+    // Base Pet Expansion: the explosion leaves a pool of the element (magma glob, venom eruption).
+    float poolDuration = 0.0f;
+    float poolDps = 0.0f;
+    float poolRadius = 0.0f;
+    float poolSlowPct = 0.0f;
     std::vector<int> hits;
     float age = 0.0f;
     float spin = 0.0f;
+    std::string signature;  // visual-only: the Base Pet that fired it (its personal hit mark, BeastVfx)
     // Visual-only: recent positions (comet tail) and emitter accumulator.
     std::array<Vector2, 10> trail{};
     int trailCount = 0;
@@ -62,6 +71,8 @@ struct GroundZone {
     int strikes = 0, strikesDone = 0; // Thunderstorm pulse schedule, not regular area ticks
     bool small = false;       // trail patches
     std::uint8_t visual = 0;  // 0 default look, 2 Inferno, 3 Glacial Bloom
+    std::uint8_t style = 0;   // beast signature look: 1 spider web (Tarantula), 2 toxin rain (Poison Dart Frog),
+                              // 3 river ambush (Crocodile), 4 stampede quake (Boar), 5 venom eruption (Scorpion)
     float mistDelay = 0.0f;   // Glacial Bloom: frost mist starts after the crystal phase
     std::vector<int> burningProps; // visual ignition, no resource destruction/rewards
     float fxAccum = 0.0f;     // visual emitter accumulator
@@ -92,6 +103,9 @@ public:
     int HitCone(Vector2 origin, float angle, float spread, float range, const HitPayload& payload, UnitSystem& units,
                 EffectsSystem& effects);
 
+    // Base Pet Expansion: lifesteal earned by a pet's hits since the last call (by Pet::Tag).
+    float TakeLifesteal(int petTag);
+
     const std::vector<Projectile>& Projectiles() const { return projectiles_; }
     const std::vector<GroundZone>& Zones() const { return zones_; }
 
@@ -104,6 +118,8 @@ private:
 
     std::vector<Projectile> projectiles_;
     std::vector<GroundZone> zones_;
+    std::vector<std::pair<int, float>> lifesteal_;
+    std::uint32_t critRng_ = 0x2545F491u;  // critical hits (own stream: VFX randomness never changes gameplay)
 };
 
 }  // namespace elymon

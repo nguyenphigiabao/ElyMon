@@ -83,7 +83,16 @@ bool WildlifeDatabase::Load(const std::string& path) {
         s.id = Str(n, "id");
         if (s.id.empty()) continue;
         s.name = Str(n, "name", s.id);
-        s.biome = ParseBiome(Str(n, "biome"));
+        s.biomes.clear();
+        if (n.contains("biomes") && n.at("biomes").is_array()) {
+            for (const json& b : n.at("biomes")) {
+                if (!b.is_string()) continue;
+                const Biome parsed = ParseBiome(b.get<std::string>());
+                if (std::find(s.biomes.begin(), s.biomes.end(), parsed) == s.biomes.end()) s.biomes.push_back(parsed);
+            }
+        }
+        if (s.biomes.empty()) s.biomes.push_back(ParseBiome(Str(n, "biome")));
+        s.biome = s.biomes.front();
         s.art = Str(n, "art");
         s.tame = Str(n, "tame");
         if (n.contains("tameFoods") && n.at("tameFoods").is_array()) {
@@ -97,6 +106,7 @@ bool WildlifeDatabase::Load(const std::string& path) {
                 s.tameFoods.push_back(food);
             }
         }
+        s.tameChance = std::clamp(Num(n, "tameChance", 0.5f), 0.0f, 1.0f);
         const std::string b = Str(n, "behavior", "passive");
         s.behavior = b == "aggressive" ? WildBehavior::Aggressive : b == "neutral" ? WildBehavior::Neutral : WildBehavior::Passive;
         s.elite = Bool(n, "elite", false);

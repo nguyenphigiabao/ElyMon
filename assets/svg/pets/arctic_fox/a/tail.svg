@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-310 -70 230 140" data-units="4" data-pivot="-104 0">
+  <!-- Arctic Fox (fox silhouette, thick winter coat) - brush tail with a white tip. -->
+  <defs>
+    <path id="sil" d="M -88,0 C -88,-12 -98,-24 -116,-32 C -140,-44 -166,-54 -192,-56 Q -204,-64 -218,-56
+      C -244,-52 -270,-50 -298,-40 C -282,-30 -270,-16 -262,0 C -270,16 -282,30 -298,40
+      C -270,50 -244,52 -218,56 Q -204,64 -192,56 C -166,54 -140,44 -116,32 C -98,24 -88,12 -88,0 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#BFD7E5"/>
+  <g clip-path="url(#clip)">
+    <ellipse cx="-190" cy="-54" rx="100" ry="18" fill="#B4D0E0"/>
+    <ellipse cx="-190" cy="54" rx="100" ry="18" fill="#B4D0E0"/>
+    <ellipse cx="-168" cy="0" rx="72" ry="18" fill="#CCE0EB"/>
+    <ellipse cx="-156" cy="-6" rx="34" ry="6" fill="#DBE9F1"/>
+    <path d="M -146,-24 Q -158,-18 -172,-20" fill="none" stroke="#AFCDDE" stroke-width="4"/>
+    <path d="M -168,26 Q -180,22 -192,26" fill="none" stroke="#AFCDDE" stroke-width="4"/>
+    <!-- ember-red wisp tips with a glowing core -->
+    <path d="M -226,-80 C -236,-62 -226,-50 -238,-36 C -246,-20 -232,-10 -240,0 C -232,10 -246,20 -238,36 C -226,50 -236,62 -226,80 L -320,80 L -320,-80 Z" fill="#F1F6F9"/>
+    <path d="M -250,-46 C -262,-42 -276,-42 -292,-38 C -278,-34 -264,-32 -252,-34 Z" fill="#FFFFFF"/>
+    <path d="M -250,46 C -262,42 -276,42 -292,38 C -278,34 -264,32 -252,34 Z" fill="#FFFFFF"/>
+    <ellipse cx="-98" cy="0" rx="20" ry="32" fill="#A9CADC" opacity="0.55"/>
+    <path transform="translate(-200 -14) rotate(180)" d="M -4.8,0 L 6,-3.84 L 20.4,0 L 6,3.84 Z" fill="#3C8FD8"/>
+    <path transform="translate(-200 -14) rotate(180)" d="M -1.2,0 L 6,-1.68 L 14.4,0 L 6,1.68 Z" fill="#B4ECFF"/>
+    <path transform="translate(-200 -14) rotate(180)" d="M 2.4,-7.44 L 3.84,-5.04 L 2.4,-3.6 L 0.96,-5.04 Z" fill="#E2FAFF"/>
+    <path transform="translate(-200 14) rotate(-180)" d="M -4.8,0 L 6,-3.84 L 20.4,0 L 6,3.84 Z" fill="#3C8FD8"/>
+    <path transform="translate(-200 14) rotate(-180)" d="M -1.2,0 L 6,-1.68 L 14.4,0 L 6,1.68 Z" fill="#B4ECFF"/>
+    <path transform="translate(-200 14) rotate(-180)" d="M 2.4,-7.44 L 3.84,-5.04 L 2.4,-3.6 L 0.96,-5.04 Z" fill="#E2FAFF"/>
+    <path transform="translate(-250 -10) rotate(180)" d="M -4.8,0 L 6,-3.84 L 20.4,0 L 6,3.84 Z" fill="#3C8FD8"/>
+    <path transform="translate(-250 -10) rotate(180)" d="M -1.2,0 L 6,-1.68 L 14.4,0 L 6,1.68 Z" fill="#B4ECFF"/>
+    <path transform="translate(-250 -10) rotate(180)" d="M 2.4,-7.44 L 3.84,-5.04 L 2.4,-3.6 L 0.96,-5.04 Z" fill="#E2FAFF"/>
+    <path transform="translate(-250 10) rotate(-180)" d="M -4.8,0 L 6,-3.84 L 20.4,0 L 6,3.84 Z" fill="#3C8FD8"/>
+    <path transform="translate(-250 10) rotate(-180)" d="M -1.2,0 L 6,-1.68 L 14.4,0 L 6,1.68 Z" fill="#B4ECFF"/>
+    <path transform="translate(-250 10) rotate(-180)" d="M 2.4,-7.44 L 3.84,-5.04 L 2.4,-3.6 L 0.96,-5.04 Z" fill="#E2FAFF"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="12"/>
+</svg>

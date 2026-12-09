@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-160 -74 200 148" data-units="4" data-pivot="0 0">
+  <!-- ELYMON Elephant - huge round body, wrinkled grey skin. -->
+  <defs>
+    <path id="sil" d="M 34,0 C 34,-38 12,-60 -36,-64 C -96,-68 -144,-48 -150,0 C -144,48 -96,68 -36,64 C 12,60 34,38 34,0 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#8E8A88"/>
+  <g clip-path="url(#clip)">
+    <ellipse cx="-56" cy="-54" rx="98" ry="14" fill="#6E6A6A"/>
+    <ellipse cx="-56" cy="54" rx="98" ry="14" fill="#6E6A6A"/>
+    <ellipse cx="-60" cy="-64" rx="90" ry="7" fill="#56524F"/>
+    <ellipse cx="-60" cy="64" rx="90" ry="7" fill="#56524F"/>
+    <ellipse cx="-62" cy="0" rx="80" ry="20" fill="#A8A4A0"/>
+    <path d="M -14,-54 Q -21,-32 -16,-14" fill="none" stroke="#56524F" stroke-width="3" stroke-linecap="round"/>
+    <path d="M -14,54 Q -21,32 -16,14" fill="none" stroke="#56524F" stroke-width="3" stroke-linecap="round"/>
+    <path d="M -44,-54 Q -51,-32 -46,-14" fill="none" stroke="#56524F" stroke-width="3" stroke-linecap="round"/>
+    <path d="M -44,54 Q -51,32 -46,14" fill="none" stroke="#56524F" stroke-width="3" stroke-linecap="round"/>
+    <path d="M -74,-54 Q -81,-32 -76,-14" fill="none" stroke="#56524F" stroke-width="3" stroke-linecap="round"/>
+    <path d="M -74,54 Q -81,32 -76,14" fill="none" stroke="#56524F" stroke-width="3" stroke-linecap="round"/>
+    <path d="M -104,-54 Q -111,-32 -106,-14" fill="none" stroke="#56524F" stroke-width="3" stroke-linecap="round"/>
+    <path d="M -104,54 Q -111,32 -106,14" fill="none" stroke="#56524F" stroke-width="3" stroke-linecap="round"/>
+    <path d="M -128,-54 Q -135,-32 -130,-14" fill="none" stroke="#56524F" stroke-width="3" stroke-linecap="round"/>
+    <path d="M -128,54 Q -135,32 -130,14" fill="none" stroke="#56524F" stroke-width="3" stroke-linecap="round"/>
+    <ellipse cx="24" cy="0" rx="14" ry="40" fill="#56524F" opacity="0.35"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="13"/>
+</svg>

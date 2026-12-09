@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-246 -26 132 52" data-units="4" data-pivot="-124 0">
+  <!-- Jaguar - medium thick tail, rosettes near the base, black rings and tip. -->
+  <defs>
+    <path id="sil" d="M -122,-10 C -160,-13 -196,-12 -222,-9 C -232,-7 -236,-3 -236,0 C -236,3 -232,7 -222,9 C -196,12 -160,13 -122,10 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#D9A441"/>
+  <g clip-path="url(#clip)">
+    <ellipse cx="-176" cy="-7" rx="54" ry="3.5" fill="#EBC170"/>
+    <ellipse cx="-140.0" cy="0.0" rx="5.5" ry="4.6" fill="#C08A34"/>
+    <ellipse transform="translate(-137.9 6.0) rotate(163)" cx="0" cy="0" rx="3.2" ry="1.9" fill="#1E1410"/>
+    <ellipse transform="translate(-145.9 3.4) rotate(238)" cx="0" cy="0" rx="3.2" ry="1.9" fill="#1E1410"/>
+    <ellipse transform="translate(-145.6 -3.7) rotate(306)" cx="0" cy="0" rx="3.2" ry="1.9" fill="#1E1410"/>
+    <ellipse transform="translate(-137.6 -5.9) rotate(380)" cx="0" cy="0" rx="3.2" ry="1.9" fill="#1E1410"/>
+    <ellipse transform="translate(-133.1 -1.2) rotate(439)" cx="0" cy="0" rx="3.2" ry="1.9" fill="#1E1410"/>
+    <circle cx="-138.7" cy="-0.0" r="1.2" fill="#1E1410"/>
+    <circle cx="-140.4" cy="1.0" r="1.2" fill="#1E1410"/>
+    <ellipse cx="-162.0" cy="0.0" rx="5.5" ry="4.6" fill="#C08A34"/>
+    <ellipse transform="translate(-157.5 4.8) rotate(140)" cx="0" cy="0" rx="3.2" ry="1.9" fill="#1E1410"/>
+    <ellipse transform="translate(-165.8 5.3) rotate(213)" cx="0" cy="0" rx="3.2" ry="1.9" fill="#1E1410"/>
+    <ellipse transform="translate(-168.9 -0.8) rotate(277)" cx="0" cy="0" rx="3.2" ry="1.9" fill="#1E1410"/>
+    <ellipse transform="translate(-163.3 -6.2) rotate(349)" cx="0" cy="0" rx="3.2" ry="1.9" fill="#1E1410"/>
+    <ellipse transform="translate(-155.8 -2.9) rotate(423)" cx="0" cy="0" rx="3.2" ry="1.9" fill="#1E1410"/>
+    <circle cx="-161.5" cy="1.2" r="1.2" fill="#1E1410"/>
+    <path d="M -182,-14 L -188,14 L -195,14 L -189,-14 Z" fill="#1E1410"/>
+    <path d="M -198,-14 L -204,14 L -211,14 L -205,-14 Z" fill="#1E1410"/>
+    <path d="M -214,-14 L -220,14 L -227,14 L -221,-14 Z" fill="#1E1410"/>
+    <path d="M -222,-16 L -240,-16 L -240,16 L -222,16 Z" fill="#1E1410"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="11"/>
+</svg>

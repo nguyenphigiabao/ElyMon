@@ -9,6 +9,7 @@
 #include "systems/UnitSystem.h"
 #include "systems/VfxLibrary.h"
 #include "systems/ElementVfx.h"
+#include "systems/BeastVfx.h"
 #include "world/World.h"
 
 namespace elymon {
@@ -89,7 +90,31 @@ Color CombatSystem::ElementAccent(Element e) {
 void CombatSystem::Clear() {
     projectiles_.clear();
     zones_.clear();
+    lifesteal_.clear();
 }
+
+float CombatSystem::TakeLifesteal(int petTag) {
+    float total = 0.0f;
+    for (auto& [tag, amount] : lifesteal_) {
+        if (tag == petTag) total += amount;
+    }
+    lifesteal_.clear();
+    return total;
+}
+
+namespace {
+int StatusMask(const Unit& u) {
+    int mask = 0;
+    if (u.status.Has(StatusType::Burn) || u.status.Has(StatusType::Inferno)) mask |= HitPayload::kStatusBurn;
+    if (u.status.Has(StatusType::Chill)) mask |= HitPayload::kStatusChill;
+    if (u.status.Has(StatusType::Shock)) mask |= HitPayload::kStatusShock;
+    if (u.status.Has(StatusType::Poison)) mask |= HitPayload::kStatusPoison;
+    if (u.status.Has(StatusType::Freeze)) mask |= HitPayload::kStatusFreeze;
+    if (u.status.Has(StatusType::Petrify)) mask |= HitPayload::kStatusPetrify;
+    if (u.status.Has(StatusType::Decay)) mask |= HitPayload::kStatusDecay;
+    return mask;
+}
+}  // namespace
 
 int CombatSystem::CancelPetApples() {
     int count = 0;
@@ -119,8 +144,34 @@ void CombatSystem::ApplyHit(int unitId, const HitPayload& h, Vector2 from, UnitS
     if (u == nullptr || !u->alive) return;
     const Vector2 target = u->position;
     if (h.damage > 0.0f) {
-        const Color number = MixColor(Color{255, 255, 255, 255}, ElementColor(h.element), 0.35f);
-        units.Damage(unitId, h.damage, number, effects, false, DamageSource::Pet, h.petTag);
+        float damage = h.damage;
+        bool empowered = false;
+        if (h.bonusVsMask != 0 && (StatusMask(*u) & h.bonusVsMask) != 0) {
+            damage *= 1.0f + h.bonusPct;
+            empowered = true;
+        }
+        if (h.executeBelow > 0.0f && u->maxHp > 0.0f && u->hp / u->maxHp < h.executeBelow) {
+            damage *= 1.0f + h.executeBonus;
+            empowered = true;
+        }
+        bool crit = false;
+        if (h.critChance > 0.0f) {
+            critRng_ ^= critRng_ << 13;
+            critRng_ ^= critRng_ >> 17;
+            critRng_ ^= critRng_ << 5;
+            if (static_cast<float>(critRng_ & 0xFFFFu) / 65536.0f < h.critChance) {
+                damage *= h.critMultiplier;
+                crit = true;
+            }
+        }
+        Color number = empowered ? Color{255, 214, 90, 255} : MixColor(Color{255, 255, 255, 255}, ElementColor(h.element), 0.35f);
+        if (crit) {
+            number = Color{255, 96, 64, 255};
+            effects.Text({target.x, target.y - u->radius - 34.0f}, "CRIT!", Color{255, 120, 80, 255}, 26.0f, 0.9f);
+            effects.Sound("beast/impact_heavy", target, 4, 0.75f, 0.05f);
+        }
+        const DamageResult dealt = units.Damage(unitId, damage, number, effects, false, DamageSource::Pet, h.petTag);
+        if (h.lifestealPct > 0.0f && dealt.dealt > 0.0f) lifesteal_.push_back({h.petTag, dealt.dealt * h.lifestealPct});
         if (!units.IsAlive(unitId)) return;
     }
     if (h.burnDps > 0.0f && h.burnDuration > 0.0f) units.ApplyStatus(unitId, StatusType::Burn, h.burnDuration, h.burnDps, 0.0f, h.burnStacks, h.petTag);
@@ -158,6 +209,10 @@ void CombatSystem::ApplyHit(int unitId, const HitPayload& h, Vector2 from, UnitS
     }
     if (h.decayDuration > 0.0f) units.ApplyStatus(unitId, StatusType::Decay, h.decayDuration, h.decayHealPct, h.decayDefPct, 1, h.petTag);
     if (h.knockback > 0.0f) units.Knockback(unitId, Sub(target, from), h.knockback);
+    // Pull: never past the origin (strength scales with the distance left).
+    if (h.pull > 0.0f && DistanceSq(target, from) > 900.0f) {
+        units.Knockback(unitId, Sub(from, target), std::min(h.pull, Distance(target, from) * 0.6f));
+    }
 }
 
 int CombatSystem::HitCircle(Vector2 center, float radius, const HitPayload& payload, UnitSystem& units,
@@ -191,8 +246,37 @@ int CombatSystem::HitCone(Vector2 origin, float angle, float spread, float range
     return count;
 }
 
+namespace {
+// A Base Pet's shot lands: its personal mark (2026-12-07 review 2), on top of the projectile's own hit look.
+void SignatureMark(const Projectile& p, EffectsSystem& effects, float power) {
+    if (p.signature.empty()) return;
+    const vfx::BeastSignature sig(p.signature);
+    vfx::BeastSignatureHit(effects, p.element, p.position, std::atan2(p.velocity.y, p.velocity.x), 22.0f, power);
+}
+}  // namespace
+
 void CombatSystem::Explode(const Projectile& p, const World& world, UnitSystem& units, EffectsSystem& effects) {
+    SignatureMark(p, effects, 1.6f);
     HitCircle(p.position, p.explodeRadius, p.payload, units, effects);
+    if (p.poolDuration > 0.0f) {
+        GroundZone z;
+        z.element = p.element;
+        z.position = p.position;
+        z.radius = p.poolRadius > 0.0f ? p.poolRadius : p.explodeRadius;
+        z.duration = z.remaining = p.poolDuration;
+        z.tickInterval = 0.5f;
+        z.tickTimer = z.tickInterval;  // the explosion already hit this frame
+        z.tick.element = p.element;
+        z.tick.petTag = p.payload.petTag;
+        z.tick.damage = p.poolDps * z.tickInterval;
+        if (p.poolSlowPct > 0.0f) {
+            z.tick.slowPct = p.poolSlowPct;
+            z.tick.slowDuration = 0.8f;
+        }
+        z.visual = 6;  // beast pool (BeastVfx look)
+        AddZone(z);
+        vfx::BeastPool(effects, p.element, z.position, z.radius, z.duration);
+    }
     if (p.look == ProjectileLook::InfernoOrb) {
         GroundZone z;
         z.element = Element::Fire; z.position = p.position; z.radius = p.explodeRadius;
@@ -293,7 +377,11 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
         const bool venomLook = p.look == ProjectileLook::Venom || p.look == ProjectileLook::PoisonOrb;
         const bool iceLook = p.look == ProjectileLook::Feather || p.look == ProjectileLook::Shard;
         const bool newLook=p.element==Element::Water || p.element==Element::Earth;
-        if (fireLook || venomLook || iceLook || newLook) {
+        // Base Pet signatures (2026-12-07): storm feathers, the eel's plasma, the tarantula's silk ball.
+        const bool stormLook = p.look == ProjectileLook::StormFeather || p.look == ProjectileLook::Plasma;
+        const bool plasmaLook = p.look == ProjectileLook::Plasma;
+        const bool webLook = p.look == ProjectileLook::WebBall;
+        if (fireLook || venomLook || iceLook || newLook || stormLook || webLook) {
             // Visual-only comet tail history (60 Hz) and the travel emitter.
             p.trailTimer += dt;
             if (p.trailTimer >= 1.0f / 60.0f) {
@@ -302,7 +390,11 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
                 p.trail[0] = p.position;
                 p.trailCount = std::min(p.trailCount + 1, static_cast<int>(p.trail.size()));
             }
-            if(newLook) {
+            if (stormLook) {
+                vfx::StormTravel(effects, p.position, p.velocity, plasmaLook, dt, p.fxAccum);
+            } else if (webLook) {
+                vfx::WebTravel(effects, p.position, p.velocity, dt, p.fxAccum);
+            } else if(newLook) {
                 vfx::ElementTravel(effects,p.element,p.position,p.velocity,p.homingUnit>=0,dt,p.fxAccum);
             } else if (fireLook) {
                 vfx::FireTravel(effects, p.position, p.velocity, p.radius, p.look == ProjectileLook::Fireball || inferno, dt, p.fxAccum);
@@ -361,6 +453,21 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
                 break;
             }
             ApplyHit(p.homingUnit >= 0 ? u.id : units.WeakPoint(u.id, p.position), p.payload, Sub(p.position, p.velocity), units, effects);
+            SignatureMark(p, effects, p.homingUnit >= 0 ? 0.8f : 1.0f);
+            if (!p.signature.empty() && !stormLook && !webLook) {
+                // A Base Pet borrowing a starter's bolt (salamander ember, tarantula hairs, frog dart, octopus
+                // ink): its own mark above replaces the starter's hit look.
+                p.hits.push_back(u.id);
+                if (!p.pierce) { p.alive = false; break; }
+                continue;
+            }
+            if (stormLook || webLook) {
+                if (stormLook) vfx::StormHit(effects, p.position, plasmaLook);
+                else vfx::WebHit(effects, p.position);
+                p.hits.push_back(u.id);
+                if (!p.pierce) { p.alive = false; break; }
+                continue;
+            }
             if(newLook){vfx::ElementHit(effects,p.element,p.position,p.homingUnit>=0);p.hits.push_back(u.id);if(!p.pierce){p.alive=false;break;}continue;}
             if (p.look == ProjectileLook::FlameBolt || p.look == ProjectileLook::Venom || iceLook) {
                 if (p.look == ProjectileLook::FlameBolt) vfx::FlameShotHit(effects, p.position);
@@ -392,6 +499,8 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
         const bool blocked = p.homingUnit < 0 && HitsWorld(world, p.position, p.radius * 0.6f, scratch);
         if (blocked || p.traveled >= p.range) {
             if(newLook)vfx::ElementHit(effects,p.element,p.position,p.homingUnit>=0);
+            if (stormLook) vfx::StormHit(effects, p.position, plasmaLook);
+            if (webLook) vfx::WebHit(effects, p.position);
             if (iceLook) vfx::IceHit(effects, p.position, p.look == ProjectileLook::Shard);
             // A basic attack that lost its target fizzles visibly instead of vanishing.
             if (p.look == ProjectileLook::FlameBolt) vfx::FlameShotHit(effects, p.position);
@@ -426,7 +535,13 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
             HitCircle(z.position, z.radius, z.tick, units, effects);
         }
         // Element particles rising from the zone.
-        if (z.visual == 2 || z.visual == 4) {
+        if (z.style == 1) {
+            vfx::WebZoneTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.5f, z.remaining / 0.6f}), dt, z.fxAccum);
+        } else if (z.style == 2) {
+            vfx::FrogRainTick(effects, z.position, z.radius, z.age, dt, z.duration);
+        } else if (z.style >= 3) {
+            vfx::BeastStyleZoneTick(effects, z.style, z.position, z.radius, std::min({1.0f, z.age / 0.3f, z.remaining / 0.6f}), dt);
+        } else if (z.visual == 2 || z.visual == 4) {
             vfx::InfernoBurning(effects, z.position, z.radius, std::min(1.0f, z.remaining / 0.6f), dt, z.fxAccum);
             if (z.visual == 4 && z.remaining <= 0.0f) effects.Sound("fire/fizzle", z.position, 2, 0.4f);
         } else if (z.element == Element::Fire && z.small) {
@@ -440,6 +555,8 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
                 if (z.visual == 3) effects.Sound("ice/fracture_thaw", z.position, 3, 0.55f);
                 else vfx::FrozenFieldEnd(effects, z.position, z.radius);
             }
+        } else if (z.visual == 6) {
+            vfx::BeastZoneTick(effects, z.element, z.position, z.radius, std::min({1.0f, z.age / 0.3f, z.remaining / 0.6f}), dt, z.fxAccum);
         } else if (static_cast<int>(z.age * 30.0f) % (z.small ? 4 : 2) == 0) {
             BurstStyle mote;
             mote.colorA = ElementColor(z.element);

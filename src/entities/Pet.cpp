@@ -92,7 +92,7 @@ const char* Pet::StageName() const {
     switch (Stage()) {
         case EvolutionStage::Basic: return "Basic";
         case EvolutionStage::Awakened: return "Awakened";
-        case EvolutionStage::Mythical: return "Mythical";
+        case EvolutionStage::Mythical: return data_ != nullptr && data_->mythicalId.empty() ? "Peak" : "Mythical";
     }
     return "Basic";
 }
@@ -215,7 +215,8 @@ float Pet::Heal(float amount) {
 
 float Pet::TakeDamage(float rawDamage) {
     if (rawDamage <= 0.0f || IsKnockedOut()) return 0.0f;
-    const float reduced = rawDamage * 100.0f / (100.0f + std::max(0.0f, Defense()));
+    const float reduced = rawDamage * 100.0f / (100.0f + std::max(0.0f, Defense())) * (1.0f - std::clamp(damageReduction, 0.0f, 0.8f));
+    hurtAnim = 1.0f;
     const float afterShield = status.AbsorbDamage(reduced);
     const float before = hp_;
     hp_ = std::max(0.0f, hp_ - afterShield);
@@ -233,6 +234,7 @@ float Pet::Suffocate(float amount) {
 
 void Pet::KnockOut(float respawnSeconds) {
     hp_ = 0.0f;
+    faintAnim = state == PetState::KnockedOut ? 0.0f : 1.0f;
     state = PetState::KnockedOut;
     respawnTimer = respawnSeconds;
     targetUnit = -1;
@@ -245,6 +247,7 @@ void Pet::KnockOut(float respawnSeconds) {
 }
 
 void Pet::Revive() {
+    faintAnim = 0.0f;
     hp_ = MaxHp();
     respawnTimer = 0.0f;
     state = resumeState = PetState::Follow;

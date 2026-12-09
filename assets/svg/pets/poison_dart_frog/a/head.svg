@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -46 78 92" data-units="4" data-pivot="10 0">
+  <!-- Poison Dart Frog - wide round head, bulging eyes on top. -->
+  <defs>
+    <path id="sil" d="M 62,0 C 62,-18 52,-34 30,-36 C 12,-38 0,-26 0,0 C 0,26 12,38 30,36 C 52,34 62,18 62,0 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#6E34B8"/>
+  <g clip-path="url(#clip)">
+    <ellipse cx="30" cy="-32" rx="30" ry="8" fill="#52248E"/>
+    <ellipse cx="30" cy="32" rx="30" ry="8" fill="#52248E"/>
+    <ellipse cx="36" cy="0" rx="20" ry="14" fill="#9C66E6"/>
+    <ellipse cx="30" cy="0" rx="6" ry="5" fill="#141022"/>
+    <ellipse cx="30" cy="0" rx="3.4" ry="2.8" fill="#B6F05A"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="10"/>
+  <path d="M 60,-14 C 65,-4 65,4 60,14" fill="none" stroke="#2B1D1A" stroke-width="3"/>
+  <circle cx="58" cy="-5" r="1.6" fill="#2B1D1A"/>
+  <circle cx="58" cy="5" r="1.6" fill="#2B1D1A"/>
+</svg>

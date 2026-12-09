@@ -28,7 +28,7 @@ namespace {
 
 const char* kPageNames[GalleryScene::kPageCount] = {"Characters & Pets", "Environment", "Items & Icons",
                                                     "Pet Close-ups", "Red Fox Design Variants", "Skill Icons",
-                                                    "Biomes (Phase 4A)", "Wildlife (Phase 4B)"};
+                                                    "Biomes (Phase 4A)", "Wildlife (Phase 4B)", "Base Pets (30)"};
 const char* kExpressionNames[] = {"Auto", "Open", "Blink", "Happy", "Focus"};
 
 constexpr float kZoomSteps[] = {1.0f, 2.0f, 3.0f};
@@ -61,6 +61,17 @@ void GalleryScene::Init(const AssetManager& assets, const PetDatabase& pets, con
         pet.Init(data, config.pets, 1);
         pets_.push_back(pet);
     }
+
+    basePets_.clear();
+    for (int e = 0; e < 6; ++e) {
+        for (const PetData& data : pets.Pets()) {
+            if (static_cast<int>(data.element) != e) continue;
+            Pet pet;
+            pet.Init(&data, config.pets, 1);
+            basePets_.push_back(pet);
+        }
+    }
+    baseAnim_.assign(basePets_.size(), PetAnimState{});
 
     skillIcons_.clear();
     for (const PetData& pet : pets.Pets()) {
@@ -233,6 +244,37 @@ void GalleryScene::DrawWildlife(WorldRenderer& renderer, float time) {
     }
     Label("Wild animals use the pet rig system with their own SVG parts; no elemental aura, basic attacks only.",
           {0.0f, y0 + cellH * static_cast<float>(rows) - 40.0f}, 15.0f);
+}
+
+void GalleryScene::DrawBasePets(WorldRenderer& renderer, float time) {
+    // Base Pet Expansion: six element rows of five, starter first. Columns 2 and 4 walk in place and
+    // every pet attacks in turn, so idle, gait and attack poses can be reviewed on one page.
+    const int cols = 5;
+    const float cellW = 250.0f, cellH = 178.0f;
+    const int rows = (static_cast<int>(basePets_.size()) + cols - 1) / cols;
+    const float x0 = -cellW * 0.5f * static_cast<float>(cols - 1) + 40.0f;
+    const float y0 = -cellH * 0.5f * static_cast<float>(rows - 1) - 6.0f;
+    for (std::size_t i = 0; i < basePets_.size(); ++i) {
+        Pet& p = basePets_[i];
+        const int col = static_cast<int>(i % cols);
+        const float x = x0 + cellW * static_cast<float>(col);
+        const float y = y0 + cellH * static_cast<float>(i / cols);
+        const bool walking = col == 1 || col == 3;
+        p.animTime = time;
+        p.position = {x, y};
+        p.facing = -0.35f;
+        p.velocity = walking ? Vector2{std::cos(-0.35f) * p.MoveSpeed(), std::sin(-0.35f) * p.MoveSpeed()} : Vector2{0.0f, 0.0f};
+        const float beat = std::fmod(time * 0.8f + static_cast<float>(i) * 0.37f, 3.0f);
+        p.attackAnim = beat < 0.35f ? 1.0f - beat / 0.35f : 0.0f;
+        const float scale = p.Radius() > 34.0f ? 0.9f : 1.15f;
+        renderer.PreviewShadow({x + 6.0f, y + 8.0f}, p.Radius() * 1.3f * scale, 0.3f);
+        renderer.PreviewPet(p, time, &baseAnim_[i], scale);
+        Label(p.Data()->name, {x, y + 60.0f}, 16.0f);
+        Label(std::string(ElementName(p.Data()->element)) + " | " + p.Data()->role, {x, y + 78.0f}, 11.0f);
+        if (col == 0) {
+            Label(ElementName(p.Data()->element), {x0 - 190.0f, y}, 22.0f);
+        }
+    }
 }
 
 void GalleryScene::Label(const std::string& text, Vector2 worldPos, float size) {
@@ -671,6 +713,7 @@ void GalleryScene::Draw(ui::Context& ctx, WorldRenderer& renderer, float time, f
         case 4: DrawPetVariants(renderer, time); break;
         case 6: DrawBiomes(renderer, time); break;
         case 7: DrawWildlife(renderer, time); break;
+        case 8: DrawBasePets(renderer, time); break;
         case 3: {
             for (std::size_t i = 0; i < pets_.size(); ++i) {
                 Pet& pet = pets_[i];

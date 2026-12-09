@@ -93,6 +93,7 @@ void GameSession::StartNewRun(World& world, const std::string& starterPetId, con
 
     elementPetBuff_ = elementPlayerBuff_ = false;
     waterRegenFx_ = 0.0f;
+    petShopUnlocked_ = 0;
     // A new game starts from the world's first biome layout with a full rotation interval.
     ResetRotation(world);
     wildlife_.Reset(world, units_);  // Phase 4B: nests of the first layout, all full
@@ -148,6 +149,17 @@ void GameSession::DevPrepareLab(int petLevel, Vector2 where, World& world) {
     player_.SetPosition(where);
     petController_.PlaceNear(pet_, player_, world);
     pet_.Heal(pet_.MaxHp());
+}
+
+void GameSession::DevSetPetLevel(int level) {
+    if (!pet_.Valid()) return;
+    pet_.SetLevel(std::clamp(level, 1, 40));
+    for (bool any = true; any;) {  // spend every point, Q/E/F/R in turn
+        any = false;
+        for (int i = 0; i < kSkillSlotCount; ++i) any = pet_.Upgrade(static_cast<SkillSlot>(i)) || any;
+    }
+    pet_.Heal(pet_.MaxHp());
+    CheckPetShopUnlocks(false);  // the pet's level counts like a real one (Lv 25 opens its Shop page)
 }
 
 void GameSession::RebuildWildlife(World& world) {
@@ -220,6 +232,14 @@ void GameSession::DevTeleport(Vector2 where, World& world) {
     collision_.ResolveCircle(world, p, player_.Radius(), 8, CollisionSystem::Mode::Walker);
     player_.SetPosition(p);
     if (pet_.Valid()) petController_.PlaceNear(pet_, player_, world);
+}
+
+void GameSession::DevClearCooldowns() {
+    if (!pet_.Valid()) return;
+    for (int i = 0; i < kSkillSlotCount; ++i) {
+        const SkillSlot slot = static_cast<SkillSlot>(i);
+        if (pet_.CooldownRemaining(slot) > 0.0f) pet_.StartCooldown(slot, 0.0f);
+    }
 }
 
 void GameSession::DevLabTick() {
@@ -701,6 +721,8 @@ void GameSession::Update(float dt, const FrameInput& rawInput, World& world) {
         wc.player = &player_;
         wc.pet = pet_.Valid() ? &pet_ : nullptr;
         wc.playerProtected = protection_ > 0.0f;
+        wc.playerFood = (selectedSlot_ >= 0 && selectedSlot_ < Inventory::kSlots) ? player_.Items().Slot(selectedSlot_).id : ItemId::None;
+        wc.ownsPet = [this](const std::string& id) { return OwnsPetSpecies(id); };
         const bool petUp = pet_.Valid() && !pet_.IsKnockedOut();
         const WildlifeSystem::Report report = wildlife_.Update(dt, wc);
         if (report.lastAttacker >= 0) {
@@ -970,6 +992,7 @@ void GameSession::OnPetLevelsGained(int gained, int previousPoints) {
     if (newPoints > 1) text += "s";
     notifications_.Push(text, kGoldText, 3.5f);
     Play(SoundId::LevelUp, 0.7f);
+    CheckPetShopUnlocks(true);
 }
 
 void GameSession::PerformImpact(World& world) {
@@ -1936,6 +1959,8 @@ bool GameSession::HandleTaming(float dt, const FrameInput& input, World& world) 
                 u.threat = 1;
                 u.stateTimer = 3.5f;
                 PlaySfx("tame/wrong", u.position, SoundPriority::Skill, 0.7f, 0.1f);
+                effects_.Text({u.position.x, u.position.y - 48.0f}, "BOND FAILED", Color{230, 120, 110, 255}, 20.0f, 1.2f);
+                notifications_.Push(s->name + " refused the bond and ran off. Try again with more food.", Color{240, 170, 150, 255}, 4.0f);
             }
             continue;
         }
@@ -2025,7 +2050,7 @@ void GameSession::FeedTarget(Unit& target, const WildSpecies& species, ItemId he
     foodTosses_.push_back({playerPos, target.position, heldItem});
     if (target.bondGoal == 0) {
         target.bondGoal = std::uniform_int_distribution<int>(1, 5)(tameRng_);
-        target.bondSuccess = std::bernoulli_distribution(0.5)(tameRng_);
+        target.bondSuccess = std::bernoulli_distribution(std::clamp(species.tameChance, 0.0f, 1.0f))(tameRng_);
     }
     ++target.bondMeals;
     target.tameTrust = static_cast<float>(target.bondMeals) / target.bondGoal;

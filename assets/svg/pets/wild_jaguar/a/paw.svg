@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-34 -30 76 60" data-units="4" data-pivot="0 0">
+  <!-- Jaguar - broad heavy paw, pale hooked claws. -->
+  <defs>
+    <path id="sil" d="M -20.7,0 C -20.7,-16.1 -6.9,-19.55 5.75,-18.4 C 14.95,-19.55 23,-14.95 25.3,-8.05 C 28.75,-3.45 28.75,3.45 25.3,8.05 C 23,14.95 14.95,19.55 5.75,18.4 C -6.9,19.55 -20.7,16.1 -20.7,0 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#B07C2C"/>
+  <g clip-path="url(#clip)">
+    <ellipse cx="-4.6" cy="-5.75" rx="10.35" ry="4.6" fill="#FFFFFF" opacity="0.16"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="9"/>
+  <path d="M 23,-10.35 L 34.5,-12.9375" stroke="#2B1D1A" stroke-width="6" stroke-linecap="round"/>
+  <path d="M 23,-10.35 L 33.35,-12.9375" stroke="#F4EEDC" stroke-width="3" stroke-linecap="round"/>
+  <path d="M 23,0 L 34.5,0" stroke="#2B1D1A" stroke-width="6" stroke-linecap="round"/>
+  <path d="M 23,0 L 33.35,0" stroke="#F4EEDC" stroke-width="3" stroke-linecap="round"/>
+  <path d="M 23,10.35 L 34.5,12.9375" stroke="#2B1D1A" stroke-width="6" stroke-linecap="round"/>
+  <path d="M 23,10.35 L 33.35,12.9375" stroke="#F4EEDC" stroke-width="3" stroke-linecap="round"/>
+</svg>

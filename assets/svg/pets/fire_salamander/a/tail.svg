@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-232 -20 128 40" data-units="4" data-pivot="-106 0">
+  <!-- Salamander - long tapering tail with spots. -->
+  <defs>
+    <path id="sil" d="M -104,-12 C -140,-12 -180,-8 -210,-3 C -222,-1 -226,0 -226,0 C -226,0 -222,1 -210,3 C -180,8 -140,12 -104,12 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#231B1E"/>
+  <g clip-path="url(#clip)">
+    <ellipse cx="-160" cy="-6" rx="56" ry="3" fill="#35262B"/>
+    <ellipse cx="-128" cy="0" rx="7" ry="5" fill="#FAB153"/>
+    <ellipse cx="-160" cy="0" rx="7" ry="5" fill="#FAB153"/>
+    <ellipse cx="-192" cy="0" rx="7" ry="5" fill="#FAB153"/>
+    <path transform="translate(-130 0) rotate(180)" d="M -4,0 C 0,-4.4 8.8,-4 14.4,-0.8 C 8.8,1.6 3.2,4 -4,0 Z" fill="#D9362B"/>
+    <path transform="translate(-130 0) rotate(180)" d="M -1.6,0 C 1.6,-2 6.4,-2 9.6,-0.48 C 6.4,0.8 2.4,2 -1.6,0 Z" fill="#FFC24A"/>
+    <path transform="translate(-170 0) rotate(180)" d="M -4,0 C 0,-4.4 8.8,-4 14.4,-0.8 C 8.8,1.6 3.2,4 -4,0 Z" fill="#D9362B"/>
+    <path transform="translate(-170 0) rotate(180)" d="M -1.6,0 C 1.6,-2 6.4,-2 9.6,-0.48 C 6.4,0.8 2.4,2 -1.6,0 Z" fill="#FFC24A"/>
+    <path transform="translate(-204 0) rotate(180)" d="M -4,0 C 0,-4.4 8.8,-4 14.4,-0.8 C 8.8,1.6 3.2,4 -4,0 Z" fill="#D9362B"/>
+    <path transform="translate(-204 0) rotate(180)" d="M -1.6,0 C 1.6,-2 6.4,-2 9.6,-0.48 C 6.4,0.8 2.4,2 -1.6,0 Z" fill="#FFC24A"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="9"/>
+</svg>

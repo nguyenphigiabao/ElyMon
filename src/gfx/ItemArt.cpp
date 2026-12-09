@@ -241,6 +241,46 @@ void CactusFruit(const BakeCanvas& c) {
     Poly(c, {{-R * 0.2f, R * 0.56f}, {R * 0.2f, R * 0.56f}, {R * 0.12f, R * 0.78f}, {-R * 0.12f, R * 0.78f}}, Color{106, 174, 78, 255}, 1.5f);
 }
 
+// Base Pet Expansion: an Elemental Shard attuned to one element. Same faceted crystal as the Elemental
+// Shard icon, in the element's tones, with a small element sigil glowing in its core.
+void AttunedShard(const BakeCanvas& c, Color base, Color light, Color dark, int element) {
+    const std::vector<Vector2> outer = {{0.0f, -R * 0.95f}, {R * 0.58f, -R * 0.12f}, {R * 0.08f, R * 0.95f}, {-R * 0.58f, -R * 0.05f}};
+    Poly(c, outer, base, 2.0f);
+    Poly(c, {{0.0f, -R * 0.95f}, {R * 0.58f, -R * 0.12f}, {R * 0.02f, -R * 0.02f}}, light, 0.0f);
+    Poly(c, {{-R * 0.58f, -R * 0.05f}, {R * 0.02f, -R * 0.02f}, {R * 0.08f, R * 0.95f}}, dark, 0.0f);
+    // Two small satellite crystals.
+    Poly(c, {{-R * 0.62f, R * 0.32f}, {-R * 0.44f, R * 0.1f}, {-R * 0.3f, R * 0.62f}, {-R * 0.52f, R * 0.7f}}, base, 1.6f);
+    Poly(c, {{R * 0.5f, R * 0.4f}, {R * 0.7f, R * 0.18f}, {R * 0.78f, R * 0.6f}, {R * 0.56f, R * 0.72f}}, light, 1.6f);
+    const Color glow{255, 252, 236, 235};
+    const Vector2 o = c.P(0.0f, R * 0.02f);
+    switch (element) {
+        case 0:  // Fire: a small flame
+            FillFan(o, {c.P(0.0f, -R * 0.36f), c.P(R * 0.18f, R * 0.02f), c.P(R * 0.08f, R * 0.22f), c.P(-R * 0.1f, R * 0.22f), c.P(-R * 0.18f, R * 0.0f)}, glow);
+            break;
+        case 1:  // Ice: a six-point star
+            for (int i = 0; i < 3; ++i) {
+                const float a = static_cast<float>(i) * 1.0472f;
+                DrawLineEx(c.P(std::cos(a) * R * 0.28f, R * 0.02f + std::sin(a) * R * 0.28f),
+                           c.P(-std::cos(a) * R * 0.28f, R * 0.02f - std::sin(a) * R * 0.28f), c.S(2.2f), glow);
+            }
+            break;
+        case 2:  // Water: a drop
+            DrawCircleV(c.P(0.0f, R * 0.1f), c.S(R * 0.16f), glow);
+            FillFan(o, {c.P(0.0f, -R * 0.3f), c.P(R * 0.15f, R * 0.06f), c.P(-R * 0.15f, R * 0.06f)}, glow);
+            break;
+        case 3:  // Earth: a stacked stone
+            FillFan(o, {c.P(-R * 0.22f, R * 0.14f), c.P(-R * 0.12f, -R * 0.12f), c.P(R * 0.14f, -R * 0.16f), c.P(R * 0.24f, R * 0.12f)}, glow);
+            break;
+        case 4:  // Lightning: a bolt
+            Stroke(c, {{R * 0.1f, -R * 0.32f}, {-R * 0.1f, R * 0.02f}, {R * 0.1f, R * 0.02f}, {-R * 0.08f, R * 0.34f}}, 2.4f, glow);
+            break;
+        default:  // Poison: two drops
+            DrawCircleV(c.P(-R * 0.1f, R * 0.08f), c.S(R * 0.12f), glow);
+            DrawCircleV(c.P(R * 0.12f, -R * 0.1f), c.S(R * 0.09f), glow);
+            break;
+    }
+}
+
 // Loot bag on the ground (world sprite, radius 22): tied burlap sack with a rope.
 void Bag(const BakeCanvas& c) {
     const float r = 20.0f;
@@ -283,6 +323,19 @@ void RegisterItemArt(AssetManager& assets) {
     assets.Register(Icon(ItemSpriteId(ItemId::DesertEgg), DesertEgg));
     assets.Register(Icon(ItemSpriteId(ItemId::CactusFruit), CactusFruit));
     assets.Register(Icon(sprites::kLootBag, Bag, 22.0f));
+    struct ShardTone { ItemId id; Color base, light, dark; };
+    const ShardTone shards[] = {
+        {ItemId::FireShard, {240, 106, 52, 255}, {255, 190, 110, 255}, {176, 52, 34, 255}},
+        {ItemId::IceShard, {118, 206, 246, 255}, {214, 246, 255, 255}, {62, 140, 206, 255}},
+        {ItemId::WaterShard, {60, 150, 232, 255}, {150, 214, 255, 255}, {30, 88, 176, 255}},
+        {ItemId::EarthShard, {176, 134, 82, 255}, {222, 190, 130, 255}, {118, 84, 50, 255}},
+        {ItemId::LightningShard, {250, 204, 60, 255}, {255, 244, 160, 255}, {204, 140, 26, 255}},
+        {ItemId::PoisonShard, {158, 92, 230, 255}, {214, 170, 255, 255}, {96, 46, 160, 255}},
+    };
+    for (int i = 0; i < 6; ++i) {
+        const ShardTone t = shards[i];
+        assets.Register(Icon(ItemSpriteId(t.id), [t, i](const BakeCanvas& c) { AttunedShard(c, t.base, t.light, t.dark, i); }));
+    }
 }
 
 }  // namespace elymon

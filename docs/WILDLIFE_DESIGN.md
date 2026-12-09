@@ -167,3 +167,26 @@ cần chủ dự án nghe duyệt.
    Có muốn pet tự bảo vệ player/khỏi bị đánh không?
 3. Wolf hạ người chơi Lv 1 tay không khá nhanh (16 sát thương/1,4 s; người chơi 100 HP). Tổ sói ở xa trại ≥ 1700, nhưng
    có muốn giảm thêm không?
+
+## 11. Thú hoang của 24 Base Pet theo biome chủ dự án (2026-12-09)
+
+Chủ dự án giao biome và tính cách cho dạng hoang của 24 Base Pet. Cả 24 đã có rig SVG màu tự nhiên từ trước (`tools/gen_wildlife*_svg.py`,
+`tools/gen_base_pets_svg.py`), nên lượt này chỉ đổi dữ liệu `data/wildlife.json`.
+
+| Biome | Loài (H = hung dữ, T = tự vệ, Hi = hiền; E = elite) |
+|---|---|
+| Golden Dunes | African Wild Dog H, Lion H E, Golden Eagle T, Rhinoceros H E, Elephant T E, Armadillo Hi, Scorpion H |
+| Verdant Forest | Bengal Tiger H E, Reindeer Hi, Jaguar H E, Peregrine Falcon T, African Wild Dog H, Komodo Dragon H |
+| Frozen Tundra | Arctic Fox (giữ: hiền, cắn khi bị dồn), Polar Bear H E, Snow Leopard T, Reindeer Hi (giữ từ 4B-2) |
+| Shadow Woods | Scorpion H, Tarantula H, Poison Dart Frog T, Komodo Dragon H |
+| Azure Coast | Sea Turtle Hi, Electric Eel T, Crocodile H E (giữ), Octopus T, Blue Crab T |
+
+- **Nhiều biome:** `"biomes": ["GoldenDunes", "VerdantForest"]` thay cho `"biome"` (phần tử đầu là biome nhà). `WildSpecies::LivesIn(b)`;
+  `BuildNests` đặt tổ ở mọi vùng đang hiện một trong các biome đó; khi xoay biome, tổ chỉ bị dời nếu biome mới của vùng không có trong danh sách.
+  Bốn loài hai biome: Wild Dog, Scorpion, Komodo (theo chủ dự án), Reindeer (Verdant theo chủ dự án + Tundra có từ 4B-2).
+- **Chưa thuần thì không nguyên tố:** Electric Eel, Octopus, Poison Dart Frog bỏ đạn `spit`, Tarantula bỏ `web`; cả bốn cắn.
+- **Số theo tự nhiên** (số thử): Elephant 1600 HP / DEF 20 / 34 sát thương / tầm vòi 60; Rhino 1250 HP / DEF 26 / húc 30 / phát hiện 300 (mắt kém);
+  Wild Dog 210 HP / 12 sát thương / cắn 1,0 s / bầy 3–4; Golden Eagle 190 HP / vuốt 18; Falcon 90 HP / vuốt 11 / chạy 500;
+  Komodo 640 HP / DEF 15 / 23 sát thương; Dart Frog 80 HP / 9; Eel cắn 15; Tarantula cắn 15. Thức ăn thuần: Armadillo `cactus_fruit` hoặc `glow_grub`,
+  Reindeer `berries` hoặc `frost_berry`.
+- Toàn bản đồ 1573 tổ / 2639 con (cũ 1180 / 1991): thêm do Wild Dog, Scorpion, Komodo, Reindeer có tổ ở hai biome và bầy chó lớn hơn.

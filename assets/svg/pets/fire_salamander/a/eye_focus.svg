@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="30.0 -40.0 52 52" data-units="4" data-pivot="56.0 -14.0">
+  <!-- Fire Salamander spirit - left eye, alarmed / angry: lowered lid, narrow pupil. -->
+  <ellipse cx="56.0" cy="-14.0" rx="9.5" ry="8.0" fill="#2B1D1A"/>
+  <ellipse cx="57.5" cy="-14.0" rx="5.5" ry="4.5" fill="#3FC7BE"/>
+  <ellipse cx="60.0" cy="-14.0" rx="3.15" ry="1.3499999999999999" fill="#123B3A"/>
+  <path d="M 34.0,-27.5 L 55.0,-19.5 Q 51.0,-14.0 55.0,-8.5 L 34.0,-0.5 Z" fill="#3FC7BE"/>
+  <path d="M 55.0,-20.5 Q 51.0,-14.0 56.0,-7.5" fill="none" stroke="#2B1D1A" stroke-width="5"/>
+  <circle cx="64.0" cy="-9.0" r="2" fill="#FFFFFF"/>
+</svg>

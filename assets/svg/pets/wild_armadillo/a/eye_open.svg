@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="28 -42 52 52" data-units="4" data-pivot="54 -16">
+  <!-- Armadillo - left eye, open. -->
+  <ellipse cx="54" cy="-16" rx="7.5" ry="6.0" fill="#2B1D1A"/>
+  <ellipse cx="55.5" cy="-16" rx="3.5" ry="2.5" fill="#1E140E"/>
+  <ellipse cx="51" cy="-16" rx="2.475" ry="3.575" fill="#4E3A2A"/>
+  <ellipse cx="57" cy="-16" rx="2.31" ry="2.2" fill="#060402"/>
+  <ellipse cx="48" cy="-21" rx="1.87" ry="1.595" fill="#FFFFFF"/>
+  <circle cx="62" cy="-11" r="2.2" fill="#FFFFFF"/>
+</svg>

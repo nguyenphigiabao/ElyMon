@@ -40,6 +40,17 @@ void EndBlend(VfxBlend blend) {
     if (blend == VfxBlend::Additive) EndBlendMode();
 }
 
+// Upright sprites that stand on the ground pivot at their foot, not their centre.
+float Pivot(VfxSprite s) {
+    switch (s) {
+        case VfxSprite::EarthPillar: return 0.88f;
+        case VfxSprite::FrostSpike:
+        case VfxSprite::StoneSpike:
+        case VfxSprite::Geyser: return 0.94f;
+        case VfxSprite::Tentacle: return 0.95f;
+        default: return 0.5f;
+    }
+}
 }  // namespace
 
 void WorldRenderer::DrawVfx(const EffectsSystem& effects, VfxLayer layer) {
@@ -52,7 +63,7 @@ void WorldRenderer::DrawVfx(const EffectsSystem& effects, VfxLayer layer) {
         // Ground decals (scorch, frost, puddles...): fade in, hold, fade out over the last 35%.
         if (layer == VfxLayer::Ground) {
             for (const VfxDecal& d : effects.Decals()) {
-                if (d.blend != blend) continue;
+                if (d.blend != blend || d.delay > 0.0f) continue;
                 const float age = d.maxLife - d.life;
                 const float in = d.fadeIn > 0.0f ? std::min(1.0f, age / d.fadeIn) : 1.0f;
                 const float out = std::min(1.0f, d.life / std::max(0.01f, d.maxLife * 0.35f));
@@ -72,15 +83,22 @@ void WorldRenderer::DrawVfx(const EffectsSystem& effects, VfxLayer layer) {
             const float r = w.radiusStart + (w.radiusEnd - w.radiusStart) * e;
             const float th = std::max(1.5f, w.thickness * (1.0f - k));
             const float a = w.alpha * (1.0f - k * k);
-            DrawRing(w.position, std::max(0.0f, r - th), r, 0.0f, 360.0f, 72, gfx::WithAlpha(w.color, a));
+            float a0 = 0.0f, a1 = 360.0f;
+            int segments = 72;
+            if (w.arcSpread > 0.0f && w.arcSpread < kTau - 0.01f) {
+                a0 = (w.arcCenter - w.arcSpread * 0.5f) * kRadToDeg;
+                a1 = (w.arcCenter + w.arcSpread * 0.5f) * kRadToDeg;
+                segments = std::max(8, static_cast<int>(72.0f * w.arcSpread / kTau));
+            }
+            DrawRing(w.position, std::max(0.0f, r - th), r, a0, a1, segments, gfx::WithAlpha(w.color, a));
             // Soft inner fringe.
-            DrawRing(w.position, std::max(0.0f, r - th * 2.6f), std::max(0.0f, r - th), 0.0f, 360.0f, 72,
+            DrawRing(w.position, std::max(0.0f, r - th * 2.6f), std::max(0.0f, r - th), a0, a1, segments,
                      gfx::WithAlpha(w.color, a * 0.25f));
         }
 
         // Particles.
         for (const Particle& p : effects.Particles()) {
-            if (!p.alive || p.sprite == VfxSprite::None || p.layer != layer || p.blend != blend) continue;
+            if (!p.alive || p.sprite == VfxSprite::None || p.layer != layer || p.blend != blend || p.delay > 0.0f) continue;
             const float t = 1.0f - p.life / std::max(0.001f, p.maxLife);  // 0 birth -> 1 death
             Color c = Lerp3(p.color, p.color1, p.color2, t);
             const float alpha = std::clamp(Lerp3(p.alpha0, p.alpha1, p.alpha2, t), 0.0f, 1.0f);
@@ -110,7 +128,7 @@ void WorldRenderer::DrawVfx(const EffectsSystem& effects, VfxLayer layer) {
                 w *= 1.0f + p.stretch * speed;
             }
             if (sprite == VfxSprite::WaterWave) rotation += kPi * 0.5f;
-            DrawTexturePro(tex, src, {p.position.x, p.position.y, w, h}, {w * 0.5f, h * (p.sprite == VfxSprite::EarthPillar ? 0.88f : 0.5f)}, rotation * kRadToDeg, c);
+            DrawTexturePro(tex, src, {p.position.x, p.position.y, w, h}, {w * 0.5f, h * Pivot(p.sprite)}, rotation * kRadToDeg, c);
         }
 
         EndBlend(blend);
@@ -424,6 +442,53 @@ void WorldRenderer::DrawChargeTelegraph(const GameSession& session, float time) 
         orb.look = ProjectileLook::InfernoOrb; orb.position = mouth;
         orb.velocity = dir; orb.radius = width * (0.2f + 0.8f * progress);
         DrawFireProjectile(orb, time);
+        return;
+    }
+    if (!s->fx.empty()) {
+        // Base Pet Expansion: element-tinted telegraph of what the beast Ultimate will cover.
+        const Color base = CombatSystem::ElementColor(s->element);
+        const Color edge = CombatSystem::ElementAccent(s->element);
+        const float pulse = 0.6f + 0.4f * std::sin(time * 30.0f);
+        const float a = std::atan2(pet.chargeDirection.y, pet.chargeDirection.x);
+        if (s->behavior == SkillBehavior::Cone) {
+            const float range = s->Get("range", r, 300.0f);
+            const float spread = s->Get("angle", r, 60.0f);
+            const float a0 = a * kRadToDeg - spread * 0.5f, a1 = a * kRadToDeg + spread * 0.5f;
+            DrawCircleSector(pet.position, range, a0, a1, 40, gfx::WithAlpha(base, 0.08f + 0.16f * progress));
+            DrawRing(pet.position, range - 4.0f, range, a0, a1, 40, gfx::WithAlpha(edge, 0.55f + 0.4f * progress));
+            const float inner = range * (1.0f - 0.8f * progress);
+            DrawRing(pet.position, std::max(0.0f, inner - 3.0f), inner, a0, a1, 40, gfx::WithAlpha(edge, 0.7f * pulse));
+            return;
+        }
+        if (s->behavior == SkillBehavior::Dash || s->behavior == SkillBehavior::Projectile) {
+            const bool dash = s->behavior == SkillBehavior::Dash;
+            // A dash shows where it will really go (it stops on its target: SkillSystem::PlanDash).
+            const SkillSystem::DashPlan plan = dash ? session.Skills().PlanDash(pet, *s, r, pet.chargeAim, session.Units())
+                                                    : SkillSystem::DashPlan{pet.chargeDirection, s->Get("range", r, 500.0f), -1};
+            const float length = plan.distance;
+            const Vector2 dirn = plan.direction;
+            const float half = dash ? s->Get("pathWidth", r, 60.0f) * 0.5f : s->Get("projectileRadius", r, 20.0f);
+            const Vector2 side{-dirn.y, dirn.x};
+            const Vector2 end = Add(pet.position, Scale(dirn, length));
+            const Vector2 fill = Add(pet.position, Scale(dirn, length * progress));
+            for (float sign : {-1.0f, 1.0f}) {
+                DrawLineEx(Add(pet.position, Scale(side, half * sign)), Add(end, Scale(side, half * sign)), 2.5f, gfx::WithAlpha(edge, 0.6f));
+            }
+            DrawLineEx(pet.position, fill, half * 2.0f, gfx::WithAlpha(base, 0.14f + 0.1f * pulse));
+            const float impact = s->Get("impactRadius", r);
+            if (impact > 0.0f) DrawRing(end, impact - 3.0f, impact, 0.0f, 360.0f, 64, gfx::WithAlpha(edge, 0.5f + 0.4f * progress));
+            return;
+        }
+        const Vector2 at = s->behavior == SkillBehavior::GroundZone && s->targeting != SkillTargeting::SelfArea ? pet.chargeAim : pet.position;
+        if (s->behavior == SkillBehavior::GroundZone && s->Has("strikes") && s->element == Element::Lightning) {
+            GroundZone zone; zone.position = at; zone.radius = radius;
+            DrawStormZone(zone, 0.4f + 0.6f * progress, time);
+            return;
+        }
+        DrawCircleV(at, radius, gfx::WithAlpha(base, 0.07f + 0.14f * progress));
+        DrawRing(at, radius - 4.0f, radius, 0.0f, 360.0f, 96, gfx::WithAlpha(edge, 0.55f + 0.35f * progress));
+        const float inner = radius * (1.0f - 0.8f * progress);
+        DrawRing(at, std::max(0.0f, inner - 3.0f), inner, 0.0f, 360.0f, 96, gfx::WithAlpha(edge, 0.7f * pulse));
         return;
     }
     if (s->targeting == SkillTargeting::Cone) {

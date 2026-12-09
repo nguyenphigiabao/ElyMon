@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-348 -34 216 68" data-units="4" data-pivot="-140 0">
+  <!-- Komodo Dragon - very long thick tail. -->
+  <defs>
+    <path id="sil" d="M -138,-26 C -190,-24 -260,-16 -320,-6 C -332,-4 -338,-2 -338,0 C -338,2 -332,4 -320,6 C -260,16 -190,24 -138,26 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#5A5070"/>
+  <g clip-path="url(#clip)">
+    <ellipse cx="-230" cy="-16" rx="100" ry="6" fill="#443A58"/>
+    <ellipse cx="-230" cy="16" rx="100" ry="6" fill="#443A58"/>
+    <ellipse cx="-160" cy="0" rx="6" ry="9" fill="#2C243C"/>
+    <ellipse cx="-168" cy="-12" rx="4" ry="3" fill="#7A6E94"/>
+    <ellipse cx="-168" cy="12" rx="4" ry="3" fill="#7A6E94"/>
+    <ellipse cx="-180" cy="0" rx="6" ry="9" fill="#2C243C"/>
+    <ellipse cx="-188" cy="-12" rx="4" ry="3" fill="#7A6E94"/>
+    <ellipse cx="-188" cy="12" rx="4" ry="3" fill="#7A6E94"/>
+    <ellipse cx="-200" cy="0" rx="6" ry="9" fill="#2C243C"/>
+    <ellipse cx="-208" cy="-12" rx="4" ry="3" fill="#7A6E94"/>
+    <ellipse cx="-208" cy="12" rx="4" ry="3" fill="#7A6E94"/>
+    <ellipse cx="-220" cy="0" rx="6" ry="9" fill="#2C243C"/>
+    <ellipse cx="-228" cy="-12" rx="4" ry="3" fill="#7A6E94"/>
+    <ellipse cx="-228" cy="12" rx="4" ry="3" fill="#7A6E94"/>
+    <ellipse cx="-240" cy="0" rx="6" ry="9" fill="#2C243C"/>
+    <ellipse cx="-248" cy="-12" rx="4" ry="3" fill="#7A6E94"/>
+    <ellipse cx="-248" cy="12" rx="4" ry="3" fill="#7A6E94"/>
+    <ellipse cx="-260" cy="0" rx="6" ry="9" fill="#2C243C"/>
+    <ellipse cx="-268" cy="-12" rx="4" ry="3" fill="#7A6E94"/>
+    <ellipse cx="-268" cy="12" rx="4" ry="3" fill="#7A6E94"/>
+    <ellipse cx="-280" cy="0" rx="6" ry="9" fill="#2C243C"/>
+    <ellipse cx="-288" cy="-12" rx="4" ry="3" fill="#7A6E94"/>
+    <ellipse cx="-288" cy="12" rx="4" ry="3" fill="#7A6E94"/>
+    <ellipse cx="-300" cy="0" rx="6" ry="9" fill="#2C243C"/>
+    <ellipse cx="-308" cy="-12" rx="4" ry="3" fill="#7A6E94"/>
+    <ellipse cx="-308" cy="12" rx="4" ry="3" fill="#7A6E94"/>
+    <circle cx="-180" cy="0" r="4.34" fill="#5E2A8E"/>
+    <circle cx="-180" cy="0" r="2.66" fill="#B6F05A"/>
+    <circle cx="-180.7" cy="-0.84" r="0.98" fill="#EAFFB0"/>
+    <circle cx="-240" cy="0" r="4.34" fill="#5E2A8E"/>
+    <circle cx="-240" cy="0" r="2.66" fill="#B6F05A"/>
+    <circle cx="-240.7" cy="-0.84" r="0.98" fill="#EAFFB0"/>
+    <circle cx="-290" cy="0" r="4.34" fill="#5E2A8E"/>
+    <circle cx="-290" cy="0" r="2.66" fill="#B6F05A"/>
+    <circle cx="-290.7" cy="-0.84" r="0.98" fill="#EAFFB0"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="10"/>
+</svg>

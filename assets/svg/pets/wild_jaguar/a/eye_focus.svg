@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="36.0 -48.4 52 52" data-units="4" data-pivot="62.0 -22.4">
+  <!-- Jaguar - left eye, alarmed / angry: lowered lid, narrow pupil. -->
+  <ellipse cx="62.0" cy="-22.4" rx="13.0" ry="11.5" fill="#2B1D1A"/>
+  <ellipse cx="63.5" cy="-22.4" rx="9.0" ry="8.0" fill="#D8A020"/>
+  <ellipse cx="66.0" cy="-22.4" rx="4.62" ry="1.98" fill="#140A04"/>
+  <path d="M 40.0,-39.4 L 61.0,-31.4 Q 57.0,-22.4 61.0,-13.399999999999999 L 40.0,-5.399999999999999 Z" fill="#D8A020"/>
+  <path d="M 61.0,-32.4 Q 57.0,-22.4 62.0,-12.399999999999999" fill="none" stroke="#2B1D1A" stroke-width="5"/>
+  <circle cx="70.0" cy="-17.4" r="2" fill="#FFFFFF"/>
+</svg>

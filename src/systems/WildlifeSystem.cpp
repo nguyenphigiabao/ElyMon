@@ -131,7 +131,7 @@ void WildlifeSystem::BuildNests(const World& world, const BiomeAssignment& assig
         const float scale = Clamp(t.RegionArea(r) / db_->Rules().referenceRegionArea, 0.5f, 12.0f);
         for (std::size_t si = 0; si < species.size(); ++si) {
             const WildSpecies& s = species[si];
-            if (!s.enabled || s.biome != biome) continue;
+            if (!s.enabled || !s.LivesIn(biome)) continue;
             // Nests of this species already living in this region (kept across a shift) count.
             int existing = 0;
             for (const Nest& n : nests_) existing += (!n.retired && n.region == r && n.species == static_cast<int>(si)) ? 1 : 0;
@@ -230,7 +230,7 @@ void WildlifeSystem::OnShiftEnd(const World& world, UnitSystem& units, Vector2 p
     const BiomeAssignment& a = world.GetTerrain().Assignment();
     for (Nest& n : nests_) {
         const WildSpecies* s = Species(n.species);
-        if (n.retired || s == nullptr || a[static_cast<std::size_t>(n.region)] == s->biome) continue;
+        if (n.retired || s == nullptr || s->LivesIn(a[static_cast<std::size_t>(n.region)])) continue;
         n.retired = true;
         n.respawns.clear();
         for (int id : n.members) {
@@ -649,8 +649,11 @@ void WildlifeSystem::Think(Unit& u, const WildSpecies& s, float dt, const Contex
     // the player and the pet; they only run once attacked (owner request, 4B-1 review). ---
     if (u.wildState == WildState::Idle || u.wildState == WildState::Wander || u.wildState == WildState::Rest) {
         if (s.behavior == WildBehavior::Aggressive && canFight) {
-            const bool seePlayer = !ctx.playerDead && !ctx.playerProtected && !playerInCamp && dPlayer < s.detect;
-            const bool seePet = petHere && dPet < s.detect * 0.8f && Distance(ctx.pet->position, camp_) > rules.campSafeRadius;
+            // Base Pet Expansion: a tameable predator stays calm while the player holds the food it accepts
+            // (otherwise Bengal Tiger, Lion, Polar Bear... could never be fed: feeding needs a calm animal).
+            const bool lured = s.IsTameable() && s.AcceptsFood(ctx.playerFood) && !(ctx.ownsPet && ctx.ownsPet(s.tame));
+            const bool seePlayer = !lured && !ctx.playerDead && !ctx.playerProtected && !playerInCamp && dPlayer < s.detect;
+            const bool seePet = !lured && petHere && dPet < s.detect * 0.8f && Distance(ctx.pet->position, camp_) > rules.campSafeRadius;
             if (seePlayer || seePet) {
                 Voice(u, s, "wild/growl", *ctx.effects, 0.85f, 0.6f);
                 StartChase(u, (seePet && (!seePlayer || dPet < dPlayer)) ? 2 : 1, ctx, true);

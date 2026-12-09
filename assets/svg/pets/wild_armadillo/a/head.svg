@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -38 132 76" data-units="4" data-pivot="6 0">
+  <!-- Armadillo - small armoured head, long pointed snout. -->
+  <defs>
+    <path id="sil" d="M 112,0 C 112,-6 106,-9 98,-10 C 80,-14 58,-26 32,-30 C 10,-32 -6,-20 -6,0 C -6,20 10,32 32,30 C 58,26 80,14 98,10 C 106,9 112,6 112,0 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#E2B4A0"/>
+  <g clip-path="url(#clip)">
+    <ellipse cx="34" cy="0" rx="28" ry="20" fill="#B4947A"/>
+    <path d="M 22,-16 L 46,-12 M 22,16 L 46,12 M 26,0 L 52,0" fill="none" stroke="#6A503E" stroke-width="2.5" stroke-linecap="round"/>
+    <ellipse cx="70" cy="-10" rx="26" ry="5" fill="#94765E"/>
+    <ellipse cx="70" cy="10" rx="26" ry="5" fill="#94765E"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="10"/>
+  <ellipse cx="111" cy="0" rx="4" ry="5" fill="#8A5A50"/>
+</svg>

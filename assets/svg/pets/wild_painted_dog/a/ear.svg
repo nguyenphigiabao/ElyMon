@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-34 -90 70 74" data-units="4" data-pivot="20 -34">
+  <!-- African Wild Dog - huge rounded ear, dark rim. -->
+  <defs>
+    <path id="sil" d="M 30,-30 C 32,-52 22,-74 2,-80 C -16,-84 -28,-70 -24,-52 C -20,-38 -6,-28 10,-24 C 20,-22 30,-24 30,-30 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#2A221C"/>
+  <g clip-path="url(#clip)">
+    <ellipse cx="2" cy="-54" rx="14" ry="18" fill="#B8925A"/>
+    <ellipse cx="4" cy="-54" rx="8" ry="11" fill="#E8DCC0"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="10"/>
+</svg>

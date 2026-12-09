@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-162 -22 72 44" data-units="4" data-pivot="-96 0">
+  <!-- Falcon - narrow barred tail. -->
+  <defs>
+    <path id="sil" d="M -96,-9 L -150,-12 C -155,-6 -155,6 -150,12 L -96,9 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#2A5080"/>
+  <g clip-path="url(#clip)">
+    <path d="M -118,-26 L -118,26" fill="none" stroke="#1A3458" stroke-width="3" stroke-linecap="round"/>
+    <path d="M -130,-26 L -130,26" fill="none" stroke="#1A3458" stroke-width="3" stroke-linecap="round"/>
+    <path d="M -142,-26 L -142,26" fill="none" stroke="#1A3458" stroke-width="3" stroke-linecap="round"/>
+    <path d="M -154,-26 L -154,26" fill="none" stroke="#1A3458" stroke-width="3" stroke-linecap="round"/>
+    <path d="M -166,-26 L -166,26" fill="none" stroke="#1A3458" stroke-width="3" stroke-linecap="round"/>
+    <path d="M -112,0 L -160,0" fill="none" stroke="#9AEBFF" stroke-width="2.2" stroke-linecap="round"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="9"/>
+</svg>

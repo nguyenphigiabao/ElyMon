@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="20 -40 52 52" data-units="4" data-pivot="46 -14">
+  <!-- Falcon - left eye, open. -->
+  <ellipse cx="46" cy="-14" rx="8.5" ry="7.0" fill="#2B1D1A"/>
+  <ellipse cx="47.5" cy="-14" rx="4.5" ry="3.5" fill="#2A1E18"/>
+  <ellipse cx="43" cy="-14" rx="2.9250000000000003" ry="4.2250000000000005" fill="#F0C060"/>
+  <ellipse cx="49" cy="-14" rx="2.73" ry="2.6" fill="#140A04"/>
+  <ellipse cx="40" cy="-19" rx="2.21" ry="1.8849999999999998" fill="#FFFFFF"/>
+  <circle cx="54" cy="-9" r="2.2" fill="#FFFFFF"/>
+</svg>

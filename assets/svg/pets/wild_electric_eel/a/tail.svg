@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-336 -30 228 60" data-units="4" data-pivot="-116 0">
+  <!-- Electric Eel - long tapering tail with a rippling fin. -->
+  <defs>
+    <path id="sil" d="M -114,-20 C -170,-18 -240,-12 -300,-6 C -318,-4 -326,-2 -326,0 C -326,2 -318,4 -300,6 C -240,12 -170,18 -114,20 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#4A4A3A"/>
+  <g clip-path="url(#clip)">
+    <ellipse cx="-200" cy="-14" rx="100" ry="4" fill="#D88A3A"/>
+    <ellipse cx="-200" cy="14" rx="100" ry="4" fill="#D88A3A"/>
+    <ellipse cx="-200" cy="0" rx="110" ry="6" fill="#24241A"/>
+    <path d="M -130,0 C -180,4 -240,-4 -310,0" fill="none" stroke="#5E5E48" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="9"/>
+</svg>

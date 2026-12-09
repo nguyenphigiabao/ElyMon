@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="8 -30 100 60" data-units="4" data-pivot="24 0">
+  <!-- Electric Eel - flat broad head, small eyes, wide mouth. -->
+  <defs>
+    <path id="sil" d="M 98,0 C 98,-12 90,-22 74,-24 C 54,-26 32,-22 22,-14 C 16,-8 16,8 22,14 C 32,22 54,26 74,24 C 90,22 98,12 98,0 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#4A4A3A"/>
+  <g clip-path="url(#clip)">
+    <ellipse cx="60" cy="-20" rx="34" ry="5" fill="#D88A3A"/>
+    <ellipse cx="60" cy="20" rx="34" ry="5" fill="#D88A3A"/>
+    <ellipse cx="56" cy="0" rx="30" ry="8" fill="#24241A"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="10"/>
+  <path d="M 96,-6 C 88,-12 78,-14 66,-14 M 96,6 C 88,12 78,14 66,14" fill="none" stroke="#2B1D1A" stroke-width="3"/>
+  <ellipse cx="94" cy="-4" rx="1.6" ry="1.4" fill="#2B1D1A"/>
+  <ellipse cx="94" cy="4" rx="1.6" ry="1.4" fill="#2B1D1A"/>
+</svg>

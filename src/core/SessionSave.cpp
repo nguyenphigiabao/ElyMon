@@ -112,7 +112,7 @@ json RecordToJson(const GameSession::OwnedPetRecord& r) {
     // Phase 4F (v4)
     e["cooldowns"] = r.cooldowns;
     e["cooldownTotals"] = r.cooldownTotals;
-    e["origin"] = r.origin == PetOrigin::Starter ? "starter" : "tamed";
+    e["origin"] = r.origin == PetOrigin::Starter ? "starter" : r.origin == PetOrigin::Purchased ? "purchased" : "tamed";
     e["evolution"] = r.evolution == EvolutionStage::Basic ? "basic" : "awakened";
     return e;
 }
@@ -121,6 +121,7 @@ json RecordToJson(const GameSession::OwnedPetRecord& r) {
 GameSession::OwnedPetRecord RecordFromJson(const json& e, const PetDatabase* db, int maxLevel, PetOrigin defaultOrigin) {
     GameSession::OwnedPetRecord rec;
     rec.id = Str(e, "id");
+    if (rec.id == "gray_wolf") rec.id = "jaguar";  // 2026-12-07: the owner replaced the Gray Wolf with the Jaguar
     Require(db != nullptr && db->Pet(rec.id) != nullptr, "unknown pet '" + rec.id + "'");
     rec.level = Int(e, "level");
     Require(rec.level >= 1 && rec.level <= maxLevel, "pet level out of range");
@@ -147,8 +148,8 @@ GameSession::OwnedPetRecord RecordFromJson(const json& e, const PetDatabase* db,
     rec.origin = defaultOrigin;
     if (e.find("origin") != e.end()) {
         const std::string o = Str(e, "origin");
-        Require(o == "starter" || o == "tamed", "unknown pet origin '" + o + "'");
-        rec.origin = o == "starter" ? PetOrigin::Starter : PetOrigin::Tamed;
+        Require(o == "starter" || o == "tamed" || o == "purchased", "unknown pet origin '" + o + "'");
+        rec.origin = o == "starter" ? PetOrigin::Starter : o == "purchased" ? PetOrigin::Purchased : PetOrigin::Tamed;
     }
     if (e.find("evolution") != e.end()) {
         const std::string v = Str(e, "evolution");
@@ -248,6 +249,13 @@ json GameSession::CaptureSave(const World& world) const {
     w["explored"] = {{"cols", exploreCols_}, {"rows", exploreRows_}, {"runs", std::move(runs)}};
 
     d["petSwitchCooldown"] = switchCooldown_;  // Phase 4F (v4)
+    {  // Base Pet Expansion: opened Advanced Pet Shop pages (optional key, still save v5)
+        json shop = json::array();
+        for (int e = 0; e < 6; ++e) {
+            if ((petShopUnlocked_ >> e) & 1u) shop.push_back(ElementName(static_cast<Element>(e)));
+        }
+        d["petShop"] = std::move(shop);
+    }
 
     // Phase 4G (v5): when each Sub Boss returns, how often a boss fell, and an offering still being fought for.
     if (bosses_.Enabled()) {
@@ -357,6 +365,7 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
         bool summoned;
     };
     std::vector<SavedBoss> savedBosses;
+    std::uint32_t petShop = 0;
     std::vector<OwnedPetRecord> collection;
     bool hasCollection = false;
     std::vector<Building> buildings;
@@ -463,6 +472,19 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
 
         if (data.find("petSwitchCooldown") != data.end()) {
             switchCooldown = std::clamp(Num(data, "petSwitchCooldown"), 0.0f, kPetSwitchCooldown);
+        }
+
+        if (const auto list = data.find("petShop"); list != data.end()) {  // Base Pet Expansion (optional)
+            Require(list->is_array(), "petShop is not a list");
+            for (const json& e : *list) {
+                Require(e.is_string(), "petShop entry is not a name");
+                int found = -1;
+                for (int k = 0; k < 6; ++k) {
+                    if (e.get<std::string>() == ElementName(static_cast<Element>(k))) found = k;
+                }
+                Require(found >= 0, "unknown petShop element '" + e.get<std::string>() + "'");
+                petShop |= 1u << found;
+            }
         }
 
         if (const auto list = data.find("bosses"); list != data.end() && bosses_.Enabled()) {  // v5
@@ -599,6 +621,8 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
     }
     units_.SetActivePet(pet_.Tag());
     switchCooldown_ = switchCooldown;
+    petShopUnlocked_ = petShop;
+    CheckPetShopUnlocks(false);  // saves from before the shop: pets already at Lv 25 open their page
 
     for (const SavedBoss& b : savedBosses) {
         bosses_.Restore(b.def, b.respawn, b.defeats);

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-272 -22 154 44" data-units="4" data-pivot="-128 0">
+  <!-- Snow Leopard - very long, very thick tail. -->
+  <defs>
+    <path id="sil" d="M -126,-12 C -170,-16 -214,-16 -246,-12 C -258,-10 -264,-5 -264,0 C -264,5 -258,10 -246,12 C -214,16 -170,16 -126,12 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#D8D4CC"/>
+  <g clip-path="url(#clip)">
+    <ellipse cx="-190" cy="-8" rx="64" ry="4" fill="#ECE8E2"/>
+    <path d="M -150,-18 L -156,18 L -163,18 L -157,-18 Z" fill="#4A4440"/>
+    <path d="M -172,-18 L -178,18 L -185,18 L -179,-18 Z" fill="#4A4440"/>
+    <path d="M -194,-18 L -200,18 L -207,18 L -201,-18 Z" fill="#4A4440"/>
+    <path d="M -216,-18 L -222,18 L -229,18 L -223,-18 Z" fill="#4A4440"/>
+    <path d="M -238,-18 L -244,18 L -251,18 L -245,-18 Z" fill="#4A4440"/>
+    <path d="M -246,-20 L -270,-20 L -270,20 L -246,20 Z" fill="#4A4440"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="10"/>
+</svg>

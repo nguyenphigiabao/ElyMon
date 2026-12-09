@@ -51,6 +51,8 @@ struct LaunchOptions {
     bool galleryGray = false; // --gallery-gray: Skill Icons page starts in the grayscale test
     int galleryPet = 0;      // --gallery-pet n: pet shown on the Skill Icons page at zoom 2x
     int hudDemo = 0;         // --hud-demo 1|2: skill bar in mixed states (with --quickstart)
+    bool noCooldown = false; // --no-cooldown: with --quickstart, pet skills (Q/E/F/R) never cool down (dev testing)
+    int petLevel = 0;        // --pet-level N: with --quickstart, the pet starts at Level N with every skill point spent
     float uiMouseX = -1.0f;   // --ui-mouse X Y: fixed UI cursor (hover / tooltip screenshots)
     float uiMouseY = -1.0f;
     float shotCropX = 0.0f, shotCropY = 0.0f, shotCropW = 0.0f, shotCropH = 0.0f;  // --shot-crop
@@ -71,6 +73,8 @@ struct LaunchOptions {
     bool benchUncapped = false;  // --bench-uncapped: no VSync / FPS cap, to see the real frame cost
     bool benchWalk = false;      // --bench-walk: the player walks a loop by itself (normal gameplay)
     int labCycle = 0;            // --lab-cycle N: VFX Lab switches to the next pet every N frames
+    int labPauseAt = -1;         // --lab-pause-at N: VFX Lab pauses at frame N (screenshots of the PAUSED banner)
+    int labMuteAt = -1;          // --lab-mute-at N: VFX Lab mutes at frame N (screenshots of the MUTED banner)
     float labPeriod = 0.0f;      // --lab-period S: repeat --lab-cast every S seconds (instead of frames)
     float benchSeconds = 0.0f;   // --bench-seconds S: quit after S seconds of measuring
     std::string monitor;         // --monitor laptop|primary|N: which screen opens the window
@@ -88,6 +92,8 @@ struct LaunchOptions {
     bool sampleBuildings = false; // --sample-buildings: populated camp for screenshots
     bool openShop = false;
     TradeSide shopPreviewSide = TradeSide::Buy;
+    int shopPetsElement = -1;      // --open-shop pets [element 0-5]: opens the Advanced Pet Shop tab
+    std::uint32_t petShopUnlock = 0;  // --unlock-pet-shop all|mask: opens Advanced Pet Shop pages (dev)
     bool openCrafting = false;    // --open-crafting: with --quickstart, open the Crafting screen (screenshots)
     int giveSample = 0;
     bool openCollection = false;  // --open-collection: opens the Pet Collection (screenshots)
@@ -140,6 +146,7 @@ private:
         OpenCrafting,
         OpenShop,
         TradeLot,
+        BuyPet,        // Shop > Pets > Buy
         CloseOverlay,
         EquipPet,      // Pet Collection > Equip Pet
         Craft,

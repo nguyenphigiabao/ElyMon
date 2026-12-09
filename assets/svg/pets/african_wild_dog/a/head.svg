@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-18 -52 146 104" data-units="4" data-pivot="6 0">
+  <!-- African Wild Dog - tan crown, black muzzle and a dark brow stripe. -->
+  <defs>
+    <path id="sil" d="M 122,0 C 122,-10 114,-16 102,-17 C 88,-20 76,-30 60,-38 C 40,-48 14,-46 0,-34 C -8,-24 -12,-12 -12,0 C -12,12 -8,24 0,34 C 14,46 40,48 60,38 C 76,30 88,20 102,17 C 114,16 122,10 122,0 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#D8743A"/>
+  <g clip-path="url(#clip)">
+    <ellipse cx="40" cy="-40" rx="40" ry="12" fill="#B4562A"/>
+    <ellipse cx="40" cy="40" rx="40" ry="12" fill="#B4562A"/>
+    <path d="M 140,-24 C 110,-22 90,-18 74,-14 C 70,-6 70,6 74,14 C 90,18 110,22 140,24 Z" fill="#2A1C18"/>
+    <path d="M 20,0 L 70,0" fill="none" stroke="#2A1C18" stroke-width="6" stroke-linecap="round"/>
+    <path transform="translate(30 -20) rotate(200)" d="M -4,0 C 0,-4.4 8.8,-4 14.4,-0.8 C 8.8,1.6 3.2,4 -4,0 Z" fill="#D9362B"/>
+    <path transform="translate(30 -20) rotate(200)" d="M -1.6,0 C 1.6,-2 6.4,-2 9.6,-0.48 C 6.4,0.8 2.4,2 -1.6,0 Z" fill="#FFC24A"/>
+    <path transform="translate(30 20) rotate(160)" d="M -4,0 C 0,-4.4 8.8,-4 14.4,-0.8 C 8.8,1.6 3.2,4 -4,0 Z" fill="#D9362B"/>
+    <path transform="translate(30 20) rotate(160)" d="M -1.6,0 C 1.6,-2 6.4,-2 9.6,-0.48 C 6.4,0.8 2.4,2 -1.6,0 Z" fill="#FFC24A"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="13"/>
+  <path d="M 118,-7 C 126,-7 130,-3 130,0 C 130,3 126,7 118,7 C 115,4 115,-4 118,-7 Z" fill="#1E1612"/>
+</svg>

@@ -35,7 +35,7 @@ private:
     const AssetManager* assets_ = nullptr;
     std::unordered_map<std::string, SpriteHandle> cache_;
     std::string selected_;
-    std::array<float, 6> cardAnim_{};
+    std::array<float, 32> cardAnim_{};
     std::array<ui::ButtonAnim, 2> buttons_{};
     float appear_ = 0.0f;
     float refusedFlash_ = 0.0f;

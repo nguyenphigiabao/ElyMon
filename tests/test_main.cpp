@@ -9,6 +9,7 @@
 #include <functional>
 #include <sstream>
 #include <random>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -25,6 +26,7 @@
 #include "systems/AudioSystem.h"
 #include "systems/CombatSystem.h"
 #include "systems/EffectsSystem.h"
+#include "systems/BeastVfx.h"
 #include "systems/UnitSystem.h"
 #include "combat/StatusEffects.h"
 #include "data/PetDatabase.h"
@@ -1346,11 +1348,11 @@ void TestCombatSync(const PetDatabase& db) {
             Tap(session, world, in);
             in.skillPressed[3] = false;
         };
-        cast();
-        Check(p.Charging() && std::fabs(p.chargeTotal - 0.35f) < 1e-4f && p.CooldownRemaining(SkillSlot::R) > 40.0f,
+        cast();  // (R cooldowns at rank 1 are 21-60 s since the 2026-12-09 rebalance)
+        Check(p.Charging() && std::fabs(p.chargeTotal - 0.35f) < 1e-4f && p.CooldownRemaining(SkillSlot::R) > 15.0f,
               name + ": R charges 0.35 s with its cooldown running");
         Run(session, world, in, 0.45f);
-        Check(!p.Charging() && p.CooldownRemaining(SkillSlot::R) > 40.0f, name + ": R releases after the charge");
+        Check(!p.Charging() && p.CooldownRemaining(SkillSlot::R) > 15.0f, name + ": R releases after the charge");
         Run(session, world, in, 1.0f);
         cast();
         p.status.Apply(StatusType::Shock, 0.5f, 1.0f);
@@ -2168,7 +2170,7 @@ void TestWildlife(PetDatabase& db) {
     std::printf("[Phase 4B wildlife]\n");
     WildlifeDatabase wdb;
     Check(wdb.Load(Paths::Data("wildlife.json")), "wildlife.json loads");
-    Check(wdb.Species().size() == 27, "27 wild species are listed (24 + Bear, Tiger, Lion)");
+    Check(wdb.Species().size() == 42, "42 wild species are listed (27 + 15 Base Pet wild forms)");
     int enabled = 0, tameable = 0;
     int perBiomeSpecies[6] = {0, 0, 0, 0, 0, 0};
     bool artFiles = true, numbersSane = true;
@@ -2184,13 +2186,58 @@ void TestWildlife(PetDatabase& db) {
             if (f != nullptr) std::fclose(f);
         }
     }
-    Check(enabled == 27, "4B-2: all 27 species spawn");
+    Check(enabled == 42, "4B-2 + Base Pets: all 42 species spawn");
     bool everyBiome = true;
     for (int b = 0; b < 6; ++b) everyBiome = everyBiome && perBiomeSpecies[b] >= 3;
     Check(everyBiome, "every biome has at least three species");
     bool wildForms = true;
     for (const WildSpecies& s : wdb.Species()) wildForms = wildForms && (s.tame.empty() || s.enabled);
     Check(wildForms, "the six tameable wild forms all live in the world");
+    {
+        // Owner 2026-12-09: where the 24 Base Pets' wild forms live and how they treat the player.
+        struct Home { const char* id; std::vector<Biome> biomes; WildBehavior behavior; };
+        const Biome D = Biome::GoldenDunes, V = Biome::VerdantForest, T = Biome::FrozenTundra, S = Biome::ShadowWoods,
+                    C = Biome::AzureCoast;
+        const WildBehavior A = WildBehavior::Aggressive, N = WildBehavior::Neutral, P = WildBehavior::Passive;
+        const std::vector<Home> homes = {
+            {"wild_painted_dog", {D, V}, A}, {"lion", {D}, A}, {"golden_eagle", {D}, N}, {"rhino", {D}, A},
+            {"elephant", {D}, N}, {"armadillo", {D}, P}, {"scorpion", {D, S}, A}, {"tiger", {V}, A},
+            {"reindeer", {V, T}, P}, {"jaguar", {V}, A}, {"peregrine", {V}, N}, {"komodo", {V, S}, A},
+            {"arctic_fox", {T}, P}, {"polar_bear", {T}, A}, {"snow_leopard", {T}, N}, {"tarantula", {S}, A},
+            {"dart_frog", {S}, N}, {"sea_turtle", {C}, P}, {"electric_eel", {C}, N}, {"crocodile", {C}, A},
+            {"octopus", {C}, N}, {"blue_crab", {C}, N}};
+        bool placed = true, tempered = true;
+        std::string wrong;
+        for (const Home& h : homes) {
+            const WildSpecies* s = wdb.Find(h.id);
+            bool ok = s != nullptr && s->enabled && s->biomes.size() == h.biomes.size() && s->biome == h.biomes.front();
+            for (Biome b : h.biomes) ok = ok && s->LivesIn(b);
+            placed = placed && ok;
+            tempered = tempered && s != nullptr && s->behavior == h.behavior;
+            if (!ok || s == nullptr || s->behavior != h.behavior) wrong += std::string(" ") + h.id;
+        }
+        Check(placed, "the Base Pets' wild forms live in the owner's biomes (two for Wild Dog, Scorpion, Komodo, Reindeer)" + wrong);
+        Check(tempered, "aggressive / defends itself / flees as the owner sorted them" + wrong);
+        bool calm = true;
+        for (const char* id : {"armadillo", "reindeer", "sea_turtle"}) {
+            const WildSpecies* s = wdb.Find(id);
+            calm = calm && s->damage == 0.0f && s->attack == WildAttack::None;
+        }
+        Check(calm, "the gentle ones (Armadillo, Reindeer, Sea Turtle) never fight back");
+        bool plain = true;
+        for (const char* id : {"electric_eel", "octopus", "dart_frog", "tarantula"}) plain = plain && !IsRangedAttack(wdb.Find(id)->attack);
+        Check(plain, "untamed wild forms have no elemental shots: the eel, octopus, frog and tarantula bite");
+        const WildSpecies* ele = wdb.Find("elephant");
+        const WildSpecies* rhino = wdb.Find("rhino");
+        const WildSpecies* dog = wdb.Find("wild_painted_dog");
+        Check(ele->hp > rhino->hp && rhino->hp > wdb.Find("lion")->hp && rhino->defense > wdb.Find("lion")->defense &&
+                  dog->hp < wdb.Find("wolf")->hp && dog->packMax >= 4 && wdb.Find("peregrine")->hp < wdb.Find("golden_eagle")->hp,
+              "sizes from nature: elephant > rhino > lion, the rhino's hide is thickest, wild dogs are small but hunt in packs of 4");
+        WildlifeDatabase multi;
+        Check(multi.Load(Paths::Data("wildlife.json")) && multi.Find("komodo")->biomes.size() == 2 &&
+                  multi.Find("lion")->biomes.size() == 1 && multi.Find("lion")->biomes.front() == Biome::GoldenDunes,
+              "\"biomes\" lists load; a single \"biome\" still works");
+    }
     bool elitesRare = true, elitesTough = true;
     for (const char* id : {"bear", "tiger", "lion"}) {
         const WildSpecies* e = wdb.Find(id);
@@ -2203,7 +2250,7 @@ void TestWildlife(PetDatabase& db) {
     Check(wdb.Find("tiger")->attack == WildAttack::Pounce, "the Tiger pounces");
     Check(artFiles, "every spawning species has its own SVG rig");
     Check(numbersSane, "species numbers are valid (HP, EXP, speeds, respawn)");
-    Check(tameable == 6, "six wild forms of the six starter pets are marked tameable");
+    Check(tameable == 30, "wild forms of all 30 Base Pets are tameable (6 starters + 24 new)");
     Check(wdb.Find("wild_fox") != nullptr && wdb.Find("wild_fox")->tame == "red_fox", "Wild Fox awakens into the Red Fox (4E)");
     bool soundsOk = true;
     int recipes = 0;
@@ -2246,13 +2293,26 @@ void TestWildlife(PetDatabase& db) {
     bool inBiome = true, campClear = true, wolvesFar = true, dry = true;
     for (const WildlifeSystem::Nest& n : wl.Nests()) {
         const WildSpecies* s = wl.Species(n.species);
-        inBiome = inBiome && t.Assignment()[static_cast<std::size_t>(n.region)] == s->biome && t.RegionWeight(n.center, n.region) >= 0.85f;
+        inBiome = inBiome && s->LivesIn(t.Assignment()[static_cast<std::size_t>(n.region)]) && t.RegionWeight(n.center, n.region) >= 0.85f;
         campClear = campClear && Distance(n.center, camp) >= rules.campSafeRadius;
         if (s->behavior == WildBehavior::Aggressive) wolvesFar = wolvesFar && Distance(n.center, camp) >= rules.aggressiveCampDistance;
         if (s->elite) wolvesFar = wolvesFar && Distance(n.center, camp) >= rules.eliteCampDistance;
         dry = dry && t.Free(n.center) > 0.0f;
     }
     Check(inBiome, "every nest lies in a region that shows its species' biome");
+    {
+        int dogV = 0, dogD = 0, komodoV = 0, komodoS = 0;
+        for (const WildlifeSystem::Nest& n : wl.Nests()) {
+            const std::string& id = wl.Species(n.species)->id;
+            const Biome b = t.Assignment()[static_cast<std::size_t>(n.region)];
+            dogV += (id == "wild_painted_dog" && b == Biome::VerdantForest) ? 1 : 0;
+            dogD += (id == "wild_painted_dog" && b == Biome::GoldenDunes) ? 1 : 0;
+            komodoV += (id == "komodo" && b == Biome::VerdantForest) ? 1 : 0;
+            komodoS += (id == "komodo" && b == Biome::ShadowWoods) ? 1 : 0;
+        }
+        Check(dogV > 0 && dogD > 0 && komodoV > 0 && komodoS > 0, "two-biome species get nests in both biomes (wild dogs " +
+                                                                    std::to_string(dogV) + "+" + std::to_string(dogD) + ")");
+    }
     Check(campClear, "no nest inside the camp safe zone");
     Check(wolvesFar, "aggressive nests keep the larger distance from the camp, big beasts even more");
     int wolfNests = 0, beastNests = 0;
@@ -2536,7 +2596,7 @@ void TestWildlife(PetDatabase& db) {
     bool nestsMatch = true;
     int strays = 0;
     for (const WildlifeSystem::Nest& n : rot.Wildlife().Nests()) {
-        const bool matches = t2.Assignment()[static_cast<std::size_t>(n.region)] == rot.Wildlife().Species(n.species)->biome;
+        const bool matches = rot.Wildlife().Species(n.species)->LivesIn(t2.Assignment()[static_cast<std::size_t>(n.region)]);
         if (!n.retired) nestsMatch = nestsMatch && matches;
     }
     for (const Unit& u : rot.Units().Units()) {
@@ -2676,7 +2736,7 @@ void TestInventory(PetDatabase& db) {
     Check(meatSlot >= 0 && player.Hp() > hp0 + 20.0f && player.Items().Count(ItemId::Meat) == 1, "eating Meat heals and uses one");
 
     const auto offers = LoadShopOffers(Paths::Data("economy.json"));
-    Check(offers.size() == 23, "shop loads supplies, taming foods, water gear, the Serpent Fang, the Execution Cleaver and sell-only materials");
+    Check(offers.size() == 29, "shop loads the six attuned element shards,  supplies, taming foods, water gear, the Serpent Fang, the Execution Cleaver and sell-only materials");
     for (auto food : {ItemId::Berries, ItemId::Fish, ItemId::FrostBerry, ItemId::GlowGrub, ItemId::DesertEgg, ItemId::CactusFruit})
         Check(std::any_of(offers.begin(), offers.end(), [food](const ShopOffer& o) {
             return o.item == food && o.buyGold > 0;
@@ -5668,6 +5728,290 @@ void TestPetSwap(const PetDatabase& db) {
     Check(other.RestoreSave(charge, world, &err) && other.PetSwitchCooldown() == GameSession::kPetSwitchCooldown, "the saved swap cooldown is clamped to 15 s");
 }
 
+void TestBasePets(const PetDatabase& db) {
+    std::printf("\n== Base Pet Expansion (30 pets, 20%% taming, Advanced Pet Shop) ==\n");
+    auto Lower = [](const char* text) {
+        std::string s = text;
+        for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        return s;
+    };
+    // 1. Roster: 30 pets, 5 per element, every pet has a full and unique kit.
+    const Element elements[] = {Element::Fire, Element::Ice, Element::Water, Element::Earth, Element::Lightning, Element::Poison};
+    Check(db.Pets().size() == 30, "pets.json holds 30 Base Pets");
+    for (Element e : elements) {
+        Check(db.OfElement(e).size() == 5, std::string("5 pets of element ") + ElementName(e));
+    }
+    std::set<std::string> skillIds;
+    int kitSkills = 0, beastSkills = 0, shopPets = 0, badShop = 0, badKit = 0;
+    for (const PetData& p : db.Pets()) {
+        std::vector<std::string> kit{p.basicAttack, p.passive};
+        for (const std::string& s : p.skills) kit.push_back(s);
+        for (const std::string& id : kit) {
+            const SkillData* s = id.empty() ? nullptr : db.Skill(id);
+            if (s == nullptr) { ++badKit; continue; }
+            ++kitSkills;
+            skillIds.insert(id);
+            if (!p.starter && !s->fx.empty()) ++beastSkills;
+        }
+        if (p.starter) continue;
+        ++shopPets;
+        const std::string want = Lower(ElementName(p.element)) + "_shard";
+        if (p.shopPrice != 850 || p.shopItem != want || ItemFromKey(p.shopItem) == ItemId::None) ++badShop;
+    }
+    Check(badKit == 0 && kitSkills == 30 * 6, "every pet has Basic, Passive, Q, E, F and R");
+    Check(skillIds.size() == static_cast<size_t>(kitSkills), "no two pets share a skill (unique kits)");
+    Check(shopPets == 24 && beastSkills == 24 * 6, "24 new pets, all 144 of their skills use the beast VFX/SFX");
+    Check(badShop == 0, "every new pet costs 850 Gold + 1 matching element shard");
+
+    // 2. Taming: each new pet has a wild species with a 20% bond; the starters' species keep their chance.
+    WildlifeDatabase wdb;
+    Check(wdb.Load(Paths::Data("wildlife.json")), "wildlife.json loads");
+    int linked = 0, badChance = 0;
+    for (const PetData& p : db.Pets()) {
+        for (const WildSpecies& s : wdb.Species()) {
+            if (s.tame != p.id || !s.IsTameable()) continue;
+            ++linked;
+            if (!p.starter && std::abs(s.tameChance - 0.2f) > 1e-4f) ++badChance;
+            if (p.starter && std::abs(s.tameChance - 0.2f) < 1e-4f) ++badChance;
+            break;
+        }
+    }
+    Check(linked == 30, "all 30 pets can be tamed from a wild species");
+    Check(badChance == 0, "new pets bond at 20% per tame, starter species unchanged");
+
+    // 3. Attuned shards in the Shop: Gold + Elemental Shard + a material.
+    const std::vector<ShopOffer> offers = LoadShopOffers(Paths::Data("economy.json"));
+    int shardOffers = 0;
+    for (Element e : elements) {
+        const ItemId shard = ItemFromKey(Lower(ElementName(e)) + "_shard");
+        for (const ShopOffer& o : offers) {
+            if (o.item == shard && o.buyGold > 0 && o.costItem == ItemId::ElementalShard && o.costCount == 1 &&
+                o.costItem2 != ItemId::None && o.costCount2 > 0) {
+                ++shardOffers;
+            }
+        }
+    }
+    Check(shardOffers == 6, "the Shop sells all 6 attuned shards");
+    {
+        Inventory inv;
+        ShopOffer fire{};
+        for (const ShopOffer& o : offers) if (o.item == ItemId::FireShard) fire = o;
+        inv.gold = fire.buyGold;
+        inv.Add(ItemId::ElementalShard, 1);
+        Check(Trade(inv, fire, TradeSide::Buy) == TradeResult::InsufficientItems && inv.gold == fire.buyGold,
+              "attuned shard needs its material too; nothing is taken");
+        inv.Add(fire.costItem2, fire.costCount2);
+        Check(Trade(inv, fire, TradeSide::Buy) == TradeResult::Success && inv.gold == 0 &&
+                  inv.Count(ItemId::FireShard) == 1 && inv.Count(ItemId::ElementalShard) == 0 &&
+                  inv.Count(fire.costItem2) == 0,
+              "buying a Fire Shard takes Gold, the Elemental Shard and the material once");
+    }
+
+    // 4. Advanced Pet Shop: lock, unlock at Lv 25, buy once.
+    GameConfig cfg;
+    LoadGameConfig(Paths::Data("balance.json"), cfg);
+    EquipmentConfig eq;
+    LoadEquipmentConfig(Paths::Data("equipment.json"), eq);
+    World world;
+    world.Generate(cfg.world);
+    GameSession session;
+    session.SetWildlife(&wdb);
+    session.Init(cfg, eq, &db, world, nullptr);
+    session.StartNewRun(world, "red_fox", "Buyer");
+    Check(session.PetShopMask() == 0, "a new run starts with every pet page locked");
+    Check(session.CheckBuyPet("red_fox") == PetBuyResult::NotForSale, "starters are not sold");
+    Check(session.CheckBuyPet("polar_bear") == PetBuyResult::Locked, "Ice page locked without a Lv 25 Ice pet");
+    session.DevOwnPet("arctic_fox", 24);
+    session.CheckPetShopUnlocks(false);
+    Check(!session.PetShopUnlocked(Element::Ice), "a Lv 24 Ice pet does not open the Ice page");
+    session.DevOwnPet("snowy_owl", 25);
+    session.CheckPetShopUnlocks(false);
+    Check(session.PetShopUnlocked(Element::Ice) && !session.PetShopUnlocked(Element::Fire),
+          "a Lv 25 Ice pet opens only the Ice page");
+    Inventory& inv = session.GetPlayer().Items();
+    inv.gold = 900;
+    Check(session.CheckBuyPet("polar_bear") == PetBuyResult::NoItem && inv.gold == 900,
+          "no Ice Shard: Buy refused, nothing paid");
+    inv.Add(ItemId::IceShard, 1);
+    inv.gold = 849;
+    Check(session.CheckBuyPet("polar_bear") == PetBuyResult::NoGold, "849 Gold is not enough");
+    inv.gold = 900;
+    Check(session.BuyPet("polar_bear", world) == PetBuyResult::Success && inv.gold == 50 &&
+              inv.Count(ItemId::IceShard) == 0 && session.OwnsPetSpecies("polar_bear"),
+          "buying Polar Bear takes 850 Gold + 1 Ice Shard once");
+    inv.gold = 900;
+    inv.Add(ItemId::IceShard, 1);
+    Check(session.BuyPet("polar_bear", world) == PetBuyResult::Owned && inv.gold == 900 &&
+              inv.Count(ItemId::IceShard) == 1,
+          "a second purchase of the same pet is blocked and costs nothing");
+    Check(session.CheckBuyPet("arctic_fox") == PetBuyResult::Owned, "a tamed pet cannot be bought again");
+    const GameSession::OwnedPetRecord* bear = nullptr;
+    for (const auto& r : session.PetCollection()) if (r.id == "polar_bear") bear = &r;
+    Check(bear != nullptr && bear->level == 1 && bear->origin == PetOrigin::Purchased,
+          "the bought pet joins the collection at Lv 1 as Purchased");
+
+    // 5. Save/load keeps the open pages and the Purchased origin; old saves rebuild the pages.
+    const nlohmann::json saved = session.CaptureSave(world);
+    GameSession loaded;
+    loaded.SetWildlife(&wdb);
+    loaded.Init(cfg, eq, &db, world, nullptr);
+    std::string err;
+    Check(loaded.RestoreSave(saved, world, &err) && loaded.PetShopUnlocked(Element::Ice) &&
+              !loaded.PetShopUnlocked(Element::Fire),
+          "save/load keeps the opened Ice page: " + err);
+    bool purchased = false;
+    for (const auto& r : loaded.PetCollection()) purchased |= r.id == "polar_bear" && r.origin == PetOrigin::Purchased;
+    Check(purchased, "save/load keeps the Purchased origin");
+    nlohmann::json legacy = saved;
+    legacy.erase("petShop");
+    GameSession old;
+    old.SetWildlife(&wdb);
+    old.Init(cfg, eq, &db, world, nullptr);
+    Check(old.RestoreSave(legacy, world, &err) && old.PetShopUnlocked(Element::Ice) && old.PetShopMask() == 1u << 1,
+          "a save from before the shop opens the pages its Lv 25 pets earned");
+
+    // 6. Owner review 2026-12-07: Jaguar replaces the Gray Wolf, lightning shots look electric, signature
+    //    web / toxin rain zones, critical hits, and Base Pets are bigger and stronger than the starters.
+    std::printf("\n== Base Pet review (Jaguar, lightning shots, web, toxin rain, size) ==\n");
+    Check(db.Pet("gray_wolf") == nullptr && db.Pet("jaguar") != nullptr && db.Pet("jaguar")->element == Element::Lightning,
+          "the Jaguar replaces the Gray Wolf in the Lightning line-up");
+    const SkillData* skull = db.Skill("skull_crusher");
+    Check(skull != nullptr && db.Pet("jaguar")->skills[0] == "skull_crusher" && skull->fx == "skull" && skull->Get("blink", 0) > 0.0f &&
+              skull->Get("stunDuration", 0) >= 0.9f && skull->Get("critPct", 0) >= 35.0f && skull->Get("critMultiplier", 0) >= 2.0f,
+          "Jaguar Q Skull Crusher: springs onto the prey, stuns and crits often for double damage");
+    const SkillData* ambush = db.Skill("thunder_ambush");
+    const SkillData* cheetahR = db.Skill(db.Pet("cheetah")->skills[3]);
+    Check(ambush != nullptr && cheetahR != nullptr && ambush->behavior != cheetahR->behavior,
+          "Jaguar R is a different kind of skill from the Cheetah's storm");
+    bool wolfTame = false, jaguarWild = false;
+    for (const WildSpecies& s : wdb.Species()) {
+        wolfTame |= s.id == "wolf" && s.IsTameable();
+        jaguarWild |= s.id == "jaguar" && s.tame == "jaguar" && s.enabled && s.art == "wild_jaguar";
+    }
+    Check(!wolfTame && jaguarWild, "wild jaguars roam (and bond at 20%); wolves are no longer tameable");
+    Check(db.Skill("talon_feather")->look == "stormFeather" && db.Skill("feather_volley")->look == "stormFeather" &&
+              db.Skill("gale_feathers")->look == "stormFeather" && db.Skill("shock_pulse")->look == "plasma" &&
+              db.Skill("web_shot")->look == "webBall",
+          "eagle / falcon feathers and the eel's pulse use lightning shots, the tarantula throws silk");
+    float maxStarter = 0.0f, minNew = 1e9f, minNewHp = 1e9f;
+    for (const PetData& p : db.Pets()) {
+        if (p.starter) maxStarter = std::max(maxStarter, p.radius);
+        else { minNew = std::min(minNew, p.radius); minNewHp = std::min(minNewHp, p.mythical.hp); }
+    }
+    Check(minNew > maxStarter, "every Base Pet is bigger than every starter");
+    Check(minNewHp >= 950.0f, "every Base Pet reaches at least the starters' Lv 40 HP");
+    {
+        // Critical hits: same payload, many hits, roughly the chance asked for, double damage.
+        UnitSystem units;
+        EffectsSystem fx;
+        CombatSystem combat;
+        int crits = 0, hits = 0;
+        HitPayload h;
+        h.damage = 10.0f;
+        h.critChance = 0.5f;
+        h.critMultiplier = 2.0f;
+        for (int i = 0; i < 200; ++i) {
+            Unit target;
+            target.kind = UnitKind::Wild;
+            target.hp = target.maxHp = 10000.0f;
+            const int id = units.AddUnit(target);
+            const float before = units.Get(id)->hp;
+            combat.ApplyHit(id, h, {-10.0f, 0.0f}, units, fx);
+            const float lost = before - units.Get(id)->hp;
+            ++hits;
+            crits += lost > 15.0f ? 1 : 0;
+            units.Clear();
+        }
+        Check(crits > 70 && crits < 130, "a 50% critical chance crits about half the time (" + std::to_string(crits) + "/200)");
+    }
+    {
+        // Owner 2026-12-09: an R dash stops on the enemy right in front (cursor beyond it) instead of running
+        // its full distance past it; with no enemy it runs to the cursor, clamped to its distance.
+        SkillSystem skills;
+        skills.Init(&db, &cfg.pets);
+        int stopped = 0, toCursor = 0, ignoresSide = 0;
+        for (const char* id : {"arctic_fox", "reindeer", "rhinoceros", "armadillo", "jaguar", "peregrine_falcon"}) {
+            Pet pet;
+            pet.Init(db.Pet(id), cfg.pets, 40);
+            pet.position = {1000.0f, 1000.0f};
+            const SkillData* r = skills.Skill(pet, SkillSlot::R);
+            if (r == nullptr || r->behavior != SkillBehavior::Dash) continue;
+            const float maxDist = r->Get("dashDistance", 2);
+            UnitSystem units;
+            const SkillSystem::DashPlan empty = skills.PlanDash(pet, *r, 2, {1150.0f, 1000.0f}, units);
+            toCursor += std::fabs(empty.distance - 150.0f) < 1.0f && empty.target < 0 ? 1 : 0;
+            Unit side;
+            side.kind = UnitKind::Wild;
+            side.radius = 30.0f;
+            side.position = {1000.0f, 1300.0f};  // off to the side: not in the way
+            units.AddUnit(side);
+            ignoresSide += skills.PlanDash(pet, *r, 2, {1600.0f, 1000.0f}, units).target < 0 ? 1 : 0;
+            Unit front = side;
+            front.position = {1160.0f, 1000.0f};
+            const int frontId = units.AddUnit(front);
+            const SkillSystem::DashPlan plan = skills.PlanDash(pet, *r, 2, {1600.0f, 1000.0f}, units);
+            stopped += plan.target == frontId && plan.distance < 160.0f && plan.distance < maxDist * 0.5f &&
+                               plan.direction.x > 0.99f
+                           ? 1
+                           : 0;
+        }
+        Check(stopped == 6, "every R dash stops on the enemy right in front, not past it (" + std::to_string(stopped) + "/6)");
+        Check(toCursor == 6, "with no enemy an R dash runs to a near cursor, not its full distance (" + std::to_string(toCursor) + "/6)");
+        Check(ignoresSide == 6, "an R dash ignores an enemy off to the side (" + std::to_string(ignoresSide) + "/6)");
+        // The rebalanced R cooldowns (owner 2026-12-09): rank 3 (Lv 40) as asked, rank 1 (Lv 10) longer.
+        const std::pair<const char*, float> lv40[] = {{"glacial_bloom", 15}, {"frostfall_pounce", 20}, {"northern_stampede", 20},
+                                                      {"river_ambush", 37}, {"kraken_embrace", 36}, {"tidal_pincers", 36},
+                                                      {"stampede_quake", 40}, {"titan_quake", 43}, {"burrow_eruption", 36},
+                                                      {"silk_cocoon", 32}, {"primal_frenzy", 36}};
+        int cdOk = 0;
+        for (const auto& [sid, cd] : lv40) {
+            const SkillData* s = db.Skill(sid);
+            cdOk += s != nullptr && std::fabs(s->Get("cooldown", 2) - cd) < 0.01f && s->Get("cooldown", 0) >= cd * 1.35f &&
+                            s->Get("cooldown", 1) > cd && s->Get("cooldown", 1) < s->Get("cooldown", 0)
+                        ? 1
+                        : 0;
+        }
+        Check(cdOk == 11, "11 rebalanced R cooldowns: Lv 40 as asked, Lv 10 about 1.4x longer (" + std::to_string(cdOk) + "/11)");
+    }
+    // Old saves: a Gray Wolf in the collection comes back as a Jaguar.
+    nlohmann::json wolfSave = saved;
+    for (auto& e : wolfSave["collection"]) {
+        if (e["id"] == "polar_bear") e["id"] = "gray_wolf";
+    }
+    GameSession migrated;
+    migrated.SetWildlife(&wdb);
+    migrated.Init(cfg, eq, &db, world, nullptr);
+    bool jaguarOwned = false;
+    const bool restored = migrated.RestoreSave(wolfSave, world, &err);
+    for (const auto& r : migrated.PetCollection()) jaguarOwned |= r.id == "jaguar";
+    Check(restored && jaguarOwned, "a saved Gray Wolf loads as a Jaguar: " + err);
+    {
+        // Review 2 (2026-12-07): every Base Pet has its own hit mark; starters and wild animals have none,
+        // the scope restores the previous pet, and a hit never uses the Execution Cleaver's spark burst.
+        EffectsSystem fx;
+        int marked = 0, newPets = 0;
+        for (const PetData& p : db.Pets()) {
+            if (p.starter) continue;
+            const vfx::BeastSignature sig(p.id);
+            ++newPets;
+            marked += vfx::BeastSignatureHit(fx, p.element, {0.0f, 0.0f}, 0.0f, 30.0f, 1.0f) ? 1 : 0;
+        }
+        Check(newPets == 24 && marked == 24, "all 24 Base Pets have a personal hit mark (" + std::to_string(marked) + ")");
+        bool starterNone = true;
+        for (const char* id : {"red_fox", "snowy_owl", "otter", "pangolin", "cheetah", "cobra", ""}) {
+            const vfx::BeastSignature sig(id);
+            starterNone = starterNone && !vfx::BeastSignatureHit(fx, Element::Fire, {0.0f, 0.0f}, 0.0f, 30.0f, 1.0f);
+        }
+        Check(starterNone, "starters (and no pet) get no Base Pet hit mark");
+        {
+            const vfx::BeastSignature outer("lion");
+            { const vfx::BeastSignature inner("jaguar"); }
+            Check(vfx::CurrentBeastSignature() == "lion", "a nested signature scope restores the outer pet");
+        }
+        Check(vfx::CurrentBeastSignature().empty(), "no signature is left set after the scope");
+    }
+}
+
 int main() {
     TestHexColor();
     TestMoveInput();
@@ -5711,6 +6055,7 @@ int main() {
     TestWorldExpansion(db);
     TestTaming(db);
     TestPetSwap(db);
+    TestBasePets(db);
     TestBosses(db);
     TestStamina();
     TestTundraBosses(db);

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 -16 48 32" data-units="4" data-pivot="40 0">
+  <!-- Bengal Tiger - glowing fire sigil on the brow (Spirit series signature). Flickers. -->
+  <path d="M 48,0 C 44,-8 30,-10 16,-4 C 24,-1 24,1 16,4 C 30,10 44,8 48,0 Z" fill="#D9362B"/>
+  <path d="M 45,0 C 42,-5 34,-6 25,-2 C 30,0 30,0 25,2 C 34,6 42,5 45,0 Z" fill="#FFC24A"/>
+  <ellipse cx="41" cy="0" rx="3.2" ry="2.4" fill="#FFE27A"/>
+</svg>

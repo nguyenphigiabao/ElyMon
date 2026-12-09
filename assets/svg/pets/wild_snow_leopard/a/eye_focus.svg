@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="36.0 -46.0 52 52" data-units="4" data-pivot="62.0 -20.0">
+  <!-- Snow Leopard - left eye, alarmed / angry: lowered lid, narrow pupil. -->
+  <ellipse cx="62.0" cy="-20.0" rx="13.0" ry="11.5" fill="#2B1D1A"/>
+  <ellipse cx="63.5" cy="-20.0" rx="9.0" ry="8.0" fill="#9AB89A"/>
+  <ellipse cx="66.0" cy="-20.0" rx="4.62" ry="1.98" fill="#141A12"/>
+  <path d="M 40.0,-37.0 L 61.0,-29.0 Q 57.0,-20.0 61.0,-11.0 L 40.0,-3.0 Z" fill="#9AB89A"/>
+  <path d="M 61.0,-30.0 Q 57.0,-20.0 62.0,-10.0" fill="none" stroke="#2B1D1A" stroke-width="5"/>
+  <circle cx="70.0" cy="-15.0" r="2" fill="#FFFFFF"/>
+</svg>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-238 -16 100 32" data-units="4" data-pivot="-146 0">
+  <!-- Elephant - thin rope tail with a dark tuft. -->
+  <defs>
+    <path id="sil" d="M -144,-4 C -170,-5 -196,-5 -212,-3 L -226,-8 C -233,-4 -233,4 -226,8 L -212,3 C -196,5 -170,5 -144,4 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#8E8A88"/>
+  <g clip-path="url(#clip)">
+    <path d="M -210,-12 L -240,-12 L -240,12 L -210,12 Z" fill="#56524F"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="7"/>
+</svg>

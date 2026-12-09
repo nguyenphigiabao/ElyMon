@@ -25,10 +25,13 @@ namespace {
 //   --pet-variant <pet>=<v> pet art: classic, a, b or c (e.g. red_fox=b)
 //   --gallery-expression <n> force the 3x pet expression: 0 open, 1 blink, 2 happy, 3 focus
 //   --hud-demo <1|2>       with --quickstart: pet Lv 12, Q/E/F learned, Q and F cooling down (2: Q < 1 s)
+//   --pet-level <N>        with --quickstart: the pet starts at Level N (1-40), every skill point spent (Q/E/F/R)
+//   --no-cooldown          with --quickstart: pet skills Q/E/F/R have no cooldown (dev run, no real save)
 //   --ui-mouse <x> <y>     fixed UI cursor position (hover / tooltip screenshots)
 //   --shot-crop <x> <y> <w> <h> [scale]  save only that screen region, enlarged (default 2x)
 //   --gallery-pet <n>      Skill Icons page at zoom 2x: which pet (0-5)
 //   --vfx-lab [pet]        skill effects preview: pet Lv 40, all ranks, Training Ground, no cooldowns
+//   --pet-test [pet]       same as --vfx-lab: P opens the Pet Collection with all 30 pets, Equip swaps at once
 //   --lab-cast <keys> <frame>  VFX Lab: B/Q/E/F/R on nearest dummy; X/Y petrify/freeze; O = R at obstacle
 //   --lab-every <frames>       repeat the --lab-cast keys every N frames (stress test)
 //   --lab-speed 0|1|2         simulation speed: 1x / 0.5x / 0.25x
@@ -82,7 +85,7 @@ elymon::LaunchOptions ParseArgs(int argc, char** argv) {
             options.shotCropW = static_cast<float>(std::atof(argv[++i]));
             options.shotCropH = static_cast<float>(std::atof(argv[++i]));
             if (i + 1 < argc && argv[i + 1][0] != '-') options.shotCropScale = static_cast<float>(std::atof(argv[++i]));
-        } else if (arg == "--vfx-lab") {
+        } else if (arg == "--vfx-lab" || arg == "--pet-test") {
             options.vfxLab = true;
             if (hasValue && argv[i + 1][0] != '-') options.vfxLabPet = argv[++i];
         } else if (arg == "--lab-demo" && hasValue) {
@@ -119,6 +122,10 @@ elymon::LaunchOptions ParseArgs(int argc, char** argv) {
             options.benchUncapped = true;
         } else if (arg == "--bench-walk") {
             options.benchWalk = true;
+        } else if (arg == "--lab-mute-at" && hasValue) {
+            options.labMuteAt = std::atoi(argv[++i]);
+        } else if (arg == "--lab-pause-at" && hasValue) {
+            options.labPauseAt = std::atoi(argv[++i]);
         } else if (arg == "--lab-cycle" && hasValue) {
             options.labCycle = std::max(60, std::atoi(argv[++i]));
         } else if (arg == "--bench-out" && hasValue) {
@@ -154,7 +161,14 @@ elymon::LaunchOptions ParseArgs(int argc, char** argv) {
             if (hasValue && std::string(argv[i+1]) == "sell") {
                 options.shopPreviewSide = elymon::TradeSide::Sell;
                 ++i;
+            } else if (hasValue && std::string(argv[i+1]) == "pets") {
+                options.shopPetsElement = 0;
+                ++i;
+                if (i + 1 < argc && argv[i+1][0] >= '0' && argv[i+1][0] <= '5' && argv[i+1][1] == 0) options.shopPetsElement = std::atoi(argv[++i]);
             }
+        } else if (arg == "--unlock-pet-shop" && hasValue) {
+            const std::string v = argv[++i];
+            options.petShopUnlock = v == "all" ? 0x3Fu : static_cast<std::uint32_t>(std::strtoul(v.c_str(), nullptr, 0));
         } else if (arg == "--open-crafting") {
             options.openCrafting = true;
         } else if (arg == "--open-chest") {
@@ -205,6 +219,10 @@ elymon::LaunchOptions ParseArgs(int argc, char** argv) {
             options.rotationFreeze = static_cast<float>(std::atof(argv[++i]));
         } else if (arg == "--view" && hasValue) {
             options.viewSpot = argv[++i];
+        } else if (arg == "--no-cooldown") {
+            options.noCooldown = true;
+        } else if (arg == "--pet-level" && hasValue) {
+            options.petLevel = std::atoi(argv[++i]);
         } else if (arg == "--hud-demo" && hasValue) {
             options.hudDemo = std::atoi(argv[++i]);
         } else if (arg == "--ui-mouse" && i + 2 < argc) {

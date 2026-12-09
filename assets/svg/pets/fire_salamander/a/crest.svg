@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="7.2 -12.8 38.4 25.6" data-units="4" data-pivot="36 0">
+  <!-- Fire Salamander - glowing fire sigil on the brow (Spirit series signature). Flickers. -->
+  <path d="M 42.4,0 C 39.2,-6.4 28,-8 16.8,-3.2 C 23.2,-0.8 23.2,0.8 16.8,3.2 C 28,8 39.2,6.4 42.4,0 Z" fill="#D9362B"/>
+  <path d="M 40,0 C 37.6,-4 31.2,-4.8 24,-1.6 C 28,0 28,0 24,1.6 C 31.2,4.8 37.6,4 40,0 Z" fill="#FFC24A"/>
+  <ellipse cx="36.8" cy="0" rx="2.56" ry="1.92" fill="#FFE27A"/>
+</svg>

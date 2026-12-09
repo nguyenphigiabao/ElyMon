@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <random>
 #include <string>
@@ -63,6 +64,19 @@ enum class VfxSprite : std::uint8_t {
     WaterOrb, WaterJet, WaterWave, WaterSplash, WaterRipple, WaterShield,
     EarthRock, EarthPillar, EarthCracks, ElectricArc, ElectricFlash,
     Heart, WoodChip, Leaf, VenomSkull,
+    // Base Pet signatures (2026-12-07, assets/svg/vfx/beast, tools/gen_beast_vfx_svg.py)
+    StormFeather, Plasma, SilkWrap, FrogDrop, FrogSplat,
+    // Base Pet hit signatures (one personal mark per pet, 2026-12-07 review 2)
+    ClawMarks, BiteMarks, PawPrint, HoofPrint, RoundPrint, Rosette, Aurora, Sucker, Tusk, ManeFlare, HexShell,
+    Pincer, Stinger,
+    // Skill shapes (2026-12-08): the fire tiger spirit, burning claw rakes, tiger-stripe scorch
+    TigerSpirit, FlameClaw, StripeScorch,
+    // 2026-12-08 round 4: Komodo Primal Frenzy jaws, Tarantula Hair Flick tufts
+    KomodoJaw, HairTuft,
+    // 2026-12-08 round 5: Ultimates of the Golden Eagle, Peregrine Falcon, Jaguar and Fire Salamander
+    StormEagle, FalconStoop, JaguarSpirit, SalamanderSpirit, FireWhirl,
+    // 2026-12-08 round 6: Ultimates of the other Fire, Ice, Water, Earth and Poison Base Pets
+    FrostSpike, StoneSpike, Geyser, DeathSkull, FireHound, SunLion, IceBear, Tentacle,
     Count
 };
 const char* VfxSpriteName(VfxSprite sprite);
@@ -106,6 +120,7 @@ struct VfxSpec {
     int frames = 1;
     float frameRate = 0.0f;   // >0: flipbook (frames per second); 0: one random frame per particle
     bool playOnce = false;    // flipbook starts at the first frame and plays once over the life (bubble pop)
+    float delay = 0.0f;       // seconds hidden and still before it starts (staggered skill beats, 2026-12-08)
 };
 
 struct Particle {
@@ -135,6 +150,7 @@ struct Particle {
     std::uint8_t frames = 1;     // flipbook length (consecutive sprites)
     std::uint8_t frame0 = 0;     // starting frame
     float frameRate = 0.0f;
+    float delay = 0.0f;          // not drawn or moved until this runs out
 };
 
 // A sound to play with an effect (name in the AudioSystem bank). Gameplay systems queue it
@@ -161,6 +177,7 @@ struct VfxDecal {
     float life = 1.0f;
     float maxLife = 1.0f;
     float fadeIn = 0.08f;     // seconds
+    float delay = 0.0f;       // seconds before it appears (staggered skill beats)
 };
 
 // Expanding ring (impact, ground slam, Ultimate edge).
@@ -175,6 +192,8 @@ struct VfxShockwave {
     VfxLayer layer = VfxLayer::Under;
     float life = 0.4f;
     float maxLife = 0.4f;
+    float arcCenter = 0.0f;   // radians; with arcSpread > 0 only that arc is drawn (sound waves in a fan)
+    float arcSpread = 0.0f;   // radians, 0 = full ring
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -213,6 +232,7 @@ struct LightningBolt {
     float width = 4.0f;
     float life = 0.0f;
     float maxLife = 0.25f;
+    float delay = 0.0f;  // seconds before it strikes (EffectsSystem::SetEmitDelay); not drawn while > 0
 };
 
 struct BurstStyle {
@@ -245,8 +265,19 @@ public:
     void Decal(const VfxDecal& decal);
     void Shockwave(const VfxShockwave& wave);
     // Screen shake request (0..1); the game reads it and feeds the camera (visual only).
-    void Shake(float trauma) { pendingTrauma_ += trauma; }
+    void Shake(float trauma) {
+        if (emitDelay_ > 0.0f) delayedShakes_.push_back({emitDelay_, trauma});  // a later beat of a staged skill
+        else pendingTrauma_ += trauma;
+    }
+    // Everything emitted while this is > 0 (particles, decals, plain sounds) starts that many seconds later:
+    // a skill builds its beats in one call (Komodo Primal Frenzy, 2026-12-08). Reset it to 0 afterwards.
+    void SetEmitDelay(float seconds) { emitDelay_ = std::max(0.0f, seconds); }
+    float EmitDelay() const { return emitDelay_; }
     void Sound(const char* name, Vector2 position, int priority = 4, float volume = 1.0f, float minInterval = 0.0f) {
+        if (emitDelay_ > 0.0f) {
+            SoundLater(name, position, emitDelay_, priority, volume);
+            return;
+        }
         if (sounds_.size() < 64) sounds_.push_back(SoundCue{name, position, priority, volume, minInterval, 0.0f});
     }
     // Looping sound bed for `seconds` of game time (follows slow motion / pause in the VFX Lab).
@@ -256,6 +287,10 @@ public:
     }
     void SoundLoop(const char* name, Vector2 position, float seconds, int priority = 4, float volume = 1.0f) {
         if (sounds_.size() < 64) sounds_.push_back(SoundCue{name, position, priority, volume, 0.0f, seconds});
+    }
+    // The same, played `delay` seconds of game time later (beats of a staggered skill).
+    void SoundLater(const char* name, Vector2 position, float delay, int priority = 4, float volume = 1.0f) {
+        if (delayedSounds_.size() < 64) delayedSounds_.push_back(DelayedSound{SoundCue{name, position, priority, volume, 0.0f, 0.0f}, delay});
     }
     std::vector<SoundCue> TakeSounds() { std::vector<SoundCue> s; s.swap(sounds_); return s; }
     float TakeShake();
@@ -308,6 +343,13 @@ private:
     int quality_ = 2;
     float pendingTrauma_ = 0.0f;
     std::vector<SoundCue> sounds_;
+    struct DelayedSound {
+        SoundCue cue;
+        float delay = 0.0f;
+    };
+    std::vector<DelayedSound> delayedSounds_;
+    std::vector<std::pair<float, float>> delayedShakes_;  // (seconds left, trauma)
+    float emitDelay_ = 0.0f;
     std::mt19937 rng_{1337u};
 };
 

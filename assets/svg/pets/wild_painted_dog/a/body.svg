@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-150 -64 184 128" data-units="4" data-pivot="0 0">
+  <!-- ELYMON African Wild Dog - lean painted coat of black, tan and cream patches. -->
+  <defs>
+    <path id="sil" d="M 28,0 C 28,-20 20,-34 8,-42 Q 4,-56 -10,-50 Q -20,-60 -32,-50 C -60,-50 -96,-46 -122,-34 C -134,-26 -140,-12 -140,0 C -140,12 -134,26 -122,34 C -96,46 -60,50 -32,50 Q -20,60 -10,50 Q 4,56 8,42 C 20,34 28,20 28,0 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#B8925A"/>
+  <g clip-path="url(#clip)">
+    <ellipse cx="-60" cy="-46" rx="90" ry="10" fill="#94723E"/>
+    <ellipse cx="-60" cy="46" rx="90" ry="10" fill="#94723E"/>
+    <ellipse cx="-60" cy="0" rx="80" ry="14" fill="#D2B07A"/>
+    <ellipse cx="-20" cy="-30" rx="16" ry="10" fill="#2A221C"/>
+    <ellipse cx="-20" cy="30" rx="16" ry="10" fill="#2A221C"/>
+    <ellipse cx="-56" cy="-38" rx="18" ry="9" fill="#E8DCC0"/>
+    <ellipse cx="-56" cy="38" rx="18" ry="9" fill="#E8DCC0"/>
+    <ellipse cx="-92" cy="-30" rx="16" ry="11" fill="#2A221C"/>
+    <ellipse cx="-92" cy="30" rx="16" ry="11" fill="#2A221C"/>
+    <ellipse cx="-120" cy="-36" rx="12" ry="8" fill="#E8DCC0"/>
+    <ellipse cx="-120" cy="36" rx="12" ry="8" fill="#E8DCC0"/>
+    <ellipse cx="-38" cy="-12" rx="14" ry="8" fill="#2A221C"/>
+    <ellipse cx="-38" cy="12" rx="14" ry="8" fill="#2A221C"/>
+    <ellipse cx="-76" cy="-14" rx="16" ry="8" fill="#E8DCC0"/>
+    <ellipse cx="-76" cy="14" rx="16" ry="8" fill="#E8DCC0"/>
+    <ellipse cx="-110" cy="-8" rx="12" ry="7" fill="#2A221C"/>
+    <ellipse cx="-110" cy="8" rx="12" ry="7" fill="#2A221C"/>
+    <ellipse cx="4" cy="-24" rx="12" ry="8" fill="#E8DCC0"/>
+    <ellipse cx="4" cy="24" rx="12" ry="8" fill="#E8DCC0"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="13"/>
+</svg>

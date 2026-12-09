@@ -34,7 +34,7 @@ public:
     Action Update(float dt, const InputManager& input);
     void Draw(ui::Context& ctx, WorldRenderer& renderer, float time, float dt);
 
-    static constexpr int kPageCount = 8;
+    static constexpr int kPageCount = 9;
     // Phase 4B: the Wildlife page shows every species that has art (idle, running, close-up).
     void SetWildlife(const WildlifeDatabase* db);
     // Phase 4A: the Biomes page shows real terrain from the generated world.
@@ -49,6 +49,7 @@ private:
     void DrawGround(Rectangle view);
     void DrawBiomes(WorldRenderer& renderer, float time);  // page 7: Verdant Forest terrain + new props
     void DrawWildlife(WorldRenderer& renderer, float time); // page 8: wild animals (Phase 4B)
+    void DrawBasePets(WorldRenderer& renderer, float time); // page 9: the 30 Base Pets by element
     void Label(const std::string& text, Vector2 worldPos, float size = 18.0f);
 
     const AssetManager* assets_ = nullptr;
@@ -79,7 +80,9 @@ private:
     int forcedExpression_ = -1;
     std::vector<Pet> wild_;
     std::vector<std::string> wildInfo_;
-    std::vector<PetAnimState> wildAnim_;  // X cycles Auto / Open / Closed / Happy / Focus
+    std::vector<PetAnimState> wildAnim_;
+    std::vector<Pet> basePets_;            // page 9: all Base Pets, six element rows
+    std::vector<PetAnimState> baseAnim_;  // X cycles Auto / Open / Closed / Happy / Focus
 };
 
 }  // namespace elymon

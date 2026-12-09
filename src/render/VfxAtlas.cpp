@@ -12,6 +12,7 @@ namespace {
 
 constexpr int kCell = 128;  // pixels of the largest sprite side
 constexpr int kPad = 4;     // transparent border so mipmaps do not bleed
+constexpr int kBigCell = 256;  // sprites drawn very large (the fire tiger spirit, the flame claw rake)
 
 Image SoftGlow(int size) {
     Image img = GenImageColor(size, size, BLANK);
@@ -46,15 +47,15 @@ Image SoftRing(int size) {
     return img;
 }
 
-Image FromSvg(const std::string& path) {
+Image FromSvg(const std::string& path, int cell = kCell) {
     svg::Document doc = svg::Load(path);
     if (!doc.ok) {
         TraceLog(LOG_WARNING, "VFX: %s - using soft glow instead", doc.error.c_str());
         return SoftGlow(kCell / 2);
     }
     const float aspect = doc.viewBox.width / std::max(1.0f, doc.viewBox.height);
-    const int w = aspect >= 1.0f ? kCell : static_cast<int>(kCell * aspect);
-    const int h = aspect >= 1.0f ? static_cast<int>(kCell / aspect) : kCell;
+    const int w = aspect >= 1.0f ? cell : static_cast<int>(cell * aspect);
+    const int h = aspect >= 1.0f ? static_cast<int>(cell / aspect) : cell;
     Image img = svg::RasterizeToImage(doc, w * 2, h * 2);
     ImageResize(&img, w, h);  // filtered downscale = anti-aliased edges
     return img;
@@ -82,7 +83,10 @@ void VfxAtlas::Build(const std::string& assetRoot) {
         } else if (s == VfxSprite::Ring) {
             images[i] = SoftRing(kCell);
         } else {
-            images[i] = FromSvg(root + "svg/vfx/" + VfxSpriteName(s) + ".svg");
+            const bool big = s == VfxSprite::TigerSpirit || s == VfxSprite::FlameClaw || s == VfxSprite::KomodoJaw ||
+                             s == VfxSprite::StormEagle || s == VfxSprite::JaguarSpirit || s == VfxSprite::SalamanderSpirit ||
+                             (s >= VfxSprite::FrostSpike && s <= VfxSprite::Tentacle);
+            images[i] = FromSvg(root + "svg/vfx/" + VfxSpriteName(s) + ".svg", big ? kBigCell : kCell);
         }
     }
     images[0] = SoftGlow(16);  // None: never drawn from the atlas, kept for valid indices

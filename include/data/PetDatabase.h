@@ -32,6 +32,10 @@ struct PetData {
     bool starter = false;
     int price = 0;
     float radius = 28.0f;
+    // Base Pet Expansion: the Advanced Pet Shop sells non-starter pets (pets.json "shopPrice", Gold) for one
+    // attuned element shard (`shopItem`, items.json id). 0 = not sold.
+    int shopPrice = 0;
+    std::string shopItem;
     PetStats base;               // Level 1
     std::string mythicalId;
     std::string mythicalName;
@@ -62,7 +66,9 @@ enum class SkillBehavior {
 
 enum class SkillTargeting { None, Direction, Cone, GroundPoint, SelfArea, Unit, Self };
 
-enum class PassiveEffect { None, OnHitStatus, PlayerRegen, PlayerDefense, PlayerHaste };
+// Base Pet Expansion adds: EveryNth (every Nth basic attack is empowered), PetArmor (the pet takes less
+// damage), ShieldPulse (the partner gets a small shield every few seconds).
+enum class PassiveEffect { None, OnHitStatus, PlayerRegen, PlayerDefense, PlayerHaste, EveryNth, PetArmor, ShieldPulse };
 
 // One skill (data/skills.json). Every stat may hold one value or one value per rank.
 struct SkillData {
@@ -74,6 +80,11 @@ struct SkillData {
     SkillTargeting targeting = SkillTargeting::None;
     PassiveEffect passive = PassiveEffect::None;
     Element element = Element::Neutral;
+    // Base Pet Expansion: beast presentation. `fx` picks the BeastVfx look (claw, bite, gore, stomp, roar...);
+    // skills with an fx use the shared beast VFX/SFX instead of the starter-specific presets. `look` picks a
+    // projectile look ("feather", "bubble", "venom"...), empty = element default.
+    std::string fx;
+    std::string look;
     std::unordered_map<std::string, std::vector<float>> stats;
 
     bool Has(const std::string& key) const { return stats.count(key) != 0; }
@@ -102,6 +113,7 @@ public:
     bool Load(const std::string& petsPath, const std::string& skillsPath);
 
     const PetData* Pet(const std::string& id) const;
+    std::vector<const PetData*> OfElement(Element element) const;  // pets.json order
     const SkillData* Skill(const std::string& id) const;
     const std::vector<PetData>& Pets() const { return pets_; }
     std::vector<const PetData*> Starters() const;

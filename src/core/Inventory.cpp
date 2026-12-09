@@ -80,6 +80,12 @@ std::array<ItemInfo, kItemCount>& Table() {
         set(ItemId::InfernoHeart, "inferno_heart", "Inferno Heart",
             "A molten heart still beating inside its obsidian shell, torn from Cindermaw. Offer it at the Inferno Altar in the Inferno Highlands (player level 40+) to call the Infernal Dragon.",
             ItemCategory::Special, 10);
+        set(ItemId::FireShard, "fire_shard", "Fire Shard", "An Elemental Shard attuned with Ember. Buys a Fire pet at the Advanced Pet Shop.", ItemCategory::Special, 99);
+        set(ItemId::IceShard, "ice_shard", "Ice Shard", "An Elemental Shard attuned with Frost Berries. Buys an Ice pet at the Advanced Pet Shop.", ItemCategory::Special, 99);
+        set(ItemId::WaterShard, "water_shard", "Water Shard", "An Elemental Shard attuned with Shells. Buys a Water pet at the Advanced Pet Shop.", ItemCategory::Special, 99);
+        set(ItemId::EarthShard, "earth_shard", "Earth Shard", "An Elemental Shard attuned with Stone. Buys an Earth pet at the Advanced Pet Shop.", ItemCategory::Special, 99);
+        set(ItemId::LightningShard, "lightning_shard", "Lightning Shard", "An Elemental Shard attuned with Feathers. Buys a Lightning pet at the Advanced Pet Shop.", ItemCategory::Special, 99);
+        set(ItemId::PoisonShard, "poison_shard", "Poison Shard", "An Elemental Shard attuned with Silk. Buys a Poison pet at the Advanced Pet Shop.", ItemCategory::Special, 99);
         return t;
     }();
     return table;

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="2 -48 52 52" data-units="4" data-pivot="28 -22">
+  <!-- Octopus - left eye, open. -->
+  <ellipse cx="28" cy="-22" rx="10.5" ry="9.0" fill="#2B1D1A"/>
+  <ellipse cx="29.5" cy="-22" rx="6.5" ry="5.5" fill="#E8C23A"/>
+  <ellipse cx="25" cy="-22" rx="3.825" ry="5.525" fill="#FFF0A0"/>
+  <ellipse cx="31" cy="-22" rx="3.57" ry="3.4000000000000004" fill="#1A1206"/>
+  <ellipse cx="22" cy="-27" rx="2.89" ry="2.465" fill="#FFFFFF"/>
+  <circle cx="36" cy="-17" r="2.2" fill="#FFFFFF"/>
+</svg>

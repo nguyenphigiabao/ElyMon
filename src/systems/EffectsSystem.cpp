@@ -75,6 +75,42 @@ const char* VfxSpriteName(VfxSprite sprite) {
         case VfxSprite::EarthCracks: return "earth/cracks";
         case VfxSprite::ElectricArc: return "lightning/arc";
         case VfxSprite::ElectricFlash: return "lightning/flash";
+        case VfxSprite::StormFeather: return "beast/storm_feather";
+        case VfxSprite::Plasma: return "beast/plasma";
+        case VfxSprite::SilkWrap: return "beast/silk_wrap";
+        case VfxSprite::FrogDrop: return "beast/frog_drop";
+        case VfxSprite::FrogSplat: return "beast/frog_splat";
+        case VfxSprite::ClawMarks: return "beast/claw_marks";
+        case VfxSprite::BiteMarks: return "beast/bite_marks";
+        case VfxSprite::PawPrint: return "beast/paw_print";
+        case VfxSprite::HoofPrint: return "beast/hoof_print";
+        case VfxSprite::RoundPrint: return "beast/round_print";
+        case VfxSprite::Rosette: return "beast/rosette";
+        case VfxSprite::Aurora: return "beast/aurora";
+        case VfxSprite::Sucker: return "beast/sucker";
+        case VfxSprite::Tusk: return "beast/tusk";
+        case VfxSprite::ManeFlare: return "beast/mane_flare";
+        case VfxSprite::HexShell: return "beast/hex_shell";
+        case VfxSprite::Pincer: return "beast/pincer";
+        case VfxSprite::Stinger: return "beast/stinger";
+        case VfxSprite::TigerSpirit: return "beast/tiger_spirit";
+        case VfxSprite::FlameClaw: return "beast/flame_claw";
+        case VfxSprite::StripeScorch: return "beast/stripe_scorch";
+        case VfxSprite::KomodoJaw: return "beast/komodo_jaw";
+        case VfxSprite::HairTuft: return "beast/hair_tuft";
+        case VfxSprite::StormEagle: return "beast/storm_eagle";
+        case VfxSprite::FalconStoop: return "beast/falcon_stoop";
+        case VfxSprite::JaguarSpirit: return "beast/jaguar_spirit";
+        case VfxSprite::SalamanderSpirit: return "beast/salamander_spirit";
+        case VfxSprite::FireWhirl: return "beast/fire_whirl";
+        case VfxSprite::FrostSpike: return "beast/frost_spike";
+        case VfxSprite::StoneSpike: return "beast/stone_spike";
+        case VfxSprite::Geyser: return "beast/geyser";
+        case VfxSprite::DeathSkull: return "beast/death_skull";
+        case VfxSprite::FireHound: return "beast/fire_hound";
+        case VfxSprite::SunLion: return "beast/sun_lion";
+        case VfxSprite::IceBear: return "beast/ice_bear";
+        case VfxSprite::Tentacle: return "beast/tentacle";
     }
     return "none";
 }
@@ -154,6 +190,7 @@ void EffectsSystem::Emit(const VfxSpec& spec, Vector2 position, int count, float
             p.frame0 = 0;
             p.frameRate = static_cast<float>(p.frames) / std::max(0.01f, p.maxLife);
         }
+        p.delay = std::max(0.0f, spec.delay) + emitDelay_;
         p.alive = true;
     }
 }
@@ -172,6 +209,7 @@ void EffectsSystem::EmitRate(const VfxSpec& spec, Vector2 position, float perSec
 void EffectsSystem::Decal(const VfxDecal& decal) {
     if (decals_.size() >= kMaxDecals) decals_.erase(decals_.begin());  // oldest goes first
     decals_.push_back(decal);
+    decals_.back().delay += emitDelay_;
 }
 
 void EffectsSystem::Shockwave(const VfxShockwave& wave) {
@@ -187,15 +225,23 @@ void EffectsSystem::Clear() {
     rings_.clear();
     cones_.clear();
     bolts_.clear();
+    delayedShakes_.clear();
     alive_ = 0;
     pendingTrauma_ = 0.0f;
     sounds_.clear();
+    delayedSounds_.clear();
+    emitDelay_ = 0.0f;
 }
 
 void EffectsSystem::Update(float dt) {
     alive_ = 0;
     for (Particle& p : particles_) {
         if (!p.alive) continue;
+        if (p.delay > 0.0f) {  // waiting for its beat
+            p.delay -= dt;
+            ++alive_;
+            continue;
+        }
         p.life -= dt;
         if (p.life <= 0.0f) {
             p.alive = false;
@@ -207,7 +253,17 @@ void EffectsSystem::Update(float dt) {
         p.angle += p.spin * dt;
         ++alive_;
     }
-    for (VfxDecal& d : decals_) d.life -= dt;
+    for (VfxDecal& d : decals_) {
+        if (d.delay > 0.0f) d.delay -= dt;
+        else d.life -= dt;
+    }
+    // Delayed sounds (staggered skill beats) join the queue when their time comes.
+    for (DelayedSound& s : delayedSounds_) {
+        s.delay -= dt;
+        if (s.delay <= 0.0f && sounds_.size() < 64) sounds_.push_back(s.cue);
+    }
+    delayedSounds_.erase(std::remove_if(delayedSounds_.begin(), delayedSounds_.end(), [](const DelayedSound& s) { return s.delay <= 0.0f; }),
+                         delayedSounds_.end());
     decals_.erase(std::remove_if(decals_.begin(), decals_.end(), [](const VfxDecal& d) { return d.life <= 0.0f; }),
                   decals_.end());
     for (VfxShockwave& w : shockwaves_) w.life -= dt;
@@ -222,7 +278,17 @@ void EffectsSystem::Update(float dt) {
     for (ConeFlash& c : cones_) c.life -= dt;
     cones_.erase(std::remove_if(cones_.begin(), cones_.end(), [](const ConeFlash& c) { return c.life <= 0.0f; }),
                  cones_.end());
-    for (LightningBolt& b : bolts_) b.life -= dt;
+    for (LightningBolt& b : bolts_) {
+        if (b.delay > 0.0f) { b.delay -= dt; continue; }  // waiting for its beat
+        b.life -= dt;
+    }
+    for (auto& sh : delayedShakes_) {
+        sh.first -= dt;
+        if (sh.first <= 0.0f) pendingTrauma_ += sh.second;
+    }
+    delayedShakes_.erase(std::remove_if(delayedShakes_.begin(), delayedShakes_.end(),
+                                        [](const std::pair<float, float>& sh) { return sh.first <= 0.0f; }),
+                         delayedShakes_.end());
     bolts_.erase(std::remove_if(bolts_.begin(), bolts_.end(), [](const LightningBolt& b) { return b.life <= 0.0f; }),
                  bolts_.end());
     for (RingPulse& r : rings_) r.life -= dt;
@@ -273,6 +339,7 @@ void EffectsSystem::Bolt(Vector2 from, Vector2 to, Color color, float width, flo
     bolt.width = width;
     bolt.life = life;
     bolt.maxLife = life;
+    bolt.delay = emitDelay_;
     const Vector2 d = Sub(to, from);
     const float len = Length(d);
     const Vector2 n = len > 0.0f ? Vector2{-d.y / len, d.x / len} : Vector2{0.0f, 0.0f};

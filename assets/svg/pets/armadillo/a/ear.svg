@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -64 44 48" data-units="4" data-pivot="22 -22">
+  <!-- Armadillo - upright oval ear, pink inside. -->
+  <defs>
+    <path id="sil" d="M 28,-24 C 30,-38 24,-54 14,-58 C 6,-60 2,-52 4,-42 C 6,-32 12,-24 20,-20 C 24,-18 28,-20 28,-24 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#C8A488"/>
+  <g clip-path="url(#clip)">
+    <ellipse cx="16" cy="-40" rx="6" ry="12" fill="#E2A898"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="8"/>
+</svg>

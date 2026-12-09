@@ -1201,3 +1201,85 @@ Chủ dự án yêu cầu Phase 4H: bản đồ gấp đôi chiều rộng và c
 **Kiểm chứng.** Release/Debug **1613 checks/bản, 0 failures**. Test mới `TestWorldExpansion` (+~25): bản đồ 40 800, trại ở tâm, 6 vùng rộng, landmark/bãi boss trong bản đồ, bãi boss khô và thoáng, Tidal Altar và hang Reefbreaker ngoài biển sâu, đủ 12 bàn thờ/hang, ≥ 1500 thú và có thú xa trại > 14 000, save mới ghi kích thước, save cũ dời người chơi và công trình đúng chỗ, công trình rơi xuống hồ được dời lên đất khô, save mới không dời gì. Ảnh `outputs/4h/` (màn hình laptop): World Map, trại, Tundra, Coast, Inferno, Boss Test Treant (trước/sau luật tổ), Kraken, Infernal Dragon.
 
 **Còn mở.** Chưa chơi tay: thời gian đi bộ giữa các biome gấp đôi (trại tới landmark xa nhất > 12 000 đơn vị). Chưa cân bằng lại độ khó/phần thưởng giữa các biome (không thấy lỗi số liệu khi QA tự động; các số boss vẫn là số thử). Không nghe âm.
+
+## 36. Base Pet Expansion — 30 Base Pets, thuần 20 %, Advanced Pet Shop (2026-12-06, chờ chơi thử, chưa commit)
+
+Chủ dự án gửi spec "ELYMON – BASE PET EXPANSION: 30 UNIQUE ANIMAL PETS": 6 hệ × 5 Base Pet (giữ 6 starter), thuần pet mới 20 %, Advanced Pet Shop mở theo hệ khi có pet Lv 25, art "Spirit series", animation, VFX/SFX theo hệ, save tương thích. Không thêm Mythical/biome/boss. Thiết kế đầy đủ, danh sách 30 pet và bảng skill ở `docs/BASE_PETS_DESIGN.md`.
+
+**Đã làm.**
+- **Dữ liệu.** 24 pet mới trong `data/pets.json` và 144 skill mới trong `data/skills.json`, đều do `tools/gen_base_pets_data.py` sinh. Mỗi pet có Basic, Passive, Q, E, F, R riêng. Vai trò gồm Heavy Melee, Assassin, Tank/Support và Ranged.
+- **Khung "beast".**
+  - Skill có `fx` dùng các khoá mới trong `HitPayload`/`CombatSystem`/`SkillSystem`/`PetController`: nhảy, kéo, hất, kết liễu máu thấp, đòn thứ N, hút máu, sát thương thêm theo trạng thái, khiên cho player, giảm giáp/hồi máu.
+  - VFX nằm ở `systems/BeastVfx.cpp`; 32 âm tổng hợp nằm ở `systems/BeastAudio.cpp`.
+  - Nhánh starter không đổi.
+- **Art.** 24 rig Spirit cùng 14 rig thú hoang (`tools/gen_base_pets_svg.py`) và 144 icon skill (`tools/gen_base_pet_icons.py`).
+- **Animation.** Animation nhảy, trúng đòn và gục thêm vào `PetRenderer`/`CombatRenderer`; pet gục được vẽ cho tới khi mờ hẳn.
+- **Gallery.** Trang 9 "Base Pets (30)".
+- **Thuần.**
+  - `wildlife.json` có 41 loài (14 loài mới, 10 loài cũ gắn `tame`).
+  - Khoá mới `tameChance` (mặc định 0,5); pet mới dùng 0,2.
+  - Khi thất bại: hiện "BOND FAILED" kèm thông báo, con thú về AI thường.
+  - Thú hung dữ không tấn công khi người chơi cầm đúng thức ăn của nó và chưa có pet đó.
+- **Shop.**
+  - 6 shard hệ (vật phẩm mới, có icon). Mỗi viên giá 50 Gold + Elemental Shard + nguyên liệu (`ShopOffer::costItem2`).
+  - Tab **Pets** có 6 trang hệ, thẻ có ảnh, khoá/mở và lý do khi không mua được.
+  - `src/core/PetShop.cpp`: mở trang khi pet Lv 25 (thông báo một lần); mua với giá 850 Gold + 1 shard, trừ một lần, không mua trùng; nguồn "Purchased".
+- **Save.** Vẫn v5, thêm `petShop` và origin `purchased`. Save cũ tự mở lại các trang theo pet Lv ≥ 25.
+- **Pet Collection.** 30 thẻ, 6 hàng theo hệ.
+- **VFX Lab.** Chạy được với cả 30 pet.
+- **Cờ dev.** `--open-shop pets N`, `--unlock-pet-shop all|mask`.
+
+**Kiểm chứng.**
+- Release và Debug: mỗi bản **1644 checks, 0 failures**.
+- `TestBasePets` (+31) kiểm:
+  - 30 pet, mỗi hệ 5 con; đủ 6 skill và không trùng; 144 skill dùng beast fx.
+  - Giá 850 + shard đúng hệ.
+  - 30 pet thuần được; pet mới 0,2, starter giữ nguyên.
+  - Đủ 6 shard trong Shop; mua shard thiếu nguyên liệu thì không mất gì.
+  - Khoá ở Lv 24, mở ở Lv 25, chỉ hệ đó.
+  - Thiếu shard hoặc Gold thì không trừ; mua trừ đúng một lần; mua lại bị chặn.
+  - Save/load giữ trang và Purchased; save cũ dựng lại trang.
+- 4 test cũ đổi số đếm: 27 → 41 loài, thuần được 6 → 30, Shop 23 → 29 món.
+- Đã xem ảnh trên màn hình laptop, lưu ở `outputs/basepets/`:
+  - Gallery 30 pet.
+  - VFX Lab: Tiger Q/R, Elephant R, Octopus R, Electric Eel E, Sea Turtle R.
+  - Icon Octopus và Elephant.
+  - Shop tab Pets (Fire mở, Ice khoá) và tab Buy có 6 shard.
+  - Pet Collection 30 thẻ.
+
+**Còn mở.**
+- Mọi số liệu của 24 pet là số thử, chưa chơi tay.
+- Chưa nghe âm.
+- Khởi động Release chậm hơn: ~4,2 s → **~5,8–7,0 s** (bake ~380 sprite rig + 144 icon, ~3,7 s); RAM texture ~337 MB.
+- Chưa chụp từng skill của cả 24 pet (đã xem Tiger, Elephant, Octopus, Electric Eel, Sea Turtle và Gallery đánh thường).
+
+**Chỉnh sau khi tự xem ảnh.** Discharge của Electric Eel (và các đòn nổ năng lượng/nước khác như Ancient Tide, Kraken Embrace) trước đây để lại vết nứt đất và bụi nâu, trông như hệ Earth. Nay chỉ đòn đập đất mới có vết nứt; Lightning toả tia điện, Water có gợn nước. Icon: nhiều pet dùng cùng một `fx` cho cả bộ skill (Eel dùng `shock` cho cả 6) nên icon trông giống nhau. Nay chủ thể chọn theo tên skill và 6 icon của mỗi pet luôn khác nhau.
+- Thêm 2026-12-07: cờ `--pet-level N` (với `--quickstart`) để chủ dự án thử từng pet ở Lv 25; `GameSession::DevSetPetLevel`.
+
+### 36.1 Chỉnh theo review của chủ dự án (2026-12-07, chờ xem lại, chưa commit)
+
+- Gray Wolf → **Jaguar** (Lightning, Assassin / Bruiser): rig mới, 6 skill mới, Q Skull Crusher (dịch chuyển, cắn sọ, sét, choáng, chí mạng). Cơ chế chí mạng mới (`critPct`, `critMultiplier`). Thú hoang `jaguar` ở Shadow Woods; sói không thuần được; 42 loài; save `gray_wolf` → `jaguar`.
+- VFX đúng hệ: lông vũ điện cho Golden Eagle B/E và Peregrine E, cầu plasma cho Electric Eel B.
+- Tarantula: cục tơ (Q), mạng nhện thật có giọt nọc riêng (E/R), kén tơ (R).
+- Poison Dart Frog R: mưa giọt độc xanh lam chấm đen thành vết loang, giữ khói.
+- 24 pet mới to và mạnh hơn starter (bán kính ×1,25, HP ×1,25, DEF ×1,2, ATK ×1,15).
+- Release/Debug **1653 checks/bản, 0 failures**. Âm chưa nghe. Chi tiết `docs/BASE_PETS_DESIGN.md` §9.
+
+### 36.2 Dấu trúng đòn riêng + pet to thêm (2026-12-07 lượt 2, chờ xem lại, chưa commit)
+
+- Bỏ chùm tia chung ở mọi đòn của Base Pet (kiểu đó chỉ còn ở Execution Cleaver); mỗi pet một dấu riêng, 13 sprite mới.
+- Bán kính pet mới ×1,38 (36–47). Cờ `--no-cooldown`.
+- Release/Debug **1657 checks/bản, 0 failures**. Chi tiết `docs/BASE_PETS_DESIGN.md` §10.
+
+### 36.3 Hiệu ứng chiêu có hình riêng (2026-12-08, chờ xem lại, chưa commit)
+
+- Bỏ vòng loang, sóng âm đồng tâm và cung vệt ở chiêu quạt / nổ / nova / buff / cú đáp của 24 Base Pet; mỗi pet dùng hình của nó.
+- Tiger: 3 sprite mới (mặt hổ lửa, vuốt lửa, sọc cháy), R Infernal Maul làm lại hoàn toàn.
+- Release/Debug **1657 checks/bản, 0 failures**. Chi tiết `docs/BASE_PETS_DESIGN.md` §11.
+
+### 36.4 Chiêu có lực, băng có sương + hạt (2026-12-08 lượt 2, chờ xem lại, chưa commit)
+
+- Theo 20 ảnh chủ dự án: sửa Reindeer E tràn màn hình, hạt băng thành tia vàng, bụi nâu chung, cột đá trùm Rhino, vết nứt đất thành que đen.
+- Băng: sương băng + hạt băng ở mọi chiêu, nổ băng khi trúng mạnh; Reindeer R mọc mảnh băng trên đường húc, đâm trúng là nổ băng.
+- Lớp không khí theo hệ ở mọi chiêu lớn; vùng đất mới cho Crocodile R, Boar R, Scorpion R (không còn đĩa phẳng).
+- Release/Debug **1657 checks/bản, 0 failures**. Chi tiết `docs/BASE_PETS_DESIGN.md` §12.

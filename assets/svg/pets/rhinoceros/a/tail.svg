@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-216 -14 72 28" data-units="4" data-pivot="-150 0">
+  <!-- Rhinoceros - short tail with a bristle tuft. -->
+  <defs>
+    <path id="sil" d="M -150,-5 L -194,-3 L -204,-8 C -212,-4 -212,4 -204,8 L -194,3 L -150,5 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#B08A62"/>
+  <g clip-path="url(#clip)">
+    <path d="M -192,-12 L -214,-12 L -214,12 L -192,12 Z" fill="#5E4428"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="7"/>
+</svg>

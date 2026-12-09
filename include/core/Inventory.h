@@ -25,6 +25,8 @@ enum class ItemId : std::uint8_t {
     SerpentFang,    // a sword whose wounds cut healing (Decay)
     ExecutionCleaver,  // a heavy cleaver whose hits crush armour (Armor Crush stacks)
     InfernoHeart,      // calls the Infernal Dragon (dropped by Cindermaw)
+    // Base Pet Expansion: attuned element shards, the element item an Advanced Pet Shop pet costs.
+    FireShard, IceShard, WaterShard, EarthShard, LightningShard, PoisonShard,
     Count
 };
 constexpr int kItemCount = static_cast<int>(ItemId::Count);

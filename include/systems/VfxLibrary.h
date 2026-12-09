@@ -2,6 +2,7 @@
 
 #include <string>
 
+#include "core/GameTypes.h"
 #include "raylib.h"
 
 namespace elymon {
@@ -92,6 +93,8 @@ struct ChargeArea {
     float radius = 0.0f;  // self-area Ultimates
     float range = 0.0f;   // cone Ultimates
     float spread = 0.0f;  // cone width, radians
+    Element element = Element::Neutral;  // Base Pet Expansion: beast Ultimates charge in their element
+    std::string fx;                      // skill fx; non-empty = BeastChargeStart / BeastCharge
 };
 void UltimateChargeStart(EffectsSystem& fx, const std::string& skillId, const ChargeArea& area);
 void UltimateCharge(EffectsSystem& fx, const std::string& skillId, const ChargeArea& area, float progress, float dt,

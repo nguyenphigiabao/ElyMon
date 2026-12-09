@@ -325,6 +325,7 @@ void WorldRenderer::Render(const World& world, const CameraController& camera, c
         DrawBossGround(*scene.session, world, time);  // Phase 4G: shrine, arena, telegraphs under every body
         DrawUnits(*scene.session, time);
         DrawWaterGear(world, *scene.session, time);
+        if (scene.session->HasPet() && scene.session->ActivePet().IsKnockedOut()) DrawActivePet(*scene.session, time);  // faint
         if (scene.session->HasPet() && !scene.session->ActivePet().IsKnockedOut()) {
             DrawActivePet(*scene.session, time);
             const Pet& pet = scene.session->ActivePet();
@@ -804,7 +805,7 @@ void WorldRenderer::PreviewUnit(const Unit& unit, float time) {
 
 void WorldRenderer::DrawEffectsBelowCanopy(const EffectsSystem& effects) {
     for (const Particle& p : effects.Particles()) {
-        if (!p.alive || p.sprite != VfxSprite::None) continue;  // v2 particles: DrawVfx
+        if (!p.alive || p.sprite != VfxSprite::None || p.delay > 0.0f) continue;  // v2 particles: DrawVfx
         const float t = p.life / p.maxLife;
         const Color c = gfx::WithAlpha(p.color, std::min(1.0f, t * 1.6f));
         const float size = p.size * (0.6f + 0.4f * t);

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-172 -74 182 56" data-units="4" data-pivot="-2 -30">
+  <!-- Falcon - long pointed wing. -->
+  <defs>
+    <path id="sil" d="M 4,-30 C -18,-50 -80,-62 -166,-66 C -150,-56 -120,-44 -90,-36 C -60,-28 -30,-24 -10,-24 C -2,-24 6,-26 4,-30 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#3A6A9C"/>
+  <g clip-path="url(#clip)">
+    <path d="M 20,-90 C -40,-86 -100,-84 -190,-76 L -190,-58 C -100,-62 -40,-62 20,-60 Z" fill="#6A9CD0" opacity="0.5"/>
+    <path d="M -96,-100 Q -110,-60 -96,-20 L -200,-20 L -200,-100 Z" fill="#1A3458"/>
+    <path d="M -20,-60 Q -30,-50 -24,-38" fill="none" stroke="#1A3458" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M -36,-60 Q -46,-50 -40,-38" fill="none" stroke="#1A3458" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M -52,-60 Q -62,-50 -56,-38" fill="none" stroke="#1A3458" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M -68,-60 Q -78,-50 -72,-38" fill="none" stroke="#1A3458" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M -84,-60 Q -94,-50 -88,-38" fill="none" stroke="#1A3458" stroke-width="2.5" stroke-linecap="round"/>
+    <path transform="translate(-60 -48) rotate(180)" d="M -5.2,-2.6 L 6.5,2.34 L 9.1,-2.86 L 23.4,2.6" fill="none" stroke="#2C7FB8" stroke-width="4.42" stroke-linecap="round" stroke-linejoin="round"/>
+    <path transform="translate(-60 -48) rotate(180)" d="M -5.2,-2.6 L 6.5,2.34 L 9.1,-2.86 L 23.4,2.6" fill="none" stroke="#9AEBFF" stroke-width="1.82" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M -100,-62 C -120,-64 -140,-66 -160,-66" fill="none" stroke="#9AEBFF" stroke-width="2.4" stroke-linecap="round"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="11"/>
+</svg>

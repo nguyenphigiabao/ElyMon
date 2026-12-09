@@ -197,7 +197,7 @@ void GameSession::UpdateReservePets(float dt) {
     }
 }
 
-void GameSession::DevOwnPet(const std::string& petId, int level) {
+void GameSession::DevOwnPet(const std::string& petId, int level, bool allRanks) {
     if (petDb_ == nullptr || petDb_->Pet(petId) == nullptr || OwnsPetSpecies(petId)) return;
     OwnedPetRecord r;
     r.id = petId;
@@ -205,6 +205,11 @@ void GameSession::DevOwnPet(const std::string& petId, int level) {
     r.origin = PetOrigin::Tamed;
     Pet pet;
     pet.Init(petDb_->Pet(petId), config_.pets, level);
+    for (bool any = allRanks; any;) {  // same order as DevSetPetLevel: Q/E/F/R in turn
+        any = false;
+        for (int i = 0; i < kSkillSlotCount; ++i) any = pet.Upgrade(static_cast<SkillSlot>(i)) || any;
+    }
+    for (int i = 0; i < kSkillSlotCount; ++i) r.ranks[static_cast<std::size_t>(i)] = pet.SkillRank(static_cast<SkillSlot>(i));
     r.hp = pet.MaxHp();
     petCollection_.push_back(r);
 }

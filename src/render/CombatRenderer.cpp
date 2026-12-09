@@ -86,7 +86,10 @@ void WorldRenderer::DrawZones(const GameSession& session, float time) {
     DrawChargeTelegraph(session, time);  // Ultimate wind-up area (VfxRenderer.cpp)
     for (const GroundZone& z : session.Combat().Zones()) {
         const float fade = std::min({1.0f, z.age / 0.2f, z.remaining / 0.4f});
-        if (z.visual == 2 || z.visual == 4 || (z.element == Element::Fire && z.small)) {
+        if (z.style == 1) { DrawWebZone(z, std::min(1.0f, z.remaining / 0.4f), time); continue; }
+        if (z.style == 2) { DrawFrogRainZone(z, fade, time); continue; }
+        if (z.style >= 3) { DrawBeastZone(z, fade, time); continue; }
+        if (z.visual == 2 || z.visual == 4 || (z.element == Element::Fire && (z.small || z.visual == 6))) {
             DrawFireZone(z, fade, time);  // flames come from particles, this is the hot ground
             continue;
         }
@@ -181,8 +184,13 @@ void WorldRenderer::DrawIndicators(const GameSession& session, float time) {
     switch (skill->targeting) {
         case SkillTargeting::Direction: {
             const bool dash = skill->behavior == SkillBehavior::Dash;
-            const float length = dash ? std::clamp(Distance(aim, o), 90.0f, skill->Get("dashDistance", r, 250.0f))
-                                      : skill->Get("range", r, 450.0f);
+            float length = skill->Get("range", r, 450.0f);
+            if (dash) {
+                // Same path the dash will take (an R dash stops on the enemy it snaps to).
+                const SkillSystem::DashPlan plan = session.Skills().PlanDash(pet, *skill, r, aim, session.Units());
+                length = plan.distance;
+                dir = plan.direction;
+            }
             const float width = dash ? skill->Get("pathWidth", r, 44.0f) : skill->Get("projectileRadius", r, 14.0f) * 2.0f;
             const Vector2 n{-dir.y, dir.x};
             const Vector2 a0 = Add(o, Scale(n, width * 0.5f));
@@ -582,6 +590,14 @@ void WorldRenderer::DrawProjectiles(const GameSession& session, float time) {
             DrawIceProjectile(p, time);
             continue;
         }
+        if (p.look == ProjectileLook::StormFeather || p.look == ProjectileLook::Plasma) {
+            DrawStormProjectile(p, time);  // BeastRenderer.cpp
+            continue;
+        }
+        if (p.look == ProjectileLook::WebBall) {
+            DrawWebBall(p, time);
+            continue;
+        }
         if (p.element == Element::Water || p.element == Element::Earth) {
             DrawElementProjectile(p, time);
             continue;
@@ -637,7 +653,10 @@ void WorldRenderer::DrawProjectiles(const GameSession& session, float time) {
             case ProjectileLook::Fireball:
             case ProjectileLook::WaterJet:
             case ProjectileLook::TidalWave:
-            case ProjectileLook::InfernoOrb: break;  // drawn above
+            case ProjectileLook::InfernoOrb:
+            case ProjectileLook::StormFeather:
+            case ProjectileLook::Plasma:
+            case ProjectileLook::WebBall: break;  // drawn above
         }
     }
 }
@@ -648,6 +667,7 @@ void WorldRenderer::DrawCombatEffects(const EffectsSystem& effects) {
         FillSector(c.origin, c.angle, c.spread, c.range * (1.1f - 0.1f * t), gfx::WithAlpha(c.color, 0.45f * t), 14);
     }
     for (const LightningBolt& b : effects.Bolts()) {
+        if (b.delay > 0.0f) continue;  // a later beat
         const float t = b.life / b.maxLife;
         for (std::size_t i = 1; i < b.points.size(); ++i) {
             DrawLineEx(b.points[i - 1], b.points[i], b.width * 2.6f, gfx::WithAlpha(b.color, 0.25f * t));
@@ -771,10 +791,23 @@ void WorldRenderer::DrawActivePet(const GameSession& session, float time) {
             }
         }
     }
-    if (!session.HasPet() || session.ActivePet().IsKnockedOut()) return;
+    if (!session.HasPet()) return;
     const Pet& pet = session.ActivePet();
-    if (pet.emergeTimer <= 0.0f) {
+    if (pet.IsKnockedOut()) {
+        // Base Pet Expansion: the pet collapses and fades instead of vanishing on the spot.
+        if (pet.faintAnim <= 0.0f) return;
+        const float t = 1.0f - pet.faintAnim;
+        const Color saved = rigTint_;
+        rigTint_ = gfx::WithAlpha(gfx::Mix(WHITE, Color{120, 116, 130, 255}, std::min(1.0f, t * 1.6f)), 1.0f - Clamp((t - 0.55f) / 0.45f, 0.0f, 1.0f));
         DrawPet(pet, time);
+        rigTint_ = saved;
+        return;
+    }
+    if (pet.emergeTimer <= 0.0f) {
+        const Color saved = rigTint_;
+        if (pet.hurtAnim > 0.0f) rigTint_ = gfx::Mix(rigTint_, Color{255, 150, 140, 255}, 0.55f * pet.hurtAnim);
+        DrawPet(pet, time);
+        rigTint_ = saved;
         return;
     }
     const float t = 1.0f - Clamp(pet.emergeTimer / Pet::kEmergeSeconds, 0.0f, 1.0f);

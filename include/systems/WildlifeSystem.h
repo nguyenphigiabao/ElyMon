@@ -1,5 +1,8 @@
 #pragma once
 
+#include <functional>
+#include <string>
+
 #include <cstdint>
 #include <random>
 #include <string>
@@ -59,6 +62,8 @@ public:
         Pet* pet = nullptr;             // null when there is no pet
         bool playerProtected = false;   // respawn protection: aggressive animals ignore the player
         bool playerDead = false;
+        ItemId playerFood = ItemId::None;  // item in the player's selected slot (Base Pets: a held lure calms tameable predators)
+        std::function<bool(const std::string&)> ownsPet;  // true when the player already owns that pet id
     };
 
     void Init(const WildlifeDatabase* db);

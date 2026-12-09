@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-30 -26 66 52" data-units="4" data-pivot="0 0">
+  <!-- Komodo Dragon - sprawling clawed foot. -->
+  <defs>
+    <path id="sil" d="M -18,0 C -18,-14 -6,-17 5,-16 C 13,-17 20,-13 22,-7 C 25,-3 25,3 22,7 C 20,13 13,17 5,16 C -6,17 -18,14 -18,0 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#5E5444"/>
+  <g clip-path="url(#clip)">
+    <ellipse cx="-4" cy="-5" rx="9" ry="4" fill="#FFFFFF" opacity="0.16"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="9"/>
+  <path d="M 20,-10 L 31,-12.5" stroke="#2B1D1A" stroke-width="6" stroke-linecap="round"/>
+  <path d="M 20,-10 L 30,-12.5" stroke="#EDE4D0" stroke-width="3" stroke-linecap="round"/>
+  <path d="M 20,-3.5 L 31,-4.375" stroke="#2B1D1A" stroke-width="6" stroke-linecap="round"/>
+  <path d="M 20,-3.5 L 30,-4.375" stroke="#EDE4D0" stroke-width="3" stroke-linecap="round"/>
+  <path d="M 20,3.5 L 31,4.375" stroke="#2B1D1A" stroke-width="6" stroke-linecap="round"/>
+  <path d="M 20,3.5 L 30,4.375" stroke="#EDE4D0" stroke-width="3" stroke-linecap="round"/>
+  <path d="M 20,10 L 31,12.5" stroke="#2B1D1A" stroke-width="6" stroke-linecap="round"/>
+  <path d="M 20,10 L 30,12.5" stroke="#EDE4D0" stroke-width="3" stroke-linecap="round"/>
+</svg>

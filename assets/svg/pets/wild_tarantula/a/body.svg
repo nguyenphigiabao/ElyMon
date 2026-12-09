@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-174 -164 284 328" data-units="4" data-pivot="0 0">
+  <!-- ELYMON Tarantula - big hairy abdomen, eight thick banded legs. -->
+  <defs>
+    <path id="sil" d="M 36,0 C 36,-22 24,-32 8,-32 C -2,-32 -10,-26 -16,-20 C -36,-50 -90,-58 -124,-46 C -150,-36 -164,-18 -164,0 C -164,18 -150,36 -124,46 C -90,58 -36,50 -16,20 C -10,26 -2,32 8,32 C 24,32 36,22 36,0 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <path d="M 24,-18 L 78,-70 L 118,-108 M 24,18 L 78,70 L 118,108 M 12,-24 L 44,-100 L 58,-150 M 12,24 L 44,100 L 58,150 M -2,-24 L -28,-100 L -40,-150 M -2,24 L -28,100 L -40,150 M -12,-20 L -64,-80 L -98,-124 M -12,20 L -64,80 L -98,124 " fill="none" stroke="#2B1D1A" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 24,-18 L 78,-70 L 118,-108 M 24,18 L 78,70 L 118,108 M 12,-24 L 44,-100 L 58,-150 M 12,24 L 44,100 L 58,150 M -2,-24 L -28,-100 L -40,-150 M -2,24 L -28,100 L -40,150 M -12,-20 L -64,-80 L -98,-124 M -12,20 L -64,80 L -98,124 " fill="none" stroke="#6E5240" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="78" cy="-70" r="6.5" fill="#D97A2A" stroke="#2B1D1A" stroke-width="3"/>
+  <circle cx="98" cy="-89" r="4.6" fill="#D97A2A"/>
+  <path d="M 40.2,-33.6 l -5,6" stroke="#6E5240" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M 56.4,-49.2 l -5,6" stroke="#6E5240" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="78" cy="70" r="6.5" fill="#D97A2A" stroke="#2B1D1A" stroke-width="3"/>
+  <circle cx="98" cy="89" r="4.6" fill="#D97A2A"/>
+  <path d="M 40.2,33.6 l -5,-6" stroke="#6E5240" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M 56.4,49.2 l -5,-6" stroke="#6E5240" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="44" cy="-100" r="6.5" fill="#D97A2A" stroke="#2B1D1A" stroke-width="3"/>
+  <circle cx="51" cy="-125" r="4.6" fill="#D97A2A"/>
+  <path d="M 21.6,-46.8 l -5,6" stroke="#6E5240" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M 31.2,-69.6 l -5,6" stroke="#6E5240" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="44" cy="100" r="6.5" fill="#D97A2A" stroke="#2B1D1A" stroke-width="3"/>
+  <circle cx="51" cy="125" r="4.6" fill="#D97A2A"/>
+  <path d="M 21.6,46.8 l -5,-6" stroke="#6E5240" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M 31.2,69.6 l -5,-6" stroke="#6E5240" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="-28" cy="-100" r="6.5" fill="#D97A2A" stroke="#2B1D1A" stroke-width="3"/>
+  <circle cx="-34" cy="-125" r="4.6" fill="#D97A2A"/>
+  <path d="M -9.8,-46.8 l -5,6" stroke="#6E5240" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M -17.6,-69.6 l -5,6" stroke="#6E5240" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="-28" cy="100" r="6.5" fill="#D97A2A" stroke="#2B1D1A" stroke-width="3"/>
+  <circle cx="-34" cy="125" r="4.6" fill="#D97A2A"/>
+  <path d="M -9.8,46.8 l -5,-6" stroke="#6E5240" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M -17.6,69.6 l -5,-6" stroke="#6E5240" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="-64" cy="-80" r="6.5" fill="#D97A2A" stroke="#2B1D1A" stroke-width="3"/>
+  <circle cx="-81" cy="-102" r="4.6" fill="#D97A2A"/>
+  <path d="M -27.6,-38 l -5,6" stroke="#6E5240" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M -43.2,-56 l -5,6" stroke="#6E5240" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="-64" cy="80" r="6.5" fill="#D97A2A" stroke="#2B1D1A" stroke-width="3"/>
+  <circle cx="-81" cy="102" r="4.6" fill="#D97A2A"/>
+  <path d="M -27.6,38 l -5,-6" stroke="#6E5240" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M -43.2,56 l -5,-6" stroke="#6E5240" stroke-width="2.5" stroke-linecap="round"/>
+  <use href="#sil" fill="#3A2C24"/>
+  <g clip-path="url(#clip)">
+    <ellipse cx="-90" cy="-40" rx="70" ry="14" fill="#2A1E18"/>
+    <ellipse cx="-90" cy="40" rx="70" ry="14" fill="#2A1E18"/>
+    <path d="M -150,-36 l -7,-4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -150,-20 l -7,-4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -150,20 l -7,4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -150,36 l -7,4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -136,-36 l -7,-4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -136,-20 l -7,-4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -136,20 l -7,4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -136,36 l -7,4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -122,-36 l -7,-4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -122,-20 l -7,-4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -122,20 l -7,4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -122,36 l -7,4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -108,-36 l -7,-4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -108,-20 l -7,-4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -108,20 l -7,4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -108,36 l -7,4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -94,-36 l -7,-4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -94,-20 l -7,-4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -94,20 l -7,4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -94,36 l -7,4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -80,-36 l -7,-4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -80,-20 l -7,-4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -80,20 l -7,4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -80,36 l -7,4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -66,-36 l -7,-4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -66,-20 l -7,-4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -66,20 l -7,4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -66,36 l -7,4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -52,-36 l -7,-4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -52,-20 l -7,-4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -52,20 l -7,4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -52,36 l -7,4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -38,-36 l -7,-4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -38,-20 l -7,-4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -38,20 l -7,4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -38,36 l -7,4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -24,-36 l -7,-4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -24,-20 l -7,-4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -24,20 l -7,4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M -24,36 l -7,4" fill="none" stroke="#5A4636" stroke-width="2.2" stroke-linecap="round"/>
+    <ellipse cx="-90" cy="0" rx="30" ry="14" fill="#5A4636"/>
+    <path d="M -60,0 L -130,0" fill="none" stroke="#D97A2A" stroke-width="3" stroke-linecap="round"/>
+    <ellipse cx="10" cy="-4" rx="18" ry="8" fill="#5A4636"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="12"/>
+</svg>

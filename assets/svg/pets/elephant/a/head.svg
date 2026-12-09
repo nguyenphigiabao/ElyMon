@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-14 -58 180 116" data-units="4" data-pivot="8 0">
+  <!-- Elephant - domed head, wrinkled trunk reaching forward, ivory tusks. -->
+  <defs>
+    <path id="sil" d="M -8,0 C -8,-34 12,-50 40,-50 C 66,-50 82,-34 86,-14 C 104,-12 124,-11 142,-10 C 154,-9 160,-4 160,2 C 160,9 152,14 142,12 C 124,11 104,12 86,14 C 82,34 66,50 40,50 C 12,50 -8,34 -8,0 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#8C8070"/>
+  <g clip-path="url(#clip)">
+    <ellipse cx="36" cy="-46" rx="46" ry="13" fill="#6C6052"/>
+    <ellipse cx="36" cy="46" rx="46" ry="13" fill="#6C6052"/>
+    <ellipse cx="34" cy="0" rx="32" ry="24" fill="#AEA08A"/>
+    <ellipse cx="70" cy="0" rx="18" ry="30" fill="#6C6052" opacity="0.5"/>
+    <path d="M 96,-10 Q 93,1 96,12" fill="none" stroke="#4C4238" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M 105,-10 Q 102,1 105,12" fill="none" stroke="#4C4238" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M 114,-10 Q 111,1 114,12" fill="none" stroke="#4C4238" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M 123,-10 Q 120,1 123,12" fill="none" stroke="#4C4238" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M 132,-10 Q 129,1 132,12" fill="none" stroke="#4C4238" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M 141,-10 Q 138,1 141,12" fill="none" stroke="#4C4238" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M 150,-10 Q 147,1 150,12" fill="none" stroke="#4C4238" stroke-width="2.5" stroke-linecap="round"/>
+    <ellipse cx="156" cy="2" rx="4" ry="7" fill="#4C4238"/>
+    <ellipse transform="translate(24 -24) rotate(200)" cx="6" cy="0" rx="9.5" ry="4.2" fill="#4E8A2E"/>
+    <ellipse transform="translate(24 -24) rotate(200)" cx="4" cy="-0.8" rx="6" ry="2.2" fill="#7DB64A"/>
+    <path transform="translate(24 -24) rotate(200)" d="M 10,0.8 L 13.5,-1.2 L 17,1.2 L 20,-0.5" fill="none" stroke="#F2B04E" stroke-width="1.6" stroke-linecap="round"/>
+    <ellipse transform="translate(24 24) rotate(-200)" cx="6" cy="0" rx="9.5" ry="4.2" fill="#4E8A2E"/>
+    <ellipse transform="translate(24 24) rotate(-200)" cx="4" cy="-0.8" rx="6" ry="2.2" fill="#7DB64A"/>
+    <path transform="translate(24 24) rotate(-200)" d="M 10,0.8 L 13.5,-1.2 L 17,1.2 L 20,-0.5" fill="none" stroke="#F2B04E" stroke-width="1.6" stroke-linecap="round"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="12"/>
+  <path d="M 80,-16 C 96,-24 112,-31 126,-27 C 120,-22 104,-18 86,-11 Z" fill="#FFE7A8" stroke="#2B1D1A" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M 80,16 C 96,24 112,31 126,27 C 120,22 104,18 86,11 Z" fill="#FFE7A8" stroke="#2B1D1A" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M 112,-28 C 118,-29 122,-28 125,-27" fill="none" stroke="#FFF0B8" stroke-width="3" stroke-linecap="round"/>
+  <path d="M 112,28 C 118,29 122,28 125,27" fill="none" stroke="#FFF0B8" stroke-width="3" stroke-linecap="round"/>
+</svg>

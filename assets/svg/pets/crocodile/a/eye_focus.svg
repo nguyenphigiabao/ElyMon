@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="14.0 -48.0 52 52" data-units="4" data-pivot="40.0 -22.0">
+  <!-- Crocodile spirit - left eye, alarmed / angry: lowered lid, narrow pupil. -->
+  <ellipse cx="40.0" cy="-22.0" rx="10.0" ry="8.5" fill="#2B1D1A"/>
+  <ellipse cx="41.5" cy="-22.0" rx="6.0" ry="5.0" fill="#F2A630"/>
+  <ellipse cx="44.0" cy="-22.0" rx="3.36" ry="1.44" fill="#3A2008"/>
+  <path d="M 18.0,-36.0 L 39.0,-28.0 Q 35.0,-22.0 39.0,-16.0 L 18.0,-8.0 Z" fill="#F2A630"/>
+  <path d="M 39.0,-29.0 Q 35.0,-22.0 40.0,-15.0" fill="none" stroke="#2B1D1A" stroke-width="5"/>
+  <circle cx="48.0" cy="-17.0" r="2" fill="#FFFFFF"/>
+</svg>

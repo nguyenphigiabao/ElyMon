@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="20.0 -36.0 52 52" data-units="4" data-pivot="46.0 -10.0">
+  <!-- Scorpion spirit - left eye, alarmed / angry: lowered lid, narrow pupil. -->
+  <ellipse cx="46.0" cy="-10.0" rx="8.0" ry="6.5" fill="#2B1D1A"/>
+  <ellipse cx="47.5" cy="-10.0" rx="4.0" ry="3.0" fill="#F2D23A"/>
+  <ellipse cx="50.0" cy="-10.0" rx="2.52" ry="1.08" fill="#2A1240"/>
+  <path d="M 24.0,-22.0 L 45.0,-14.0 Q 41.0,-10.0 45.0,-6.0 L 24.0,2.0 Z" fill="#F2D23A"/>
+  <path d="M 45.0,-15.0 Q 41.0,-10.0 46.0,-5.0" fill="none" stroke="#2B1D1A" stroke-width="5"/>
+  <circle cx="54.0" cy="-5.0" r="2" fill="#FFFFFF"/>
+</svg>

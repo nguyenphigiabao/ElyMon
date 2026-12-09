@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-178 -34 82 68" data-units="4" data-pivot="-104 0">
+  <!-- Golden Eagle - broad fan tail. -->
+  <defs>
+    <path id="sil" d="M -104,-12 C -130,-22 -152,-28 -168,-24 C -172,-10 -172,10 -168,24 C -152,28 -130,22 -104,12 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#6E4A22"/>
+  <g clip-path="url(#clip)">
+    <path d="M -118,-26 L -118,26" fill="none" stroke="#463014" stroke-width="3" stroke-linecap="round"/>
+    <path d="M -130,-26 L -130,26" fill="none" stroke="#463014" stroke-width="3" stroke-linecap="round"/>
+    <path d="M -142,-26 L -142,26" fill="none" stroke="#463014" stroke-width="3" stroke-linecap="round"/>
+    <path d="M -154,-26 L -154,26" fill="none" stroke="#463014" stroke-width="3" stroke-linecap="round"/>
+    <path d="M -166,-26 L -166,26" fill="none" stroke="#463014" stroke-width="3" stroke-linecap="round"/>
+    <path d="M -112,0 L -160,0" fill="none" stroke="#9AEBFF" stroke-width="2.2" stroke-linecap="round"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="9"/>
+</svg>

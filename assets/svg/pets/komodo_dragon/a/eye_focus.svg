@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="24 -48 52 52" data-units="4" data-pivot="50 -22">
+  <!-- Komodo spirit - left eye, alarmed / angry: lowered lid, narrow pupil. -->
+  <ellipse cx="50" cy="-22" rx="8" ry="6.5" fill="#2B1D1A"/>
+  <ellipse cx="51.5" cy="-22" rx="4" ry="3" fill="#F2D23A"/>
+  <ellipse cx="54" cy="-22" rx="2.52" ry="1.08" fill="#2A1240"/>
+  <path d="M 28,-34 L 49,-26 Q 45,-22 49,-18 L 28,-10 Z" fill="#F2D23A"/>
+  <path d="M 49,-27 Q 45,-22 50,-17" fill="none" stroke="#2B1D1A" stroke-width="5"/>
+  <circle cx="58" cy="-17" r="2" fill="#FFFFFF"/>
+</svg>

@@ -20,6 +20,7 @@
 #include "systems/SkillAudio.h"
 #include "systems/BossAudio.h"
 #include "systems/WildlifeAudio.h"
+#include "systems/BeastAudio.h"
 #include "rlgl.h"
 
 namespace elymon {
@@ -105,6 +106,7 @@ Game::Game(GameConfig config, LaunchOptions options)
     RegisterSkillSounds(audio_);
     RegisterEnvironmentSounds(audio_);
     RegisterWildlifeSounds(audio_);
+    RegisterBeastSounds(audio_);
     RegisterBossSounds(audio_);
     audio_.LoadBank();
     audio_.SetVolumes(settings_.masterVolume, settings_.sfxVolume, settings_.musicVolume);
@@ -161,6 +163,7 @@ Game::Game(GameConfig config, LaunchOptions options)
         StartNewGame(options_.quickstartPet, config_.player.defaultName);
         fade_ = 0.0f;
         if (options_.hudDemo > 0) SetUpHudDemo();
+        if (options_.petLevel > 1) session_.DevSetPetLevel(options_.petLevel);
         if (options_.rotationInterval > 0.0f) session_.DevSetRotationInterval(options_.rotationInterval);
         if (options_.rotationIndex > 0) session_.DevJumpRotation(world_, options_.rotationIndex);
         if (options_.rotationFreeze >= 0.0f) session_.DevFreezeShift(options_.rotationFreeze);
@@ -318,6 +321,7 @@ Game::Game(GameConfig config, LaunchOptions options)
         if (options_.openChest && (chestId_ = session_.NearbyChest(world_)) >= 0) buildMode_ = BuildMode::Chest;
         if (options_.openBuild) buildMode_ = BuildMode::Menu;
         if (options_.waterGear) session_.DevWaterGear();
+        if (options_.petShopUnlock != 0) session_.DevUnlockPetShop(options_.petShopUnlock);
         if (options_.openInventory) {
             inventoryOpen_ = true;
             inventoryScreen_.Reset();
@@ -325,6 +329,7 @@ Game::Game(GameConfig config, LaunchOptions options)
         }
         if (options_.openShop) {
             shopMenu_.Reset(options_.shopPreviewSide);
+            if (options_.shopPetsElement >= 0) shopMenu_.OpenPets(options_.shopPetsElement);
             states_.Push(GameState::Paused);
             states_.Push(GameState::Shop);
         }
@@ -339,6 +344,8 @@ Game::Game(GameConfig config, LaunchOptions options)
         pauseMenu_.Reset();
         states_.Push(GameState::Paused);
     }
+    // The lab first, so --open-collection / --swap-pet also work in the Pet Test.
+    if (options_.vfxLab && !galleryActive_) SetUpVfxLab(options_.vfxLabPet);
     if (!options_.ownPets.empty()) {  // Phase 4F screenshots: tamed pets at Level 6 in reserve
         std::string id;
         for (const char c : options_.ownPets + ",") {
@@ -356,7 +363,6 @@ Game::Game(GameConfig config, LaunchOptions options)
         states_.Push(GameState::Collection);
     }
     if (options_.openNewGameConfirm && states_.Current() == GameState::MainMenu) mainMenu_.OpenNewGameConfirm();
-    if (options_.vfxLab && !galleryActive_) SetUpVfxLab(options_.vfxLabPet);
     if (options_.openSettings && !galleryActive_) {
         settingsMenu_.Reset();
         states_.Push(GameState::Settings);
@@ -379,22 +385,33 @@ void Game::SaveSettingsNow() {
 }
 
 namespace {
-const char* kLabPets[6] = {"red_fox", "snowy_owl", "otter", "pangolin", "cheetah", "cobra"};
 constexpr float kLabSpeeds[3] = {1.0f, 0.5f, 0.25f};
 }  // namespace
 
 void Game::SetUpVfxLab(const std::string& petId) {
     // Preview only: a fresh throw-away run (nothing is saved), placed at the Training Ground.
     labActive_ = true;
+    labPaused_ = false;  // a new pet always starts running
     labSpeed_ = options_.labSpeed;
     if (options_.labClean) labOverlay_ = false;
-    for (int i = 0; i < 6; ++i) {
-        if (petId == kLabPets[i]) labPet_ = i;
+    // Every pet in pets.json (6 starters, then the Base Pet Expansion), `[` `]` cycle through them.
+    const auto& all = pets_.Pets();
+    const int count = std::max(1, static_cast<int>(all.size()));
+    for (int i = 0; i < count && i < static_cast<int>(all.size()); ++i) {
+        if (petId == all[static_cast<std::size_t>(i)].id) labPet_ = i;
     }
-    StartNewGame(kLabPets[labPet_], "VFX Lab");
+    labPet_ = std::clamp(labPet_, 0, count - 1);
+    StartNewGame(all.empty() ? petId : all[static_cast<std::size_t>(labPet_)].id, "VFX Lab");
     const Vector2 c = world_.TrainingCenter();
-    // Keep the nearest dummy inside Owl's self-centered ultimate in the preview.
-    session_.DevPrepareLab(40, {c.x - (petId == "snowy_owl" ? 100.0f : 250.0f), c.y + 60.0f}, world_);
+    // Keep the nearest dummy inside a self-centred ultimate (Owl, Tarantula, Elephant...) in the preview.
+    bool selfUltimate = petId == "snowy_owl";
+    if (const PetData* data = pets_.Pet(all.empty() ? petId : all[static_cast<std::size_t>(labPet_)].id)) {
+        const SkillData* r = pets_.Skill(data->skills[3]);
+        selfUltimate = selfUltimate || (r != nullptr && !r->fx.empty() && r->targeting == SkillTargeting::SelfArea);
+    }
+    session_.DevPrepareLab(40, {c.x - (selfUltimate ? 100.0f : 250.0f), c.y + 60.0f}, world_);
+    // Pet Test (2026-12-08): every lab pet is in the collection, so P (or `) opens it and Equip swaps at once.
+    for (const PetData& p : all) session_.DevOwnPet(p.id, 40, true);
     camera_.SnapTo(session_.GetPlayer().Position(), world_.Bounds(), GetScreenWidth(), GetScreenHeight());
     hintTimer_ = 0.0f;
     fade_ = 0.0f;
@@ -403,15 +420,19 @@ void Game::SetUpVfxLab(const std::string& petId) {
 void Game::UpdateVfxLab() {
     if (!labActive_ || states_.Current() != GameState::Playing) return;
     if (IsKeyPressed(KEY_LEFT_BRACKET) || IsKeyPressed(KEY_RIGHT_BRACKET)) {
-        labPet_ = (labPet_ + (IsKeyPressed(KEY_RIGHT_BRACKET) ? 1 : 5)) % 6;
-        SetUpVfxLab(kLabPets[labPet_]);
+        const int count = std::max(1, static_cast<int>(pets_.Pets().size()));
+        labPet_ = (labPet_ + (IsKeyPressed(KEY_RIGHT_BRACKET) ? 1 : count - 1)) % count;
+        SetUpVfxLab(pets_.Pets()[static_cast<std::size_t>(labPet_)].id);
     }
     if (options_.labCycle > 0 && frameIndex_ % options_.labCycle == 0) {  // --lab-cycle: long-session test
-        labPet_ = (labPet_ + 1) % 6;
-        SetUpVfxLab(kLabPets[labPet_]);
+        labPet_ = (labPet_ + 1) % std::max(1, static_cast<int>(pets_.Pets().size()));
+        SetUpVfxLab(pets_.Pets()[static_cast<std::size_t>(labPet_)].id);
     }
     if (IsKeyPressed(KEY_T)) labSpeed_ = (labSpeed_ + 1) % 3;
-    if (IsKeyPressed(KEY_P)) labPaused_ = !labPaused_;
+    // Pause on Backspace: O sat next to P (the Pet Collection) and was hit by mistake (owner, 2026-12-08).
+    if (IsKeyPressed(KEY_BACKSPACE)) labPaused_ = !labPaused_;
+    if (options_.labPauseAt >= 0 && frameIndex_ == options_.labPauseAt) labPaused_ = true;
+    if (options_.labMuteAt >= 0 && frameIndex_ == options_.labMuteAt) audio_.SetMuted(true);
     if (IsKeyPressed(KEY_M)) audio_.SetMuted(!audio_.Muted());
     if (IsKeyPressed(KEY_H)) labOverlay_ = !labOverlay_;
     if (IsKeyPressed(KEY_V)) session_.DevVfxDemo(camera_.ScreenToWorld(input_.MouseScreen()));
@@ -757,6 +778,10 @@ void Game::Update(float dt) {
         }
         return;
     }
+    // Pet Test screenshots: --open-collection --swap-pet id N presses Equip Pet in the open collection at frame N.
+    if (labActive_ && options_.swapAtFrame > 0 && frameIndex_ == options_.swapAtFrame && states_.Current() == GameState::Collection) {
+        pending_ = Command::EquipPet;
+    }
     switch (states_.Current()) {
         case GameState::Playing:
             if (!labActive_ && IsKeyPressed(KEY_B)) {
@@ -806,7 +831,7 @@ void Game::Update(float dt) {
                 states_.Push(GameState::Crafting);
                 break;
             }
-            if (!labActive_ && input_.IsPressed(Action::PetCollection)) {
+            if (input_.IsPressed(Action::PetCollection)) {  // VFX Lab too: the Pet Test swaps pets here
                 session_.CancelAim();
                 petCollection_.Reset(session_);
                 states_.Push(GameState::Collection);
@@ -926,6 +951,7 @@ void Game::UpdateGameplay(float dt) {
         }
     }
     session_.Update(dt, frame, world_);
+    if (options_.noCooldown) session_.DevClearCooldowns();  // --no-cooldown (skill testing)
     if (buildMode_ == BuildMode::Chest && session_.NearbyChest(world_) != chestId_) buildMode_ = BuildMode::Closed;
     // --rotate-at-frame N: start a biome shift at that frame (screenshots of the transition).
     if (options_.rotateAtFrame >= 0 && frameIndex_ == options_.rotateAtFrame) session_.DevForceShift(world_);
@@ -935,7 +961,14 @@ void Game::UpdateGameplay(float dt) {
     }
     if (options_.dieAtFrame >= 0 && frameIndex_ == options_.dieAtFrame) session_.DevKillPlayer(true);
     if (options_.saveAtFrame >= 0 && frameIndex_ == options_.saveAtFrame) SaveGameNow(true);
-    if (options_.swapAtFrame > 0 && frameIndex_ == options_.swapAtFrame) session_.EquipPet(options_.swapPet, world_);
+    if (options_.swapAtFrame > 0 && frameIndex_ == options_.swapAtFrame) {
+        if (labActive_) {  // Pet Test: same path as Equip in the collection
+            if (states_.Current() == GameState::Collection) states_.Pop();
+            SetUpVfxLab(options_.swapPet);
+        } else {
+            session_.EquipPet(options_.swapPet, world_);
+        }
+    }
     if (session_.PlayerDead() && states_.Current() == GameState::Playing) {
         // Phase 4B: the world stops under the Death Screen (simulation and world sounds).
         session_.CancelAim();
@@ -1114,7 +1147,7 @@ void Game::Render(float dt) {
             m.training = world_.TrainingCenter();
             minimap_.Draw(ctx, {W - ctx.S(24.0f) - size, top, size, size}, m, 3200.0f);
         }
-        if (labActive_) DrawVfxLabOverlay(ctx);
+        if (labActive_ && states_.Current() != GameState::Collection) DrawVfxLabOverlay(ctx);
         else if (states_.Current() == GameState::Playing) DrawBuildingUI(ctx);
     }
 
@@ -1157,8 +1190,9 @@ void Game::Render(float dt) {
             break;
         }
         case GameState::Shop:
-            pendingOffer_ = shopMenu_.Draw(ctx, session_.GetPlayer().Items(), shopOffers_, assets_);
+            pendingOffer_ = shopMenu_.Draw(ctx, session_.GetPlayer().Items(), shopOffers_, assets_, &session_);
             if (pendingOffer_ == ShopMenu::kBack) pending_ = Command::CloseOverlay;
+            if (pendingOffer_ == ShopMenu::kBuyPet) pending_ = Command::BuyPet;
             if (pendingOffer_ >= 0) pending_ = Command::TradeLot;
             break;
         case GameState::Crafting: {
@@ -1242,8 +1276,23 @@ void Game::ExecuteCommand() {
             if (session_.TradeAtShop(offer, shopMenu_.Side()) == TradeResult::Success) shopMenu_.Confirm(offer);
             break;
         }
+        case Command::BuyPet: {
+            const std::string id = shopMenu_.PendingPet();
+            const PetBuyResult result = session_.BuyPet(id, world_);
+            const PetData* data = session_.PetDb() != nullptr ? session_.PetDb()->Pet(id) : nullptr;
+            shopMenu_.ConfirmPet(result == PetBuyResult::Success && data != nullptr
+                                     ? "Bought " + data->name + "! Press P to equip it."
+                                     : session_.PetBuyMessage(result, id),
+                                 result == PetBuyResult::Success);
+            break;
+        }
         case Command::EquipPet: {
             const std::string id = petCollection_.SelectedPetId();
+            if (labActive_) {  // Pet Test: a fresh lab run with that pet (Lv 40, every rank), no swap cooldown
+                states_.Pop();
+                SetUpVfxLab(id);
+                break;
+            }
             const PetSwapBlock block = session_.EquipPet(id, world_);
             if (block == PetSwapBlock::None) {
                 states_.Pop();  // back to the world at once: the new pet is there
@@ -1460,8 +1509,8 @@ void Game::DrawVfxLabOverlay(ui::Context& ctx) {
                   labSpeed_ == 0 ? "1x" : (labSpeed_ == 1 ? "0.5x" : "0.25x"), VfxQualityName(static_cast<VfxQuality>(fx.Quality())),
                   fx.AliveParticles(), fx.Capacity(), audio_.ActiveVoices(), GetFPS());
     const char* line2 =
-        "[ ] pet   Q/E/F/R skills   RMB basic   J replay   X petrify   Y freeze   V demo   "
-        "T speed   P pause   M mute   H ranges   ESC menu";
+        "P / [ ] change pet   Q/E/F/R skills   RMB basic   J replay   X petrify   Y freeze   V demo   "
+        "T speed   Backspace pause   M mute   H ranges   ESC menu";
     const float w = std::max(ui::MeasureText(*ctx.font, line1, ctx.S(18.0f)).x, ui::MeasureText(*ctx.font, line2, ctx.S(15.0f)).x) +
                     ctx.S(36.0f);
     const Rectangle panel{static_cast<float>(ctx.screenWidth) * 0.5f - w * 0.5f, ctx.S(12.0f), w, ctx.S(62.0f)};
@@ -1470,6 +1519,19 @@ void Game::DrawVfxLabOverlay(ui::Context& ctx) {
                          ui::theme::kOutline, ctx.S(1.5f));
     ui::DrawTextOutlined(*ctx.font, line2, {panel.x + ctx.S(18.0f), panel.y + ctx.S(35.0f)}, ctx.S(15.0f),
                          audio_.Muted() ? ui::theme::kBad : ui::theme::kTextMuted, ui::theme::kOutline, ctx.S(1.0f));
+    // Impossible to miss: a paused lab looks like a frozen game, a muted one like lost sound (owner, 2026-12-08).
+    float bannerY = panel.y + panel.height + ctx.S(14.0f);
+    auto banner = [&](const char* text) {
+        const float size = ctx.S(34.0f);
+        const Vector2 m = ui::MeasureText(*ctx.font, text, size);
+        const Rectangle box{static_cast<float>(ctx.screenWidth) * 0.5f - m.x * 0.5f - ctx.S(24.0f), bannerY, m.x + ctx.S(48.0f),
+                            m.y + ctx.S(18.0f)};
+        ui::DrawPanel(box, ctx.S(12.0f), ctx.S(2.0f), Color{60, 18, 18, 230}, ui::theme::kBad);
+        ui::DrawTextOutlined(*ctx.font, text, {box.x + ctx.S(24.0f), box.y + ctx.S(9.0f)}, size, WHITE, ui::theme::kOutline, ctx.S(2.0f));
+        bannerY += box.height + ctx.S(10.0f);
+    };
+    if (labPaused_) banner("PAUSED  -  press Backspace to resume");
+    if (audio_.Muted()) banner("SOUND MUTED  -  press M to unmute");
 }
 
 }  // namespace elymon

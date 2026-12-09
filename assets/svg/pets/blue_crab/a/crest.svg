@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="13 -12 36 24" data-units="4" data-pivot="40 0">
+  <!-- Blue crab - glowing water sigil on the brow (Spirit series signature). Flickers. -->
+  <path d="M 46,0 C 46,-5.25 41.5,-7.5 35.5,-6.75 C 29.5,-5.25 25,-2.25 20.5,0 C 25,2.25 29.5,5.25 35.5,6.75 C 41.5,7.5 46,5.25 46,0 Z" fill="#1F6FC0"/>
+  <path d="M 43,1.5 C 41.5,-3 35.5,-3.75 32.5,-0.75" fill="none" stroke="#7FE0F8" stroke-width="1.95" stroke-linecap="round"/>
+  <ellipse cx="41.5" cy="-2.25" rx="1.8" ry="1.35" fill="#D2FCFF"/>
+</svg>

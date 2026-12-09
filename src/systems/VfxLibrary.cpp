@@ -1,4 +1,5 @@
 #include "systems/VfxLibrary.h"
+#include "systems/BeastVfx.h"
 #include "systems/ElementVfx.h"
 
 #include <algorithm>
@@ -1098,6 +1099,7 @@ void UltimateChargeStart(EffectsSystem& fx, const std::string& skillId, const Ch
     if (skillId == "glacial_bloom") GlacialChargeStart(fx, area.at);
     else if (skillId == "inferno") InfernoChargeStart(fx, area.at);
     else if (skillId == "petrifying_venom") PetrifyChargeStart(fx, area.at, area.angle);
+    else if (!area.fx.empty()) BeastChargeStart(fx, area.fx, area.element, area.at);
 }
 
 void UltimateCharge(EffectsSystem& fx, const std::string& skillId, const ChargeArea& area, float progress, float dt,
@@ -1108,6 +1110,7 @@ void UltimateCharge(EffectsSystem& fx, const std::string& skillId, const ChargeA
     if (skillId == "glacial_bloom") GlacialCharge(fx, area.at, area.radius, progress, dt, accumulator);
     else if (skillId == "inferno") InfernoCharge(fx, area.at, area.radius, progress, dt, accumulator);
     else if (skillId == "petrifying_venom") PetrifyCharge(fx, area.at, area.angle, area.spread, area.range, progress, dt, accumulator);
+    else if (!area.fx.empty()) BeastCharge(fx, area.fx, area.element, area.at, std::max(60.0f, area.radius), progress, dt, accumulator);
 }
 
 void FoundationDemo(EffectsSystem& fx, Vector2 at) {

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -16 48 32" data-units="4" data-pivot="34 0">
+  <!-- Wild dog - glowing fire sigil on the brow (Spirit series signature). Flickers. -->
+  <path d="M 42,0 C 38,-8 24,-10 10,-4 C 18,-1 18,1 10,4 C 24,10 38,8 42,0 Z" fill="#D9362B"/>
+  <path d="M 39,0 C 36,-5 28,-6 19,-2 C 24,0 24,0 19,2 C 28,6 36,5 39,0 Z" fill="#FFC24A"/>
+  <ellipse cx="35" cy="0" rx="3.2" ry="2.4" fill="#FFE27A"/>
+</svg>

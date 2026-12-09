@@ -114,6 +114,22 @@ public:
     float dashTrailDuration = 0.0f;
     float dashTrailAccum = 0.0f;
     std::vector<int> dashHits;
+    // Base Pet Expansion: pounces / charges. A leap only hits where it lands (impact), a charge hits
+    // along the path and may also slam at the end. `dashStyle` = the skill's beast fx (empty = starters).
+    bool dashLeap = false;
+    float dashTotal = 0.0f;
+    float dashImpactRadius = 0.0f;
+    HitPayload dashImpactPayload;
+    std::string dashStyle;
+    bool dashUltimate = false;  // the dash is the pet's R (visual only: Thunder Stoop vs Stoop Dive)
+    // Passives (SkillSystem::UpdatePassiveAura): Pet Armor share of damage ignored, Shield Pulse timer,
+    // EveryNth basic attack counter.
+    float damageReduction = 0.0f;
+    float passiveTimer = 0.0f;
+    int basicCount = 0;
+    // Visual only: flinch when hit (1 -> 0) and the faint when knocked out (1 -> 0, drawn while > 0).
+    float hurtAnim = 0.0f;
+    float faintAnim = 0.0f;
     // Ultimate charge (Phase 3.5H-D): the skill fires when chargeRemaining reaches 0.
     int chargeSlot = -1;           // SkillSlot being charged, -1 = none
     float chargeRemaining = 0.0f;

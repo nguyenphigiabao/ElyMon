@@ -342,11 +342,19 @@ void WorldRenderer::DrawRiggedPet(const Pet& pet, const PetRig& rig, float time,
     const float castPush = pet.Charging() ? 0.0f : cast;
     const float windup = earthSlam ? st.windup : 0.0f;
     const float slam = earthSlam ? castPush : 0.0f;
-    const float lunge = strike * R * 0.18f + castPush * R * 0.10f + slam * R * .15f - st.windup * R * .1f;
-    const float hop = std::fabs(std::sin(gait)) * mo.hop * R * moving;
-    const float breath = std::sin(pet.animTime * 2.4f) * (1.0f - moving);
-    const float sx = 1.0f + 0.05f * moving * std::cos(2.0f * gait) + 0.06f * strike - breath * mo.breathe * 0.4f;
-    const float sy = 1.0f - 0.035f * moving * std::cos(2.0f * gait) - 0.03f * strike + breath * mo.breathe - slam * .14f + windup * .08f;
+    // Base Pet Expansion: hit reaction (a quick recoil and squash), knock-out collapse, pounce arc.
+    const float hurt = std::sin(kPi * Clamp(pet.hurtAnim, 0.0f, 1.0f));
+    const float faint = pet.IsKnockedOut() ? 1.0f - Clamp(pet.faintAnim, 0.0f, 1.0f) : 0.0f;
+    const float fall = std::min(1.0f, faint * 2.2f);
+    const float leapT = pet.dashLeap && pet.dashTotal > 0.0f ? 1.0f - Clamp(pet.dashRemaining / pet.dashTotal, 0.0f, 1.0f) : -1.0f;
+    const float air = leapT >= 0.0f ? std::sin(kPi * leapT) * R * 0.85f : 0.0f;
+    const float airScale = leapT >= 0.0f ? 1.0f + 0.14f * std::sin(kPi * leapT) : 1.0f;
+    const float lunge = strike * R * 0.18f + castPush * R * 0.10f + slam * R * .15f - st.windup * R * .1f - hurt * R * 0.14f;
+    const float hop = std::fabs(std::sin(gait)) * mo.hop * R * moving + air;
+    const float breath = std::sin(pet.animTime * 2.4f) * (1.0f - moving) * (1.0f - fall);
+    const float sx = (1.0f + 0.05f * moving * std::cos(2.0f * gait) + 0.06f * strike - breath * mo.breathe * 0.4f - 0.08f * hurt + 0.08f * fall) * airScale;
+    const float sy = (1.0f - 0.035f * moving * std::cos(2.0f * gait) - 0.03f * strike + breath * mo.breathe - slam * .14f + windup * .08f + 0.1f * hurt -
+                      0.42f * fall) * airScale;
 
     // Snakes: the whole body sways; the head counter-rotates so it stays on target.
     float wiggle = 0.0f;
@@ -356,7 +364,7 @@ void WorldRenderer::DrawRiggedPet(const Pet& pet, const PetRig& rig, float time,
         wiggle = std::sin(w) * (0.05f + 0.10f * moving);
         lateral = std::sin(w - 1.1f) * R * (0.02f + 0.05f * moving);
     }
-    const float body = st.bodyAngle + wiggle;
+    const float body = st.bodyAngle + wiggle + fall * 0.35f + hurt * 0.08f * std::sin(pet.animTime * 40.0f);
     const Vector2 fwd = FromAngle(body);
     const Vector2 ground = Add(Add(pet.position, Scale(fwd, lunge)), Scale({-fwd.y, fwd.x}, lateral));
     const Vector2 bodyPos{ground.x, ground.y - hop - windup * R * .2f + slam * R * .08f};
@@ -376,7 +384,7 @@ void WorldRenderer::DrawRiggedPet(const Pet& pet, const PetRig& rig, float time,
                                {{rig.frontPaw.x, rig.frontPaw.y}, kPi},
                                {{rig.backPaw.x, -rig.backPaw.y}, kPi},
                                {{rig.backPaw.x, rig.backPaw.y}, 0.0f}};
-        const Vector2 feet = Add(pet.position, Scale(fwd, lunge * 0.5f));
+        const Vector2 feet = Add(Add(pet.position, Scale(fwd, lunge * 0.5f)), {0.0f, -air});
         for (const Slot& s : slots) {
             const float step = std::sin(gait + s.phase) * stride;
             const Vector2 at = Add(feet, Rot({(s.at.x + step) * R, s.at.y * R}, body));

@@ -433,6 +433,188 @@ std::vector<VariantInfo> Variants() {
         m.lungeHead = 0.22f;
         list.push_back({"wild_cinder_toad", "a", "Cinder Toad", "Squat rocky toad with ember warts", {0.24f, 0.56f}, {-0.6f, 0.6f}, 0.2f, 0.12f, m, true, 1});
     }
+    // Base Pet Expansion (tools/gen_base_pets_svg.py): Spirit forms of every Base Pet + the new wild
+    // species. A Spirit pet moves like its wild cousin (same motion), so one entry adds both rigs.
+    auto pair = [&list](const char* wild, const char* wildName, const char* wildNote, const char* pet, const char* petName,
+                        const char* petNote, Vector2 front, Vector2 back, float pawR, float stride, const RigMotion& m, int segs) {
+        if (wild) list.push_back({wild, "a", wildName, wildNote, front, back, pawR, stride, m, true, segs});
+        if (pet) list.push_back({pet, "a", petName, petNote, front, back, pawR, stride, m, true, segs});
+    };
+    auto find = [&list](const char* id) -> const VariantInfo& {
+        for (const VariantInfo& v : list)
+            if (std::string(v.petId) == id) return v;
+        return list.front();
+    };
+    // Spirit forms of species that already roam the world: copy the wild rig's layout and motion.
+    struct Clone { const char* wild; const char* pet; const char* name; const char* note; };
+    const Clone clones[] = {
+        {"wild_tiger", "bengal_tiger", "Bengal Tiger - Blaze Spirit", "Blazing orange coat, crimson stripes, ember licks"},
+        {"wild_lion", "lion", "Lion - Sun Spirit", "Golden lion, burning mane, ember sigil"},
+        {"wild_salamander", "fire_salamander", "Fire Salamander - Cinder Spirit", "Glossy black, vivid ember stripes"},
+        {"wild_polar_bear", "polar_bear", "Polar Bear - Glacier Spirit", "Frost-white coat, crystal streaks"},
+        {"wild_reindeer", "reindeer", "Reindeer - Aurora Spirit", "Frosty coat, antlers of living ice"},
+        {"wild_sea_turtle", "sea_turtle", "Sea Turtle - Tide Spirit", "Ocean shell, glowing aqua seams"},
+        {"wild_crocodile", "crocodile", "Crocodile - River Spirit", "River-blue scales, wave markings"},
+        {"wild_boar", "boar", "Wild Boar - Grove Spirit", "Earthy coat, moss ridge, amber sigil"},
+        {"wild_scorpion", "scorpion", "Scorpion - Venom Spirit", "Violet carapace, glowing lime stinger"},
+    };
+    for (const Clone& c : clones) {
+        VariantInfo v = find(c.wild);
+        v.petId = c.pet;
+        v.name = c.name;
+        v.note = c.note;
+        list.push_back(v);
+    }
+    {
+        RigMotion m;  // Elephant: slow, heavy sway, ears flap
+        m.earRestDeg = 4.0f;
+        m.earFlattenDeg = 14.0f;
+        m.earSpring = 45.0f;
+        m.tailSwayDeg = 8.0f;
+        m.hop = 0.02f;
+        m.headBob = 0.05f;
+        m.breathe = 0.03f;
+        m.lookDeg = 14.0f;
+        m.lungeHead = 0.24f;
+        m.headLeadMax = 0.4f;
+        pair("wild_elephant", "Elephant", "Grey elephant, fan ears, ivory tusks", "elephant", "Elephant - Grove Titan",
+             "Moss-marked hide, amber-tipped tusks", {0.30f, 0.62f}, {-0.94f, 0.6f}, 0.2f, 0.12f, m, 2);
+    }
+    {
+        RigMotion m;  // Rhinoceros: stiff, charging head
+        m.earSpring = 160.0f;
+        m.tailSwayDeg = 10.0f;
+        m.hop = 0.025f;
+        m.headBob = 0.04f;
+        m.breathe = 0.025f;
+        m.lookDeg = 12.0f;
+        m.lungeHead = 0.32f;
+        m.headLeadMax = 0.45f;
+        pair("wild_rhino", "Rhinoceros", "Grey rhino, two horns, skin folds", "rhinoceros", "Rhinoceros - Bedrock Spirit",
+             "Sandstone hide, amber horn, glowing folds", {0.26f, 0.56f}, {-0.98f, 0.54f}, 0.18f, 0.13f, m, 1);
+    }
+    {
+        RigMotion m;  // Armadillo: quick scurry
+        m.earSpring = 150.0f;
+        m.tailSwayDeg = 6.0f;
+        m.tailRunDeg = 5.0f;
+        m.hop = 0.05f;
+        m.headBob = 0.03f;
+        m.lookDeg = 22.0f;
+        pair("wild_armadillo", "Armadillo", "Banded tan shell, long snout", "armadillo", "Armadillo - Burrow Spirit",
+             "Dark banded shell with amber seams", {0.16f, 0.42f}, {-0.74f, 0.42f}, 0.13f, 0.16f, m, 3);
+    }
+    {
+        RigMotion m;  // Raptors: head scans, wings open on casts
+        m.tailSwayDeg = 4.0f;
+        m.tailRunDeg = 2.0f;
+        m.hop = 0.04f;
+        m.breathe = 0.025f;
+        m.lookDeg = 40.0f;
+        m.headLeadMax = 0.9f;
+        m.wingFlapDeg = 40.0f;
+        m.lungeHead = 0.24f;
+        pair("wild_golden_eagle", "Golden Eagle", "Dark brown eagle, golden nape, hooked bill", "golden_eagle",
+             "Golden Eagle - Thunder Spirit", "Storm-blue plumage, gold crown, bolt markings", {0, 0}, {0, 0}, 0.0f, 0.0f, m, 2);
+        m.wingFlapDeg = 46.0f;
+        m.lookDeg = 34.0f;
+        pair("wild_peregrine", "Peregrine Falcon", "Slate falcon, dark hood, white cheeks", "peregrine_falcon",
+             "Peregrine Falcon - Gale Spirit", "Sky-blue falcon, ice-white cheeks, bolt streaks", {0, 0}, {0, 0}, 0.0f, 0.0f, m, 2);
+    }
+    {
+        RigMotion m;  // Electric Eel: swims with the whole body
+        m.tailSwayDeg = 16.0f;
+        m.tailRunDeg = 20.0f;
+        m.tailSpring = 45.0f;
+        m.hop = 0.0f;
+        m.headBob = 0.0f;
+        m.lookDeg = 20.0f;
+        m.headLeadMax = 0.8f;
+        m.slither = true;
+        pair("wild_electric_eel", "Electric Eel", "Olive eel, orange belly", "electric_eel", "Electric Eel - Volt Spirit",
+             "Midnight eel, gold belly, bolt rows", {0, 0}, {0, 0}, 0.0f, 0.0f, m, 6);
+    }
+    {
+        RigMotion m;  // Octopus: arms sway, soft bob
+        m.tailSwayDeg = 14.0f;
+        m.tailRunDeg = 10.0f;
+        m.tailSpring = 40.0f;
+        m.hop = 0.03f;
+        m.headBob = 0.03f;
+        m.breathe = 0.05f;
+        m.lookDeg = 18.0f;
+        pair("wild_octopus", "Octopus", "Red reef octopus, curling arms", "octopus", "Octopus - Deep Spirit",
+             "Ocean-blue octopus, glowing wave rings", {0, 0}, {0, 0}, 0.0f, 0.0f, m, 3);
+    }
+    {
+        const RigMotion crab = find("wild_crab").motion;  // copy: pair() grows the list
+        pair("wild_blue_crab", "Blue Crab", "Slate-blue crab, bright blue claws", "blue_crab", "Blue Crab - Surf Spirit",
+             "Deep-blue shell, glowing claw tips", {0, 0}, {0, 0}, 0.0f, 0.0f, crab, 1);
+    }
+    {
+        RigMotion m;  // Poison Dart Frog: hops
+        m.hop = 0.2f;
+        m.headBob = 0.02f;
+        m.breathe = 0.06f;
+        m.lookDeg = 16.0f;
+        m.lungeHead = 0.2f;
+        pair("wild_dart_frog", "Poison Dart Frog", "Glossy blue frog, black spots", "poison_dart_frog",
+             "Poison Dart Frog - Toxin Spirit", "Violet frog, lime-ringed spots", {0.14f, 0.42f}, {-0.44f, 0.46f}, 0.16f, 0.1f, m, 1);
+    }
+    {
+        RigMotion m;  // Komodo Dragon: low sprawl, swinging tail, tongue flicks
+        m.tailSwayDeg = 9.0f;
+        m.tailRunDeg = 9.0f;
+        m.tailSpring = 40.0f;
+        m.hop = 0.015f;
+        m.headBob = 0.02f;
+        m.lookDeg = 18.0f;
+        m.lungeHead = 0.3f;
+        m.crestMode = 1;
+        pair("wild_komodo", "Komodo Dragon", "Grey-brown monitor, beaded scales", "komodo_dragon", "Komodo Dragon - Venom Spirit",
+             "Dusky violet scales, toxic drool", {0.18f, 0.5f}, {-0.86f, 0.5f}, 0.14f, 0.18f, m, 6);
+    }
+    {
+        RigMotion m;  // Tarantula: slow creep
+        m.hop = 0.015f;
+        m.headBob = 0.0f;
+        m.breathe = 0.04f;
+        m.lookDeg = 8.0f;
+        m.lungeHead = 0.18f;
+        pair("wild_tarantula", "Tarantula", "Hairy brown tarantula, orange knees", "tarantula", "Tarantula - Silk Spirit",
+             "Dusk-violet hair, lime knee bands", {0, 0}, {0, 0}, 0.0f, 0.0f, m, 1);
+    }
+    {
+        VariantInfo w = find("wild_wolf");
+        RigMotion m = w.motion;  // Painted dog: wolf gait, bigger ears
+        m.earSpring = 170.0f;
+        m.hop = 0.08f;
+        pair("wild_painted_dog", "African Wild Dog", "Painted coat of tan, black and cream", "african_wild_dog",
+             "African Wild Dog - Ember Pack", "Ember-orange painted coat, white tail tip", w.frontPaw, w.backPaw, w.pawRadius, w.stride, m, 5);
+    }
+    {
+        VariantInfo w = find("wild_fox");
+        pair("wild_arctic_fox", "Arctic Fox", "Snow-white fox, small round ears", "arctic_fox", "Arctic Fox - Frost Spirit",
+             "Ice-blue frosted coat, crystal streaks", w.frontPaw, w.backPaw, w.pawRadius, w.stride, w.motion, w.tailSegments);
+    }
+    {
+        VariantInfo w = find("wild_tiger");
+        RigMotion m = w.motion;
+        m.tailSwayDeg = 12.0f;
+        pair("wild_snow_leopard", "Snow Leopard", "Smoky pale coat, dark rosettes, thick tail", "snow_leopard",
+             "Snow Leopard - Crag Spirit", "Frost coat, ice-blue rosettes", w.frontPaw, w.backPaw, w.pawRadius, w.stride, m, 6);
+    }
+    {
+        VariantInfo w = find("wild_tiger");
+        RigMotion m = w.motion;  // Jaguar (2026-12-07): heavier prowl than the tiger, low head, short tail flicks
+        m.hop = 0.03f;
+        m.headBob = 0.03f;
+        m.tailSwayDeg = 8.0f;
+        m.lungeHead = 0.36f;
+        pair("wild_jaguar", "Jaguar", "Stocky golden cat, black rosettes, massive head", "jaguar", "Jaguar - Thunder Spirit",
+             "Amber coat, storm-lit rosettes, bolt sigil", {w.frontPaw.x, w.frontPaw.y * 1.1f}, {w.backPaw.x, w.backPaw.y * 1.1f},
+             w.pawRadius * 1.1f, w.stride, m, 5);
+    }
     return list;
 }
 

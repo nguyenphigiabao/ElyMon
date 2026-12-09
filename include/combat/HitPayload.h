@@ -30,6 +30,17 @@ struct HitPayload {
     float decayDefPct = 0.0f;  // 0..1
     float decayDuration = 0.0f;
     bool brittleIceSound = false; // presentation only: Q/E/R fracture sounds, F keeps its approved bank
+    // Base Pet Expansion (2026-12-06): beast mechanics, all data-driven (skills.json).
+    float lifestealPct = 0.0f;  // 0..1 of the damage dealt heals the pet (CombatSystem::TakeLifesteal)
+    float pull = 0.0f;          // drags the target toward the hit origin (tentacles, tongue)
+    int bonusVsMask = 0;        // kStatus* bits: extra damage against targets with one of these statuses
+    float bonusPct = 0.0f;      // 0..1 extra damage for bonusVsMask
+    float executeBelow = 0.0f;  // 0..1 HP ratio under which executeBonus applies
+    float executeBonus = 0.0f;  // 0..1 extra damage on weakened targets
+    float critChance = 0.0f;    // 0..1 chance of a critical hit (Jaguar, 2026-12-07)
+    float critMultiplier = 1.0f; // damage multiplier of a critical hit
+    static constexpr int kStatusBurn = 1, kStatusChill = 2, kStatusShock = 4, kStatusPoison = 8, kStatusFreeze = 16,
+                         kStatusPetrify = 32, kStatusDecay = 64;
 
     // Adds the statuses of another payload (used for on-hit passives).
     void Merge(const HitPayload& other) {
@@ -53,6 +64,25 @@ struct HitPayload {
         freezeDuration = std::max(freezeDuration, other.freezeDuration);
         petrifyDuration = std::max(petrifyDuration, other.petrifyDuration);
         knockback = std::max(knockback, other.knockback);
+        lifestealPct = std::max(lifestealPct, other.lifestealPct);
+        pull = std::max(pull, other.pull);
+        if (other.bonusVsMask != 0) {
+            bonusVsMask |= other.bonusVsMask;
+            bonusPct = std::max(bonusPct, other.bonusPct);
+        }
+        if (other.critChance > 0.0f) {
+            critChance = std::max(critChance, other.critChance);
+            critMultiplier = std::max(critMultiplier, other.critMultiplier);
+        }
+        if (other.executeBelow > 0.0f) {
+            executeBelow = std::max(executeBelow, other.executeBelow);
+            executeBonus = std::max(executeBonus, other.executeBonus);
+        }
+        if (other.decayDuration > 0.0f && decayDuration <= 0.0f) {
+            decayHealPct = other.decayHealPct;
+            decayDefPct = other.decayDefPct;
+            decayDuration = other.decayDuration;
+        }
     }
 };
 

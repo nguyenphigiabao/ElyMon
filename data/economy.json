@@ -141,6 +141,66 @@
       "quantity": 1,
       "buy": 0,
       "sell": 5
+    },
+    {
+      "item": "fire_shard",
+      "quantity": 1,
+      "buy": 50,
+      "sell": 20,
+      "costItem": "elemental_shard",
+      "costCount": 1,
+      "costItem2": "ember",
+      "costCount2": 3
+    },
+    {
+      "item": "ice_shard",
+      "quantity": 1,
+      "buy": 50,
+      "sell": 20,
+      "costItem": "elemental_shard",
+      "costCount": 1,
+      "costItem2": "frost_berry",
+      "costCount2": 3
+    },
+    {
+      "item": "water_shard",
+      "quantity": 1,
+      "buy": 50,
+      "sell": 20,
+      "costItem": "elemental_shard",
+      "costCount": 1,
+      "costItem2": "shell",
+      "costCount2": 3
+    },
+    {
+      "item": "earth_shard",
+      "quantity": 1,
+      "buy": 50,
+      "sell": 20,
+      "costItem": "elemental_shard",
+      "costCount": 1,
+      "costItem2": "stone",
+      "costCount2": 20
+    },
+    {
+      "item": "lightning_shard",
+      "quantity": 1,
+      "buy": 50,
+      "sell": 20,
+      "costItem": "elemental_shard",
+      "costCount": 1,
+      "costItem2": "feather",
+      "costCount2": 3
+    },
+    {
+      "item": "poison_shard",
+      "quantity": 1,
+      "buy": 50,
+      "sell": 20,
+      "costItem": "elemental_shard",
+      "costCount": 1,
+      "costItem2": "silk",
+      "costCount2": 3
     }
   ]
 }

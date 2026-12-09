@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-27 -23 59 47" data-units="4" data-pivot="0 0">
+  <!-- Armadillo - digging paw with long claws. -->
+  <defs>
+    <path id="sil" d="M -16.2,0 C -16.2,-12.6 -5.4,-15.3 4.5,-14.4 C 11.7,-15.3 18,-11.7 19.8,-6.3 C 22.5,-2.7 22.5,2.7 19.8,6.3 C 18,11.7 11.7,15.3 4.5,14.4 C -5.4,15.3 -16.2,12.6 -16.2,0 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#E2B4A0"/>
+  <g clip-path="url(#clip)">
+    <ellipse cx="-3.6" cy="-4.5" rx="8.1" ry="3.6" fill="#FFFFFF" opacity="0.16"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="9"/>
+  <path d="M 18,-9 L 29.7,-11.25" stroke="#2B1D1A" stroke-width="6" stroke-linecap="round"/>
+  <path d="M 18,-9 L 28.8,-11.25" stroke="#F2E6D2" stroke-width="3" stroke-linecap="round"/>
+  <path d="M 18,-3.15 L 29.7,-3.9375" stroke="#2B1D1A" stroke-width="6" stroke-linecap="round"/>
+  <path d="M 18,-3.15 L 28.8,-3.9375" stroke="#F2E6D2" stroke-width="3" stroke-linecap="round"/>
+  <path d="M 18,3.15 L 29.7,3.9375" stroke="#2B1D1A" stroke-width="6" stroke-linecap="round"/>
+  <path d="M 18,3.15 L 28.8,3.9375" stroke="#F2E6D2" stroke-width="3" stroke-linecap="round"/>
+  <path d="M 18,9 L 29.7,11.25" stroke="#2B1D1A" stroke-width="6" stroke-linecap="round"/>
+  <path d="M 18,9 L 28.8,11.25" stroke="#F2E6D2" stroke-width="3" stroke-linecap="round"/>
+</svg>

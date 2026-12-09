@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="28 -34 52 52" data-units="4" data-pivot="54 -8">
+  <!-- Tarantula - left eye, open. -->
+  <ellipse cx="54" cy="-8" rx="7.0" ry="5.5" fill="#2B1D1A"/>
+  <ellipse cx="55.5" cy="-8" rx="3.0" ry="2.0" fill="#1A1418"/>
+  <ellipse cx="51" cy="-8" rx="2.25" ry="3.25" fill="#4A3A44"/>
+  <ellipse cx="57" cy="-8" rx="2.1" ry="2.0" fill="#060406"/>
+  <ellipse cx="48" cy="-13" rx="1.7000000000000002" ry="1.45" fill="#FFFFFF"/>
+  <circle cx="62" cy="-3" r="2.2" fill="#FFFFFF"/>
+</svg>

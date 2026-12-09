@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-26 -16 48 32" data-units="4" data-pivot="10 0">
+  <!-- Octopus - glowing water sigil on the brow (Spirit series signature). Flickers. -->
+  <path d="M 18,0 C 18,-7 12,-10 4,-9 C -4,-7 -10,-3 -16,0 C -10,3 -4,7 4,9 C 12,10 18,7 18,0 Z" fill="#1F6FC0"/>
+  <path d="M 14,2 C 12,-4 4,-5 0,-1" fill="none" stroke="#7FE0F8" stroke-width="2.6" stroke-linecap="round"/>
+  <ellipse cx="12" cy="-3" rx="2.4" ry="1.8" fill="#D2FCFF"/>
+</svg>

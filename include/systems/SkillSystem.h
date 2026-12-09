@@ -45,7 +45,8 @@ public:
                              EffectsSystem& effects) const;
 
     void PerformBasicAttack(Pet& pet, int unitId, UnitSystem& units, CombatSystem& combat, EffectsSystem& effects) const;
-    void UpdatePassiveAura(const Pet& pet, Player& player) const;
+    // Partner auras (regen / defense / haste) and the beast passives: Pet Armor, Shield Pulse (needs dt).
+    void UpdatePassiveAura(Pet& pet, Player& player, float dt = 0.0f, EffectsSystem* effects = nullptr) const;
 
     HitPayload Payload(const SkillData& skill, int rankIndex, const Pet& pet) const;
     HitPayload BasicPayload(const Pet& pet) const;
@@ -55,6 +56,17 @@ public:
     // Targeting helpers shared with the skill indicators.
     Vector2 GroundPoint(const Pet& pet, const SkillData& skill, int rankIndex, Vector2 aim) const;
     int UnitTarget(const Pet& pet, const SkillData& skill, int rankIndex, Vector2 aim, const UnitSystem& units) const;
+
+    // Where a dash goes. A dash runs to the aim point, clamped to its distance. An Ultimate (R) dash
+    // (owner 2026-12-09) snaps to an enemy instead: the one near the aim, else the first one in a lane
+    // along the aim, and stops on it (a leap lands on it, a charge rams into it) rather than always
+    // running its full distance past it. Shared by the cast, the aim indicator and the charge telegraph.
+    struct DashPlan {
+        Vector2 direction{1.0f, 0.0f};
+        float distance = 0.0f;
+        int target = -1;
+    };
+    DashPlan PlanDash(const Pet& pet, const SkillData& skill, int rankIndex, Vector2 aim, const UnitSystem& units) const;
 
 private:
     // The effect itself (shared by instant casts and charged Ultimates).

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-22 -68 136 136" data-units="4" data-pivot="4 0">
+  <!-- Jaguar - massive broad head, heavy jaw, pale muzzle and cheeks, small black forehead spots. -->
+  <defs>
+    <path id="sil" d="M 104,0 C 104,-14 96,-22 84,-26 C 78,-42 62,-54 42,-56 Q 26,-64 12,-52 C -6,-44 -14,-26 -14,0 C -14,26 -6,44 12,52 Q 26,64 42,56 C 62,54 78,42 84,26 C 96,22 104,14 104,0 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#E2A436"/>
+  <g clip-path="url(#clip)">
+    <ellipse cx="30" cy="-54" rx="36" ry="13" fill="#FBEED2"/>
+    <ellipse cx="30" cy="54" rx="36" ry="13" fill="#FBEED2"/>
+    <ellipse cx="84" cy="0" rx="25" ry="29" fill="#FBEED2"/>
+    <ellipse cx="36" cy="0" rx="28" ry="16" fill="#F6C860"/>
+    <circle cx="10" cy="-10" r="3.6" fill="#141A30"/>
+    <circle cx="18" cy="-22" r="3.2" fill="#141A30"/>
+    <circle cx="6" cy="-28" r="2.8" fill="#141A30"/>
+    <circle cx="10" cy="10" r="3.6" fill="#141A30"/>
+    <circle cx="18" cy="22" r="3.2" fill="#141A30"/>
+    <circle cx="6" cy="28" r="2.8" fill="#141A30"/>
+    <circle cx="28" cy="-8" r="2.6" fill="#141A30"/>
+    <circle cx="28" cy="8" r="2.6" fill="#141A30"/>
+    <circle cx="40" cy="-16" r="2.2" fill="#141A30"/>
+    <circle cx="40" cy="16" r="2.2" fill="#141A30"/>
+    <circle cx="0" cy="0" r="3.0" fill="#141A30"/>
+    <circle cx="-6" cy="-16" r="2.6" fill="#141A30"/>
+    <circle cx="-6" cy="16" r="2.6" fill="#141A30"/>
+    <circle cx="80" cy="-12" r="1.6" fill="#141A30"/>
+    <circle cx="80" cy="12" r="1.6" fill="#141A30"/>
+    <circle cx="86" cy="-16" r="1.6" fill="#141A30"/>
+    <circle cx="86" cy="16" r="1.6" fill="#141A30"/>
+    <circle cx="78" cy="-20" r="1.6" fill="#141A30"/>
+    <circle cx="78" cy="20" r="1.6" fill="#141A30"/>
+    <circle cx="88" cy="-9" r="1.6" fill="#141A30"/>
+    <circle cx="88" cy="9" r="1.6" fill="#141A30"/>
+    <path transform="translate(24 -36) rotate(200)" d="M -3.6,-1.8 L 4.5,1.62 L 6.3,-1.98 L 16.2,1.8" fill="none" stroke="#2C7FB8" stroke-width="3.06" stroke-linecap="round" stroke-linejoin="round"/>
+    <path transform="translate(24 -36) rotate(200)" d="M -3.6,-1.8 L 4.5,1.62 L 6.3,-1.98 L 16.2,1.8" fill="none" stroke="#9AEBFF" stroke-width="1.26" stroke-linecap="round" stroke-linejoin="round"/>
+    <path transform="translate(24 36) rotate(160)" d="M -3.6,-1.8 L 4.5,1.62 L 6.3,-1.98 L 16.2,1.8" fill="none" stroke="#2C7FB8" stroke-width="3.06" stroke-linecap="round" stroke-linejoin="round"/>
+    <path transform="translate(24 36) rotate(160)" d="M -3.6,-1.8 L 4.5,1.62 L 6.3,-1.98 L 16.2,1.8" fill="none" stroke="#9AEBFF" stroke-width="1.26" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="14"/>
+  <path d="M 98,-9 C 108,-9 112,-4 112,0 C 112,4 108,9 98,9 C 94,5 94,-5 98,-9 Z" fill="#7A4A40" stroke="#2B1D1A" stroke-width="3"/>
+  <path d="M 96,0 L 84,0" stroke="#2B1D1A" stroke-width="3" stroke-linecap="round"/>
+</svg>

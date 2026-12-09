@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10.8 -12.8 38.4 25.6" data-units="4" data-pivot="18 0">
+  <!-- Dart frog - glowing poison sigil on the brow (Spirit series signature). Flickers. -->
+  <path d="M 24.4,0 C 24.4,-5.6 19.6,-7.2 14.8,-6.4 C 8.4,-4.8 2,-1.6 -1.2,0 C 2,1.6 8.4,4.8 14.8,6.4 C 19.6,7.2 24.4,5.6 24.4,0 Z" fill="#5E2A8E"/>
+  <ellipse cx="18" cy="0" rx="4" ry="3.52" fill="#B6F05A"/>
+  <ellipse cx="18.4" cy="0" rx="0.96" ry="2.72" fill="#2A1240"/>
+</svg>

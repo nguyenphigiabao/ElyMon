@@ -23,10 +23,11 @@ using namespace elymon::math;
 namespace theme = ui::theme;
 
 namespace {
-constexpr float kCardW = 290.0f;
-constexpr float kCardH = 300.0f;
-constexpr float kCardGap = 22.0f;
-constexpr float kLeftX = 90.0f;
+constexpr int kCols = 5;
+constexpr float kCardW = 184.0f;
+constexpr float kCardH = 98.0f;
+constexpr float kCardGap = 9.0f;
+constexpr float kLeftX = 66.0f;
 constexpr float kTopY = 168.0f;
 constexpr Color kActive{255, 200, 70, 255};
 constexpr Color kReserve{136, 176, 214, 255};
@@ -80,8 +81,11 @@ std::string HintFor(const GameSession& session, const std::string& petId, bool f
     if (db == nullptr) return {};
     for (const WildSpecies& s : db->Species()) {
         if (s.tame != petId) continue;
-        if (!food) return BiomeDisplayName(s.biome);
         std::string out;
+        if (!food) {
+            for (Biome b : s.biomes) out += (out.empty() ? "" : " / ") + std::string(BiomeDisplayName(b));
+            return out;
+        }
         for (ItemId id : s.tameFoods) out += (out.empty() ? "" : " or ") + GetItemInfo(id).name;
         return out;
     }
@@ -111,6 +115,7 @@ SpriteHandle PetCollectionScreen::Lookup(const std::string& id) {
 }
 
 void PetCollectionScreen::DrawCard(ui::Context& ctx, const GameSession& session, const PetData& data, int index, Rectangle r) {
+    // Base Pet Expansion: 30 compact cards (six element rows of five) instead of six large ones.
     const GameSession::OwnedPetRecord* record = session.PetRecord(data.id);
     const bool owned = record != nullptr;
     const bool active = owned && IsActive(session, data.id);
@@ -121,40 +126,39 @@ void PetCollectionScreen::DrawCard(ui::Context& ctx, const GameSession& session,
     anim = Approach(anim, selected ? 1.0f : (hovered ? 0.45f : 0.0f), ctx.dt * 8.0f);
 
     const Color elem = CombatSystem::ElementColor(data.element);
-    const Color status = active ? kActive : (ko ? kKnockedOut : kReserve);
-    r.y -= ctx.S(5.0f) * anim;
-    DrawRectangleRounded({r.x, r.y + ctx.S(8.0f), r.width, r.height}, ui::Roundness(r, ctx.S(20.0f)), 12, Color{0, 0, 0, 90});
-    const Color fill = owned ? gfx::Mix(Color{18, 22, 28, 232}, gfx::Shade(elem, 0.35f), 0.35f + 0.4f * anim) : Color{16, 18, 22, 226};
-    ui::DrawPanel(r, ctx.S(20.0f), ctx.S(selected ? 3.5f : 2.0f), fill,
-                  selected ? theme::kGoldLight : (hovered ? theme::kBorderHover : Color{90, 94, 104, 255}));
+    r.y -= ctx.S(3.0f) * anim;
+    DrawRectangleRounded({r.x, r.y + ctx.S(5.0f), r.width, r.height}, ui::Roundness(r, ctx.S(14.0f)), 10, Color{0, 0, 0, 80});
+    const Color fill = owned ? gfx::Mix(Color{18, 22, 28, 232}, gfx::Shade(elem, 0.35f), 0.3f + 0.4f * anim) : Color{16, 18, 22, 226};
+    ui::DrawPanel(r, ctx.S(14.0f), ctx.S(selected ? 3.0f : 1.5f), fill,
+                  selected ? theme::kGoldLight : (active ? kActive : (hovered ? theme::kBorderHover : Color{80, 84, 94, 255})));
 
-    const Vector2 spot{r.x + r.width * 0.5f, r.y + ctx.S(96.0f)};
-    const float cx = spot.x;
+    const Vector2 spot{r.x + ctx.S(46.0f), r.y + r.height * 0.5f};
     if (!owned) {
-        DrawCircleV(spot, ctx.S(62.0f), Color{60, 66, 76, 120});
-        PetFigure(*assets_, data.id, {spot.x + ctx.S(12.0f), spot.y}, ctx.S(42.0f), 0.0f, 0.0f, 0.0f, Color{4, 5, 8, 255});
-        ui::DrawTextCentered(*ctx.font, "Not tamed yet", {cx, r.y + ctx.S(198.0f)}, ctx.S(24.0f), theme::kTextMuted, theme::kOutline, ctx.S(2.0f));
-        ui::DrawTextCentered(*ctx.font, "Lives in", {cx, r.y + ctx.S(232.0f)}, ctx.S(16.0f), theme::kTextMuted, theme::kOutline, 0.0f);
-        ui::DrawTextCentered(*ctx.font, HintFor(session, data.id, false), {cx, r.y + ctx.S(256.0f)}, ctx.S(20.0f), theme::kGoldLight,
-                             theme::kOutline, ctx.S(1.5f));
+        DrawCircleV(spot, ctx.S(36.0f), Color{60, 66, 76, 110});
+        PetFigure(*assets_, data.id, {spot.x + ctx.S(8.0f), spot.y}, ctx.S(23.0f), 0.0f, 0.0f, 0.0f, Color{4, 5, 8, 255});
     } else {
-        const Pet pet = session.BuildPet(*record);
-        DrawCircleV(spot, ctx.S(62.0f), gfx::WithAlpha(elem, (0.18f + 0.18f * anim) * (ko ? 0.4f : 1.0f)));
-        DrawCircleV(spot, ctx.S(46.0f), gfx::WithAlpha(elem, (0.16f + 0.14f * anim) * (ko ? 0.4f : 1.0f)));
-        PetFigure(*assets_, data.id, {spot.x + ctx.S(12.0f), spot.y}, ctx.S(42.0f) * (1.0f + 0.06f * anim), 0.0f,
+        DrawCircleV(spot, ctx.S(36.0f), gfx::WithAlpha(elem, (0.2f + 0.18f * anim) * (ko ? 0.4f : 1.0f)));
+        PetFigure(*assets_, data.id, {spot.x + ctx.S(8.0f), spot.y}, ctx.S(23.0f) * (1.0f + 0.06f * anim), 0.0f,
                   ko ? 0.0f : ctx.time + static_cast<float>(index) * 0.7f, active && !ko ? 0.4f : 0.0f,
                   ko ? Color{120, 116, 126, 255} : WHITE);
-        ui::DrawTextCentered(*ctx.font, data.name, {cx, r.y + ctx.S(180.0f)}, ctx.S(25.0f), active ? theme::kGold : theme::kText,
-                             theme::kOutline, ctx.S(2.0f));
-        ui::DrawTextCentered(*ctx.font, std::string(ElementName(data.element)) + "   Lv " + std::to_string(record->level),
-                             {cx, r.y + ctx.S(210.0f)}, ctx.S(19.0f), gfx::Mix(elem, WHITE, 0.45f), theme::kOutline, ctx.S(1.5f));
-        const Rectangle bar{r.x + ctx.S(30.0f), r.y + ctx.S(229.0f), r.width - ctx.S(60.0f), ctx.S(15.0f)};
+    }
+    const float tx = r.x + ctx.S(90.0f);
+    const float tw = r.x + r.width - ctx.S(8.0f) - tx;
+    float size = 18.0f;
+    while (size > 12.0f && ui::MeasureText(*ctx.font, data.name, ctx.S(size)).x > tw) size -= 1.0f;
+    ui::DrawTextOutlined(*ctx.font, data.name, {tx, r.y + ctx.S(16.0f)}, ctx.S(size), owned ? (active ? theme::kGold : theme::kText) : theme::kTextMuted,
+                         theme::kOutline, ctx.S(1.5f));
+    if (!owned) {
+        ui::DrawTextOutlined(*ctx.font, "Not owned", {tx, r.y + ctx.S(44.0f)}, ctx.S(15.0f), theme::kTextMuted, theme::kOutline, 0.0f);
+    } else {
+        const Pet pet = session.BuildPet(*record);
+        const std::string line = "Lv " + std::to_string(record->level) + (active ? (ko ? "  KO" : "  ACTIVE") : (ko ? "  KO " + Seconds(record->knockedOutFor) : ""));
+        ui::DrawTextOutlined(*ctx.font, line, {tx, r.y + ctx.S(42.0f)}, ctx.S(16.0f), active ? kActive : (ko ? kKnockedOut : gfx::Mix(elem, WHITE, 0.45f)),
+                             theme::kOutline, ctx.S(1.0f));
+        const Rectangle bar{tx, r.y + ctx.S(68.0f), tw, ctx.S(10.0f)};
         ui::DrawBar(ctx, bar, ko ? 0.0f : pet.Hp() / std::max(1.0f, pet.MaxHp()), kPetHp, theme::kHpBack, "", 1.0f);
-        std::string tag = active ? (ko ? "ACTIVE - KNOCKED OUT" : "ACTIVE") : (ko ? "KNOCKED OUT " + Seconds(record->knockedOutFor) : "RESERVE");
-        Pill(ctx, tag, {cx, r.y + ctx.S(271.0f)}, 16.0f, gfx::Shade(ko ? kKnockedOut : status, active && !ko ? 0.72f : 0.6f));
-        if (active) ui::DrawRoundedBorder({r.x + ctx.S(6.0f), r.y + ctx.S(6.0f), r.width - ctx.S(12.0f), r.height - ctx.S(12.0f)}, ctx.S(15.0f), ctx.S(2.0f), kActive);
         if (pet.AvailableSkillPoints() > 0) {
-            Pill(ctx, "+" + std::to_string(pet.AvailableSkillPoints()) + " SP", {r.x + r.width - ctx.S(42.0f), r.y + ctx.S(28.0f)}, 15.0f, Color{196, 140, 36, 255});
+            gfx::FillCircleOutlined({r.x + r.width - ctx.S(14.0f), r.y + ctx.S(14.0f)}, ctx.S(7.0f), ctx.S(1.5f), Color{236, 176, 52, 255}, theme::kOutline);
         }
     }
     if (hovered) {
@@ -175,6 +179,13 @@ void PetCollectionScreen::DrawUnowned(ui::Context& ctx, const GameSession& sessi
         ui::DrawTextCentered(*ctx.font, "Offer it " + food + " to earn its trust.", {pc.x, r.y + ctx.S(446.0f)}, ctx.S(22.0f),
                              theme::kText, theme::kOutline, ctx.S(1.0f));
     }
+    if (data.shopPrice > 0) {
+        const bool open = session.PetShopUnlocked(data.element);
+        const std::string shop = open ? "Or buy it at the Advanced Pet Shop (Shop > Pets)."
+                                      : "Or buy it at the Advanced Pet Shop once a " + std::string(ElementName(data.element)) + " pet reaches Lv " +
+                                            std::to_string(GameSession::kPetShopUnlockLevel) + ".";
+        ui::DrawTextCentered(*ctx.font, shop, {pc.x, r.y + ctx.S(484.0f)}, ctx.S(20.0f), open ? theme::kGood : theme::kTextMuted, theme::kOutline, ctx.S(1.0f));
+    }
 }
 
 void PetCollectionScreen::DrawOwned(ui::Context& ctx, const GameSession& session, const PetData& data,
@@ -193,7 +204,7 @@ void PetCollectionScreen::DrawOwned(ui::Context& ctx, const GameSession& session
     ui::DrawTextOutlined(*ctx.titleFont, data.name, {tx, r.y + ctx.S(20.0f)}, ctx.S(44.0f), theme::kGold, theme::kOutline, ctx.S(3.0f));
     const Vector2 nm = ui::MeasureText(*ctx.titleFont, data.name, ctx.S(44.0f));
     Pill(ctx, ElementName(data.element), {tx + nm.x + ctx.S(58.0f), r.y + ctx.S(45.0f)}, 17.0f, gfx::Shade(elem, 0.85f));
-    std::string sub = data.role + "   |   " + (record.origin == PetOrigin::Starter ? "Starter" : "Tamed") + "   |   " +
+    std::string sub = data.role + "   |   " + (record.origin == PetOrigin::Starter ? "Starter" : record.origin == PetOrigin::Purchased ? "Purchased" : "Tamed") + "   |   " +
                       (record.evolution == EvolutionStage::Basic ? "Basic form" : "Awakened form");
     ui::DrawTextOutlined(*ctx.font, sub, {tx, r.y + ctx.S(74.0f)}, ctx.S(19.0f), theme::kTextMuted, theme::kOutline, 0.0f);
 
@@ -276,8 +287,19 @@ void PetCollectionScreen::DrawOwned(ui::Context& ctx, const GameSession& session
 
 PetCollectionScreen::Action PetCollectionScreen::Draw(ui::Context& ctx, const InputManager& input, const GameSession& session) {
     if (session.PetDb() == nullptr || session.PetDb()->Pets().empty()) return Action::Close;
-    const std::vector<PetData>& pets = session.PetDb()->Pets();
-    const int count = std::min(static_cast<int>(pets.size()), static_cast<int>(cardAnim_.size()));
+    const std::vector<PetData>& all = session.PetDb()->Pets();
+    // Six element rows, each in pets.json order (starter first).
+    std::vector<const PetData*> sorted;
+    for (int e = 0; e <= static_cast<int>(Element::Neutral); ++e) {
+        for (const PetData& p : all) {
+            if (static_cast<int>(p.element) == e) sorted.push_back(&p);
+        }
+    }
+    const int count = std::min(static_cast<int>(sorted.size()), static_cast<int>(cardAnim_.size()));
+    struct View {
+        const std::vector<const PetData*>* list;
+        const PetData& operator[](std::size_t i) const { return *(*list)[i]; }
+    } pets{&sorted};
     appear_ = std::min(1.0f, appear_ + ctx.dt * 4.0f);
     refusedFlash_ = std::max(0.0f, refusedFlash_ - ctx.dt * 1.6f);
     int index = 0;
@@ -286,7 +308,8 @@ PetCollectionScreen::Action PetCollectionScreen::Draw(ui::Context& ctx, const In
     }
     if (input.IsPressed(elymon::Action::MenuLeft)) index = (index + count - 1) % count;
     if (input.IsPressed(elymon::Action::MenuRight)) index = (index + 1) % count;
-    if (input.IsPressed(elymon::Action::MenuUp) || input.IsPressed(elymon::Action::MenuDown)) index = (index + 3) % count;
+    if (input.IsPressed(elymon::Action::MenuUp)) index = (index + count - kCols) % count;
+    if (input.IsPressed(elymon::Action::MenuDown)) index = (index + kCols) % count;
     selected_ = pets[static_cast<std::size_t>(index)].id;
 
     Action result = Action::None;
@@ -298,9 +321,14 @@ PetCollectionScreen::Action PetCollectionScreen::Draw(ui::Context& ctx, const In
     ui::DrawTextCentered(*ctx.titleFont, "Pet Collection", {W * 0.5f, ctx.S(68.0f) - slide}, ctx.S(60.0f), theme::kGold, theme::kOutline, ctx.S(4.0f));
     ui::DrawTextCentered(*ctx.font, std::to_string(session.PetCollection().size()) + " / " + std::to_string(count) + " spirits bonded.  One travels with you; the others rest in reserve.",
                          {W * 0.5f, ctx.S(122.0f) - slide}, ctx.S(21.0f), theme::kText, theme::kOutline, ctx.S(1.5f));
+    for (int row = 0; row * kCols < count; ++row) {  // element strip at the left of each row
+        const Element e = pets[static_cast<std::size_t>(row * kCols)].element;
+        const float y = kTopY + static_cast<float>(row) * (kCardH + kCardGap);
+        DrawRectangleRounded({ctx.S(kLeftX - 18.0f), ctx.S(y + 6.0f), ctx.S(7.0f), ctx.S(kCardH - 12.0f)}, 1.0f, 6, CombatSystem::ElementColor(e));
+    }
     for (int i = 0; i < count; ++i) {
-        const float x = kLeftX + static_cast<float>(i % 3) * (kCardW + kCardGap);
-        const float y = kTopY + static_cast<float>(i / 3) * (kCardH + kCardGap);
+        const float x = kLeftX + static_cast<float>(i % kCols) * (kCardW + kCardGap);
+        const float y = kTopY + static_cast<float>(i / kCols) * (kCardH + kCardGap);
         DrawCard(ctx, session, pets[static_cast<std::size_t>(i)], i, {ctx.S(x), ctx.S(y), ctx.S(kCardW), ctx.S(kCardH)});
     }
     const PetData* data = session.PetDb()->Pet(selected_);  // a card click this frame may have changed it

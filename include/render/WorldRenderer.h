@@ -117,6 +117,14 @@ private:
     // Petrify stone shell (solid, inked).
     void DrawVenomProjectile(const Projectile& projectile, float time);
     void DrawPoisonZone(const GroundZone& zone, float fade, float time);
+    // Base Pet signatures (BeastRenderer.cpp, owner review 2026-12-07): storm feathers / plasma pulse,
+    // the tarantula silk ball, its orb web (GroundZone::style 1) and the dart frog toxin rain (style 2).
+    void DrawStormProjectile(const Projectile& projectile, float time);
+    void DrawWebBall(const Projectile& projectile, float time);
+    void DrawWebZone(const GroundZone& zone, float fade, float time);
+    void DrawFrogRainZone(const GroundZone& zone, float fade, float time);
+    // Crocodile river (style 3), boar quake (4), scorpion venom (5): a living patch, no flat disc (2026-12-08).
+    void DrawBeastZone(const GroundZone& zone, float fade, float time);
     void DrawPoisoned(Vector2 position, float radius, float time, int stacks);
     void DrawCursed(Vector2 position, float radius, float time);
     void DrawPetrified(Vector2 position, float radius, float time, float duration, float remaining);

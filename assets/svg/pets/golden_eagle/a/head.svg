@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -40 130 80" data-units="4" data-pivot="14 0">
+  <!-- Golden Eagle - golden nape, heavy hooked bill. -->
+  <defs>
+    <path id="sil" d="M 84,0 C 84,-20 70,-34 48,-34 C 24,-34 6,-22 6,0 C 6,22 24,34 48,34 C 70,34 84,20 84,0 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#8E6230"/>
+  <g clip-path="url(#clip)">
+    <ellipse cx="36" cy="0" rx="32" ry="26" fill="#FFD23A"/>
+    <ellipse cx="50" cy="-30" rx="34" ry="8" fill="#6E4A22"/>
+    <ellipse cx="50" cy="30" rx="34" ry="8" fill="#6E4A22"/>
+    <ellipse cx="30" cy="0" rx="14" ry="10" fill="#B88A4C" opacity="0.5"/>
+    <path transform="translate(30 0) rotate(180)" d="M -3.6,-1.8 L 4.5,1.62 L 6.3,-1.98 L 16.2,1.8" fill="none" stroke="#2C7FB8" stroke-width="3.06" stroke-linecap="round" stroke-linejoin="round"/>
+    <path transform="translate(30 0) rotate(180)" d="M -3.6,-1.8 L 4.5,1.62 L 6.3,-1.98 L 16.2,1.8" fill="none" stroke="#9AEBFF" stroke-width="1.26" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="11"/>
+  <path d="M 78,-11 C 96,-10 110,-4 118,3 C 110,6 98,9 78,11 Z" fill="#4A4440" stroke="#2B1D1A" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M 104,-3 C 112,-1 116,1 118,3 C 112,4 108,4 104,3 Z" fill="#2A2420"/>
+  <path d="M 74,-12 C 84,-12 90,-6 90,0 C 90,6 84,12 74,12 Z" fill="#FFE27A" stroke="#2B1D1A" stroke-width="4"/>
+</svg>

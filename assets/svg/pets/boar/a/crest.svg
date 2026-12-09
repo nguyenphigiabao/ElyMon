@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 -16 48 32" data-units="4" data-pivot="40 0">
+  <!-- Boar - glowing earth sigil on the brow (Spirit series signature). Flickers. -->
+  <path d="M 26,-3 C 18,-12 10,-10 8,-6 C 14,-3 20,-2 26,-3 Z M 26,3 C 18,12 10,10 8,6 C 14,3 20,2 26,3 Z" fill="#7DB64A"/>
+  <path d="M 48,0 L 42,-8 L 30,-8 L 24,0 L 30,8 L 42,8 Z" fill="#B8641E"/>
+  <path d="M 44,0 L 40,-5 L 32,-5 L 28,0 L 32,5 L 40,5 Z" fill="#F2B04E"/>
+  <ellipse cx="38" cy="-2" rx="2.6" ry="1.8" fill="#FFF0B8"/>
+</svg>

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-182 -88 192 66" data-units="4" data-pivot="-4 -38">
+  <!-- Golden Eagle - broad folded wing, fingered primaries. -->
+  <defs>
+    <path id="sil" d="M 2,-40 C -20,-60 -70,-72 -120,-70 L -150,-80 L -146,-70 L -168,-74 L -158,-62 L -176,-60 L -156,-50 C -120,-40 -70,-34 -30,-30 C -12,-30 6,-34 2,-40 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#8E6230"/>
+  <g clip-path="url(#clip)">
+    <path d="M 20,-90 C -40,-86 -100,-84 -190,-76 L -190,-58 C -100,-62 -40,-62 20,-60 Z" fill="#B88A4C" opacity="0.5"/>
+    <path d="M -96,-100 Q -110,-60 -96,-20 L -200,-20 L -200,-100 Z" fill="#463014"/>
+    <path d="M -20,-60 Q -30,-50 -24,-38" fill="none" stroke="#463014" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M -36,-60 Q -46,-50 -40,-38" fill="none" stroke="#463014" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M -52,-60 Q -62,-50 -56,-38" fill="none" stroke="#463014" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M -68,-60 Q -78,-50 -72,-38" fill="none" stroke="#463014" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M -84,-60 Q -94,-50 -88,-38" fill="none" stroke="#463014" stroke-width="2.5" stroke-linecap="round"/>
+    <path transform="translate(-60 -48) rotate(180)" d="M -5.2,-2.6 L 6.5,2.34 L 9.1,-2.86 L 23.4,2.6" fill="none" stroke="#2C7FB8" stroke-width="4.42" stroke-linecap="round" stroke-linejoin="round"/>
+    <path transform="translate(-60 -48) rotate(180)" d="M -5.2,-2.6 L 6.5,2.34 L 9.1,-2.86 L 23.4,2.6" fill="none" stroke="#9AEBFF" stroke-width="1.82" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M -100,-62 C -120,-64 -140,-66 -160,-66" fill="none" stroke="#9AEBFF" stroke-width="2.4" stroke-linecap="round"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="11"/>
+</svg>
