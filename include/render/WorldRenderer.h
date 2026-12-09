@@ -249,6 +249,12 @@ private:
     void DrawPet(const Pet& pet, float time, PetAnimState* anim = nullptr, float scaleMul = 1.0f);
     void DrawRiggedPet(const Pet& pet, const PetRig& rig, float time, PetAnimState& state, float scaleMul);
     void DrawPetAura(const Pet& pet, Vector2 ground, float radius, float time);
+    // Mythical Pets (MythicRenderer.cpp, 2026-12-09): multi-layer aura that reacts to casts and charges,
+    // burning eyes, magma ground zones and magma projectiles.
+    void DrawMythicAura(const Pet& pet, Vector2 ground, float radius, float time, float windup, float coil);
+    void MythicEyeGlow(Vector2 at, float size, float strength, float time);
+    void DrawMagmaZone(const GroundZone& zone, float fade, float time);
+    void DrawMagmaProjectile(const Projectile& projectile, float time);
     void DrawProjectiles(const GameSession& session, float time);
     void DrawCombatEffects(const EffectsSystem& effects);
     void DrawStatusVisuals(const StatusEffects& status, Vector2 position, float radius, float time, bool iceChill = false, Element element = Element::Neutral);

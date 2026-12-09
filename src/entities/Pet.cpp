@@ -50,6 +50,7 @@ void Pet::Init(const PetData* data, const PetRulesConfig& rules, int level) {
     emergeTimer = 0.0f;
     respawnTimer = 0.0f;
     dashing = false;
+    followUps.clear();
     stuckTimer = 0.0f;
     sidestepTimer = 0.0f;
 }
@@ -115,6 +116,27 @@ int Pet::AddExperience(int amount) {
     if (IsMaxLevel()) experience_ = 0;
     if (gained > 0 && !IsKnockedOut()) hp_ = Clamp(ratio * MaxHp(), 1.0f, MaxHp());
     return gained;
+}
+
+void Pet::ChangeForm(const PetData* form) {
+    if (form == nullptr) return;
+    const std::array<int, kSkillSlotCount> ranks = ranks_;
+    data_ = form;
+    ranks_.fill(0);
+    for (int i = 0; i < kSkillSlotCount; ++i) {
+        for (int r = 0; r < ranks[static_cast<std::size_t>(i)]; ++r) Upgrade(static_cast<SkillSlot>(i));
+    }
+    cooldowns_.fill(0.0f);
+    cooldownTotals_.fill(0.0f);
+    chargeSlot = -1;
+    chargeRemaining = chargeTotal = 0.0f;
+    dashing = false;
+    dashRemaining = 0.0f;
+    dashStyle.clear();
+    followUps.clear();
+    basicCount = 0;
+    damageReduction = 0.0f;
+    if (!IsKnockedOut()) hp_ = MaxHp();
 }
 
 void Pet::SetLevel(int level) {

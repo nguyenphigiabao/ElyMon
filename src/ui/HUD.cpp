@@ -641,7 +641,8 @@ void HUD::DrawHotbar(ui::Context& ctx, const GameSession& session) {
                           items.feedHeal, items.feedExp);
             ctx.tooltip = text;
         } else if (shown == ItemId::Meat) {
-            std::snprintf(text, sizeof(text), "Meat x%d - LMB: eat to heal %d HP", count, items.meatHeal);
+            std::snprintf(text, sizeof(text), "Meat x%d - LMB: eat to heal %d HP. G next to your pet: it heals %d HP", count, items.meatHeal,
+                          items.petMeatHeal);
             ctx.tooltip = text;
         } else if (shown == ItemId::Bow) {
             std::snprintf(text, sizeof(text), "Bow - hold LMB to draw, release to shoot (%d-%d damage). Arrows: %d",

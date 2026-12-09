@@ -13,7 +13,7 @@ Cập nhật: 2026-11-30. Code: `core/Inventory` (bảng vật phẩm + túi đ�
 |---|---|---|---|---|
 | Wood, Stone | Resource | 999 | chặt cây/khúc gỗ, đào đá | chế tạo |
 | Apple | Food | 999 (`appleMaxStack`) | 20% mỗi nhát chặt cây | ăn hồi 15 HP / bắn cho pet |
-| Meat | Food | 50 | thú (thỏ, hươu, lợn, gấu...) | ăn hồi **30 HP** (chung cooldown với táo); sau này làm mồi thuần hoá (4E) |
+| Meat | Food | 50 | thú (thỏ, hươu, lợn, gấu...) | ăn hồi **30 HP** (chung cooldown với táo); mồi thuần hoá (4E); G cạnh pet: pet hồi **70 HP** (§9) |
 | Hide, Fang, Feather, Silk, Chitin, Shell, Ember | Material | 99 | thú (bảng §5) | vật liệu chế tạo / bán ở Shop (4D) |
 | Elemental Shard, Boss Core | Special | 99 | thú hiếm / boss (4G) | như trước |
 | Sword, Axe, Pickaxe | Weapon / Tool | 1 | chế tạo (C) | như trước, tự lên tier theo level |
@@ -101,3 +101,12 @@ Vật phẩm mới (nhóm Equipment / Weapon, số thử):
 | Execution Cleaver (vũ khí, 2026-12-05) | 1200 Gold + 40 Chitin | Thay kiếm khi cầm: sát thương 180 (kiếm Diamond 100, Serpent Fang 110), chém chậm 1,1 lần/s (kiếm 2), tầm và vùng chém +10. Nội tại **Armor Crush**: mỗi đòn giảm 10 % giáp mục tiêu, tối đa 6 stack (60 %), mất sau 6 s; đánh vào khiên mạnh hơn 10 %/stack. Âm cộng stack cao dần, âm vỡ vụn khi phá khiên hoặc đủ 6 stack. Khắc chế Thorn Colossus. Boss Test Colossus cầm sẵn. |
 
 Cửa hàng có 23 mặt hàng. Mặt hàng cần vật phẩm kèm (Fang, Chitin) ghi giá phụ và từ chối khi thiếu. Icon: `assets/svg/items/` (`tools/gen_gear_svg.py`). Cờ dev: `--inventory-tab 0..3` (mở đúng thẻ với `--open-inventory`), `--water-gear` (mặc Boots + Float, thêm Serpent Fang).
+
+## 9. Cho pet ăn thịt + Healing Salve 150 HP (2026-12-09)
+
+- **G cạnh pet** (mép người chơi tới mép pet ≤ `petMeatRange` 150): trừ 1 Meat trong túi đồ (không cần cầm), pet hồi `petMeatHeal` **70 HP**.
+  Không cooldown; mỗi lần bấm một miếng. Không cho ăn và không mất thịt khi pet đầy máu, đang gục, hết thịt hay ở xa (có thông báo).
+- G ưu tiên: mở rương > dâng vật phẩm ở bàn thờ boss > cho pet ăn.
+- Biển gợi ý "G   Feed Meat to <pet>   (+70 HP)" chỉ hiện khi pet bị thương, ở gần và người chơi có thịt.
+- **Healing Salve** hồi `salveHeal` **150 HP** (cũ 60).
+- Số liệu `data/balance.json` → `items`. Code `GameSession::PetWithinMeatReach`, `GameSession::FeedPetMeat`. Cờ dev `--feed-meat-at N`.

@@ -21,7 +21,8 @@ class World;
 // FlameBolt / Fireball: layered fire look (Red Fox, Phase 3.5H-D).
 // Venom = Cobra basic glob, PoisonOrb = Cobra Q (both VFX v2 since D4).
 enum class ProjectileLook : std::uint8_t { Orb, Shard, Feather, Bubble, Stone, Boulder, Venom, Apple, FlameBolt, Fireball, PoisonOrb, InfernoOrb, WaterJet, TidalWave,
-                                          StormFeather, Plasma, WebBall };  // last three: Base Pet signatures (2026-12-07)
+                                          StormFeather, Plasma, WebBall,  // Base Pet signatures (2026-12-07)
+                                          MagmaFeather, MagmaOrb, MagmaBolt };  // Mythical Magma (2026-12-09)
 
 struct Projectile {
     ProjectileLook look = ProjectileLook::Orb;

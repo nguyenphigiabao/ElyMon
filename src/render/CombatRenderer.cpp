@@ -86,6 +86,7 @@ void WorldRenderer::DrawZones(const GameSession& session, float time) {
     DrawChargeTelegraph(session, time);  // Ultimate wind-up area (VfxRenderer.cpp)
     for (const GroundZone& z : session.Combat().Zones()) {
         const float fade = std::min({1.0f, z.age / 0.2f, z.remaining / 0.4f});
+        if (z.element == Element::Magma) { DrawMagmaZone(z, fade, time); continue; }  // Mythical Magma
         if (z.style == 1) { DrawWebZone(z, std::min(1.0f, z.remaining / 0.4f), time); continue; }
         if (z.style == 2) { DrawFrogRainZone(z, fade, time); continue; }
         if (z.style >= 3) { DrawBeastZone(z, fade, time); continue; }
@@ -598,6 +599,10 @@ void WorldRenderer::DrawProjectiles(const GameSession& session, float time) {
             DrawWebBall(p, time);
             continue;
         }
+        if (p.look == ProjectileLook::MagmaFeather || p.look == ProjectileLook::MagmaOrb || p.look == ProjectileLook::MagmaBolt) {
+            DrawMagmaProjectile(p, time);  // MythicRenderer.cpp
+            continue;
+        }
         if (p.element == Element::Water || p.element == Element::Earth) {
             DrawElementProjectile(p, time);
             continue;
@@ -656,7 +661,10 @@ void WorldRenderer::DrawProjectiles(const GameSession& session, float time) {
             case ProjectileLook::InfernoOrb:
             case ProjectileLook::StormFeather:
             case ProjectileLook::Plasma:
-            case ProjectileLook::WebBall: break;  // drawn above
+            case ProjectileLook::WebBall:
+            case ProjectileLook::MagmaFeather:
+            case ProjectileLook::MagmaOrb:
+            case ProjectileLook::MagmaBolt: break;  // drawn above
         }
     }
 }

@@ -13,6 +13,7 @@
 #include "systems/VfxLibrary.h"
 #include "systems/ElementVfx.h"
 #include "systems/BeastVfx.h"
+#include "systems/MythicVfx.h"
 #include "world/CollisionSystem.h"
 #include "world/World.h"
 
@@ -79,8 +80,18 @@ void PetController::CommandRecall(Pet& pet) {
     }
 }
 
+namespace {
+// Mythical forms are drawn bigger than their hitbox (artScale): they keep that much more room from the player
+// so the huge body does not stand on top of them. Base Pets: 0.
+float VisualBulk(const Pet& pet) {
+    const PetData* d = pet.Data();
+    return d != nullptr && d->artScale > 1.0f ? pet.Radius() * (d->artScale - 1.0f) * 1.3f : 0.0f;
+}
+}  // namespace
+
 void PetController::PlaceNear(Pet& pet, const Player& player, const World& world) {
-    const Vector2 behind = Rotate({-rules_.followDistance, rules_.followDistance * 0.4f}, player.Facing());
+    const float follow = rules_.followDistance + VisualBulk(pet);
+    const Vector2 behind = Rotate({-follow, follow * 0.4f}, player.Facing());
     pet.position = Add(player.Position(), behind);
     CollisionSystem collision;
     collision.ResolveCircle(world, pet.position, pet.Radius(), 4, CollisionSystem::Mode::Walker);
@@ -274,6 +285,28 @@ bool PetController::Update(Pet& pet, float dt, World& world, CollisionSystem& co
     }
     pet.sidestepTimer = std::max(0.0f, pet.sidestepTimer - dt);
 
+    // Mythical multi-hit skills: bites that land a beat after the cast (Cerberus Triple Bite).
+    for (std::size_t i = 0; i < pet.followUps.size();) {
+        Pet::FollowUpHit& f = pet.followUps[i];
+        f.timer -= dt;
+        if (f.timer > 0.0f) {
+            ++i;
+            continue;
+        }
+        const Unit* u = units.Get(f.unit);
+        if (u != nullptr && u->alive) {
+            const vfx::BeastSignature signature(pet.Data() != nullptr ? pet.Data()->id : std::string());
+            const Vector2 at = u->position;
+            const float radius = u->radius;
+            pet.facing = std::atan2(at.y - pet.position.y, at.x - pet.position.x);
+            pet.attackAnim = 1.0f;
+            pet.headTurn = f.index;
+            combat.ApplyHit(f.unit, f.hit, pet.position, units, effects);
+            vfx::MythicFollowUpBite(effects, f.fx, f.index, pet.position, at, radius);
+        }
+        pet.followUps.erase(pet.followUps.begin() + static_cast<std::ptrdiff_t>(i));
+    }
+
     if (pet.dashing) {
         UpdateDash(pet, dt, world, collision, units, combat, effects);
         return false;
@@ -293,7 +326,7 @@ bool PetController::Update(Pet& pet, float dt, World& world, CollisionSystem& co
 
     pet.attackTimer = std::max(0.0f, pet.attackTimer - dt);
     const float toPlayer = Distance(pet.position, player.Position());
-    const float follow = rules_.followDistance;
+    const float follow = rules_.followDistance + VisualBulk(pet);
     const float runSpeed = std::max(pet.MoveSpeed(), player.BaseMoveSpeed() * 0.98f * pet.status.MoveMultiplier());
 
     if ((pet.state == PetState::MoveToPosition || pet.state == PetState::AttackTarget ||
@@ -377,7 +410,7 @@ bool PetController::Update(Pet& pet, float dt, World& world, CollisionSystem& co
     collision.ResolveCircle(world, pet.position, pet.Radius(), 3, CollisionSystem::Mode::Walker);
     // Soft separation so the pet does not sit on top of the player.
     const Vector2 sep = Sub(pet.position, player.Position());
-    const float minDist = pet.Radius() + player.Radius();
+    const float minDist = pet.Radius() + player.Radius() + VisualBulk(pet);
     const float d = Length(sep);
     if (d < minDist && d > 0.01f) pet.position = Add(player.Position(), Scale(sep, minDist / d));
 

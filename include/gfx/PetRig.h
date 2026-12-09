@@ -40,6 +40,10 @@ struct RigMotion {
     float wingFlapDeg = 34.0f;   // wings: flap amplitude while moving
     bool slither = false;        // snakes sway the whole body instead of hopping
     int crestMode = 0;           // 0 = flame flicker, 1 = tongue flick, 2 = static (antlers)
+    // Mythical Pets (2026-12-09): heavy, menacing gait and the extra heads.
+    float gaitRate = 1.0f;       // stride frequency (heavy beasts step slower)
+    float sideHeadDeg = 0.0f;    // side heads (head2) splay this far from the middle head
+    bool mythic = false;         // glowing eyes, wind-up before strikes, the always-on aura
 };
 
 struct PetRig {
@@ -48,6 +52,8 @@ struct PetRig {
     std::string name;        // shown in the Graphics Preview
     std::string note;
     RigPart body, head, ear, tail, crest, paw, wing;
+    RigPart head2;  // Mythical: a side head (left; mirrored for the right one), pivot = its neck (Cerberus)
+    RigPart back;   // Mythical: rigid piece over the body (Chimera goat head + spikes, Cerberus spine ridge)
     RigPart eyeOpen, eyeClosed, eyeHappy, eyeFocus;
     Vector2 frontPaw{0.20f, 0.34f};  // x, |y| in art radii
     Vector2 backPaw{-0.62f, 0.30f};
@@ -95,6 +101,8 @@ struct PetAnimState {
     Spring headTurn;
     Spring earL, earR;
     Spring tail[6];
+    Spring sideL, sideR;     // Mythical side heads (Cerberus): their own look-around
+    float windupStrike = 0.0f;  // Mythical: the pull-back before a blow lands
     float windup = 0.0f;     // smoothed Ultimate charge pose (0..1), eases out after release/cancel
     std::string petKey;      // species currently animated (springs reset when it changes)
     PetExpression forceExpression = PetExpression::Auto;  // Graphics Preview

@@ -92,18 +92,54 @@ std::string HintFor(const GameSession& session, const std::string& petId, bool f
     return {};
 }
 
-bool IsActive(const GameSession& session, const std::string& petId) {
-    return session.HasPet() && session.ActivePet().Data()->id == petId;
-}
 }  // namespace
 
-void PetCollectionScreen::Reset(const GameSession& session) {
+void PetCollectionScreen::Reset(const GameSession& session, bool lab) {
+    lab_ = lab;
+    tab_ = Tab::Base;  // P always opens on the Base Pets
     selected_.clear();
-    if (session.HasPet()) selected_ = session.ActivePet().Data()->id;
-    if (selected_.empty() && session.PetDb() != nullptr && !session.PetDb()->Pets().empty()) selected_ = session.PetDb()->Pets().front().id;
+    selectedMythic_.clear();
+    const PetDatabase* db = session.PetDb();
+    if (session.HasPet()) {
+        const std::string& id = session.ActivePet().Data()->id;
+        selected_ = db != nullptr ? db->SpeciesKey(id) : id;
+        if (db != nullptr && db->Pet(id) != nullptr && db->Pet(id)->IsMythicalForm()) selectedMythic_ = id;
+    }
+    if (selected_.empty() && db != nullptr && !db->Pets().empty()) selected_ = db->Pets().front().id;
+    if (selectedMythic_.empty() && db != nullptr) {
+        for (const PetData& p : db->Pets()) {
+            if (p.IsMythicalForm()) { selectedMythic_ = p.id; break; }
+        }
+    }
+    selectedBase_ = selected_;
     appear_ = 0.0f;
     refusedFlash_ = 0.0f;
     cardAnim_.fill(0.0f);
+    mythicAnim_.fill(0.0f);
+    tabAnim_.fill(0.0f);
+}
+
+void PetCollectionScreen::Select(const std::string& petId) {
+    // A Mythical id opens the Mythical tab (screenshots: --swap-pet phoenix --open-collection); Draw sorts it out.
+    pendingSelect_ = petId;
+}
+
+bool PetCollectionScreen::MythicUnlocked(const GameSession& session, const PetData& data) const {
+    const GameSession::OwnedPetRecord* record = session.PetRecord(data.id);
+    if (record == nullptr) return false;
+    return lab_ || record->evolution == EvolutionStage::Mythical;  // the Pet Test lets every form be tried
+}
+
+PetSwapBlock PetCollectionScreen::EquipBlock(const GameSession& session, const std::string& petId) const {
+    const PetSwapBlock block = session.CanEquipPet(petId);
+    if (!lab_) return block;
+    // Pet Test: the lab is rebuilt with the picked pet, whatever form the species record is in.
+    if (session.HasPet() && session.ActivePet().Data()->id == petId) return PetSwapBlock::AlreadyActive;
+    if (block == PetSwapBlock::AlreadyActive || block == PetSwapBlock::NotEvolved || block == PetSwapBlock::Cooldown ||
+        block == PetSwapBlock::Busy) {
+        return PetSwapBlock::None;
+    }
+    return block;
 }
 
 SpriteHandle PetCollectionScreen::Lookup(const std::string& id) {
@@ -114,13 +150,17 @@ SpriteHandle PetCollectionScreen::Lookup(const std::string& id) {
     return h;
 }
 
-void PetCollectionScreen::DrawCard(ui::Context& ctx, const GameSession& session, const PetData& data, int index, Rectangle r) {
+void PetCollectionScreen::DrawCard(ui::Context& ctx, const GameSession& session, const PetData& species, int index, Rectangle r) {
     // Base Pet Expansion: 30 compact cards (six element rows of five) instead of six large ones.
-    const GameSession::OwnedPetRecord* record = session.PetRecord(data.id);
+    const GameSession::OwnedPetRecord* record = session.PetRecord(species.id);
     const bool owned = record != nullptr;
-    const bool active = owned && IsActive(session, data.id);
+    // An evolved pet shows its Mythical form (it has no Base form any more); the Pet Test keeps the Base form
+    // here, its Mythical forms are on the Mythical tab.
+    const PetData* form = owned && !lab_ ? session.RecordForm(*record) : nullptr;
+    const PetData& data = form != nullptr ? *form : species;
+    const bool active = owned && session.HasPet() && session.ActivePet().Data()->id == data.id;
     const bool ko = owned && record->knockedOutFor > 0.0f;
-    const bool selected = data.id == selected_;
+    const bool selected = species.id == selected_;
     const bool hovered = CheckCollisionPointRec(ctx.mouse, r);
     float& anim = cardAnim_[static_cast<std::size_t>(index)];
     anim = Approach(anim, selected ? 1.0f : (hovered ? 0.45f : 0.0f), ctx.dt * 8.0f);
@@ -151,7 +191,7 @@ void PetCollectionScreen::DrawCard(ui::Context& ctx, const GameSession& session,
     if (!owned) {
         ui::DrawTextOutlined(*ctx.font, "Not owned", {tx, r.y + ctx.S(44.0f)}, ctx.S(15.0f), theme::kTextMuted, theme::kOutline, 0.0f);
     } else {
-        const Pet pet = session.BuildPet(*record);
+        const Pet pet = session.BuildPet(*record, &data);
         const std::string line = "Lv " + std::to_string(record->level) + (active ? (ko ? "  KO" : "  ACTIVE") : (ko ? "  KO " + Seconds(record->knockedOutFor) : ""));
         ui::DrawTextOutlined(*ctx.font, line, {tx, r.y + ctx.S(42.0f)}, ctx.S(16.0f), active ? kActive : (ko ? kKnockedOut : gfx::Mix(elem, WHITE, 0.45f)),
                              theme::kOutline, ctx.S(1.0f));
@@ -163,7 +203,7 @@ void PetCollectionScreen::DrawCard(ui::Context& ctx, const GameSession& session,
     }
     if (hovered) {
         ctx.wantsHandCursor = true;
-        if (ctx.mousePressed) selected_ = data.id;
+        if (ctx.mousePressed) selected_ = species.id;
     }
 }
 
@@ -189,8 +229,7 @@ void PetCollectionScreen::DrawUnowned(ui::Context& ctx, const GameSession& sessi
 }
 
 void PetCollectionScreen::DrawOwned(ui::Context& ctx, const GameSession& session, const PetData& data,
-                                    const GameSession::OwnedPetRecord& record, Rectangle r) {
-    const Pet pet = session.BuildPet(record);
+                                    const GameSession::OwnedPetRecord& record, const Pet& pet, Rectangle r) {
     const bool ko = record.knockedOutFor > 0.0f;
     const Color elem = CombatSystem::ElementColor(data.element);
 
@@ -205,7 +244,7 @@ void PetCollectionScreen::DrawOwned(ui::Context& ctx, const GameSession& session
     const Vector2 nm = ui::MeasureText(*ctx.titleFont, data.name, ctx.S(44.0f));
     Pill(ctx, ElementName(data.element), {tx + nm.x + ctx.S(58.0f), r.y + ctx.S(45.0f)}, 17.0f, gfx::Shade(elem, 0.85f));
     std::string sub = data.role + "   |   " + (record.origin == PetOrigin::Starter ? "Starter" : record.origin == PetOrigin::Purchased ? "Purchased" : "Tamed") + "   |   " +
-                      (record.evolution == EvolutionStage::Basic ? "Basic form" : "Awakened form");
+                      (data.IsMythicalForm() ? "Mythical form" : record.evolution == EvolutionStage::Awakened ? "Awakened form" : "Basic form");
     ui::DrawTextOutlined(*ctx.font, sub, {tx, r.y + ctx.S(74.0f)}, ctx.S(19.0f), theme::kTextMuted, theme::kOutline, 0.0f);
 
     // Level / EXP and HP bars
@@ -235,10 +274,21 @@ void PetCollectionScreen::DrawOwned(ui::Context& ctx, const GameSession& session
         ui::DrawTextCentered(*ctx.font, text, {x, r.y + ctx.S(224.0f)}, ctx.S(22.0f), theme::kText, theme::kOutline, ctx.S(1.0f));
     }
 
-    // Skills with ranks and what is left of their cooldowns
-    const float kitY = r.y + ctx.S(254.0f);
+    DrawSkills(ctx, session, data, &pet, r.y + ctx.S(254.0f), r);
+}
+
+// Skills with ranks and what is left of their cooldowns; without a pet (a Mythical form not awakened yet)
+// only what each skill does.
+void PetCollectionScreen::DrawSkills(ui::Context& ctx, const GameSession& session, const PetData& data, const Pet* petPtr, float kitY,
+                                     Rectangle r) {
     ui::DrawTextOutlined(*ctx.font, "Skills", {r.x + ctx.S(28.0f), kitY}, ctx.S(20.0f), theme::kGold, theme::kOutline, ctx.S(1.0f));
-    if (pet.AvailableSkillPoints() > 0) {
+    if (petPtr == nullptr) {
+        const std::string note = "Unlocked on awakening";
+        const Vector2 m = ui::MeasureText(*ctx.font, note, ctx.S(18.0f));
+        ui::DrawTextOutlined(*ctx.font, note, {r.x + r.width - ctx.S(28.0f) - m.x, kitY}, ctx.S(18.0f), theme::kTextMuted, theme::kOutline, ctx.S(1.0f));
+    }
+    const Pet& pet = petPtr != nullptr ? *petPtr : Pet{};
+    if (petPtr != nullptr && pet.AvailableSkillPoints() > 0) {
         const std::string sp = std::to_string(pet.AvailableSkillPoints()) + (pet.AvailableSkillPoints() == 1 ? " Skill Point to spend" : " Skill Points to spend");
         const Vector2 m = ui::MeasureText(*ctx.font, sp, ctx.S(18.0f));
         ui::DrawTextOutlined(*ctx.font, sp, {r.x + r.width - ctx.S(28.0f) - m.x, kitY}, ctx.S(18.0f), theme::kGoldLight, theme::kOutline, ctx.S(1.0f));
@@ -252,10 +302,11 @@ void PetCollectionScreen::DrawOwned(ui::Context& ctx, const GameSession& session
         const float y = kitY + ctx.S(30.0f) + rowH * static_cast<float>(i);
         const bool ranked = i >= 2;
         const SkillSlot slot = static_cast<SkillSlot>(std::max(0, i - 2));
-        const int rank = ranked ? pet.SkillRank(slot) : 1;
+        const int rank = petPtr == nullptr ? 1 : (ranked ? pet.SkillRank(slot) : 1);
         const float s = ctx.S(44.0f);
         const Sprite& icon = assets_->Get(Lookup(sprites::SkillIcon(skill->id)));
-        ui::DrawSkillIconSprite(icon, {r.x + ctx.S(30.0f), y + ctx.S(3.0f), s, s}, IsAuthoredSkillIcon(skill->id), rank > 0 ? 0.0f : 0.85f, rank > 0 ? 1.0f : 0.55f);
+        const float dim = petPtr == nullptr ? 0.8f : (rank > 0 ? 1.0f : 0.55f);
+        ui::DrawSkillIconSprite(icon, {r.x + ctx.S(30.0f), y + ctx.S(3.0f), s, s}, IsAuthoredSkillIcon(skill->id), rank > 0 ? 0.0f : 0.85f, dim);
         const float x = r.x + ctx.S(90.0f);
         const Vector2 sm = ui::MeasureText(*ctx.font, slotNames[i], ctx.S(15.0f));
         const Rectangle tag{x, y + ctx.S(2.0f), sm.x + ctx.S(14.0f), ctx.S(21.0f)};
@@ -266,7 +317,7 @@ void PetCollectionScreen::DrawOwned(ui::Context& ctx, const GameSession& session
         if (!lines.empty()) {
             ui::DrawTextOutlined(*ctx.font, lines.size() > 1 ? lines[0] + " ..." : lines[0], {x, y + ctx.S(26.0f)}, ctx.S(15.0f), theme::kTextMuted, theme::kOutline, 0.0f);
         }
-        if (!ranked) continue;
+        if (!ranked || petPtr == nullptr) continue;
         const float right = r.x + r.width - ctx.S(28.0f);
         const int maxRank = pet.MaxRank(slot);
         for (int k = 0; k < maxRank; ++k) {  // rank pips
@@ -285,68 +336,317 @@ void PetCollectionScreen::DrawOwned(ui::Context& ctx, const GameSession& session
     }
 }
 
-PetCollectionScreen::Action PetCollectionScreen::Draw(ui::Context& ctx, const InputManager& input, const GameSession& session) {
-    if (session.PetDb() == nullptr || session.PetDb()->Pets().empty()) return Action::Close;
-    const std::vector<PetData>& all = session.PetDb()->Pets();
-    // Six element rows, each in pets.json order (starter first).
-    std::vector<const PetData*> sorted;
-    for (int e = 0; e <= static_cast<int>(Element::Neutral); ++e) {
-        for (const PetData& p : all) {
-            if (static_cast<int>(p.element) == e) sorted.push_back(&p);
+bool PetCollectionScreen::DrawTabs(ui::Context& ctx, const GameSession& session, int mythicCount) {
+    // Two tabs under the cards (owner's sketch): Base | Mythical.
+    const float y = kTopY + 6.0f * (kCardH + kCardGap) + 14.0f;
+    const float gridW = kCols * kCardW + (kCols - 1) * kCardGap;
+    const float cx = kLeftX + gridW * 0.5f;
+    const float w = 300.0f, h = 66.0f, gap = 18.0f;
+    int awakened = 0;
+    if (const PetDatabase* db = session.PetDb()) {
+        for (const PetData& p : db->Pets()) awakened += p.IsMythicalForm() && MythicUnlocked(session, p) ? 1 : 0;
+    }
+    bool changed = false;
+    for (int t = 0; t < 2; ++t) {
+        const Tab tab = t == 0 ? Tab::Base : Tab::Mythical;
+        const bool on = tab_ == tab;
+        Rectangle r{ctx.S(cx + (t == 0 ? -gap * 0.5f - w : gap * 0.5f)), ctx.S(y), ctx.S(w), ctx.S(h)};
+        const bool hovered = CheckCollisionPointRec(ctx.mouse, r);
+        float& anim = tabAnim_[static_cast<std::size_t>(t)];
+        anim = Approach(anim, on ? 1.0f : (hovered ? 0.45f : 0.0f), ctx.dt * 9.0f);
+        const Color accent = t == 0 ? Color{120, 196, 150, 255} : CombatSystem::ElementColor(Element::Magma);
+        r.y -= ctx.S(3.0f) * anim;
+        DrawRectangleRounded({r.x, r.y + ctx.S(5.0f), r.width, r.height}, ui::Roundness(r, ctx.S(16.0f)), 10, Color{0, 0, 0, 90});
+        const Color fill = gfx::Mix(Color{18, 22, 28, 236}, gfx::Shade(accent, 0.4f), 0.15f + 0.45f * anim);
+        ui::DrawPanel(r, ctx.S(16.0f), ctx.S(on ? 3.0f : 1.5f), fill, on ? theme::kGoldLight : (hovered ? theme::kBorderHover : Color{80, 84, 94, 255}));
+        // A little element stripe on the left edge, like the rows above.
+        DrawRectangleRounded({r.x + ctx.S(12.0f), r.y + ctx.S(14.0f), ctx.S(6.0f), r.height - ctx.S(28.0f)}, 1.0f, 6,
+                             on ? accent : gfx::WithAlpha(accent, 0.5f));
+        const std::string label = t == 0 ? "Base Pets" : "Mythical Pets";
+        const std::string count = t == 0 ? std::to_string(session.PetCollection().size()) : std::to_string(awakened) + "/" + std::to_string(mythicCount);
+        const float ls = 28.0f;
+        const Vector2 lm = ui::MeasureText(*ctx.titleFont, label, ctx.S(ls));
+        const Vector2 cm = ui::MeasureText(*ctx.font, count, ctx.S(17.0f));
+        const float total = lm.x + ctx.S(14.0f) + cm.x + ctx.S(20.0f);
+        const float lx = r.x + (r.width - total) * 0.5f + ctx.S(6.0f);
+        ui::DrawTextOutlined(*ctx.titleFont, label, {lx, r.y + r.height * 0.5f - lm.y * 0.5f}, ctx.S(ls), on ? theme::kGold : theme::kTextMuted,
+                             theme::kOutline, ctx.S(2.0f));
+        Pill(ctx, count, {lx + lm.x + ctx.S(14.0f) + cm.x * 0.5f + ctx.S(10.0f), r.y + r.height * 0.5f}, 17.0f,
+             on ? gfx::Shade(accent, 0.8f) : Color{60, 64, 74, 255});
+        if (hovered) {
+            ctx.wantsHandCursor = true;
+            if (ctx.mousePressed && !on) {
+                tab_ = tab;
+                changed = true;
+            }
         }
     }
-    const int count = std::min(static_cast<int>(sorted.size()), static_cast<int>(cardAnim_.size()));
-    struct View {
-        const std::vector<const PetData*>* list;
-        const PetData& operator[](std::size_t i) const { return *(*list)[i]; }
-    } pets{&sorted};
+    return changed;
+}
+
+void PetCollectionScreen::DrawMythicCard(ui::Context& ctx, const GameSession& session, const PetData& data, int index, Rectangle r) {
+    // Mythical tab: few pets, so tall cards with a big portrait.
+    const PetDatabase* db = session.PetDb();
+    const PetData* base = db != nullptr ? db->Pet(data.evolvesFrom) : nullptr;
+    const GameSession::OwnedPetRecord* record = session.PetRecord(data.id);
+    const bool unlocked = MythicUnlocked(session, data);
+    const bool active = unlocked && session.HasPet() && session.ActivePet().Data()->id == data.id;
+    const bool ko = unlocked && record != nullptr && record->knockedOutFor > 0.0f;
+    const bool selected = data.id == selected_;
+    const bool hovered = CheckCollisionPointRec(ctx.mouse, r);
+    float& anim = mythicAnim_[static_cast<std::size_t>(index)];
+    anim = Approach(anim, selected ? 1.0f : (hovered ? 0.45f : 0.0f), ctx.dt * 8.0f);
+
+    const Color elem = CombatSystem::ElementColor(data.element);
+    r.y -= ctx.S(4.0f) * anim;
+    DrawRectangleRounded({r.x, r.y + ctx.S(6.0f), r.width, r.height}, ui::Roundness(r, ctx.S(18.0f)), 10, Color{0, 0, 0, 90});
+    const Color fill = unlocked ? gfx::Mix(Color{20, 16, 16, 236}, gfx::Shade(elem, 0.32f), 0.35f + 0.4f * anim) : Color{16, 16, 20, 230};
+    ui::DrawPanel(r, ctx.S(18.0f), ctx.S(selected ? 3.0f : 1.5f), fill,
+                  selected ? theme::kGoldLight : (active ? kActive : (hovered ? theme::kBorderHover : Color{96, 70, 60, 255})));
+
+    // Portrait: a glowing ember disc behind the creature (a dark silhouette while it sleeps).
+    const Vector2 pc{r.x + r.width * 0.5f, r.y + ctx.S(150.0f)};
+    const float pulse = 0.5f + 0.5f * std::sin(ctx.time * 2.2f + static_cast<float>(index));
+    if (unlocked) {
+        DrawCircleV(pc, ctx.S(118.0f), gfx::WithAlpha(elem, (0.10f + 0.06f * pulse) * (ko ? 0.4f : 1.0f)));
+        DrawCircleV(pc, ctx.S(100.0f), gfx::WithAlpha(gfx::Shade(elem, 0.5f), 0.55f));
+    } else {
+        DrawCircleV(pc, ctx.S(100.0f), Color{50, 46, 52, 120});
+    }
+    PetFigure(*assets_, data.id, {pc.x + ctx.S(14.0f), pc.y + ctx.S(10.0f)}, ctx.S(62.0f) * (1.0f + 0.05f * anim), -0.55f,
+              unlocked && !ko ? ctx.time + static_cast<float>(index) * 0.9f : 0.0f, active && !ko ? 0.35f : 0.0f,
+              unlocked ? (ko ? Color{120, 116, 126, 255} : WHITE) : Color{6, 5, 8, 255});
+
+    const float cx = r.x + r.width * 0.5f;
+    float size = 32.0f;
+    while (size > 20.0f && ui::MeasureText(*ctx.titleFont, data.name, ctx.S(size)).x > r.width - ctx.S(24.0f)) size -= 1.0f;
+    ui::DrawTextCentered(*ctx.titleFont, data.name, {cx, r.y + ctx.S(290.0f)}, ctx.S(size), unlocked ? (active ? theme::kGold : theme::kText) : theme::kTextMuted,
+                         theme::kOutline, ctx.S(2.5f));
+    ui::DrawTextCentered(*ctx.font, data.role, {cx, r.y + ctx.S(324.0f)}, ctx.S(16.0f), theme::kTextMuted, theme::kOutline, 0.0f);
+    const std::string from = "Evolves from " + (base != nullptr ? base->name : std::string("?")) + " at Lv " + std::to_string(session.MythicalLevel());
+    ui::DrawTextCentered(*ctx.font, from, {cx, r.y + ctx.S(348.0f)}, ctx.S(16.0f), gfx::Mix(elem, WHITE, 0.45f), theme::kOutline, ctx.S(1.0f));
+
+    const Rectangle bar{r.x + ctx.S(24.0f), r.y + r.height - ctx.S(40.0f), r.width - ctx.S(48.0f), ctx.S(18.0f)};
+    if (unlocked) {
+        const Pet pet = session.BuildPet(*record, &data);
+        const std::string line = "Lv " + std::to_string(record->level) + (active ? (ko ? "   KO" : "   ACTIVE") : (ko ? "   KO " + Seconds(record->knockedOutFor) : "   AWAKENED"));
+        ui::DrawTextCentered(*ctx.font, line, {cx, bar.y - ctx.S(18.0f)}, ctx.S(18.0f), active ? kActive : (ko ? kKnockedOut : theme::kGoldLight), theme::kOutline,
+                             ctx.S(1.0f));
+        ui::DrawBar(ctx, bar, ko ? 0.0f : pet.Hp() / std::max(1.0f, pet.MaxHp()), kPetHp, theme::kHpBack, "", 1.0f);
+    } else if (record != nullptr) {
+        // How far its Base Pet is from awakening.
+        const int need = std::max(1, session.MythicalLevel());
+        const std::string line = (base != nullptr ? base->name : std::string("Base Pet")) + "  Lv " + std::to_string(record->level) + " / " + std::to_string(need);
+        ui::DrawTextCentered(*ctx.font, line, {cx, bar.y - ctx.S(18.0f)}, ctx.S(18.0f), theme::kTextMuted, theme::kOutline, ctx.S(1.0f));
+        ui::DrawBar(ctx, bar, std::min(1.0f, static_cast<float>(record->level) / static_cast<float>(need)), gfx::Shade(elem, 0.85f), theme::kBarBack, "", 1.0f);
+    } else {
+        ui::DrawTextCentered(*ctx.font, "Bond with a " + (base != nullptr ? base->name : std::string("Base Pet")) + " first", {cx, bar.y + ctx.S(6.0f)},
+                             ctx.S(18.0f), theme::kTextMuted, theme::kOutline, ctx.S(1.0f));
+    }
+    if (hovered) {
+        ctx.wantsHandCursor = true;
+        if (ctx.mousePressed) selected_ = data.id;
+    }
+}
+
+void PetCollectionScreen::DrawLockedMythic(ui::Context& ctx, const GameSession& session, const PetData& data, Rectangle r) {
+    // A Mythical form not awakened yet: its look as a shadow, what it takes, and its skills.
+    const PetDatabase* db = session.PetDb();
+    const PetData* base = db != nullptr ? db->Pet(data.evolvesFrom) : nullptr;
+    const GameSession::OwnedPetRecord* record = session.PetRecord(data.id);
+    const Color elem = CombatSystem::ElementColor(data.element);
+    const Vector2 pc{r.x + ctx.S(100.0f), r.y + ctx.S(100.0f)};
+    DrawCircleV(pc, ctx.S(78.0f), gfx::WithAlpha(elem, 0.12f));
+    gfx::FillCircleOutlined(pc, ctx.S(66.0f), ctx.S(3.0f), Color{44, 40, 46, 255}, theme::kOutline);
+    PetFigure(*assets_, data.id, {pc.x + ctx.S(8.0f), pc.y + ctx.S(8.0f)}, ctx.S(44.0f), -0.7f, 0.0f, 0.0f, Color{6, 5, 8, 255});
+
+    const float tx = r.x + ctx.S(196.0f);
+    ui::DrawTextOutlined(*ctx.titleFont, data.name, {tx, r.y + ctx.S(20.0f)}, ctx.S(44.0f), theme::kTextMuted, theme::kOutline, ctx.S(3.0f));
+    const Vector2 nm = ui::MeasureText(*ctx.titleFont, data.name, ctx.S(44.0f));
+    Pill(ctx, ElementName(data.element), {tx + nm.x + ctx.S(58.0f), r.y + ctx.S(45.0f)}, 17.0f, gfx::Shade(elem, 0.6f));
+    ui::DrawTextOutlined(*ctx.font, data.role + "   |   Not awakened", {tx, r.y + ctx.S(74.0f)}, ctx.S(19.0f), theme::kTextMuted, theme::kOutline, 0.0f);
+
+    const std::string baseName = base != nullptr ? base->name : std::string("its Base Pet");
+    const int need = std::max(1, session.MythicalLevel());
+    const float barX = tx;
+    const float barW = r.x + r.width - ctx.S(28.0f) - barX;
+    if (record != nullptr) {
+        const std::string label = baseName + "  Lv " + std::to_string(record->level) + " / " + std::to_string(need);
+        ui::DrawBar(ctx, {barX, r.y + ctx.S(106.0f), barW, ctx.S(26.0f)}, std::min(1.0f, static_cast<float>(record->level) / static_cast<float>(need)),
+                    gfx::Shade(elem, 0.9f), theme::kBarBack, label, ctx.S(18.0f));
+        ui::DrawTextOutlined(*ctx.font, "Raise " + baseName + " to Lv " + std::to_string(need) + ": it awakens into " + data.name + ",",
+                             {barX, r.y + ctx.S(142.0f)}, ctx.S(17.0f), theme::kGoldLight, theme::kOutline, ctx.S(1.0f));
+        ui::DrawTextOutlined(*ctx.font, "keeping its level, EXP and skill ranks.", {barX, r.y + ctx.S(164.0f)}, ctx.S(17.0f), theme::kGoldLight, theme::kOutline,
+                             ctx.S(1.0f));
+    } else {
+        ui::DrawTextOutlined(*ctx.font, "Bond with a " + baseName + " first, then raise it to Lv " + std::to_string(need) + ".", {barX, r.y + ctx.S(112.0f)},
+                             ctx.S(19.0f), theme::kGoldLight, theme::kOutline, ctx.S(1.0f));
+        ui::DrawTextOutlined(*ctx.font, "It awakens into " + data.name + ".", {barX, r.y + ctx.S(140.0f)}, ctx.S(19.0f), theme::kGoldLight, theme::kOutline,
+                             ctx.S(1.0f));
+    }
+
+    // Its strength once awakened (at the awakening level).
+    GameSession::OwnedPetRecord preview;
+    preview.id = data.evolvesFrom;
+    preview.level = need;
+    Pet pet = session.BuildPet(preview, &data);
+    char text[64];
+    const struct { const char* label; float value; const char* fmt; } stats[5] = {
+        {"Attack", pet.Attack(), "%.0f"}, {"Defense", pet.Defense(), "%.0f"}, {"Max HP", pet.MaxHp(), "%.0f"},
+        {"Attack Speed", pet.AttackSpeed(), "%.2f/s"}, {"Range", pet.AttackRange(), "%.0f"}};
+    const float colW = (r.width - ctx.S(56.0f)) / 5.0f;
+    for (int i = 0; i < 5; ++i) {
+        const float x = r.x + ctx.S(28.0f) + colW * (static_cast<float>(i) + 0.5f);
+        std::snprintf(text, sizeof(text), stats[i].fmt, stats[i].value);
+        ui::DrawTextCentered(*ctx.font, stats[i].label, {x, r.y + ctx.S(200.0f)}, ctx.S(16.0f), theme::kTextMuted, theme::kOutline, 0.0f);
+        ui::DrawTextCentered(*ctx.font, text, {x, r.y + ctx.S(224.0f)}, ctx.S(22.0f), gfx::Mix(theme::kText, theme::kTextMuted, 0.5f), theme::kOutline, ctx.S(1.0f));
+    }
+    DrawSkills(ctx, session, data, nullptr, r.y + ctx.S(254.0f), r);
+}
+
+PetCollectionScreen::Action PetCollectionScreen::Draw(ui::Context& ctx, const InputManager& input, const GameSession& session) {
+    if (session.PetDb() == nullptr || session.PetDb()->Pets().empty()) return Action::Close;
+    const PetDatabase& db = *session.PetDb();
+    const std::vector<PetData>& all = db.Pets();
+    if (!pendingSelect_.empty()) {  // Select() from a dev flag: open the tab that pet is on
+        if (const PetData* p = db.Pet(pendingSelect_)) {
+            if (p->IsMythicalForm()) {
+                tab_ = Tab::Mythical;
+                selectedMythic_ = p->id;
+            } else {
+                tab_ = Tab::Base;
+                selectedBase_ = p->id;
+            }
+        }
+        selected_ = tab_ == Tab::Mythical ? selectedMythic_ : selectedBase_;
+        pendingSelect_.clear();
+    }
+    // Base tab: six element rows, each in pets.json order (starter first). Mythical tab: the Mythical forms.
+    std::vector<const PetData*> basePets, mythicPets;
+    for (int e = 0; e <= static_cast<int>(Element::Neutral); ++e) {
+        for (const PetData& p : all) {
+            if (static_cast<int>(p.element) == e && !p.IsMythicalForm()) basePets.push_back(&p);
+        }
+    }
+    for (const PetData& p : all) {
+        if (p.IsMythicalForm()) mythicPets.push_back(&p);
+    }
+    if (mythicPets.empty()) tab_ = Tab::Base;
     appear_ = std::min(1.0f, appear_ + ctx.dt * 4.0f);
     refusedFlash_ = std::max(0.0f, refusedFlash_ - ctx.dt * 1.6f);
+
+    // Tab / 1 / 2 or a click on the tabs under the cards; each tab keeps its own selection.
+    const Tab before = tab_;
+    if (!mythicPets.empty()) {
+        if (input.IsPressed(elymon::Action::Statistics)) tab_ = tab_ == Tab::Base ? Tab::Mythical : Tab::Base;
+        if (input.IsPressed(elymon::Action::SelectSword)) tab_ = Tab::Base;
+        if (input.IsPressed(elymon::Action::SelectAxe)) tab_ = Tab::Mythical;
+    }
+    ui::DimScreen(ctx, 0.74f * appear_);
+    if (!mythicPets.empty()) DrawTabs(ctx, session, static_cast<int>(mythicPets.size()));
+    if (tab_ != before) {
+        (before == Tab::Base ? selectedBase_ : selectedMythic_) = selected_;
+        selected_ = tab_ == Tab::Base ? selectedBase_ : selectedMythic_;
+    }
+    const bool mythicTab = tab_ == Tab::Mythical;
+    const std::vector<const PetData*>& sorted = mythicTab ? mythicPets : basePets;
+    const int capacity = mythicTab ? static_cast<int>(mythicAnim_.size()) : static_cast<int>(cardAnim_.size());
+    const int count = std::min(static_cast<int>(sorted.size()), capacity);
+    const int cols = mythicTab ? std::max(1, std::min(count, 3)) : kCols;
+
     int index = 0;
     for (int i = 0; i < count; ++i) {
-        if (pets[static_cast<std::size_t>(i)].id == selected_) index = i;
+        if (sorted[static_cast<std::size_t>(i)]->id == selected_) index = i;
     }
-    if (input.IsPressed(elymon::Action::MenuLeft)) index = (index + count - 1) % count;
-    if (input.IsPressed(elymon::Action::MenuRight)) index = (index + 1) % count;
-    if (input.IsPressed(elymon::Action::MenuUp)) index = (index + count - kCols) % count;
-    if (input.IsPressed(elymon::Action::MenuDown)) index = (index + kCols) % count;
-    selected_ = pets[static_cast<std::size_t>(index)].id;
+    if (count > 0) {
+        if (input.IsPressed(elymon::Action::MenuLeft)) index = (index + count - 1) % count;
+        if (input.IsPressed(elymon::Action::MenuRight)) index = (index + 1) % count;
+        if (count > cols) {
+            if (input.IsPressed(elymon::Action::MenuUp)) index = (index + count - cols) % count;
+            if (input.IsPressed(elymon::Action::MenuDown)) index = (index + cols) % count;
+        }
+        selected_ = sorted[static_cast<std::size_t>(index)]->id;
+    }
 
     Action result = Action::None;
     if (input.IsPressed(elymon::Action::MenuConfirm)) result = Action::Equip;
 
-    ui::DimScreen(ctx, 0.74f * appear_);
     const float W = static_cast<float>(ctx.screenWidth);
     const float slide = std::pow(1.0f - appear_, 3.0f) * ctx.S(24.0f);
     ui::DrawTextCentered(*ctx.titleFont, "Pet Collection", {W * 0.5f, ctx.S(68.0f) - slide}, ctx.S(60.0f), theme::kGold, theme::kOutline, ctx.S(4.0f));
-    ui::DrawTextCentered(*ctx.font, std::to_string(session.PetCollection().size()) + " / " + std::to_string(count) + " spirits bonded.  One travels with you; the others rest in reserve.",
-                         {W * 0.5f, ctx.S(122.0f) - slide}, ctx.S(21.0f), theme::kText, theme::kOutline, ctx.S(1.5f));
-    for (int row = 0; row * kCols < count; ++row) {  // element strip at the left of each row
-        const Element e = pets[static_cast<std::size_t>(row * kCols)].element;
-        const float y = kTopY + static_cast<float>(row) * (kCardH + kCardGap);
-        DrawRectangleRounded({ctx.S(kLeftX - 18.0f), ctx.S(y + 6.0f), ctx.S(7.0f), ctx.S(kCardH - 12.0f)}, 1.0f, 6, CombatSystem::ElementColor(e));
+    std::string subtitle;
+    if (mythicTab) {
+        subtitle = "Mythical Pets: a Base Pet awakens into its Mythical form at Lv " + std::to_string(session.MythicalLevel()) + ".";
+    } else {
+        subtitle = std::to_string(session.PetCollection().size()) + " / " + std::to_string(count) + " spirits bonded.  One travels with you; the others rest in reserve.";
     }
-    for (int i = 0; i < count; ++i) {
-        const float x = kLeftX + static_cast<float>(i % kCols) * (kCardW + kCardGap);
-        const float y = kTopY + static_cast<float>(i / kCols) * (kCardH + kCardGap);
-        DrawCard(ctx, session, pets[static_cast<std::size_t>(i)], i, {ctx.S(x), ctx.S(y), ctx.S(kCardW), ctx.S(kCardH)});
+    ui::DrawTextCentered(*ctx.font, subtitle, {W * 0.5f, ctx.S(122.0f) - slide}, ctx.S(21.0f), theme::kText, theme::kOutline, ctx.S(1.5f));
+
+    if (mythicTab) {
+        // One element row per Mythical element (Magma for now), tall cards.
+        const float gridW = kCols * kCardW + (kCols - 1) * kCardGap;
+        const float gap = 20.0f;
+        const float cw = (gridW - gap * static_cast<float>(cols - 1)) / static_cast<float>(cols);
+        const float ch = 440.0f;
+        for (int row = 0; row * cols < count; ++row) {
+            const Element e = sorted[static_cast<std::size_t>(row * cols)]->element;
+            const float y = kTopY + static_cast<float>(row) * (ch + gap);
+            DrawRectangleRounded({ctx.S(kLeftX - 18.0f), ctx.S(y + 8.0f), ctx.S(7.0f), ctx.S(ch - 16.0f)}, 1.0f, 6, CombatSystem::ElementColor(e));
+        }
+        for (int i = 0; i < count; ++i) {
+            const float x = kLeftX + static_cast<float>(i % cols) * (cw + gap);
+            const float y = kTopY + static_cast<float>(i / cols) * (ch + gap);
+            DrawMythicCard(ctx, session, *sorted[static_cast<std::size_t>(i)], i, {ctx.S(x), ctx.S(y), ctx.S(cw), ctx.S(ch)});
+        }
+        const float noteY = kTopY + ch + 34.0f;
+        const char* lines[3] = {"Each Mythical form keeps the level, EXP and skill ranks of the pet it grew from.",
+                                "It takes the same place in your collection: one spirit, a stronger shape.",
+                                "More Mythical elements will awaken later."};
+        for (int k = 0; k < 3; ++k) {
+            ui::DrawTextCentered(*ctx.font, lines[k], {ctx.S(kLeftX + gridW * 0.5f), ctx.S(noteY + 28.0f * static_cast<float>(k))}, ctx.S(18.0f),
+                                 k == 2 ? theme::kTextMuted : theme::kText, theme::kOutline, ctx.S(1.0f));
+        }
+    } else {
+        for (int row = 0; row * kCols < count; ++row) {  // element strip at the left of each row
+            const Element e = sorted[static_cast<std::size_t>(row * kCols)]->element;
+            const float y = kTopY + static_cast<float>(row) * (kCardH + kCardGap);
+            DrawRectangleRounded({ctx.S(kLeftX - 18.0f), ctx.S(y + 6.0f), ctx.S(7.0f), ctx.S(kCardH - 12.0f)}, 1.0f, 6, CombatSystem::ElementColor(e));
+        }
+        for (int i = 0; i < count; ++i) {
+            const float x = kLeftX + static_cast<float>(i % kCols) * (kCardW + kCardGap);
+            const float y = kTopY + static_cast<float>(i / kCols) * (kCardH + kCardGap);
+            DrawCard(ctx, session, *sorted[static_cast<std::size_t>(i)], i, {ctx.S(x), ctx.S(y), ctx.S(kCardW), ctx.S(kCardH)});
+        }
     }
-    const PetData* data = session.PetDb()->Pet(selected_);  // a card click this frame may have changed it
+    (tab_ == Tab::Base ? selectedBase_ : selectedMythic_) = selected_;
+
+    const PetData* data = db.Pet(selected_);  // a card click this frame may have changed it
+    if (data == nullptr) return result;
     const GameSession::OwnedPetRecord* record = session.PetRecord(selected_);
     const Rectangle details{ctx.S(1040.0f), ctx.S(kTopY), ctx.S(800.0f), ctx.S(630.0f)};
     ui::DrawPanel(details, ctx.S(22.0f), ctx.S(2.5f), theme::kPanelSolid);
-    if (record != nullptr) {
-        DrawOwned(ctx, session, *data, *record, details);
+    if (data->IsMythicalForm()) {
+        if (MythicUnlocked(session, *data)) {
+            DrawOwned(ctx, session, *data, *record, session.BuildPet(*record, data), details);
+        } else {
+            DrawLockedMythic(ctx, session, *data, details);
+        }
+    } else if (record != nullptr) {
+        if (!lab_) {
+            if (const PetData* form = session.RecordForm(*record)) data = form;
+        }
+        DrawOwned(ctx, session, *data, *record, session.BuildPet(*record, data), details);
     } else {
         DrawUnowned(ctx, session, *data, details);
     }
 
     // Swap: remaining time, the reason, the button.
-    const PetSwapBlock block = session.CanEquipPet(selected_);
+    const PetSwapBlock block = EquipBlock(session, selected_);
     const float cx = details.x + details.width * 0.5f;
-    const float left = session.PetSwitchCooldown();
+    const float left = lab_ ? 0.0f : session.PetSwitchCooldown();
     std::string reason = session.PetSwapMessage(block, selected_);
     if (block == PetSwapBlock::None) reason = "Ready: " + data->name + " takes over at once.";
+    if (block == PetSwapBlock::AlreadyActive) reason = data->name + " is already by your side.";
     if (block == PetSwapBlock::Cooldown) reason += " (the timer runs while you play)";
     const Color reasonColor = block == PetSwapBlock::None ? theme::kGood : (block == PetSwapBlock::AlreadyActive ? theme::kGoldLight : theme::kWarn);
     ui::DrawTextCentered(*ctx.font, reason, {cx, ctx.S(824.0f)}, ctx.S(21.0f + 2.0f * refusedFlash_), gfx::Mix(reasonColor, theme::kBad, refusedFlash_),
@@ -358,10 +658,10 @@ PetCollectionScreen::Action PetCollectionScreen::Draw(ui::Context& ctx, const In
     const float by = ctx.S(884.0f), bw = ctx.S(300.0f), bh = ctx.S(74.0f);
     if (ui::Button(ctx, {cx - bw - ctx.S(14.0f), by, bw, bh}, "Close", buttons_[0], false)) result = Action::Close;
     const bool can = block == PetSwapBlock::None;
-    const char* label = block == PetSwapBlock::AlreadyActive ? "Equipped" : "Equip Pet";
+    const char* label = block == PetSwapBlock::AlreadyActive ? "Equipped" : (block == PetSwapBlock::NotEvolved ? "Not Awakened" : "Equip Pet");
     if (ui::Button(ctx, {cx + ctx.S(14.0f), by, bw, bh}, label, buttons_[1], can, can)) result = Action::Equip;
-    ui::DrawTextCentered(*ctx.font, "Arrows  Select     Enter  Equip Pet     P / ` / Esc  Close", {W * 0.5f, ctx.S(1010.0f)}, ctx.S(18.0f),
-                         theme::kTextMuted, theme::kOutline, ctx.S(1.0f));
+    ui::DrawTextCentered(*ctx.font, "Arrows  Select     Tab / 1 / 2  Base / Mythical     Enter  Equip Pet     P / ` / Esc  Close", {W * 0.5f, ctx.S(1010.0f)},
+                         ctx.S(18.0f), theme::kTextMuted, theme::kOutline, ctx.S(1.0f));
     return result;
 }
 

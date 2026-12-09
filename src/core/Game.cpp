@@ -21,6 +21,7 @@
 #include "systems/BossAudio.h"
 #include "systems/WildlifeAudio.h"
 #include "systems/BeastAudio.h"
+#include "systems/MythicAudio.h"
 #include "rlgl.h"
 
 namespace elymon {
@@ -107,6 +108,7 @@ Game::Game(GameConfig config, LaunchOptions options)
     RegisterEnvironmentSounds(audio_);
     RegisterWildlifeSounds(audio_);
     RegisterBeastSounds(audio_);
+    RegisterMythicSounds(audio_);
     RegisterBossSounds(audio_);
     audio_.LoadBank();
     audio_.SetVolumes(settings_.masterVolume, settings_.sfxVolume, settings_.musicVolume);
@@ -358,7 +360,8 @@ Game::Game(GameConfig config, LaunchOptions options)
         }
     }
     if (options_.openCollection && states_.Current() == GameState::Playing) {
-        petCollection_.Reset(session_);
+        session_.UpdateEvolution();  // a Lv 40 pet shows in its Mythical form (it would evolve on the first frame)
+        petCollection_.Reset(session_, labActive_);
         if (!options_.swapPet.empty()) petCollection_.Select(options_.swapPet);
         states_.Push(GameState::Collection);
     }
@@ -402,6 +405,7 @@ void Game::SetUpVfxLab(const std::string& petId) {
     }
     labPet_ = std::clamp(labPet_, 0, count - 1);
     StartNewGame(all.empty() ? petId : all[static_cast<std::size_t>(labPet_)].id, "VFX Lab");
+    session_.SetEvolutionEnabled(false);  // Mythical pets (2026-12-09): lab pets stay the form they were picked in
     const Vector2 c = world_.TrainingCenter();
     // Keep the nearest dummy inside a self-centred ultimate (Owl, Tarantula, Elephant...) in the preview.
     bool selfUltimate = petId == "snowy_owl";
@@ -795,6 +799,8 @@ void Game::Update(float dt) {
                     session_.CancelAim();
                 } else if (buildMode_ == BuildMode::Closed && session_.NearbyShrine(world_) >= 0) {
                     session_.OfferSummonItem(world_);  // Phase 4G
+                } else if (buildMode_ == BuildMode::Closed && session_.PetWithinMeatReach()) {
+                    session_.FeedPetMeat();  // owner 2026-12-09: G next to the pet feeds it Meat
                 }
             }
             if (buildMode_ != BuildMode::Closed) {
@@ -833,7 +839,7 @@ void Game::Update(float dt) {
             }
             if (input_.IsPressed(Action::PetCollection)) {  // VFX Lab too: the Pet Test swaps pets here
                 session_.CancelAim();
-                petCollection_.Reset(session_);
+                petCollection_.Reset(session_, labActive_);
                 states_.Push(GameState::Collection);
                 break;
             }
@@ -960,6 +966,17 @@ void Game::UpdateGameplay(float dt) {
         session_.DevDamageBoss(options_.spawnBoss, nodes ? 1.0e5f : options_.bossHitDamage, nodes);
     }
     if (options_.dieAtFrame >= 0 && frameIndex_ == options_.dieAtFrame) session_.DevKillPlayer(true);
+    if (options_.feedMeatAt >= 0 && session_.HasPet()) {  // dev: --feed-meat-at N
+        Pet& pet = session_.ActivePet();
+        const Player& player = session_.GetPlayer();
+        if (frameIndex_ == options_.feedMeatAt) {
+            pet.position = Add(player.Position(), {player.Radius() + pet.Radius() + 50.0f, 0.0f});
+            pet.TakeDamage(pet.MaxHp() * 0.5f);
+            session_.GetPlayer().Items().Add(ItemId::Meat, 3);
+        } else if (frameIndex_ == options_.feedMeatAt + 40) {
+            session_.FeedPetMeat();
+        }
+    }
     if (options_.saveAtFrame >= 0 && frameIndex_ == options_.saveAtFrame) SaveGameNow(true);
     if (options_.swapAtFrame > 0 && frameIndex_ == options_.swapAtFrame) {
         if (labActive_) {  // Pet Test: same path as Equip in the collection
@@ -1366,6 +1383,7 @@ void Game::StartNewGame(const std::string& petId, const std::string& playerName)
     buildMode_ = BuildMode::Closed;
     // A fresh run starts at the Green Forest spawn with bare hands, a free Apple
     // Crossbow and the chosen starter pet at Level 1 (Phase 3).
+    session_.SetEvolutionEnabled(true);
     session_.StartNewRun(world_, petId, playerName);
     camera_.SnapTo(session_.GetPlayer().Position(), world_.Bounds(), GetScreenWidth(), GetScreenHeight());
     hintTimer_ = config_.ui.controlsHintSeconds;

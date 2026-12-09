@@ -271,6 +271,9 @@ bool LoadGameConfig(const std::string& path, GameConfig& config) {
     Read(it, "feedHeal", items.feedHeal);
     Read(it, "feedExp", items.feedExp);
     Read(it, "meatHeal", items.meatHeal);
+    Read(it, "salveHeal", items.salveHeal);
+    Read(it, "petMeatHeal", items.petMeatHeal);
+    Read(it, "petMeatRange", items.petMeatRange);
     Read(it, "bowMinLevel", items.bowMinLevel);
     Read(it, "bowWood", items.bowWood);
     Read(it, "bowStone", items.bowStone);

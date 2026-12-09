@@ -111,6 +111,17 @@ const char* VfxSpriteName(VfxSprite sprite) {
         case VfxSprite::SunLion: return "beast/sun_lion";
         case VfxSprite::IceBear: return "beast/ice_bear";
         case VfxSprite::Tentacle: return "beast/tentacle";
+        case VfxSprite::LavaPillar: return "mythic/lava_pillar";
+        case VfxSprite::VolcanoCone: return "mythic/volcano_cone";
+        case VfxSprite::MagmaCrack: return "mythic/magma_crack";
+        case VfxSprite::LavaPool: return "mythic/lava_pool";
+        case VfxSprite::LavaBlob: return "mythic/lava_blob";
+        case VfxSprite::VolcanicRock: return "mythic/volcanic_rock";
+        case VfxSprite::MagmaFeather: return "mythic/magma_feather";
+        case VfxSprite::PhoenixSpirit: return "mythic/phoenix_spirit";
+        case VfxSprite::HellMaw: return "mythic/hell_maw";
+        case VfxSprite::MagmaFang: return "mythic/magma_fang";
+        case VfxSprite::MoltenClaw: return "mythic/molten_claw";
     }
     return "none";
 }

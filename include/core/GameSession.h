@@ -32,7 +32,8 @@ namespace elymon {
 class World;
 
 // Why a pet cannot be equipped right now (Phase 4F).
-enum class PetSwapBlock { None, PlayerDead, NotOwned, AlreadyActive, KnockedOut, Cooldown, Busy };
+// NotEvolved (2026-12-09): a Mythical form picked in the collection before its Base Pet reached Lv 40.
+enum class PetSwapBlock { None, PlayerDead, NotOwned, AlreadyActive, KnockedOut, Cooldown, Busy, NotEvolved };
 enum class PetOrigin { Starter, Tamed, Purchased };
 // Base Pet Expansion: why the Advanced Pet Shop will not sell a pet right now.
 enum class PetBuyResult { Success, NotForSale, Locked, Owned, NoGold, NoItem };
@@ -118,6 +119,9 @@ public:
     bool PlaceBuilding(World& world, BuildingKind kind, Vector2 position);
     bool RemoveBuilding(World& world, int id);
     int NearbyChest(const World& world) const;
+    // G next to the pet (owner 2026-12-09): one Meat heals it petMeatHeal HP.
+    bool PetWithinMeatReach() const;
+    bool FeedPetMeat();   // false = nothing happened (denied with a message)
     void TransferChest(World& world, int id, bool deposit, int slot);
     CraftResult Craft(ToolKind kind);
     // Phase 4C-1: Bow and Arrows (Crafting menu).
@@ -226,7 +230,9 @@ public:
     // --- Phase 4F: Pet Collection & Swap (src/core/PetCollection.cpp, docs/PET_COLLECTION_DESIGN.md) ---
     static constexpr float kPetSwitchCooldown = 15.0f;
     const OwnedPetRecord* PetRecord(const std::string& petId) const;  // null = not owned
-    Pet BuildPet(const OwnedPetRecord& record) const;                 // the pet a record describes (stats, ranks...)
+    // The pet a record describes (stats, ranks...); `form` shows the record in another form of the same species
+    // (the Pet Test lists every Mythical form, evolved or not).
+    Pet BuildPet(const OwnedPetRecord& record, const PetData* form = nullptr) const;
     PetSwapBlock CanEquipPet(const std::string& petId) const;
     std::string PetSwapMessage(PetSwapBlock block, const std::string& petId) const;
     // Swaps the active pet. Anything but None means nothing changed (no timer either).
@@ -244,6 +250,13 @@ public:
     const PetSwapVisual& SwapVisual() const { return petSwap_; }
     // tests / screenshots: adds a tamed pet; allRanks spends every skill point (Pet Test in the VFX Lab).
     void DevOwnPet(const std::string& petId, int level, bool allRanks = false);
+    // --- Mythical evolution (2026-12-09, docs/MYTHICAL_PETS_DESIGN.md) ---
+    bool IsActivePetSpecies(const std::string& petId) const;      // same species as the active pet (form or base)
+    const PetData* RecordForm(const OwnedPetRecord& record) const; // the form a record is in (Base or Mythical)
+    int MythicalLevel() const { return config_.pets.mythicalLevel; }  // a Base Pet awakens into its Mythical form here
+    void SetEvolutionEnabled(bool on) { evolutionEnabled_ = on; } // the VFX Lab keeps its pets as they are
+    bool EvolutionEnabled() const { return evolutionEnabled_; }
+    void UpdateEvolution();
 
     // --- Base Pet Expansion: Advanced Pet Shop (src/core/PetShop.cpp, docs/BASE_PETS_DESIGN.md) ---
     // An element's page opens for good once any pet of that element reaches kPetShopUnlockLevel.
@@ -367,6 +380,7 @@ private:
     void CompleteElementalBond(Unit& unit, const WildSpecies& species, World& world);
     void SyncActivePetToCollection() const;
     OwnedPetRecord* FindRecord(const std::string& petId) const;
+    bool evolutionEnabled_ = true;
     Vector2 FindPetSpot(float radius, const World& world);
     void UpdateReservePets(float dt);
     void HandlePetInput(const FrameInput& input);
@@ -484,6 +498,11 @@ private:
     float feederAnim_ = 0.0f;
     bool elementPetBuff_ = false, elementPlayerBuff_ = false;
     float waterRegenFx_ = 0.0f;
+    // Mythical Pets (2026-12-09): the always-on aura (particles + one looping bed kept by handle, stopped as
+    // soon as the pet is gone, knocked out, swapped or the world is silenced: nothing leaks).
+    void UpdateMythicAura(float dt);
+    float mythicAuraAcc_ = 0.0f, mythicStepTimer_ = 0.0f, mythicLoopRetry_ = 0.0f;
+    int mythicAuraLoop_ = 0;
     std::vector<std::uint8_t> explored_;
     int exploreCols_ = 0;
     int exploreRows_ = 0;

@@ -85,7 +85,10 @@ void VfxAtlas::Build(const std::string& assetRoot) {
         } else {
             const bool big = s == VfxSprite::TigerSpirit || s == VfxSprite::FlameClaw || s == VfxSprite::KomodoJaw ||
                              s == VfxSprite::StormEagle || s == VfxSprite::JaguarSpirit || s == VfxSprite::SalamanderSpirit ||
-                             (s >= VfxSprite::FrostSpike && s <= VfxSprite::Tentacle);
+                             (s >= VfxSprite::FrostSpike && s <= VfxSprite::Tentacle) ||
+                             s == VfxSprite::LavaPillar || s == VfxSprite::VolcanoCone || s == VfxSprite::MagmaCrack ||
+                             s == VfxSprite::LavaPool || s == VfxSprite::PhoenixSpirit || s == VfxSprite::HellMaw ||
+                             s == VfxSprite::MoltenClaw;
             images[i] = FromSvg(root + "svg/vfx/" + VfxSpriteName(s) + ".svg", big ? kBigCell : kCell);
         }
     }

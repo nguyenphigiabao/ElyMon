@@ -10,6 +10,7 @@
 #include "systems/VfxLibrary.h"
 #include "systems/ElementVfx.h"
 #include "systems/BeastVfx.h"
+#include "systems/MythicVfx.h"
 #include "world/World.h"
 
 namespace elymon {
@@ -381,7 +382,8 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
         const bool stormLook = p.look == ProjectileLook::StormFeather || p.look == ProjectileLook::Plasma;
         const bool plasmaLook = p.look == ProjectileLook::Plasma;
         const bool webLook = p.look == ProjectileLook::WebBall;
-        if (fireLook || venomLook || iceLook || newLook || stormLook || webLook) {
+        const bool magmaLook = p.look == ProjectileLook::MagmaFeather || p.look == ProjectileLook::MagmaOrb || p.look == ProjectileLook::MagmaBolt;
+        if (fireLook || venomLook || iceLook || newLook || stormLook || webLook || magmaLook) {
             // Visual-only comet tail history (60 Hz) and the travel emitter.
             p.trailTimer += dt;
             if (p.trailTimer >= 1.0f / 60.0f) {
@@ -390,7 +392,9 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
                 p.trail[0] = p.position;
                 p.trailCount = std::min(p.trailCount + 1, static_cast<int>(p.trail.size()));
             }
-            if (stormLook) {
+            if (magmaLook) {
+                vfx::MagmaTravel(effects, p.position, p.velocity, p.radius, p.look == ProjectileLook::MagmaFeather, dt, p.fxAccum);
+            } else if (stormLook) {
                 vfx::StormTravel(effects, p.position, p.velocity, plasmaLook, dt, p.fxAccum);
             } else if (webLook) {
                 vfx::WebTravel(effects, p.position, p.velocity, dt, p.fxAccum);
@@ -517,13 +521,25 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
             z.age+=dt;z.remaining-=dt;
             while(z.strikesDone<z.strikes && z.age+0.0001f>=z.strikesDone*z.tickInterval){
                 // Each storm pulse strikes all currently living targets in the area.
+                const bool magma = z.element == Element::Magma;  // Volcanic Eruption: burning rock rains down
                 for (const auto& u : units.Units()) {
                     if (!u.alive || DistanceSq(u.position,z.position) > (z.radius+u.radius)*(z.radius+u.radius)) continue;
                     const Vector2 at = u.position;
                     ApplyHit(u.id,z.tick,z.position,units,effects);
-                    vfx::ElectricStrike(effects,{at.x-30,at.y-210},at,true);
+                    if (magma) vfx::MagmaBomb(effects, at, 1.0f);
+                    else vfx::ElectricStrike(effects,{at.x-30,at.y-210},at,true);
+                }
+                if (magma) {  // and a few on empty ground, so the whole crater erupts
+                    for (int k = 0; k < 2; ++k) {
+                        const float a = effects.RandomUnit() * kTau;
+                        const float d = std::sqrt(effects.RandomUnit()) * z.radius * 0.9f;
+                        vfx::MagmaBomb(effects, Add(z.position, Scale(FromAngle(a), d)), 0.8f);
+                    }
                 }
                 ++z.strikesDone;
+            }
+            if (z.element == Element::Magma) {
+                vfx::MagmaFieldTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.3f, z.remaining / 0.6f}), false, dt, z.fxAccum);
             }
             continue;
         }
@@ -535,7 +551,9 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
             HitCircle(z.position, z.radius, z.tick, units, effects);
         }
         // Element particles rising from the zone.
-        if (z.style == 1) {
+        if (z.element == Element::Magma) {  // Mythical Magma: lava pools, fissures, the Cerberus lava trail
+            vfx::MagmaFieldTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.3f, z.remaining / 0.6f}), z.small, dt, z.fxAccum);
+        } else if (z.style == 1) {
             vfx::WebZoneTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.5f, z.remaining / 0.6f}), dt, z.fxAccum);
         } else if (z.style == 2) {
             vfx::FrogRainTick(effects, z.position, z.radius, z.age, dt, z.duration);

@@ -48,6 +48,8 @@ float Pivot(VfxSprite s) {
         case VfxSprite::StoneSpike:
         case VfxSprite::Geyser: return 0.94f;
         case VfxSprite::Tentacle: return 0.95f;
+        case VfxSprite::LavaPillar: return 0.95f;
+        case VfxSprite::VolcanoCone: return 0.86f;
         default: return 0.5f;
     }
 }

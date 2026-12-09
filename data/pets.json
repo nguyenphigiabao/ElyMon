@@ -114,6 +114,7 @@
       "name": "African Wild Dog",
       "element": "Fire",
       "role": "Assassin / Pack Hunter",
+      "mythical": {"id": "cerberus", "name": "Cerberus", "element": "Magma"},
       "description": "A painted ember hound that runs prey down in relays and finishes them in a blur of bites.",
       "starter": false,
       "price": 0,
@@ -148,6 +149,7 @@
       "name": "Lion",
       "element": "Fire",
       "role": "Heavy Melee / Bruiser",
+      "mythical": {"id": "magma_chimera", "name": "Magma Chimera", "element": "Magma"},
       "description": "A sun-maned king: crushing mauls, a royal charge and a roar that stops enemies cold.",
       "starter": false,
       "price": 0,
@@ -516,6 +518,51 @@
       "basicAttack": "komodo_bite",
       "passive": "septic_saliva",
       "skills": {"Q": "dragon_lunge", "E": "tail_lash", "F": "venom_tear", "R": "primal_frenzy"}
+    },
+    {
+      "id": "phoenix",
+      "name": "Phoenix",
+      "element": "Magma",
+      "role": "Mythical Mage / Sustain",
+      "description": "A firebird of molten plumage. It rains magma from the sky and rises again from its own flames.",
+      "evolvesFrom": "red_fox",
+      "artScale": 1.62,
+      "radius": 40,
+      "stats": {"hp": 1500, "atk": 235, "def": 70, "moveSpeed": 300, "attackSpeed": 1.35, "attackRange": 320, "heal": 3, "control": 6},
+      "peak": {"hp": 1500, "atk": 235, "def": 70, "moveSpeed": 300, "attackSpeed": 1.35, "attackRange": 320, "heal": 3, "control": 6},
+      "basicAttack": "magma_feather",
+      "passive": "eternal_flame",
+      "skills": {"Q": "magma_orb", "E": "eruption", "F": "flame_wings", "R": "phoenix_rebirth"}
+    },
+    {
+      "id": "magma_chimera",
+      "name": "Magma Chimera",
+      "element": "Magma",
+      "role": "Mythical Tank / Bruiser",
+      "description": "A lion clad in volcanic rock, a goat head spitting magma from its back and a serpent for a tail.",
+      "evolvesFrom": "lion",
+      "artScale": 1.5,
+      "radius": 48,
+      "stats": {"hp": 2900, "atk": 240, "def": 175, "moveSpeed": 245, "attackSpeed": 0.95, "attackRange": 125, "heal": 2, "control": 8},
+      "peak": {"hp": 2900, "atk": 240, "def": 175, "moveSpeed": 245, "attackSpeed": 0.95, "attackRange": 125, "heal": 2, "control": 8},
+      "basicAttack": "molten_maul",
+      "passive": "volcanic_hide",
+      "skills": {"Q": "goat_hellfire", "E": "serpent_lash", "F": "molten_pounce", "R": "volcanic_eruption"}
+    },
+    {
+      "id": "cerberus",
+      "name": "Cerberus",
+      "element": "Magma",
+      "role": "Mythical Bruiser / Melee DPS",
+      "description": "The three-headed hellhound, black stone armour split by magma. Each head hunts on its own.",
+      "evolvesFrom": "african_wild_dog",
+      "artScale": 1.55,
+      "radius": 46,
+      "stats": {"hp": 2300, "atk": 255, "def": 110, "moveSpeed": 310, "attackSpeed": 1.55, "attackRange": 105, "heal": 1, "control": 7},
+      "peak": {"hp": 2300, "atk": 255, "def": 110, "moveSpeed": 310, "attackSpeed": 1.55, "attackRange": 105, "heal": 1, "control": 7},
+      "basicAttack": "hellfang",
+      "passive": "three_hungers",
+      "skills": {"Q": "triple_bite", "E": "infernal_charge", "F": "hellfire_roar", "R": "gates_of_hell"}
     }
   ]
 }

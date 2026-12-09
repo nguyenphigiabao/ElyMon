@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- ELYMON skill icon plate - Magma (Mythical), Passive (round). Same tones as fire_square. -->
+  <defs>
+    <circle id="plate" cx="64" cy="64" r="61"/>
+    <clipPath id="clip"><use href="#plate"/></clipPath>
+  </defs>
+  <use href="#plate" fill="#24161A"/>
+  <g clip-path="url(#clip)">
+    <circle cx="62" cy="60" r="54" fill="#2E1A1C"/>
+    <circle cx="62" cy="60" r="41" fill="#3C1E1C"/>
+    <circle cx="62" cy="60" r="27" fill="#5A2216"/>
+    <path d="M -4,96 C 36,122 96,114 132,62 L 132,132 L -4,132 Z" fill="#0E0606" fill-opacity="0.38"/>
+    <path d="M 12,52 C 14,30 28,15 50,11 C 34,19 22,32 17,52 Z" fill="#7A3A2E"/>
+    <circle cx="24" cy="94" r="2.4" fill="#D0521E"/>
+    <circle cx="102" cy="26" r="2.0" fill="#D0521E"/>
+  </g>
+  <use href="#plate" fill="none" stroke="#2B1D1A" stroke-width="4"/>
+</svg>

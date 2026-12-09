@@ -38,7 +38,7 @@ std::array<ItemInfo, kItemCount>& Table() {
             ItemCategory::Tool, 1, 5, true);
         set(ItemId::Bow, "bow", "Bow", "Hold to draw, release to shoot an Arrow. A full draw hits hardest.", ItemCategory::Weapon, 1, 6, true);
         set(ItemId::Arrow, "arrow", "Arrow", "Ammunition for the Bow.", ItemCategory::Weapon, 99, -1, false);
-        set(ItemId::Meat, "meat", "Meat", "Eat to heal. Wild animals may like it too.", ItemCategory::Consumable, 50, -1, true);
+        set(ItemId::Meat, "meat", "Meat", "Eat to heal, or press G next to your pet to heal it. Wild animals may like it too.", ItemCategory::Consumable, 50, -1, true);
         set(ItemId::Hide, "hide", "Hide", "Tough animal hide. A crafting material.", ItemCategory::Material, 99);
         set(ItemId::Fang, "fang", "Fang", "A sharp fang from a predator.", ItemCategory::Material, 99);
         set(ItemId::Feather, "feather", "Feather", "A soft feather.", ItemCategory::Material, 99);
@@ -46,7 +46,7 @@ std::array<ItemInfo, kItemCount>& Table() {
         set(ItemId::Chitin, "chitin", "Chitin", "Hard plates from armoured creatures.", ItemCategory::Material, 99);
         set(ItemId::Shell, "shell", "Shell", "A smooth shell from the coast.", ItemCategory::Material, 99);
         set(ItemId::Ember, "ember", "Ember", "A warm glowing stone from Inferno creatures.", ItemCategory::Material, 99);
-        set(ItemId::HealingSalve, "healing_salve", "Healing Salve", "Use to restore 60 HP.", ItemCategory::Consumable, 50, -1, true);
+        set(ItemId::HealingSalve, "healing_salve", "Healing Salve", "Use to restore 150 HP.", ItemCategory::Consumable, 50, -1, true);
         set(ItemId::Berries, "berries", "Berries", "Sweet forest berries. Eat for a small heal or tame a Wild Fox.", ItemCategory::Consumable, 50, -1, true);
         set(ItemId::Fish, "fish", "Fish", "Fresh coastal fish. Eat for a small heal or tame a Wild Otter.", ItemCategory::Consumable, 50, -1, true);
         set(ItemId::FrostBerry, "frost_berry", "Frost Berry", "Chilled tundra berry. Eat for a small heal or tame a Snow Owl.", ItemCategory::Consumable, 50, -1, true);

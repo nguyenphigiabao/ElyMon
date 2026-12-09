@@ -48,6 +48,9 @@ ProjectileLook LookByName(const std::string& look, Element e, bool basic) {
     if (look == "stormFeather") return ProjectileLook::StormFeather;
     if (look == "plasma") return ProjectileLook::Plasma;
     if (look == "webBall") return ProjectileLook::WebBall;
+    if (look == "magmaFeather") return ProjectileLook::MagmaFeather;
+    if (look == "magmaOrb") return ProjectileLook::MagmaOrb;
+    if (look == "magmaBolt") return ProjectileLook::MagmaBolt;
     return LookFor(e, basic);
 }
 
@@ -621,7 +624,7 @@ CastResult SkillSystem::Execute(Pet& pet, const SkillData& s, int r, Vector2 aim
                     storm.strikes = static_cast<int>(s.Get("strikes", r));
                     storm.tick = Payload(s, r, pet);
                     storm.tickInterval = storm.duration / static_cast<float>(std::max(1, storm.strikes - 1));
-                    storm.visual = 5;
+                    storm.visual = s.element == Element::Magma ? 6 : 5;  // Magma: a volcano, not a thunderstorm
                     combat.AddZone(storm);
                     vfx::BeastZoneStart(effects, s.fx, s.element, at, radius, storm.duration);
                     break;
@@ -833,6 +836,20 @@ CastResult SkillSystem::Execute(Pet& pet, const SkillData& s, int r, Vector2 aim
             }
             combat.ApplyHit(target, Payload(s, r, pet), pet.position, units, effects);
             if (beast) {
+                // Mythical multi-bite (Cerberus Triple Bite): the next bites land a beat apart (PetController).
+                const int hits = static_cast<int>(s.Get("hits", r, 1.0f));
+                for (int i = 1; i < hits; ++i) {
+                    Pet::FollowUpHit f;
+                    f.unit = target;
+                    f.hit = Payload(s, r, pet);
+                    f.hit.damage *= s.Get("followUpPct", r, 100.0f) / 100.0f;
+                    if (i < hits - 1) f.hit.stunDuration = 0.0f;  // the last bite carries the stun
+                    f.timer = s.Get("hitInterval", r, 0.18f) * static_cast<float>(i);
+                    f.index = i;
+                    f.fx = s.fx;
+                    pet.followUps.push_back(f);
+                }
+                pet.headTurn = 0;
                 vfx::BeastBite(effects, s.fx, s.element, from, to, targetRadius);
                 break;
             }
@@ -883,6 +900,7 @@ void SkillSystem::PerformBasicAttack(Pet& pet, int unitId, UnitSystem& units, Co
     const Vector2 dir = Normalize(Sub(target->position, pet.position));
     pet.facing = std::atan2(dir.y, dir.x);
     pet.attackAnim = 1.0f;
+    pet.headTurn = (pet.headTurn + 1) % 3;  // Cerberus: the three heads take turns (drawing only)
     // Base Pet Expansion: every Nth basic attack carries the passive (bonus damage, stun, freeze...).
     bool empowered = false;
     if (const SkillData* passive = Passive(pet); passive != nullptr && passive->passive == PassiveEffect::EveryNth) {

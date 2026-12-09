@@ -119,6 +119,9 @@ struct LaunchOptions {
     int bossHitFrame = -1;  // --boss-hit <frame> <damage>: damages the boss (-1 = breaks its weak points)
     float bossHitDamage = 0.0f;
     int dieAtFrame = -1;
+    // --feed-meat-at N: at frame N the pet loses half its HP next to the player and 3 Meat are given;
+    // G (feed Meat) is pressed at N + 40 (screenshots of the hint and the feeding).
+    int feedMeatAt = -1;
     std::string viewSpot;         // --view NAME: with --quickstart, start at a terrain showcase spot
                                   // (spawn, lake, ford, river, grove, edge) or "X,Y"
     // Demo Save System. Dev runs (--quickstart, --vfx-lab, --shot, --bench-*) never touch the

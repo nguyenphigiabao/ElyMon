@@ -48,6 +48,12 @@ void Game::DrawBuildingUI(ui::Context& ctx) {
                 if (s != nullptr && !session_.OwnsPetSpecies(s->tame) && calm && s->AcceptsFood(held)) {
                     banner("Click " + s->name + " to feed " + GetItemInfo(held).name, kGold);
                 }
+            } else if (session_.HasPet() && session_.PetWithinMeatReach() && !session_.ActivePet().IsKnockedOut() &&
+                       session_.ActivePet().Hp() < session_.ActivePet().MaxHp() &&
+                       session_.GetPlayer().Items().Has(ItemId::Meat)) {
+                // Owner 2026-12-09: Meat heals the pet (only shown when it is hurt, the pet is always close).
+                banner("G   Feed Meat to " + session_.ActivePet().Data()->name + "   (+" +
+                           std::to_string(session_.Items().petMeatHeal) + " HP)", kGold);
             }
         }
         return;

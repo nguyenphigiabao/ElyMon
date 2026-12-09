@@ -10,6 +10,8 @@
 #include "systems/AudioSystem.h"
 #include "systems/VfxLibrary.h"
 #include "systems/ElementVfx.h"
+#include "systems/MythicVfx.h"
+#include "gfx/Palette.h"
 #include "world/World.h"
 
 namespace elymon {
@@ -141,6 +143,7 @@ void GameSession::PlaySfx(const std::string& name, Vector2 where, SoundPriority 
 
 void GameSession::DevPrepareLab(int petLevel, Vector2 where, World& world) {
     if (!pet_.Valid()) return;
+    evolutionEnabled_ = false;  // lab and Boss Test pets stay the species that was picked (a Lv 40 Red Fox stays a fox)
     pet_.SetLevel(petLevel);
     for (bool any = true; any;) {  // spend every point on whatever can be ranked, Q/E/F/R in turn
         any = false;
@@ -644,6 +647,34 @@ void GameSession::WaterWake(float dt, const World& world) {
 void GameSession::SilenceWorld() {
     if (audio_ != nullptr) audio_->StopWorld();
     soundLoops_.clear();
+    mythicAuraLoop_ = 0;  // StopWorld ended it
+}
+
+void GameSession::UpdateMythicAura(float dt) {
+    const bool active = pet_.Valid() && pet_.Data() != nullptr && pet_.Data()->IsMythicalForm() && !pet_.IsKnockedOut();
+    if (active) {
+        const PetData& d = *pet_.Data();
+        const float R = pet_.Radius() * palette::kPetVisualScale * d.artScale;
+        const float moving = std::min(1.0f, Length(pet_.velocity) / 150.0f);
+        const float intensity = 1.0f + 1.5f * pet_.castAnim + 0.8f * pet_.attackAnim + (pet_.Charging() ? 2.0f : 0.0f);
+        vfx::MythicAuraTick(effects_, d.id, pet_.position, R, pet_.facing, moving, intensity, dt, mythicAuraAcc_, mythicStepTimer_);
+    }
+    if (audio_ == nullptr) return;
+    mythicLoopRetry_ = std::max(0.0f, mythicLoopRetry_ - dt);
+    if (active && (mythicAuraLoop_ == 0 || !audio_->LoopActive(mythicAuraLoop_)) && mythicLoopRetry_ <= 0.0f) {
+        SoundParams p;
+        p.volume = 0.32f;
+        p.priority = SoundPriority::Status;
+        p.positional = true;
+        p.position = pet_.position;
+        mythicAuraLoop_ = audio_->StartLoop("mythic/aura", p, 0.8f);
+        mythicLoopRetry_ = 1.0f;  // a full mixer is retried once a second, not every frame
+    }
+    if (active && mythicAuraLoop_ != 0) audio_->SetLoopPosition(mythicAuraLoop_, pet_.position);
+    if (!active && mythicAuraLoop_ != 0) {
+        audio_->StopLoop(mythicAuraLoop_, 0.5f);
+        mythicAuraLoop_ = 0;
+    }
 }
 
 void GameSession::Deny(const std::string& message, float cooldown) {
@@ -712,6 +743,7 @@ void GameSession::Update(float dt, const FrameInput& rawInput, World& world) {
         }
     }
     UpdateReservePets(dt);
+    UpdateEvolution();
     if (wildlife_.Enabled()) {
         WildlifeSystem::Context wc;
         wc.world = &world;
@@ -778,6 +810,7 @@ void GameSession::Update(float dt, const FrameInput& rawInput, World& world) {
             }
         }
     }
+    UpdateMythicAura(dt);
     effects_.Update(dt);
     // Sounds queued next to the visuals this frame go to the mixer (positional).
     const std::vector<SoundCue> cues = effects_.TakeSounds();
@@ -812,7 +845,7 @@ void GameSession::HandleItems(const FrameInput& input) {
 
     if (equipment_.SelectedItem() == HeldItem::Food) {
         const ItemId item = player_.Items().Slot(selectedSlot_).id;
-        const int heal = item == ItemId::HealingSalve ? 60 : (item == ItemId::Meat ? cfg.meatHeal : 10);
+        const int heal = item == ItemId::HealingSalve ? cfg.salveHeal : (item == ItemId::Meat ? cfg.meatHeal : 10);
         return EatFood(item, heal);
     }
     if (equipment_.SelectedItem() == HeldItem::Apple) {
@@ -883,6 +916,53 @@ void GameSession::FeedPet() {
     const int pointsBefore = pet_.AvailableSkillPoints();
     const int gained = pet_.AddExperience(cfg.feedExp);  // EXP even at full health
     if (gained > 0) OnPetLevelsGained(gained, pointsBefore);
+}
+
+bool GameSession::PetWithinMeatReach() const {
+    if (dead_ || !pet_.Valid()) return false;
+    const float gap = Distance(player_.Position(), pet_.position) - player_.Radius() - pet_.Radius();
+    return gap <= config_.items.petMeatRange;
+}
+
+bool GameSession::FeedPetMeat() {
+    if (!PetWithinMeatReach()) return false;
+    const std::string& name = pet_.Data()->name;
+    if (pet_.IsKnockedOut()) {
+        Deny(name + " is knocked out. It cannot eat now.");
+        return false;
+    }
+    Inventory& items = player_.Items();
+    if (!items.Has(ItemId::Meat)) {
+        Deny("You have no Meat. Hunt wild animals to get some.");
+        return false;
+    }
+    if (pet_.Hp() >= pet_.MaxHp()) {
+        Deny(name + " is already at full health.");
+        return false;
+    }
+    items.Remove(ItemId::Meat, 1);
+    RefreshHeld();
+    const float healed = pet_.Heal(static_cast<float>(config_.items.petMeatHeal));
+    const Vector2 p = pet_.position;
+    effects_.Text({p.x, p.y - 44.0f}, "+" + std::to_string(static_cast<int>(healed + 0.5f)) + " HP",
+                  Color{120, 240, 130, 255}, 22.0f, 1.0f);
+    FeedHearts(effects_, p);
+    BurstStyle crumbs;  // meat scraps at the pet's mouth
+    crumbs.colorA = Color{196, 92, 70, 255};
+    crumbs.colorB = Color{255, 214, 170, 255};
+    crumbs.speedMin = 30.0f;
+    crumbs.speedMax = 110.0f;
+    crumbs.life = 0.5f;
+    effects_.Burst(Add(p, Scale(FromAngle(pet_.facing), pet_.Radius())), 8, crumbs);
+    BurstStyle heal;
+    heal.colorA = Color{120, 240, 130, 255};
+    heal.colorB = Color{220, 255, 220, 255};
+    heal.speedMin = 20.0f;
+    heal.speedMax = 70.0f;
+    heal.life = 0.8f;
+    effects_.Burst(p, 10, heal);
+    Play(SoundId::Craft, 0.6f);
+    return true;
 }
 
 void GameSession::HandlePetInput(const FrameInput& input) {
@@ -1829,11 +1909,8 @@ Color ElementBondColor(Element e) {
 
 bool GameSession::OwnsPetSpecies(const std::string& petId) const {
     if (petId.empty()) return false;
-    if (pet_.Valid() && pet_.Data() != nullptr && pet_.Data()->id == petId) return true;
-    for (const OwnedPetRecord& r : petCollection_) {
-        if (r.id == petId) return true;
-    }
-    return false;
+    if (IsActivePetSpecies(petId)) return true;
+    return FindRecord(petId) != nullptr;
 }
 
 const Unit* GameSession::NearbyTameable(float maxRange) const {

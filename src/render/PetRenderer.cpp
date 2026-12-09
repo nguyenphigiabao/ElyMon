@@ -274,7 +274,9 @@ void WorldRenderer::DrawPetAura(const Pet& pet, Vector2 ground, float R, float t
 
 void WorldRenderer::DrawRiggedPet(const Pet& pet, const PetRig& rig, float time, PetAnimState& st, float scaleMul) {
     const RigMotion& mo = rig.motion;
-    const float R = pet.Radius() * palette::kPetVisualScale * scaleMul;
+    // Mythical forms are drawn bigger than their hitbox suggests (near Sub-Boss size, `artScale` in pets.json).
+    const float artScale = pet.Data() != nullptr ? pet.Data()->artScale : 1.0f;
+    const float R = pet.Radius() * palette::kPetVisualScale * scaleMul * artScale;
     const float k = R / 30.0f;  // world units per art unit
 
     // --- time step from the pet's own animation clock (frame-rate independent)
@@ -299,7 +301,7 @@ void WorldRenderer::DrawRiggedPet(const Pet& pet, const PetRig& rig, float time,
 
     const float speed = Length(pet.velocity);
     const float moving = Clamp(speed / 150.0f, 0.0f, 1.0f);
-    const float gait = pet.animTime * (9.0f + 5.0f * moving);
+    const float gait = pet.animTime * (9.0f + 5.0f * moving) * mo.gaitRate;
 
     // --- turning: the head leads, the body follows a beat later
     if (dt > 0.0f) {
@@ -349,12 +351,22 @@ void WorldRenderer::DrawRiggedPet(const Pet& pet, const PetRig& rig, float time,
     const float leapT = pet.dashLeap && pet.dashTotal > 0.0f ? 1.0f - Clamp(pet.dashRemaining / pet.dashTotal, 0.0f, 1.0f) : -1.0f;
     const float air = leapT >= 0.0f ? std::sin(kPi * leapT) * R * 0.85f : 0.0f;
     const float airScale = leapT >= 0.0f ? 1.0f + 0.14f * std::sin(kPi * leapT) : 1.0f;
-    const float lunge = strike * R * 0.18f + castPush * R * 0.10f + slam * R * .15f - st.windup * R * .1f - hurt * R * 0.14f;
+    // Mythical: they coil back just before a blow lands (anticipation), then the strike snaps further.
+    float coil = 0.0f;
+    if (mo.mythic) {
+        const bool ready = pet.targetUnit >= 0 && pet.attackAnim <= 0.0f && pet.attackTimer > 0.0f && pet.attackTimer < 0.24f;
+        const float goal = ready ? 1.0f - pet.attackTimer / 0.24f : 0.0f;
+        st.windupStrike += (goal - st.windupStrike) * (1.0f - std::exp(-25.0f * dt));
+        coil = st.windupStrike;
+    }
+    const float strikeReach = mo.mythic ? 1.35f : 1.0f;
+    const float lunge = strike * R * 0.18f * strikeReach + castPush * R * 0.10f + slam * R * .15f - st.windup * R * .1f - hurt * R * 0.14f -
+                        coil * R * 0.12f;
     const float hop = std::fabs(std::sin(gait)) * mo.hop * R * moving + air;
     const float breath = std::sin(pet.animTime * 2.4f) * (1.0f - moving) * (1.0f - fall);
     const float sx = (1.0f + 0.05f * moving * std::cos(2.0f * gait) + 0.06f * strike - breath * mo.breathe * 0.4f - 0.08f * hurt + 0.08f * fall) * airScale;
     const float sy = (1.0f - 0.035f * moving * std::cos(2.0f * gait) - 0.03f * strike + breath * mo.breathe - slam * .14f + windup * .08f + 0.1f * hurt -
-                      0.42f * fall) * airScale;
+                      0.42f * fall + 0.05f * coil) * airScale;
 
     // Snakes: the whole body sways; the head counter-rotates so it stays on target.
     float wiggle = 0.0f;
@@ -370,7 +382,8 @@ void WorldRenderer::DrawRiggedPet(const Pet& pet, const PetRig& rig, float time,
     const Vector2 bodyPos{ground.x, ground.y - hop - windup * R * .2f + slam * R * .08f};
     auto B = [&](Vector2 art) { return Add(bodyPos, Rot({art.x * k * sx, art.y * k * sy}, body)); };
 
-    DrawPetAura(pet, pet.position, R, time);
+    if (mo.mythic) DrawMythicAura(pet, pet.position, R, time, st.windup, coil);
+    else DrawPetAura(pet, pet.position, R, time);
 
     // --- paws: planted on the ground, stepping in diagonal pairs
     if (rig.paw.Valid()) {
@@ -414,13 +427,26 @@ void WorldRenderer::DrawRiggedPet(const Pet& pet, const PetRig& rig, float time,
 
     // --- body
     DrawSpriteEx(assets_->Get(assets_->Find(rig.body.sprite)), B(rig.body.pivot), R, body * kRadToDeg, rigTint_, sx, sy);
+    // Mythical back piece (Chimera goat head + spikes, Cerberus spine ridge): rides the body; the goat rears
+    // when the Chimera casts and tosses its head now and then.
+    if (rig.back.Valid()) {
+        const float toss = rig.petId == "magma_chimera" ? 0.05f * std::sin(time * 1.7f) - 0.16f * castPush - 0.1f * st.windup : 0.0f;
+        DrawSpriteEx(assets_->Get(assets_->Find(rig.back.sprite)), B(rig.back.pivot), R, (body + toss) * kRadToDeg, rigTint_, sx, sy);
+        if (rig.petId == "magma_chimera") {  // the goat's burning eyes
+            const float ga = -62.0f * kDegToRad + toss;
+            for (float sg : {-1.0f, 1.0f}) {
+                const Vector2 local = Add(rig.back.pivot, Rot({62.0f / 4.0f, sg * 10.0f / 4.0f}, ga));
+                MythicEyeGlow(B(local), R * 0.16f, 0.55f + 0.25f * castPush, time + sg);
+            }
+        }
+    }
 
     // --- wings: folded and breathing at rest, flapping while moving, spread when casting
     if (rig.wing.Valid()) {
         const Sprite& wing = assets_->Get(assets_->Find(rig.wing.sprite));
         float open = mo.wingRestDeg * kDegToRad + 0.03f * std::sin(pet.animTime * 2.4f);
-        if (pet.Data()->id == "snowy_owl") open += st.windup;  // wings spread through the charge
-        open += moving * mo.wingFlapDeg * kDegToRad * (0.45f + 0.55f * std::sin(pet.animTime * (12.0f + 5.0f * moving)));
+        if (pet.Data()->id == "snowy_owl" || mo.mythic) open += st.windup;  // wings spread through the charge
+        open += moving * mo.wingFlapDeg * kDegToRad * (0.45f + 0.55f * std::sin(pet.animTime * (12.0f + 5.0f * moving) * mo.gaitRate));
         open += (0.9f * cast + 0.4f * strike);
         DrawSpriteEx(wing, B(rig.wing.pivot), R, (body + open) * kRadToDeg, rigTint_, 1.0f, 1.0f, false);
         DrawSpriteEx(wing, B({rig.wing.pivot.x, -rig.wing.pivot.y}), R, (body - open) * kRadToDeg, rigTint_, 1.0f, 1.0f, true);
@@ -428,12 +454,35 @@ void WorldRenderer::DrawRiggedPet(const Pet& pet, const PetRig& rig, float time,
 
     // --- head: leads the turn, looks around, bobs a beat after the hop, reaches on attacks
     const float headAngle = body - wiggle * 1.3f + headLead + st.headTurn.x;
+    // Cerberus: the two side heads snarl and look around on their own and lunge when it is their bite
+    // (Pet::headTurn 1 = left, 2 = right; the middle head bites on 0).
+    const bool threeHeads = rig.head2.Valid();
+    if (threeHeads) {
+        const float spread = mo.sideHeadDeg * kDegToRad;
+        st.sideL.Step(0.16f * std::sin(time * 1.1f + 0.7f) + 0.08f * std::sin(time * 3.7f) - 0.15f * moving, 34.0f, 7.0f, dt);
+        st.sideR.Step(0.16f * std::sin(time * 0.9f + 2.1f) + 0.08f * std::sin(time * 4.1f + 1.0f) - 0.15f * moving, 34.0f, 7.0f, dt);
+        const Sprite& side = assets_->Get(assets_->Find(rig.head2.sprite));
+        for (int h = 1; h <= 2; ++h) {
+            const float sg = h == 1 ? -1.0f : 1.0f;
+            const float bite = pet.headTurn == h ? strike : 0.0f;
+            const float swing = (h == 1 ? st.sideL.x : -st.sideR.x);
+            const float a = headAngle + sg * spread + sg * swing - sg * bite * spread * 0.85f + sg * st.windup * 0.25f;
+            const Vector2 neck2 = Add(B({rig.head2.pivot.x, sg * std::fabs(rig.head2.pivot.y)}),
+                                      Scale(FromAngle(a), bite * R * 0.34f + castPush * R * 0.08f - coil * R * 0.08f));
+            DrawSpriteEx(side, neck2, R, a * kRadToDeg, rigTint_, 1.0f, 1.0f, h == 2);
+            for (float e : {-1.0f, 1.0f}) {
+                const Vector2 eye = Add(neck2, Rot({15.2f * k, e * 3.2f * k}, a));
+                MythicEyeGlow(eye, R * 0.13f, 0.6f + 0.35f * bite, time * 1.3f + static_cast<float>(h) + e);
+            }
+        }
+    }
+    const float mainStrike = threeHeads && pet.headTurn != 0 ? strike * 0.3f : strike;
     const float bob = std::sin(gait - 0.9f) * mo.headBob * R * moving + breath * R * 0.01f;
     // Snakes charging an Ultimate rear back with a flared hood, then strike forward (cast lunge).
     const float rear = mo.slither ? std::sin(std::min(1.0f, st.windup * 1.4f) * kPi * 0.5f) : 0.0f;
     const float hood = 1.0f + 0.12f * rear;
     Vector2 neck = B(rig.head.pivot);
-    neck = Add(neck, Scale(FromAngle(headAngle), strike * mo.lungeHead * R + castPush * 0.08f * R - rear * 0.14f * R));
+    neck = Add(neck, Scale(FromAngle(headAngle), mainStrike * mo.lungeHead * R + castPush * 0.08f * R - rear * 0.14f * R - coil * 0.1f * R));
     neck.y -= bob;
     auto H = [&](Vector2 art) {
         return Add(neck, Rot({(art.x - rig.head.pivot.x) * k * hood, (art.y - rig.head.pivot.y) * k * hood}, headAngle));
@@ -498,9 +547,14 @@ void WorldRenderer::DrawRiggedPet(const Pet& pet, const PetRig& rig, float time,
         DrawSpriteEx(eyeSprite, H(rig.eyeOpen.pivot), R * hood, headAngle * kRadToDeg, rigTint_, 1.0f, 1.0f, false);
         DrawSpriteEx(eyeSprite, H({rig.eyeOpen.pivot.x, -rig.eyeOpen.pivot.y}), R * hood, headAngle * kRadToDeg, rigTint_, 1.0f,
                      1.0f, true);
+        if (mo.mythic) {  // the eyes burn: a glow that flares when attacking or charging
+            const float flare = expr == PetExpression::Focus ? 0.95f : 0.65f;
+            MythicEyeGlow(H(rig.eyeOpen.pivot), R * 0.17f, flare, time);
+            MythicEyeGlow(H({rig.eyeOpen.pivot.x, -rig.eyeOpen.pivot.y}), R * 0.17f, flare, time + 0.5f);
+        }
     }
 
-    if (pet.dashing) {
+    if (pet.dashing && !mo.mythic) {  // Mythical dashes have their own trails (MythicVfx)
         for (int i = 1; i <= 3; ++i) {
             const Vector2 back = Sub(bodyPos, Scale(fwd, R * 0.8f * static_cast<float>(i)));
             FillCircleAlpha(back, R * (0.7f - 0.15f * static_cast<float>(i)), CombatSystem::ElementColor(pet.Data()->element), 0.25f);

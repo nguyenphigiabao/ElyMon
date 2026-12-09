@@ -214,6 +214,9 @@ struct ItemsConfig {
     int feedExp = 25;
     // Phase 4C-1
     int meatHeal = 30;             // eating Meat (shares the Apple cooldown)
+    int salveHeal = 150;           // Healing Salve (owner 2026-12-09: 60 -> 150)
+    int petMeatHeal = 70;          // G near the pet: one Meat heals the pet (owner 2026-12-09)
+    float petMeatRange = 150.0f;   // gap between player and pet edges to feed it
     int bowMinLevel = 5;
     int bowWood = 40;
     int bowStone = 15;

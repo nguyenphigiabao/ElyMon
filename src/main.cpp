@@ -153,6 +153,8 @@ elymon::LaunchOptions ParseArgs(int argc, char** argv) {
             options.bossMove = argv[++i];
         } else if (arg == "--die-at-frame" && hasValue) {
             options.dieAtFrame = std::atoi(argv[++i]);
+        } else if (arg == "--feed-meat-at" && hasValue) {
+            options.feedMeatAt = std::atoi(argv[++i]);
         } else if (arg == "--hold-use" && i + 2 < argc) {
             options.holdUseFrom = std::atoi(argv[++i]);
             options.holdUseTo = std::atoi(argv[++i]);

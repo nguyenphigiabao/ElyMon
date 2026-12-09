@@ -35,7 +35,7 @@ enum class Action {
     PetCollection,    // P / `
     Crafting,         // C
     WorldMap,         // M
-    Interact,         // G opens nearby chests
+    Interact,         // G opens nearby chests, offers at shrines, feeds Meat to the pet
     Pause,            // ESC
     ToggleFullscreen, // F11 or Alt+Enter
     ToggleDebug,      // F3

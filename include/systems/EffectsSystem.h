@@ -77,6 +77,9 @@ enum class VfxSprite : std::uint8_t {
     StormEagle, FalconStoop, JaguarSpirit, SalamanderSpirit, FireWhirl,
     // 2026-12-08 round 6: Ultimates of the other Fire, Ice, Water, Earth and Poison Base Pets
     FrostSpike, StoneSpike, Geyser, DeathSkull, FireHound, SunLion, IceBear, Tentacle,
+    // Mythical Pets, Magma (2026-12-09, assets/svg/vfx/mythic, tools/gen_mythic_vfx_svg.py)
+    LavaPillar, VolcanoCone, MagmaCrack, LavaPool, LavaBlob, VolcanicRock, MagmaFeather, PhoenixSpirit, HellMaw, MagmaFang,
+    MoltenClaw,
     Count
 };
 const char* VfxSpriteName(VfxSprite sprite);

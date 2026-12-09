@@ -39,6 +39,9 @@
 #include "systems/ResourceSystem.h"
 #include "systems/AmbientAudio.h"
 #include "systems/SkillAudio.h"
+#include "systems/BeastAudio.h"
+#include "systems/MythicAudio.h"
+#include "systems/MythicVfx.h"
 #include "systems/BossAudio.h"
 #include "systems/WildlifeAudio.h"
 #include "world/World.h"
@@ -1714,6 +1717,170 @@ void TestD7Regression(const PetDatabase& db) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Mythical Pets, Magma batch (2026-12-09, docs/MYTHICAL_PETS_DESIGN.md): Phoenix, Magma Chimera, Cerberus.
+// ---------------------------------------------------------------------------------------------
+void TestMythicPets(const PetDatabase& db) {
+    std::printf("\n== Mythical Pets: Magma (Phoenix, Magma Chimera, Cerberus) ==\n");
+    const char* forms[3][2] = {{"phoenix", "red_fox"}, {"magma_chimera", "lion"}, {"cerberus", "african_wild_dog"}};
+    // 1. Data: each form evolves from its Base Pet, shares its tag (one species), is Magma, drawn bigger,
+    //    with six skills of its own that all run the Mythical effects ("m_" fx) and have an icon.
+    for (const auto& pair : forms) {
+        const PetData* form = db.Pet(pair[0]);
+        const PetData* base = db.Pet(pair[1]);
+        Check(form != nullptr && base != nullptr, std::string(pair[0]) + " and its Base Pet are loaded");
+        if (form == nullptr || base == nullptr) continue;
+        Check(form->IsMythicalForm() && form->evolvesFrom == base->id && db.EvolvedForm(*base) == form &&
+                  db.SpeciesKey(form->id) == base->id && form->tag == base->tag && !base->IsMythicalForm(),
+              std::string(pair[0]) + " evolves from " + pair[1] + ", one species (same tag, collection key = the base)");
+        Check(form->element == Element::Magma && form->artScale > 1.4f && form->radius >= base->radius,
+              std::string(pair[0]) + " is Magma and drawn at Sub-Boss size (artScale " + std::to_string(form->artScale) + ")");
+        std::vector<std::string> kit = {form->basicAttack, form->passive};
+        for (const std::string& k : form->skills) kit.push_back(k);
+        bool allMythic = true, unique = true, icons = true;
+        for (std::size_t i = 0; i < kit.size(); ++i) {
+            const SkillData* sk = db.Skill(kit[i]);
+            allMythic = allMythic && sk != nullptr && vfx::IsMythicFx(sk->fx) && sk->element == Element::Magma;
+            for (std::size_t j = 0; j < i; ++j) unique = unique && kit[i] != kit[j];
+            icons = icons && std::filesystem::exists(Paths::Assets("svg/icons/skills/" + kit[i] + ".svg"));
+            const SkillData* baseSkill = i >= 2 ? db.Skill(base->skills[i - 2]) : nullptr;
+            unique = unique && (baseSkill == nullptr || baseSkill->id != kit[i]);
+        }
+        Check(kit.size() == 6 && allMythic && unique, std::string(pair[0]) + ": six Magma skills of its own (Basic, Passive, Q, E, F, R)");
+        Check(icons, std::string(pair[0]) + ": every skill has its icon");
+    }
+    Check(std::filesystem::exists(Paths::Assets("svg/icons/plates/magma_square.svg")) &&
+              std::filesystem::exists(Paths::Assets("svg/icons/plates/magma_round.svg")) &&
+              std::filesystem::exists(Paths::Assets("svg/icons/plates/magma_basic.svg")),
+          "Magma icon plates exist");
+
+    GameConfig cfg;
+    LoadGameConfig(Paths::Data("balance.json"), cfg);
+    EquipmentConfig eq;
+    LoadEquipmentConfig(Paths::Data("equipment.json"), eq);
+    WildlifeDatabase wdb;
+    wdb.Load(Paths::Data("wildlife.json"));
+    World world;
+    world.Generate(cfg.world);
+
+    // 2. Evolution at Lv 40: level, EXP and ranks are kept, HP refilled, one record for the species.
+    {
+        GameSession session;
+        session.SetWildlife(&wdb);
+        session.Init(cfg, eq, &db, world, nullptr);
+        session.StartNewRun(world, "red_fox", "Evolver");
+        session.DevClearWildlife();
+        session.DevOwnPet("otter", 3);
+        session.DevSetPetLevel(39);
+        Run(session, world, {}, 0.5f);
+        Check(session.ActivePet().Data()->id == "red_fox", "Lv 39: still a Red Fox");
+        // Collection, Mythical tab: a form not awakened yet cannot be equipped (it would bring the Base Pet).
+        Check(session.CanEquipPet("phoenix") == PetSwapBlock::NotEvolved && session.EquipPet("phoenix", world) == PetSwapBlock::NotEvolved &&
+                  session.ActivePet().Data()->id == "red_fox",
+              "Lv 39: the Phoenix is locked in the collection (NotEvolved), equipping it changes nothing");
+        Check(session.PetSwapMessage(PetSwapBlock::NotEvolved, "phoenix") == "Phoenix awakens when Red Fox reaches Lv 40.",
+              "...the reason names the Base Pet and the level: " + session.PetSwapMessage(PetSwapBlock::NotEvolved, "phoenix"));
+        Check(session.CanEquipPet("magma_chimera") == PetSwapBlock::NotOwned, "a Mythical form of a species not bonded is not owned");
+        std::array<int, kSkillSlotCount> ranks{};
+        for (int i = 0; i < kSkillSlotCount; ++i) ranks[i] = session.ActivePet().SkillRank(static_cast<SkillSlot>(i));
+        const std::size_t owned = session.PetCollection().size();
+        session.DevAddPetLevels(1);
+        Run(session, world, {}, 0.5f);
+        const Pet& pet = session.ActivePet();
+        bool sameRanks = true;
+        for (int i = 0; i < kSkillSlotCount; ++i) sameRanks = sameRanks && pet.SkillRank(static_cast<SkillSlot>(i)) == ranks[i];
+        Check(pet.Data()->id == "phoenix" && pet.Level() == 40 && sameRanks && pet.Hp() >= pet.MaxHp() - 0.5f,
+              "Lv 40: the Red Fox evolves into the Phoenix, keeps its level and ranks, full HP");
+        const GameSession::OwnedPetRecord* r = session.PetRecord("red_fox");
+        Check(r != nullptr && r->evolution == EvolutionStage::Mythical && session.PetCollection().size() == owned &&
+                  session.IsActivePetSpecies("red_fox") && session.IsActivePetSpecies("phoenix"),
+              "...one record for the species, marked Mythical");
+        Check(session.EquipPet("red_fox", world) == PetSwapBlock::AlreadyActive, "equipping the base of the active form is refused as already active");
+        Check(session.CanEquipPet("phoenix") == PetSwapBlock::AlreadyActive, "Mythical tab: the awakened Phoenix is the pet by your side");
+        {
+            const GameSession::OwnedPetRecord* rec = session.PetRecord("phoenix");
+            const Pet asFox = rec != nullptr ? session.BuildPet(*rec, db.Pet("red_fox")) : Pet{};
+            Check(rec != nullptr && asFox.Valid() && asFox.Data()->id == "red_fox" && asFox.Level() == 40,
+                  "BuildPet with a form shows the record in that form (Pet Test lists)");
+        }
+        // Save round trip: the evolved pet comes back as the Phoenix.
+        const nlohmann::json save = session.CaptureSave(world);
+        GameSession other;
+        other.SetWildlife(&wdb);
+        other.Init(cfg, eq, &db, world, nullptr);
+        std::string err;
+        Check(other.RestoreSave(save, world, &err) && other.HasPet() && other.ActivePet().Data()->id == "phoenix" &&
+                  other.ActivePet().Level() == 40 && other.PetRecord("red_fox")->evolution == EvolutionStage::Mythical,
+              "save / Continue keeps the Phoenix form: " + err);
+        // Swapping away and back builds the Mythical form again.
+        Run(session, world, {}, 16.0f);
+        Check(session.EquipPet("otter", world) == PetSwapBlock::None, "swap to another pet");
+        Run(session, world, {}, 16.0f);
+        Check(session.EquipPet("red_fox", world) == PetSwapBlock::None && session.ActivePet().Data()->id == "phoenix",
+              "swapping back brings the Phoenix (not the Red Fox)");
+    }
+    // 3. The VFX Lab never evolves its pets (they are tested as they are).
+    {
+        GameSession session;
+        session.Init(cfg, eq, &db, world, nullptr);
+        session.StartNewRun(world, "lion");
+        const Vector2 c = world.TrainingCenter();
+        session.DevPrepareLab(40, {c.x - 250.0f, c.y + 60.0f}, world);
+        Run(session, world, {}, 1.0f);
+        Check(session.ActivePet().Data()->id == "lion", "VFX Lab: a Lv 40 Lion stays a Lion");
+    }
+    // 4. Every skill of the three forms casts, cues only sounds that exist, and Triple Bite bites three times.
+    AudioSystem bank;
+    RegisterSkillSounds(bank);
+    RegisterBeastSounds(bank);
+    RegisterMythicSounds(bank);
+    Check(bank.Recipes().count("mythic/aura") == 1 && bank.Recipes().count("mythic/hellgate") == 1 && bank.Recipes().count("mythic/rebirth") == 1,
+          "the Mythical sound recipes are registered");
+    for (const auto& pair : forms) {
+        const std::string petId = pair[0];
+        GameSession session;
+        session.Init(cfg, eq, &db, world, nullptr);
+        session.StartNewRun(world, petId);
+        const Vector2 c = world.TrainingCenter();
+        session.DevPrepareLab(40, {c.x - 250.0f, c.y + 60.0f}, world);
+        Check(session.ActivePet().Data()->id == petId, petId + ": runs in the lab");
+        std::vector<std::vector<SoundCue>> tap;
+        session.DevTapSounds(&tap);
+        GameSession::FrameInput in;
+        in.castMode = CastMode::Instant;
+        // The dummy nearest to the pet (unit-targeted skills like Triple Bite have a 320 range).
+        const Unit* dummy = &session.Units().Units()[0];
+        for (const Unit& u : session.Units().Units()) {
+            if (u.alive && Distance(u.position, session.ActivePet().position) < Distance(dummy->position, session.ActivePet().position)) dummy = &u;
+        }
+        const int dummyId = dummy->id;
+        const Vector2 dummyAt = dummy->position;
+        for (SkillSlot s : {SkillSlot::Q, SkillSlot::E, SkillSlot::F, SkillSlot::R}) {
+            session.DevCast(s, dummyAt);
+            Tap(session, world, in);
+            if (petId == "cerberus" && s == SkillSlot::Q) {
+                std::size_t most = 0;
+                for (float t = 0.0f; t < 1.5f; t += kStep) {
+                    most = std::max(most, session.ActivePet().followUps.size());
+                    Tap(session, world, in);
+                }
+                Check(most == 2, "Cerberus Triple Bite: two more bites follow the first (" + std::to_string(most) + " queued)");
+                Check(session.ActivePet().followUps.empty(), "...and both land within the cast");
+            }
+            Run(session, world, in, 2.0f);
+        }
+        session.DevAttack(dummyId);
+        Run(session, world, in, 3.0f);
+        std::string missing;
+        for (const auto& frame : tap) {
+            for (const SoundCue& cue : frame) {
+                if (bank.Recipes().count(cue.name) == 0 && missing.find(cue.name) == std::string::npos) missing += std::string(" ") + cue.name;
+            }
+        }
+        Check(missing.empty() && !tap.empty(), petId + ": every sound cue exists in the bank" + missing);
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
 // Phase 4A-1: terrain, Verdant Forest placement, terrain collision, environment sound.
 // ---------------------------------------------------------------------------------------------
 void TestTerrain() {
@@ -2750,11 +2917,34 @@ void TestInventory(PetDatabase& db) {
             if (player.Items().Slot(i).id == ItemId::HealingSalve) session.SelectSlot(i);
         }
         Run(session, world, idle, cfg.items.appleCooldown + 0.1f);
-        player.TakeDamage(45.0f);
+        player.TakeDamage(player.Hp() - 5.0f);
         const float before = player.Hp();
         Tap(session, world, eat);
-        Check(std::abs(player.Hp() - before - 60.f) < 0.1f && !player.Items().Has(ItemId::HealingSalve) &&
-              player.Items().Count(ItemId::Meat) == 1, "hotbar salve restores 60 HP and consumes only salve");
+        const float expect = std::min(static_cast<float>(cfg.items.salveHeal), player.MaxHp() - before);
+        Check(cfg.items.salveHeal == 150 && std::abs(player.Hp() - before - expect) < 0.1f &&
+                  !player.Items().Has(ItemId::HealingSalve) && player.Items().Count(ItemId::Meat) == 1,
+              "hotbar salve restores 150 HP (owner 2026-12-09) and consumes only salve");
+    }
+    {
+        // Owner 2026-12-09: G next to the pet feeds it one Meat = +70 HP.
+        Pet& pet = session.ActivePet();
+        pet.position = Add(player.Position(), {player.Radius() + pet.Radius() + 60.0f, 0.0f});
+        pet.TakeDamage(pet.MaxHp() * 0.8f);
+        player.Items().Add(ItemId::Meat, 2);
+        const int meat = player.Items().Count(ItemId::Meat);
+        const float before = pet.Hp();
+        Check(cfg.items.petMeatHeal == 70 && session.PetWithinMeatReach() && session.FeedPetMeat() &&
+                  std::abs(pet.Hp() - std::min(pet.MaxHp(), before + 70.0f)) < 0.1f && player.Items().Count(ItemId::Meat) == meat - 1,
+              "G next to the pet: one Meat heals it 70 HP");
+        pet.Heal(pet.MaxHp());
+        Check(!session.FeedPetMeat() && player.Items().Count(ItemId::Meat) == meat - 1, "a pet at full health does not eat (no Meat lost)");
+        pet.TakeDamage(30.0f);
+        pet.position = Add(player.Position(), {player.Radius() + pet.Radius() + 400.0f, 0.0f});
+        Check(!session.PetWithinMeatReach() && !session.FeedPetMeat() && player.Items().Count(ItemId::Meat) == meat - 1,
+              "too far from the pet: nothing happens");
+        pet.position = Add(player.Position(), {player.Radius() + pet.Radius() + 30.0f, 0.0f});
+        player.Items().Remove(ItemId::Meat, 99);
+        Check(!session.FeedPetMeat(), "no Meat: the pet is not fed");
     }
 
     // Loot bags (Q6).
@@ -5720,7 +5910,7 @@ void TestPetSwap(const PetDatabase& db) {
     };
     Check(rejects([](nlohmann::json& j) { j["collection"][0]["cooldowns"] = {1, 2}; }) &&
               rejects([](nlohmann::json& j) { j["collection"][1]["origin"] = "bought"; }) &&
-              rejects([](nlohmann::json& j) { j["pet"]["evolution"] = "mythical"; }) &&
+              rejects([](nlohmann::json& j) { j["pet"]["evolution"] = "godlike"; }) &&
               rejects([](nlohmann::json& j) { j["petSwitchCooldown"] = "soon"; }),
           "damaged 4F fields are rejected without touching the run");
     nlohmann::json charge = v4;
@@ -5737,13 +5927,15 @@ void TestBasePets(const PetDatabase& db) {
     };
     // 1. Roster: 30 pets, 5 per element, every pet has a full and unique kit.
     const Element elements[] = {Element::Fire, Element::Ice, Element::Water, Element::Earth, Element::Lightning, Element::Poison};
-    Check(db.Pets().size() == 30, "pets.json holds 30 Base Pets");
+    Check(std::count_if(db.Pets().begin(), db.Pets().end(), [](const PetData& p) { return !p.IsMythicalForm(); }) == 30,
+          "pets.json holds 30 Base Pets");
     for (Element e : elements) {
         Check(db.OfElement(e).size() == 5, std::string("5 pets of element ") + ElementName(e));
     }
     std::set<std::string> skillIds;
     int kitSkills = 0, beastSkills = 0, shopPets = 0, badShop = 0, badKit = 0;
     for (const PetData& p : db.Pets()) {
+        if (p.IsMythicalForm()) continue;  // the Mythical forms (2026-12-09) are tested on their own
         std::vector<std::string> kit{p.basicAttack, p.passive};
         for (const std::string& s : p.skills) kit.push_back(s);
         for (const std::string& id : kit) {
@@ -5895,6 +6087,7 @@ void TestBasePets(const PetDatabase& db) {
           "eagle / falcon feathers and the eel's pulse use lightning shots, the tarantula throws silk");
     float maxStarter = 0.0f, minNew = 1e9f, minNewHp = 1e9f;
     for (const PetData& p : db.Pets()) {
+        if (p.IsMythicalForm()) continue;
         if (p.starter) maxStarter = std::max(maxStarter, p.radius);
         else { minNew = std::min(minNew, p.radius); minNewHp = std::min(minNewHp, p.mythical.hp); }
     }
@@ -5991,7 +6184,7 @@ void TestBasePets(const PetDatabase& db) {
         EffectsSystem fx;
         int marked = 0, newPets = 0;
         for (const PetData& p : db.Pets()) {
-            if (p.starter) continue;
+            if (p.starter || p.IsMythicalForm()) continue;
             const vfx::BeastSignature sig(p.id);
             ++newPets;
             marked += vfx::BeastSignatureHit(fx, p.element, {0.0f, 0.0f}, 0.0f, 30.0f, 1.0f) ? 1 : 0;
@@ -6013,6 +6206,7 @@ void TestBasePets(const PetDatabase& db) {
 }
 
 int main() {
+    std::setvbuf(stdout, nullptr, _IONBF, 0);  // a hang shows where it stopped
     TestHexColor();
     TestMoveInput();
     TestStateStack();
@@ -6027,6 +6221,12 @@ int main() {
     TestEquipmentConfigValidation();
     PetDatabase db;
     TestDataFiles(db);
+    // ELYMON_TEST_ONLY=mythic runs only the Mythical Pets checks (quick iteration on one batch).
+    if (const char* only = std::getenv("ELYMON_TEST_ONLY"); only != nullptr && std::string(only) == "mythic") {
+        TestMythicPets(db);
+        std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
+        return g_failures == 0 ? 0 : 1;
+    }
     TestPetProgression(db);
     TestStatusEffects();
     TestItemsAndPet(db);
@@ -6056,6 +6256,7 @@ int main() {
     TestTaming(db);
     TestPetSwap(db);
     TestBasePets(db);
+    TestMythicPets(db);
     TestBosses(db);
     TestStamina();
     TestTundraBosses(db);

@@ -615,6 +615,58 @@ std::vector<VariantInfo> Variants() {
              "Amber coat, storm-lit rosettes, bolt sigil", {w.frontPaw.x, w.frontPaw.y * 1.1f}, {w.backPaw.x, w.backPaw.y * 1.1f},
              w.pawRadius * 1.1f, w.stride, m, 5);
     }
+    // Mythical Pets, MAGMA (2026-12-09, tools/gen_mythic_pets_svg.py): heavy, slow strides, ears and tails
+    // that barely sway, a long reach on attacks.
+    {
+        RigMotion m;  // Cerberus: three heads, heavy hound gait
+        m.earSpring = 90.0f;
+        m.earFlattenDeg = 14.0f;
+        m.tailSwayDeg = 7.0f;
+        m.tailRunDeg = 5.0f;
+        m.tailSpring = 45.0f;
+        m.hop = 0.035f;
+        m.headBob = 0.03f;
+        m.breathe = 0.03f;
+        m.lookDeg = 12.0f;
+        m.lungeHead = 0.32f;
+        m.gaitRate = 0.72f;
+        m.sideHeadDeg = 30.0f;
+        m.mythic = true;
+        list.push_back({"cerberus", "a", "Cerberus - Hellhound", "Three heads, curved horns, black volcanic armour, magma seams",
+                        {0.22f, 0.5f}, {-0.66f, 0.46f}, 0.17f, 0.16f, m, true, 5});
+    }
+    {
+        RigMotion m;  // Magma Chimera: the heaviest, slow prowl, serpent tail with its own sway
+        m.tailSwayDeg = 12.0f;
+        m.tailRunDeg = 8.0f;
+        m.tailSpring = 38.0f;
+        m.hop = 0.025f;
+        m.headBob = 0.035f;
+        m.breathe = 0.035f;
+        m.lookDeg = 10.0f;
+        m.lungeHead = 0.28f;
+        m.gaitRate = 0.62f;
+        m.mythic = true;
+        list.push_back({"magma_chimera", "a", "Magma Chimera", "Volcanic lion, goat head on the back, serpent tail",
+                        {0.24f, 0.56f}, {-0.7f, 0.52f}, 0.19f, 0.15f, m, true, 6});
+    }
+    {
+        RigMotion m;  // Phoenix: hovers, wings beat slowly and widely, long streaming tail
+        m.tailSwayDeg = 8.0f;
+        m.tailRunDeg = 4.0f;
+        m.tailSpring = 50.0f;
+        m.hop = 0.05f;
+        m.headBob = 0.02f;
+        m.lookDeg = 18.0f;
+        m.lungeHead = 0.26f;
+        m.headLeadMax = 0.8f;
+        m.wingRestDeg = 6.0f;
+        m.wingFlapDeg = 30.0f;
+        m.gaitRate = 0.8f;
+        m.mythic = true;
+        list.push_back({"phoenix", "a", "Phoenix - Firebird", "Huge burning wings, obsidian armour, hooked beak", {0, 0}, {0, 0}, 0.0f, 0.0f, m,
+                        true, 3});
+    }
     return list;
 }
 
@@ -675,6 +727,8 @@ void RegisterPetRigs(AssetManager& assets, const std::string& assetRoot) {
         rig.crest = LoadPart(assets, dir, idBase, "crest");
         rig.paw = LoadPart(assets, dir, idBase, "paw");
         rig.wing = LoadPart(assets, dir, idBase, "wing");
+        rig.head2 = LoadPart(assets, dir, idBase, "head2");
+        rig.back = LoadPart(assets, dir, idBase, "back");
         rig.eyeOpen = LoadPart(assets, dir, idBase, "eye_open");
         rig.eyeClosed = LoadPart(assets, dir, idBase, "eye_closed");
         rig.eyeHappy = LoadPart(assets, dir, idBase, "eye_happy");

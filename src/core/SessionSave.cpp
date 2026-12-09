@@ -113,7 +113,7 @@ json RecordToJson(const GameSession::OwnedPetRecord& r) {
     e["cooldowns"] = r.cooldowns;
     e["cooldownTotals"] = r.cooldownTotals;
     e["origin"] = r.origin == PetOrigin::Starter ? "starter" : r.origin == PetOrigin::Purchased ? "purchased" : "tamed";
-    e["evolution"] = r.evolution == EvolutionStage::Basic ? "basic" : "awakened";
+    e["evolution"] = r.evolution == EvolutionStage::Mythical ? "mythical" : r.evolution == EvolutionStage::Basic ? "basic" : "awakened";
     return e;
 }
 
@@ -123,6 +123,8 @@ GameSession::OwnedPetRecord RecordFromJson(const json& e, const PetDatabase* db,
     rec.id = Str(e, "id");
     if (rec.id == "gray_wolf") rec.id = "jaguar";  // 2026-12-07: the owner replaced the Gray Wolf with the Jaguar
     Require(db != nullptr && db->Pet(rec.id) != nullptr, "unknown pet '" + rec.id + "'");
+    const bool form = db->Pet(rec.id)->IsMythicalForm();  // a Mythical form is filed under its Base Pet
+    rec.id = db->SpeciesKey(rec.id);
     rec.level = Int(e, "level");
     Require(rec.level >= 1 && rec.level <= maxLevel, "pet level out of range");
     rec.experience = std::max(0, Int(e, "experience"));
@@ -153,9 +155,10 @@ GameSession::OwnedPetRecord RecordFromJson(const json& e, const PetDatabase* db,
     }
     if (e.find("evolution") != e.end()) {
         const std::string v = Str(e, "evolution");
-        Require(v == "basic" || v == "awakened", "unknown pet evolution '" + v + "'");
-        rec.evolution = v == "basic" ? EvolutionStage::Basic : EvolutionStage::Awakened;
+        Require(v == "basic" || v == "awakened" || v == "mythical", "unknown pet evolution '" + v + "'");
+        rec.evolution = v == "basic" ? EvolutionStage::Basic : v == "mythical" ? EvolutionStage::Mythical : EvolutionStage::Awakened;
     }
+    if (form) rec.evolution = EvolutionStage::Mythical;
     return rec;
 }
 
@@ -617,7 +620,7 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
     SyncActivePetToCollection();
     if (pet_.Valid() && !hasCollection) FindRecord(petId)->origin = active.origin;
     for (OwnedPetRecord& r : petCollection_) {
-        if (r.level >= config_.pets.awakenedLevel) r.evolution = EvolutionStage::Awakened;
+        if (r.evolution != EvolutionStage::Mythical && r.level >= config_.pets.awakenedLevel) r.evolution = EvolutionStage::Awakened;
     }
     units_.SetActivePet(pet_.Tag());
     switchCooldown_ = switchCooldown;

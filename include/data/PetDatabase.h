@@ -41,6 +41,12 @@ struct PetData {
     std::string mythicalName;
     Element mythicalElement = Element::Neutral;
     PetStats mythical;           // Level 40
+    // Mythical Pets (2026-12-09): a Mythical form is its own entry whose `evolvesFrom` names the Base Pet it
+    // grows out of at Lv 40 (the base names it back in its "mythical" block). Forms share the base's tag,
+    // never appear in shops / the collection grid, and are drawn `artScale` times bigger (Sub-Boss presence).
+    std::string evolvesFrom;
+    float artScale = 1.0f;
+    bool IsMythicalForm() const { return !evolvesFrom.empty(); }
     std::string basicAttack;
     std::string passive;
     std::array<std::string, kSkillSlotCount> skills;  // Q, E, F, R (R empty for basic forms)
@@ -115,6 +121,10 @@ public:
     const PetData* Pet(const std::string& id) const;
     std::vector<const PetData*> OfElement(Element element) const;  // pets.json order
     const SkillData* Skill(const std::string& id) const;
+    // The Mythical form a Base Pet evolves into (null when it has none).
+    const PetData* EvolvedForm(const PetData& base) const;
+    // The Base Pet id a pet id belongs to (a form's evolvesFrom, otherwise the id itself): one record per species.
+    const std::string& SpeciesKey(const std::string& id) const;
     const std::vector<PetData>& Pets() const { return pets_; }
     std::vector<const PetData*> Starters() const;
     const std::vector<std::string>& Errors() const { return errors_; }

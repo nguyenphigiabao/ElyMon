@@ -6,6 +6,7 @@
 
 #include "core/MathUtils.h"
 #include "systems/EffectsSystem.h"
+#include "systems/MythicVfx.h"
 
 // Base Pet Expansion (2026-12-06): one presentation layer for the 24 new Base Pets. Each effect is
 // built from a body-part shape (claw marks, jaw arcs, horn thrust, stomp ring, roar waves...) plus an
@@ -353,6 +354,7 @@ const std::string& CurrentBeastSignature() { return g_signature; }
 bool CurrentBeastUltimate() { return g_ultimate; }
 
 bool BeastSignatureHit(EffectsSystem& fx, Element e, Vector2 at, float angle, float size, float power) {
+    if (IsMythicPet(CurrentBeastSignature())) { MythicSignatureHit(fx, CurrentBeastSignature(), at, angle, size, power); return true; }
     const std::string& id = g_signature;
     if (id.empty()) return false;
     const float k = power;
@@ -980,6 +982,7 @@ void IceExplosion(EffectsSystem& fx, Vector2 at, float size, float power) {
 
 void BeastStrike(EffectsSystem& fx, const std::string& style, Element e, Vector2 from, Vector2 to, float petRadius,
                  bool empowered) {
+    if (IsMythicFx(style)) { MythicStrike(fx, style, from, to, petRadius, empowered); return; }
     const Pal p = PalOf(e);
     Vector2 dir = Sub(to, from);
     if (LengthSq(dir) < 1.0f) dir = {1.0f, 0.0f};
@@ -1041,6 +1044,7 @@ void BeastStrike(EffectsSystem& fx, const std::string& style, Element e, Vector2
 }
 
 void BeastShot(EffectsSystem& fx, const std::string& style, Element e, Vector2 at, float angle) {
+    if (IsMythicFx(style)) { MythicShot(fx, style, at, angle); return; }
     const Pal p = PalOf(e);
     ElementBits(fx, e, at, 4, 4.0f, 120.0f, angle, 0.7f);
     Glow(fx, at, 14.0f, p.main, 0.12f, 0.5f);
@@ -1052,6 +1056,7 @@ void BeastShot(EffectsSystem& fx, const std::string& style, Element e, Vector2 a
 // -------------------------------------------------------------------------------------------------
 
 void BeastCast(EffectsSystem& fx, const std::string& style, Element e, Vector2 at, float angle, float petRadius) {
+    if (IsMythicFx(style)) { MythicCast(fx, style, at, angle, petRadius); return; }
     const Pal p = PalOf(e);
     ElementBits(fx, e, at, 14, petRadius * 0.3f, 220.0f, angle, 0.9f);
     Glow(fx, at, petRadius * 0.9f, p.main, 0.2f, 0.45f);
@@ -2455,6 +2460,7 @@ void KomodoDeath(EffectsSystem& fx, Vector2 at, float radius) {
 }  // namespace
 
 void BeastCone(EffectsSystem& fx, const std::string& style, Element e, Vector2 origin, float angle, float spread, float range) {
+    if (IsMythicFx(style)) { MythicCone(fx, style, origin, angle, spread, range); return; }
     const Pal p = PalOf(e);
     const std::string& id = g_signature;
     const Vector2 dir = FromAngle(angle);
@@ -2616,6 +2622,7 @@ void EnergyBurst(EffectsSystem& fx, const std::string& style, Element e, Vector2
 }
 
 void BeastPulse(EffectsSystem& fx, const std::string& style, Element e, Vector2 at, float radius) {
+    if (IsMythicFx(style)) { MythicPulse(fx, style, at, radius); return; }
     const std::string& id = g_signature;
     if (id == "bengal_tiger") {
         TigerRoar(fx, at, radius);
@@ -2682,6 +2689,7 @@ void BeastPulse(EffectsSystem& fx, const std::string& style, Element e, Vector2 
 }
 
 void BeastNova(EffectsSystem& fx, const std::string& style, Element e, Vector2 at, float radius) {
+    if (IsMythicFx(style)) { MythicNova(fx, style, at, radius); return; }
     const std::string& id = g_signature;
     if (style == "web") {
         // Silk Cocoon: threads shot out all round (the web itself is drawn by the renderer, GroundZone::style 1).
@@ -2779,6 +2787,7 @@ void BeastNova(EffectsSystem& fx, const std::string& style, Element e, Vector2 a
 }
 
 void BeastZoneStart(EffectsSystem& fx, const std::string& style, Element e, Vector2 at, float radius, float duration) {
+    if (IsMythicFx(style)) { MythicZoneStart(fx, style, at, radius, duration); return; }
     if (style == "web") {
         // The web is spun by the renderer (GroundZone::style 1); here: the silk thrown out, a soft thud.
         SilkThreads(fx, at, radius, 14);
@@ -2840,6 +2849,7 @@ void BeastZoneStart(EffectsSystem& fx, const std::string& style, Element e, Vect
 }
 
 void BeastPool(EffectsSystem& fx, Element e, Vector2 at, float radius, float duration) {
+    if (e == Element::Magma) { MagmaPool(fx, at, radius, duration); return; }
     const Pal p = PalOf(e);
     if (e == Element::Fire) GroundDecal(fx, VfxSprite::Scorch, at, radius, 0.0f, WHITE, duration + 0.4f, 0.85f);
     else if (e == Element::Poison) GroundDecal(fx, VfxSprite::Puddle, at, radius, 0.0f, WHITE, duration, 0.85f);
@@ -2874,6 +2884,7 @@ void BeastChain(EffectsSystem& fx, const std::string& style, Element e, Vector2 
 }
 
 void BeastBite(EffectsSystem& fx, const std::string& style, Element e, Vector2 from, Vector2 to, float targetRadius) {
+    if (IsMythicFx(style)) { MythicBite(fx, style, from, to, targetRadius); return; }
     const Pal p = PalOf(e);
     if (style == "skull") {
         // Jaguar Skull Crusher: a streak from where it sprang, a thunderbolt crashing onto the prey's head,
@@ -3047,6 +3058,7 @@ void BeastShield(EffectsSystem& fx, Element e, Vector2 at, float radius) {
 // -------------------------------------------------------------------------------------------------
 
 void BeastDashStart(EffectsSystem& fx, const std::string& style, Element e, Vector2 at, float angle, bool leap) {
+    if (IsMythicFx(style)) { MythicDashStart(fx, style, at, angle, leap); return; }
     const Pal p = PalOf(e);
     (void)angle;
     Dust(fx, at, leap ? 60.0f : 46.0f, leap ? 10 : 6, DustTint(e));
@@ -3067,6 +3079,7 @@ void BeastDashStart(EffectsSystem& fx, const std::string& style, Element e, Vect
 
 void BeastDashStep(EffectsSystem& fx, const std::string& style, Element e, Vector2 at, float angle, bool leap, float dt,
                    float& accumulator) {
+    if (IsMythicFx(style)) { MythicDashStep(fx, style, at, angle, leap, dt, accumulator); return; }
     const Pal p = PalOf(e);
     VfxSpec s;
     s.sprite = leap ? VfxSprite::SoftGlow : VfxSprite::Dust;
@@ -3147,6 +3160,7 @@ void BeastDashStep(EffectsSystem& fx, const std::string& style, Element e, Vecto
 }
 
 void BeastDashHit(EffectsSystem& fx, const std::string& style, Element e, Vector2 at) {
+    if (IsMythicFx(style)) { MythicDashHit(fx, style, at); return; }
     BeastStrike(fx, style == "pounce" ? std::string("claw") : style, e, Sub(at, {20.0f, 0.0f}), at, 26.0f, false);
     // Every target run down by a charge takes the element's burst (Reindeer R: a big ice explosion).
     if (e == Element::Ice) {
@@ -3164,6 +3178,7 @@ void BeastDashHit(EffectsSystem& fx, const std::string& style, Element e, Vector
 }
 
 void BeastImpact(EffectsSystem& fx, const std::string& style, Element e, Vector2 at, float radius) {
+    if (IsMythicFx(style)) { MythicImpact(fx, style, at, radius); return; }
     const Pal p = PalOf(e);
     if (g_ultimate && g_signature == "peregrine_falcon") {
         FalconThunderclap(fx, at, radius);
@@ -3225,6 +3240,7 @@ void BeastImpact(EffectsSystem& fx, const std::string& style, Element e, Vector2
 // -------------------------------------------------------------------------------------------------
 
 void BeastChargeStart(EffectsSystem& fx, const std::string& style, Element e, Vector2 at) {
+    if (IsMythicFx(style)) { MythicChargeStart(fx, style, at); return; }
     const Pal p = PalOf(e);
     Glow(fx, at, 46.0f, p.main, 0.35f, 0.6f);
     if (g_signature == "bengal_tiger") {
@@ -3272,6 +3288,7 @@ void BeastChargeStart(EffectsSystem& fx, const std::string& style, Element e, Ve
 
 void BeastCharge(EffectsSystem& fx, const std::string& style, Element e, Vector2 at, float radius, float progress, float dt,
                  float& accumulator) {
+    if (IsMythicFx(style)) { MythicCharge(fx, style, at, radius, progress, dt, accumulator); return; }
     const Pal p = PalOf(e);
     VfxSpec s;  // soft motes drawn in (no streak sparks)
     s.sprite = VfxSprite::SoftGlow;
@@ -3295,6 +3312,7 @@ void BeastCharge(EffectsSystem& fx, const std::string& style, Element e, Vector2
 }
 
 void BeastZoneTick(EffectsSystem& fx, Element e, Vector2 at, float radius, float fade, float dt, float& accumulator) {
+    if (e == Element::Magma) { MagmaFieldTick(fx, at, radius, fade, false, dt, accumulator); return; }
     if (fade <= 0.05f) return;
     const Pal p = PalOf(e);
     VfxSpec s;

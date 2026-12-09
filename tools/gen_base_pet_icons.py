@@ -27,7 +27,10 @@ PAL = {
     "Earth": dict(dark="#6A4426", base="#B07E48", light="#E0BE86", core="#F6E2B4", accent="#8CCB52"),
     "Lightning": dict(dark="#D09018", base="#FFD23A", light="#FFF0A0", core="#FFFFFF", accent="#8AE6FF"),
     "Poison": dict(dark="#4E2488", base="#8E4FD8", light="#C49AF0", core="#EAFFB0", accent="#A6E04A"),
+    # Mythical Magma (2026-12-09): molten lava over obsidian
+    "Magma": dict(dark="#8E1A10", base="#E2401C", light="#FF9A3A", core="#FFF2B0", accent="#FFD25A"),
 }
+OBSIDIAN = dict(dark="#1C1416", base="#3A2A2C", light="#6E565A")
 # Bone / horn / tooth tones shared by every element (subjects that are not energy).
 BONE = dict(dark="#B8A27E", base="#F2E6CC", light="#FFFFFF")
 
@@ -415,6 +418,64 @@ def mark(P):
     return out
 
 
+def volcano(P):
+    """A volcano erupting: inked basalt cone, lava rivers, a fountain of gobbets (Volcanic Eruption, Eruption)."""
+    out = [poly([(10, 112), (40, 58), (52, 50), (76, 50), (88, 58), (118, 112)], OBSIDIAN["base"], 4),
+           poly([(10, 112), (40, 58), (52, 50), (60, 54), (40, 112)], OBSIDIAN["dark"], 0),
+           poly([(76, 50), (88, 58), (118, 112), (96, 112)], OBSIDIAN["light"], 0)]
+    out.append(line("M 58,54 C 54,70 48,84 46,108", P["base"], 6) + line("M 72,54 C 78,72 86,88 92,108", P["base"], 5))
+    out.append(line("M 58,56 C 55,70 50,84 48,104", P["accent"], 2) + line("M 72,56 C 77,72 84,88 90,104", P["accent"], 2))
+    out.append(path("M 48,52 C 44,36 52,22 64,10 C 76,22 84,36 80,52 Z", P["base"], 3.5))
+    out.append(path("M 56,52 C 54,40 58,30 64,22 C 70,30 74,40 72,52 Z", P["accent"], 0))
+    for (x, y, r) in ((32, 30, 6), (96, 26, 5), (24, 52, 4), (106, 48, 5)):
+        out.append(circle(x, y, r, P["base"], 2.6))
+        out.append(circle(x - 1.5, y - 1.5, r * 0.45, P["core"], 0))
+    return out
+
+
+def jaw3(P):
+    """Three molten jaws snapping at once, fanned out (Triple Bite)."""
+    out = []
+    for (cx, cy, k, rot) in ((34, 40, 0.5, -24), (94, 40, 0.5, 24), (64, 76, 0.62, 0)):
+        c, s_ = math.cos(math.radians(rot)), math.sin(math.radians(rot))
+
+        def T(x, y):
+            x, y = (x - 64) * k, (y - 64) * k
+            return (cx + x * c - y * s_, cy + x * s_ + y * c)
+        up = [T(10, 56), T(22, 26), T(64, 12), T(104, 22), T(118, 46), T(84, 40), T(44, 50)]
+        lo = [T(10, 70), T(44, 80), T(86, 86), T(118, 84), T(100, 110), T(58, 116), T(24, 98)]
+        out.append(poly(up, P["base"], 3.4))
+        out.append(poly(lo, P["dark"], 3.4))
+        out.append(poly([T(30, 30), T(64, 20), T(96, 26), T(64, 30)], P["light"], 0))
+        for x in (38, 60, 82):
+            out.append(poly([T(x - 8, 46), T(x + 8, 44), T(x, 66)], BONE["base"], 2.2))
+        for x in (50, 72, 94):
+            out.append(poly([T(x - 7, 86), T(x + 7, 86), T(x, 70)], BONE["base"], 2.2))
+        ex, ey = T(78, 28)
+        out.append(circle(ex, ey, 6 * k + 1.5, P["accent"], 2))
+    return out
+
+
+def fissure(P):
+    """The ground torn open (Gates of Hell): a cracked stone slab, lava glaring out of the cracks and
+    ragged tongues of fire leaning out of them at different heights and angles."""
+    out = [poly([(8, 76), (26, 58), (60, 52), (98, 56), (122, 74), (112, 106), (70, 118), (22, 108)], OBSIDIAN["base"], 4),
+           poly([(26, 58), (60, 52), (98, 56), (90, 62), (54, 60)], OBSIDIAN["light"], 0)]
+    for d, w in (("M 18,90 L 36,82 L 50,90 L 66,80 L 84,88 L 106,78", 7), ("M 50,90 L 44,108", 5),
+                 ("M 84,88 L 94,106", 5), ("M 66,80 L 70,64", 4)):
+        out.append(line(d, P["dark"], w + 3) + line(d, P["base"], w) + line(d, P["core"], 2))
+    # tongues of fire: curved, leaning, uneven (no upright pillars)
+    for (bx, by, lean, h, wid) in ((34, 84, -22, 46, 12), (58, 86, -6, 62, 15), (78, 84, 14, 38, 11), (98, 80, 28, 52, 12)):
+        tx, ty = bx + lean, by - h
+        out.append(path(f"M {bx - wid},{by} C {bx - wid},{by - h * 0.5} {tx - wid * 0.6 - lean * 0.2},{ty + h * 0.35} {tx},{ty} "
+                        f"C {tx + wid * 0.2},{ty + h * 0.3} {bx + wid * 1.1},{by - h * 0.4} {bx + wid * 0.8},{by} Z", P["base"], 3))
+        out.append(path(f"M {bx - wid * 0.45},{by} C {bx - wid * 0.4},{by - h * 0.4} {tx - lean * 0.25},{ty + h * 0.45} {tx - lean * 0.15},{ty + h * 0.3} "
+                        f"C {bx + wid * 0.5},{by - h * 0.3} {bx + wid * 0.5},{by - 4} {bx + wid * 0.3},{by} Z", P["accent"], 0))
+    for (x, y, r) in ((20, 46, 4), (108, 38, 5), (46, 24, 3.5)):
+        out.append(circle(x, y, r, P["base"], 2.4))
+    return out
+
+
 SUBJECTS = {
     "claw": lambda P: claw(P), "maul": lambda P: paw(P), "bite": jaw, "gore": horn, "charge": charge, "stomp": stomp,
     "quake": quake, "trunk": trunk, "trumpet": lambda P: waves(P, "trumpet"), "tail": tail, "pincer": pincer, "sting": stinger,
@@ -425,11 +486,15 @@ SUBJECTS = {
     "storm": storm, "aurora": aurora, "talon": talon,
     "orb": orb, "arc": arc, "nova": nova, "coil": coil, "eye": eye, "guard": guard, "dash": dash, "mark": mark,
     "paw": lambda P: paw(P), "drops": droplets,
+    "volcano": volcano, "jaw3": jaw3, "fissure": fissure,
 }
 
 # Subject from the skill name first (most specific phrase first), then its fx, then its behavior, so the six
 # icons of one pet never repeat a subject (pick_subjects). The fx alone often repeats inside a kit.
 KEYWORDS = [
+    # Mythical Magma (2026-12-09)
+    ("triple", "jaw3"), ("gates", "fissure"), ("volcanic eruption", "volcano"), ("eruption", "volcano"),
+    ("rebirth", "nova"), ("hellfang", "bite"), ("hunger", "eye"), ("eternal", "aurora"), ("goat", "gore"),
     ("skull", "bite"), ("tongue lash", "tongue"), ("death roll", "coil"), ("ink jet", "drops"), ("snow dive", "burrow"), ("tide slam", "stomp"), ("sticky", "mark"),
     ("embrace", "coil"), ("cocoon", "coil"), ("arc", "arc"), ("coil", "coil"), ("megavolt", "storm"), ("monsoon", "storm"),
     ("storm", "storm"), ("thunder", "storm"), ("tempest", "wing"), ("discharge", "nova"), ("eruption", "nova"),
@@ -505,6 +570,9 @@ def sigil(element, P):
         return [poly([(x - 10, y + 8), (x - 8, y - 4), (x + 2, y - 10), (x + 10, y - 2), (x + 8, y + 8)], "#B08A5A", 2.6)]
     if element == "Lightning":
         return [path(f"M {x + 2},{y - 13} L {x - 8},{y + 2} L {x},{y + 2} L {x - 4},{y + 13} L {x + 8},{y - 3} L {x},{y - 3} L {x + 6},{y - 13} Z", P["accent"], 2.2)]
+    if element == "Magma":
+        return [poly([(x - 11, y + 9), (x - 3, y - 6), (x + 3, y - 6), (x + 11, y + 9)], OBSIDIAN["base"], 2.4),
+                path(f"M {x - 3},{y - 6} C {x - 4},{y - 12} {x},{y - 16} {x},{y - 16} C {x},{y - 16} {x + 4},{y - 12} {x + 3},{y - 6} Z", P["accent"], 2)]
     return [circle(x, y + 2, 8, P["accent"], 2.6), circle(x + 8, y - 8, 4, P["accent"], 2)]
 
 
