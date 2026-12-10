@@ -292,14 +292,26 @@ int Head(const std::string& fx) { return fx == "m_triple" ? 1 : 0; }
 
 }  // namespace
 
-bool IsMythicFx(const std::string& fx) { return fx.size() > 2 && fx[0] == 'm' && fx[1] == '_'; }
+bool IsGlacialFx(const std::string& fx) { return fx.size() > 2 && fx[0] == 'g' && fx[1] == '_'; }
 
-bool IsMythicPet(const std::string& petId) { return petId == "phoenix" || petId == "magma_chimera" || petId == "cerberus"; }
+bool IsMythicFx(const std::string& fx) { return fx.size() > 2 && (fx[0] == 'm' || fx[0] == 'g' || fx[0] == 't') && fx[1] == '_'; }
+
+bool IsTidalFx(const std::string& fx) { return fx.size() > 2 && fx[0] == 't' && fx[1] == '_'; }
+
+bool IsGlacialPet(const std::string& petId) { return petId == "yeti" || petId == "glacial_qilin" || petId == "frost_wyrm"; }
+
+bool IsTidalPet(const std::string& petId) { return petId == "leviathan" || petId == "kraken" || petId == "hippocampus"; }
+
+bool IsMythicPet(const std::string& petId) {
+    return petId == "phoenix" || petId == "magma_chimera" || petId == "cerberus" || IsGlacialPet(petId) || IsTidalPet(petId);
+}
 
 // ---------------------------------------------------------------------------------------------
 // Personal hit marks
 // ---------------------------------------------------------------------------------------------
 void MythicSignatureHit(EffectsSystem& fx, const std::string& petId, Vector2 at, float angle, float size, float power) {
+    if (IsGlacialPet(petId)) { GlacialSignatureHit(fx, petId, at, angle, size, power); return; }
+    if (IsTidalPet(petId)) { TidalSignatureHit(fx, petId, at, angle, size, power); return; }
     const float s = size * (0.8f + 0.3f * power);
     if (power >= 1.5f) {  // an exploding projectile (Magma Orb, Goat's Hellfire)
         MagmaBlast(fx, at, s * (petId == "phoenix" ? 2.6f : 1.9f), petId == "phoenix" ? 0.28f : 0.16f,
@@ -330,6 +342,8 @@ void MythicSignatureHit(EffectsSystem& fx, const std::string& petId, Vector2 at,
 // Basic attacks
 // ---------------------------------------------------------------------------------------------
 void MythicStrike(EffectsSystem& fx, const std::string& style, Vector2 from, Vector2 to, float petRadius, bool empowered) {
+    if (IsGlacialFx(style)) { GlacialStrike(fx, style, from, to, petRadius, empowered); return; }
+    if (IsTidalFx(style)) { TidalStrike(fx, style, from, to, petRadius, empowered); return; }
     const float angle = std::atan2(to.y - from.y, to.x - from.x);
     if (style == "m_maul") {  // Chimera: anticipation sparks off the claws, then the rake lands
         Still(fx, VfxSprite::MoltenClaw, to, petRadius * (empowered ? 1.5f : 1.1f), angle - kPi * 0.25f, 0.45f, VfxLayer::Over, 1.05f, 0.12f);
@@ -360,6 +374,8 @@ void MythicStrike(EffectsSystem& fx, const std::string& style, Vector2 from, Vec
 }
 
 void MythicShot(EffectsSystem& fx, const std::string& style, Vector2 at, float angle) {
+    if (IsGlacialFx(style)) { GlacialShot(fx, style, at, angle); return; }
+    if (IsTidalFx(style)) { TidalShot(fx, style, at, angle); return; }
     (void)style;
     Light(fx, at, 26.0f, kOrange, 0.22f, 0.7f);
     bossvfx::Flames(fx, at, 8.0f, 3, angle, 0.7f);
@@ -371,6 +387,8 @@ void MythicShot(EffectsSystem& fx, const std::string& style, Vector2 at, float a
 // Projectile skills (cast beat; the burst is the signature hit at power >= 1.5)
 // ---------------------------------------------------------------------------------------------
 void MythicCast(EffectsSystem& fx, const std::string& style, Vector2 at, float angle, float petRadius) {
+    if (IsGlacialFx(style)) { GlacialCast(fx, style, at, angle, petRadius); return; }
+    if (IsTidalFx(style)) { TidalCast(fx, style, at, angle, petRadius); return; }
     if (style == "m_goat") {  // Chimera Q: the goat head on the back rears and spits
         const Vector2 head = Add(at, Scale(FromAngle(angle + kPi), petRadius * 1.0f));
         Light(fx, head, petRadius * 0.9f, kOrange, 0.3f, 0.7f);
@@ -443,34 +461,99 @@ void MagmaTravel(EffectsSystem& fx, Vector2 at, Vector2 velocity, float radius, 
 // Cone: Chimera Serpent Lash
 // ---------------------------------------------------------------------------------------------
 void MythicCone(EffectsSystem& fx, const std::string& style, Vector2 origin, float angle, float spread, float range) {
+    if (IsGlacialFx(style)) { GlacialCone(fx, style, origin, angle, spread, range); return; }
+    if (IsTidalFx(style)) { TidalCone(fx, style, origin, angle, spread, range); return; }
     (void)style;
-    // Prepare: the serpent rears (hiss + spit of embers at the pet); cast: a lava arc sweeps side to side.
-    fx.Sound("mythic/hiss", origin, 3, 0.75f, 0.1f);
-    const int n = 9;
+    // Serpent Lash, in four beats.
+    // Prepare: the serpent tail rears behind the Chimera and hisses, embers spit from its jaws.
+    // Cast: the magma serpent's head strikes across the whole arc, a molten body whipping behind it, a wall
+    //   of fire and lava thrown outward along its path, scorched ground and lava splashes left under it.
+    // Impact: at the end of the arc the serpent bites down: a magma burst, rocks, a heavy shake.
+    // Aftermath: a wave of heat rolls through the swept area; the scorched band keeps burning and smoking.
+    const float a0 = angle - spread * 0.5f;
+    const float band = range * 0.72f;
+    const Vector2 rear = Add(origin, Scale(FromAngle(a0 - 0.35f), range * 0.32f));
+    Facing(fx, VfxSprite::MagmaSerpent, rear, range * 0.2f, a0 + kPi * 0.5f, 0.12f, VfxLayer::Over, 1.15f, 0.3f, 0.9f);
+    Gobbets(fx, rear, 4, 160.0f, a0, 0.8f, 4.0f);
+    bossvfx::Cinders(fx, rear, 16.0f, 6);
+    Light(fx, rear, 70.0f, kOrange, 0.25f, 0.5f);
+    fx.Sound("mythic/hiss", origin, 3, 0.85f, 0.1f);
+
+    const int n = fx.Extras() ? 15 : 11;
+    const float sweep = 0.26f;
+    const float lead = 0.07f;
+    {
+        const Beat b(fx, lead);
+        fx.Sound("mythic/tail_lash", origin, 4, 1.0f, 0.05f);
+        fx.Shake(0.15f);
+    }
     for (int i = 0; i < n; ++i) {
         const float t = static_cast<float>(i) / static_cast<float>(n - 1);
-        const float a = angle - spread * 0.5f + spread * t;
-        const Beat b(fx, 0.03f * static_cast<float>(i) + 0.05f);
-        const Vector2 p = Add(origin, Scale(FromAngle(a), range * 0.78f));
-        Gobbets(fx, p, 3, 240.0f, a + kPi * 0.5f, 0.9f, 5.0f);
-        bossvfx::Flames(fx, p, 14.0f, 2, a, 0.7f);
-        Light(fx, p, 36.0f, kOrange, 0.3f, 0.5f);
-        if (i % 2 == 0) Crack(fx, p, range * 0.2f, a + kPi * 0.5f, 3.0f);
+        const float a = a0 + spread * t;
+        const float tangent = a + kPi * 0.5f;
+        const Beat b(fx, lead + sweep * t);
+        const Vector2 p = Add(origin, Scale(FromAngle(a), band));
+        const bool last = i == n - 1;
+        // the striking head, drawn a little ahead along the path; the molten body stays behind it and fades
+        if (!last) Facing(fx, VfxSprite::MagmaSerpent, p, range * 0.17f, tangent, 0.05f, VfxLayer::Top, 1.0f, 0.0f, 1.0f);
+        Facing(fx, VfxSprite::LavaBlob, p, range * 0.12f, tangent, 0.32f, VfxLayer::Over, 0.55f, 0.0f, 0.95f);
+        Facing(fx, VfxSprite::LavaBlob, Add(origin, Scale(FromAngle(a), band * 0.88f)), range * 0.07f, tangent, 0.26f, VfxLayer::Over, 0.5f, 0.0f, 0.9f);
+        // fire and lava thrown outward off the whip
+        bossvfx::Flames(fx, Add(origin, Scale(FromAngle(a), band * 1.08f)), range * 0.08f, fx.Extras() ? 4 : 3, a, 0.55f);
+        Gobbets(fx, Add(origin, Scale(FromAngle(a), band * 1.05f)), fx.Extras() ? 4 : 3, 330.0f, a, 0.7f, 6.0f);
+        bossvfx::Cinders(fx, p, 18.0f, 3);
+        Light(fx, p, range * 0.38f, kOrange, 0.3f, 0.45f);
+        // the ground it crossed: scorched band, small lava splashes near the outer edge
+        Decal(fx, VfxSprite::Scorch, Add(origin, Scale(FromAngle(a + Rnd(fx, -0.05f, 0.05f)), band * Rnd(fx, 0.82f, 1.02f))),
+              range * Rnd(fx, 0.16f, 0.22f), Rnd(fx, 0.0f, kTau), 3.5f, 0.55f);
+        if (i % 2 == 0) {
+            Decal(fx, VfxSprite::LavaPool, Add(origin, Scale(FromAngle(a), band * Rnd(fx, 0.95f, 1.15f))), range * Rnd(fx, 0.06f, 0.09f),
+                  Rnd(fx, 0.0f, kTau), 2.6f, 0.9f);
+        }
+        if (i % 3 == 1) {
+            Rocks(fx, p, 2, 300.0f, a, 0.7f, 6.0f);
+            fx.Sound("mythic/lava_splash", p, 2, 0.55f, 0.08f);
+        }
+        if (i % 4 == 2) Smoke(fx, Add(origin, Scale(FromAngle(a), band * 0.9f)), range * 0.12f, 1);
+        if (last) {
+            // Impact: the serpent bites down at the end of the arc.
+            Facing(fx, VfxSprite::MagmaSerpent, p, range * 0.2f, tangent + 0.35f, 0.34f, VfxLayer::Top, 1.12f, 0.1f, 1.0f);
+            MagmaBlast(fx, Add(p, Scale(FromAngle(tangent), range * 0.12f)), range * 0.42f, 0.35f, "mythic/bite", true);
+            bossvfx::Flames(fx, p, range * 0.16f, fx.Extras() ? 10 : 6, a, 1.4f);
+            fx.Sound("mythic/explosion", p, 3, 0.75f, 0.05f);
+        }
     }
+    // Aftermath: a wave of heat rolls out through the swept area, then the band keeps smouldering.
     {
-        const Beat b(fx, 0.1f);
-        Smoke(fx, Add(origin, Scale(FromAngle(angle), range * 0.6f)), range * 0.3f, 4);
-        bossvfx::Steam(fx, Add(origin, Scale(FromAngle(angle), range * 0.7f)), range * 0.3f, 4);
-        fx.Sound("mythic/tail_lash", origin, 4, 0.9f, 0.05f);
-        fx.Sound("mythic/lava_splash", Add(origin, Scale(FromAngle(angle), range * 0.7f)), 3, 0.7f, 0.05f);
+        const Beat b(fx, lead + sweep * 0.6f);
+        const int m = fx.Extras() ? 12 : 8;
+        for (int i = 0; i < m; ++i) {
+            const float a = a0 + spread * Rnd(fx, 0.05f, 0.95f);
+            const Beat w(fx, 0.12f * Rnd(fx, 0.0f, 1.0f));
+            const Vector2 p = Add(origin, Scale(FromAngle(a), range * Rnd(fx, 0.35f, 0.65f)));
+            bossvfx::Flames(fx, p, 12.0f, 2, a, 0.5f);
+            bossvfx::Dust(fx, Add(p, Scale(FromAngle(a), 30.0f)), 16.0f, 1);
+        }
+        bossvfx::HeatHaze(fx, Add(origin, Scale(FromAngle(angle), band)), range * 0.4f, 4);
     }
-    fx.Shake(0.15f);
+    for (int k = 0; k < 4; ++k) {
+        const Beat b(fx, lead + sweep + 0.18f + 0.22f * static_cast<float>(k));
+        for (int i = 0; i < 3; ++i) {
+            const float a = a0 + spread * Rnd(fx, 0.0f, 1.0f);
+            const Vector2 p = Add(origin, Scale(FromAngle(a), band * Rnd(fx, 0.85f, 1.05f)));
+            bossvfx::Flames(fx, p, 9.0f, 1, kUp, 0.5f);
+            bossvfx::Cinders(fx, p, 14.0f, 2);
+        }
+        if (k % 2 == 0) Smoke(fx, Add(origin, Scale(FromAngle(a0 + spread * Rnd(fx, 0.2f, 0.8f)), band)), range * 0.14f, 1);
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
 // Self pulse: Cerberus Hellfire Roar
 // ---------------------------------------------------------------------------------------------
 void MythicPulse(EffectsSystem& fx, const std::string& style, Vector2 at, float radius) {
+    if (IsGlacialFx(style)) { GlacialPulse(fx, style, at, radius); return; }
+    if (IsTidalFx(style)) { TidalPulse(fx, style, at, radius); return; }
     (void)style;
     // Three throats roar: the three heads in magma over the hound, then the ground answers.
     Still(fx, VfxSprite::HellMaw, Add(at, {0.0f, -radius * 0.45f}), radius * 0.42f, 0.0f, 0.8f, VfxLayer::Top, 1.25f, 0.25f, 0.95f);
@@ -497,6 +580,8 @@ void MythicPulse(EffectsSystem& fx, const std::string& style, Vector2 at, float 
 // Novas: Phoenix Rebirth, Cerberus Gates of Hell
 // ---------------------------------------------------------------------------------------------
 void MythicNova(EffectsSystem& fx, const std::string& style, Vector2 at, float radius) {
+    if (IsGlacialFx(style)) { GlacialNova(fx, style, at, radius); return; }
+    if (IsTidalFx(style)) { TidalNova(fx, style, at, radius); return; }
     if (style == "m_rebirth") {
         // Cast: a column of fire swallows the Phoenix, then the firebird spirit spreads its wings.
         Pillar(fx, at, radius * 0.85f, 0.9f, false);
@@ -562,6 +647,8 @@ void MythicNova(EffectsSystem& fx, const std::string& style, Vector2 at, float r
 // Ground zones: Phoenix Eruption, Chimera Volcanic Eruption
 // ---------------------------------------------------------------------------------------------
 void MythicZoneStart(EffectsSystem& fx, const std::string& style, Vector2 at, float radius, float duration) {
+    if (IsGlacialFx(style)) { GlacialZoneStart(fx, style, at, radius, duration); return; }
+    if (IsTidalFx(style)) { TidalZoneStart(fx, style, at, radius, duration); return; }
     if (style == "m_volcano") {
         // Prepare: the ground bulges and splits; cast: a volcano heaves out and erupts; the bombs follow (ticks).
         Fissures(fx, at, radius, 6, duration + 0.6f, false);
@@ -576,12 +663,31 @@ void MythicZoneStart(EffectsSystem& fx, const std::string& style, Vector2 at, fl
             Rocks(fx, Add(at, {0.0f, -radius * 0.3f}), 14, radius * 3.4f, kUp, 2.6f, 8.0f);
             Smoke(fx, Add(at, {0.0f, -radius * 0.4f}), radius * 0.5f, 10);
         }
-        for (int k = 0; k < 3; ++k) {  // the crater keeps spitting through the duration
+        {
+            // Sound (2026-12-10, the owner wanted it more explosive and relentless): the eruption's roll of
+            // explosions keeps going for most of the duration, over thick lava boiling hard.
+            const Beat b(fx, 0.2f);
+            fx.Sound("mythic/volcano_roar", at, 5, 1.0f, 0.0f);
+            fx.Sound("mythic/explosion_big", at, 4, 0.85f, 0.05f);
+        }
+        for (int k = 0; k < 3; ++k) {  // the crater keeps spitting through the duration, each time a blast chain
             const Beat b(fx, 0.9f + 0.9f * static_cast<float>(k));
             Pillar(fx, Add(at, {0.0f, -radius * 0.32f}), radius * 0.6f, 0.7f, false);
             Smoke(fx, Add(at, {0.0f, -radius * 0.45f}), radius * 0.35f, 4);
+            fx.Sound("mythic/blast_chain", at, 4, 0.85f, 0.06f);
+            fx.Sound("mythic/eruption", at, 3, 0.6f, 0.08f);
+            fx.Shake(0.2f);
+        }
+        {
+            const int glugs = static_cast<int>(duration * 2.5f);  // big bubbles bursting here and there in the lava
+            for (int i = 0; i < glugs; ++i) {
+                const Beat b(fx, 0.5f + (duration - 0.6f) * (static_cast<float>(i) + Rnd(fx, 0.0f, 0.8f)) / static_cast<float>(glugs));
+                const Vector2 p = Add(at, Scale(FromAngle(Rnd(fx, 0.0f, kTau)), radius * std::sqrt(Rnd(fx, 0.05f, 0.8f))));
+                fx.Sound("mythic/lava_glug", p, 2, 0.55f, 0.12f);
+            }
         }
         fx.SoundLoop("mythic/boil", at, duration, 3, 0.55f);
+        fx.SoundLoop("mythic/lava_boil", at, duration, 3, 0.7f);
         return;
     }
     // Phoenix Eruption: cracks run out, then the vent blows.
@@ -673,13 +779,16 @@ void MagmaBomb(EffectsSystem& fx, Vector2 at, float size) {
     fx.Emit(trail, Add(at, {-std::cos(rock.direction) * 196.0f, -196.0f}), 1);
     const Beat b(fx, 0.28f);
     MagmaBlast(fx, at, 70.0f * size, 0.08f * size, nullptr, true);
-    fx.Sound("mythic/bomb", at, 3, 0.7f, 0.07f);
+    fx.Sound("mythic/bomb", at, 3, 0.8f, 0.07f);
+    if (size >= 1.0f || fx.RandomUnit() < 0.35f) fx.Sound("mythic/explosion", at, 2, 0.45f, 0.1f);
 }
 
 // ---------------------------------------------------------------------------------------------
 // Bites: Cerberus Triple Bite
 // ---------------------------------------------------------------------------------------------
 void MythicBite(EffectsSystem& fx, const std::string& style, Vector2 from, Vector2 to, float targetRadius) {
+    if (IsGlacialFx(style)) { GlacialBite(fx, style, from, to, targetRadius); return; }
+    if (IsTidalFx(style)) { TidalBite(fx, style, from, to, targetRadius); return; }
     (void)style;
     const float angle = std::atan2(to.y - from.y, to.x - from.x);
     // The lunge leaves a smear of embers; the first head bites.
@@ -714,6 +823,8 @@ void MythicFollowUpBite(EffectsSystem& fx, const std::string& style, int index, 
 // Dashes: Phoenix Flame Wings (dive), Chimera Molten Pounce (leap), Cerberus Infernal Charge
 // ---------------------------------------------------------------------------------------------
 void MythicDashStart(EffectsSystem& fx, const std::string& style, Vector2 at, float angle, bool leap) {
+    if (IsGlacialFx(style)) { GlacialDashStart(fx, style, at, angle, leap); return; }
+    if (IsTidalFx(style)) { TidalDashStart(fx, style, at, angle, leap); return; }
     (void)leap;
     if (style == "m_dive") {
         bossvfx::Flames(fx, at, 30.0f, 12, kUp, 1.6f);
@@ -739,6 +850,8 @@ void MythicDashStart(EffectsSystem& fx, const std::string& style, Vector2 at, fl
 }
 
 void MythicDashStep(EffectsSystem& fx, const std::string& style, Vector2 at, float angle, bool leap, float dt, float& accumulator) {
+    if (IsGlacialFx(style)) { GlacialDashStep(fx, style, at, angle, leap, dt, accumulator); return; }
+    if (IsTidalFx(style)) { TidalDashStep(fx, style, at, angle, leap, dt, accumulator); return; }
     (void)leap;
     accumulator += dt;
     const float back = angle + kPi;
@@ -772,6 +885,8 @@ void MythicDashStep(EffectsSystem& fx, const std::string& style, Vector2 at, flo
 }
 
 void MythicDashHit(EffectsSystem& fx, const std::string& style, Vector2 at) {
+    if (IsGlacialFx(style)) { GlacialDashHit(fx, style, at); return; }
+    if (IsTidalFx(style)) { TidalDashHit(fx, style, at); return; }
     (void)style;
     Gobbets(fx, at, 4, 220.0f, kUp, 1.8f, 4.5f);
     Rocks(fx, at, 2, 220.0f, kUp, kTau, 5.0f);
@@ -780,6 +895,8 @@ void MythicDashHit(EffectsSystem& fx, const std::string& style, Vector2 at) {
 }
 
 void MythicImpact(EffectsSystem& fx, const std::string& style, Vector2 at, float radius) {
+    if (IsGlacialFx(style)) { GlacialImpact(fx, style, at, radius); return; }
+    if (IsTidalFx(style)) { TidalImpact(fx, style, at, radius); return; }
     if (style == "m_dive") {  // the firebird hits: ring of six eruptions, magma spray, scorched ground
         MagmaBlast(fx, at, radius * 0.8f, 0.45f, "mythic/eruption_big");
         for (int i = 0; i < 6; ++i) {
@@ -812,6 +929,8 @@ void MythicImpact(EffectsSystem& fx, const std::string& style, Vector2 at, float
 // Ultimate wind-ups
 // ---------------------------------------------------------------------------------------------
 void MythicChargeStart(EffectsSystem& fx, const std::string& style, Vector2 at) {
+    if (IsGlacialFx(style)) { GlacialChargeStart(fx, style, at); return; }
+    if (IsTidalFx(style)) { TidalChargeStart(fx, style, at); return; }
     fx.Sound("mythic/pressure", at, 5, 0.9f, 0.3f);
     if (style == "m_rebirth") {
         fx.Sound("mythic/wing_flap", at, 4, 0.8f, 0.1f);
@@ -828,6 +947,8 @@ void MythicChargeStart(EffectsSystem& fx, const std::string& style, Vector2 at) 
 }
 
 void MythicCharge(EffectsSystem& fx, const std::string& style, Vector2 at, float radius, float progress, float dt, float& accumulator) {
+    if (IsGlacialFx(style)) { GlacialCharge(fx, style, at, radius, progress, dt, accumulator); return; }
+    if (IsTidalFx(style)) { TidalCharge(fx, style, at, radius, progress, dt, accumulator); return; }
     accumulator += dt;
     if (accumulator < 0.05f) return;
     accumulator = 0.0f;
@@ -853,7 +974,8 @@ void MythicCharge(EffectsSystem& fx, const std::string& style, Vector2 at, float
 // Evolution and the always-on aura
 // ---------------------------------------------------------------------------------------------
 void MythicEvolution(EffectsSystem& fx, Element element, Vector2 at, float radius) {
-    (void)element;
+    if (element == Element::Glacial) { GlacialEvolution(fx, at, radius); return; }
+    if (element == Element::Tidal) { TidalEvolution(fx, at, radius); return; }
     fx.Sound("mythic/evolve", at, 5, 1.0f, 0.5f);
     Light(fx, at, radius * 2.0f, kGold, 1.2f, 0.5f, VfxLayer::Under);
     Fissures(fx, at, radius * 2.4f, 10, 4.0f, true);
@@ -872,6 +994,8 @@ void MythicEvolution(EffectsSystem& fx, Element element, Vector2 at, float radiu
 
 void MythicAuraTick(EffectsSystem& fx, const std::string& petId, Vector2 at, float radius, float facing, float moving,
                     float intensity, float dt, float& accumulator, float& soundTimer) {
+    if (IsGlacialPet(petId)) { GlacialAuraTick(fx, petId, at, radius, facing, moving, intensity, dt, accumulator, soundTimer); return; }
+    if (IsTidalPet(petId)) { TidalAuraTick(fx, petId, at, radius, facing, moving, intensity, dt, accumulator, soundTimer); return; }
     accumulator += dt * intensity;
     soundTimer -= dt;
     const Vector2 fwd = FromAngle(facing);

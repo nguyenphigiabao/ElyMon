@@ -18,6 +18,7 @@ elongated shape ending in a bulb, no "one long spike between two short ones".
   hell_maw       Cerberus: three snarling hellhound heads of magma, front view (roar / Gates of Hell).
   magma_fang     Cerberus bite mark: two arcs of glowing fang punctures.
   molten_claw    Chimera maul: three claw rakes of magma with a charred crust edge.
+  magma_serpent  Chimera Serpent Lash: the serpent head striking, jaws open on a molten throat.
 
 Run:  python tools/gen_mythic_vfx_svg.py </dev/null
 """
@@ -386,9 +387,66 @@ def molten_claw():
     write("molten_claw", out, "0 0 256 256")
 
 
+def magma_serpent():
+    """Chimera Serpent Lash: the serpent tail's head striking (top-down, facing +X): obsidian scales cel shaded
+    with ink and lava seams, jaws wide open on a molten throat, pale fangs, glowing eyes, brow horns."""
+    out = ""
+    W, H = 256, 200
+    cy = 100
+    def mir(pts):
+        return [(x, 2 * cy - y) for x, y in pts]
+    # neck behind the head, with a lava seam between two scale rows
+    neck = [(0, 76), (36, 64), (74, 66), (74, 134), (36, 136), (0, 124)]
+    out += path(poly(neck), BASALT, f' stroke="{INK}" stroke-width="4" stroke-linejoin="round"')
+    out += path(poly([(0, 84), (36, 74), (70, 76), (70, 92), (36, 90), (0, 96)]), BASALT_L)
+    for x in (18, 46):
+        out += path(poly([(x - 4, 70), (x + 6, 100), (x - 4, 130), (x, 100)]), ORANGE, ' opacity="0.9"')
+    # the molten throat between the jaws (energy: flat tones, no ink)
+    mouth = [(82, cy), (128, cy - 16), (176, cy - 26), (224, cy - 30), (232, cy), (224, cy + 30), (176, cy + 26), (128, cy + 16)]
+    out += path(poly(mouth), CRIMSON)
+    out += path(poly(scale_pts(mouth, 160, cy, 0.8)), RED)
+    out += path(poly([(100, cy), (140, cy - 10), (196, cy - 14), (214, cy), (196, cy + 14), (140, cy + 10)]), ORANGE)
+    out += path(poly([(112, cy), (146, cy - 5), (186, cy - 6), (196, cy), (186, cy + 6), (146, cy + 5)]), GOLD)
+    out += path(poly([(124, cy), (150, cy - 2), (172, cy), (150, cy + 2)]), WHITE_HOT)
+    # fangs (solid, inked) curving into the throat
+    for (bx, by, d) in ((196, cy - 30, 1), (172, cy - 26, 1), (196, cy + 30, -1), (172, cy + 26, -1)):
+        f = [(bx - 7, by), (bx + 7, by + 1 * d), (bx + 3, by + 24 * d), (bx - 1, by + 20 * d)]
+        out += path(poly(f), "#F2E4CC", f' stroke="{INK}" stroke-width="2.4" stroke-linejoin="round"')
+    # upper and lower jaw (lower a little shorter), each a wedge of obsidian scales
+    upper = [(56, cy - 2), (62, 64), (92, 44), (140, 40), (190, 48), (236, 66), (244, 76), (226, 74), (178, 72), (128, 80), (82, cy - 4)]
+    lower = [(x - (8 if x > 200 else 0), y) for x, y in mir(upper)]
+    for jaw, top in ((lower, False), (upper, True)):
+        out += path(poly(jaw), BASALT)
+        # overhead light on the ridge of each jaw, shade toward the mouth
+        ridge = [(70, 70), (100, 52), (150, 48), (200, 56), (232, 68), (196, 62), (150, 58), (104, 62)]
+        if not top:
+            ridge = [(x - (8 if x > 200 else 0), y) for x, y in mir(ridge)]
+        out += path(poly(ridge), BASALT_L)
+        # lava seams between scales: short chevrons
+        for k, x in enumerate((96, 126, 156, 186)):
+            y0 = 56 if top else 2 * cy - 56
+            dy = 12 if top else -12
+            out += path(poly([(x - 6, y0 - dy * 0.2), (x + 6, y0 + dy * 0.5), (x - 4, y0 + dy * 1.1), (x, y0 + dy * 0.5)]), ORANGE, ' opacity="0.85"')
+        out += path(poly(jaw), "none", f' stroke="{INK}" stroke-width="4" stroke-linejoin="round"')
+    # brow horns (solid) sweeping back off each side of the skull
+    for sgn in (1, -1):
+        horn = [(78, cy - sgn * 44), (46, cy - sgn * 84), (68, cy - sgn * 72), (110, cy - sgn * 44)]
+        out += path(poly(horn), BASALT_D, f' stroke="{INK}" stroke-width="3" stroke-linejoin="round"')
+        out += path(poly([(86, cy - sgn * 47), (56, cy - sgn * 78), (96, cy - sgn * 46)]), BASALT_L)
+        horn2 = [(118, cy - sgn * 40), (100, cy - sgn * 66), (116, cy - sgn * 58), (140, cy - sgn * 41)]
+        out += path(poly(horn2), BASALT_D, f' stroke="{INK}" stroke-width="2.6" stroke-linejoin="round"')
+    # glowing eyes with a slit
+    for sgn in (1, -1):
+        ex, ey = 122, cy - sgn * 54
+        out += f'  <ellipse cx="{ex}" cy="{ey}" rx="11" ry="7" fill="{ORANGE}" stroke="{INK}" stroke-width="2.4"/>\n'
+        out += f'  <ellipse cx="{ex}" cy="{ey}" rx="7" ry="4" fill="{GOLD}"/>\n'
+        out += path(poly([(ex - 1.5, ey - 6), (ex + 1.5, ey - 6), (ex + 1.5, ey + 6), (ex - 1.5, ey + 6)]), DEEP)
+    write("magma_serpent", out, f"0 0 {W} {H}")
+
+
 def main():
     for f in (lava_pillar, volcano_cone, magma_crack, lava_pool, lava_blob, volcanic_rock, magma_feather, phoenix_spirit,
-              hell_maw, magma_fang, molten_claw):
+              hell_maw, magma_fang, molten_claw, magma_serpent):
         f()
     print("mythic vfx sprites written to", ROOT)
 

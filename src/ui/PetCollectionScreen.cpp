@@ -385,7 +385,10 @@ bool PetCollectionScreen::DrawTabs(ui::Context& ctx, const GameSession& session,
 }
 
 void PetCollectionScreen::DrawMythicCard(ui::Context& ctx, const GameSession& session, const PetData& data, int index, Rectangle r) {
-    // Mythical tab: few pets, so tall cards with a big portrait.
+    // Mythical tab: few pets, so tall cards with a big portrait. Laid out for a 440-high card and scaled down
+    // (k) when two element rows share the space (MAGMA + GLACIAL, 2026-12-10).
+    const float k = r.height / ctx.S(440.0f);
+    const float fk = std::min(1.0f, 0.45f + 0.55f * k);
     const PetDatabase* db = session.PetDb();
     const PetData* base = db != nullptr ? db->Pet(data.evolvesFrom) : nullptr;
     const GameSession::OwnedPetRecord* record = session.PetRecord(data.id);
@@ -405,43 +408,43 @@ void PetCollectionScreen::DrawMythicCard(ui::Context& ctx, const GameSession& se
                   selected ? theme::kGoldLight : (active ? kActive : (hovered ? theme::kBorderHover : Color{96, 70, 60, 255})));
 
     // Portrait: a glowing ember disc behind the creature (a dark silhouette while it sleeps).
-    const Vector2 pc{r.x + r.width * 0.5f, r.y + ctx.S(150.0f)};
+    const Vector2 pc{r.x + r.width * 0.5f, r.y + ctx.S(150.0f) * k};
     const float pulse = 0.5f + 0.5f * std::sin(ctx.time * 2.2f + static_cast<float>(index));
     if (unlocked) {
-        DrawCircleV(pc, ctx.S(118.0f), gfx::WithAlpha(elem, (0.10f + 0.06f * pulse) * (ko ? 0.4f : 1.0f)));
-        DrawCircleV(pc, ctx.S(100.0f), gfx::WithAlpha(gfx::Shade(elem, 0.5f), 0.55f));
+        DrawCircleV(pc, ctx.S(118.0f) * k, gfx::WithAlpha(elem, (0.10f + 0.06f * pulse) * (ko ? 0.4f : 1.0f)));
+        DrawCircleV(pc, ctx.S(100.0f) * k, gfx::WithAlpha(gfx::Shade(elem, 0.5f), 0.55f));
     } else {
-        DrawCircleV(pc, ctx.S(100.0f), Color{50, 46, 52, 120});
+        DrawCircleV(pc, ctx.S(100.0f) * k, Color{50, 46, 52, 120});
     }
-    PetFigure(*assets_, data.id, {pc.x + ctx.S(14.0f), pc.y + ctx.S(10.0f)}, ctx.S(62.0f) * (1.0f + 0.05f * anim), -0.55f,
+    PetFigure(*assets_, data.id, {pc.x + ctx.S(14.0f) * k, pc.y + ctx.S(10.0f) * k}, ctx.S(62.0f) * k * (1.0f + 0.05f * anim), -0.55f,
               unlocked && !ko ? ctx.time + static_cast<float>(index) * 0.9f : 0.0f, active && !ko ? 0.35f : 0.0f,
               unlocked ? (ko ? Color{120, 116, 126, 255} : WHITE) : Color{6, 5, 8, 255});
 
     const float cx = r.x + r.width * 0.5f;
-    float size = 32.0f;
-    while (size > 20.0f && ui::MeasureText(*ctx.titleFont, data.name, ctx.S(size)).x > r.width - ctx.S(24.0f)) size -= 1.0f;
-    ui::DrawTextCentered(*ctx.titleFont, data.name, {cx, r.y + ctx.S(290.0f)}, ctx.S(size), unlocked ? (active ? theme::kGold : theme::kText) : theme::kTextMuted,
+    float size = 32.0f * fk;
+    while (size > 18.0f && ui::MeasureText(*ctx.titleFont, data.name, ctx.S(size)).x > r.width - ctx.S(24.0f)) size -= 1.0f;
+    ui::DrawTextCentered(*ctx.titleFont, data.name, {cx, r.y + ctx.S(290.0f) * k}, ctx.S(size), unlocked ? (active ? theme::kGold : theme::kText) : theme::kTextMuted,
                          theme::kOutline, ctx.S(2.5f));
-    ui::DrawTextCentered(*ctx.font, data.role, {cx, r.y + ctx.S(324.0f)}, ctx.S(16.0f), theme::kTextMuted, theme::kOutline, 0.0f);
+    ui::DrawTextCentered(*ctx.font, data.role, {cx, r.y + ctx.S(324.0f) * k}, ctx.S(16.0f) * fk, theme::kTextMuted, theme::kOutline, 0.0f);
     const std::string from = "Evolves from " + (base != nullptr ? base->name : std::string("?")) + " at Lv " + std::to_string(session.MythicalLevel());
-    ui::DrawTextCentered(*ctx.font, from, {cx, r.y + ctx.S(348.0f)}, ctx.S(16.0f), gfx::Mix(elem, WHITE, 0.45f), theme::kOutline, ctx.S(1.0f));
+    ui::DrawTextCentered(*ctx.font, from, {cx, r.y + ctx.S(348.0f) * k}, ctx.S(16.0f) * fk, gfx::Mix(elem, WHITE, 0.45f), theme::kOutline, ctx.S(1.0f));
 
-    const Rectangle bar{r.x + ctx.S(24.0f), r.y + r.height - ctx.S(40.0f), r.width - ctx.S(48.0f), ctx.S(18.0f)};
+    const Rectangle bar{r.x + ctx.S(24.0f), r.y + r.height - ctx.S(40.0f) * k, r.width - ctx.S(48.0f), ctx.S(18.0f) * fk};
     if (unlocked) {
         const Pet pet = session.BuildPet(*record, &data);
         const std::string line = "Lv " + std::to_string(record->level) + (active ? (ko ? "   KO" : "   ACTIVE") : (ko ? "   KO " + Seconds(record->knockedOutFor) : "   AWAKENED"));
-        ui::DrawTextCentered(*ctx.font, line, {cx, bar.y - ctx.S(18.0f)}, ctx.S(18.0f), active ? kActive : (ko ? kKnockedOut : theme::kGoldLight), theme::kOutline,
+        ui::DrawTextCentered(*ctx.font, line, {cx, bar.y - ctx.S(18.0f) * fk}, ctx.S(18.0f) * fk, active ? kActive : (ko ? kKnockedOut : theme::kGoldLight), theme::kOutline,
                              ctx.S(1.0f));
         ui::DrawBar(ctx, bar, ko ? 0.0f : pet.Hp() / std::max(1.0f, pet.MaxHp()), kPetHp, theme::kHpBack, "", 1.0f);
     } else if (record != nullptr) {
         // How far its Base Pet is from awakening.
         const int need = std::max(1, session.MythicalLevel());
         const std::string line = (base != nullptr ? base->name : std::string("Base Pet")) + "  Lv " + std::to_string(record->level) + " / " + std::to_string(need);
-        ui::DrawTextCentered(*ctx.font, line, {cx, bar.y - ctx.S(18.0f)}, ctx.S(18.0f), theme::kTextMuted, theme::kOutline, ctx.S(1.0f));
+        ui::DrawTextCentered(*ctx.font, line, {cx, bar.y - ctx.S(18.0f) * fk}, ctx.S(18.0f) * fk, theme::kTextMuted, theme::kOutline, ctx.S(1.0f));
         ui::DrawBar(ctx, bar, std::min(1.0f, static_cast<float>(record->level) / static_cast<float>(need)), gfx::Shade(elem, 0.85f), theme::kBarBack, "", 1.0f);
     } else {
         ui::DrawTextCentered(*ctx.font, "Bond with a " + (base != nullptr ? base->name : std::string("Base Pet")) + " first", {cx, bar.y + ctx.S(6.0f)},
-                             ctx.S(18.0f), theme::kTextMuted, theme::kOutline, ctx.S(1.0f));
+                             ctx.S(18.0f) * fk, theme::kTextMuted, theme::kOutline, ctx.S(1.0f));
     }
     if (hovered) {
         ctx.wantsHandCursor = true;
@@ -583,11 +586,13 @@ PetCollectionScreen::Action PetCollectionScreen::Draw(ui::Context& ctx, const In
     ui::DrawTextCentered(*ctx.font, subtitle, {W * 0.5f, ctx.S(122.0f) - slide}, ctx.S(21.0f), theme::kText, theme::kOutline, ctx.S(1.5f));
 
     if (mythicTab) {
-        // One element row per Mythical element (Magma for now), tall cards.
+        // One element row per Mythical element (Magma, Glacial), tall cards; two rows share the space above
+        // the tabs (the cards scale down inside DrawMythicCard).
         const float gridW = kCols * kCardW + (kCols - 1) * kCardGap;
         const float gap = 20.0f;
         const float cw = (gridW - gap * static_cast<float>(cols - 1)) / static_cast<float>(cols);
-        const float ch = 440.0f;
+        const int rows = (count + cols - 1) / std::max(1, cols);
+        const float ch = rows <= 1 ? 440.0f : (6.0f * (kCardH + kCardGap) - 4.0f - gap * static_cast<float>(rows - 1)) / static_cast<float>(rows);
         for (int row = 0; row * cols < count; ++row) {
             const Element e = sorted[static_cast<std::size_t>(row * cols)]->element;
             const float y = kTopY + static_cast<float>(row) * (ch + gap);
@@ -599,12 +604,14 @@ PetCollectionScreen::Action PetCollectionScreen::Draw(ui::Context& ctx, const In
             DrawMythicCard(ctx, session, *sorted[static_cast<std::size_t>(i)], i, {ctx.S(x), ctx.S(y), ctx.S(cw), ctx.S(ch)});
         }
         const float noteY = kTopY + ch + 34.0f;
-        const char* lines[3] = {"Each Mythical form keeps the level, EXP and skill ranks of the pet it grew from.",
-                                "It takes the same place in your collection: one spirit, a stronger shape.",
-                                "More Mythical elements will awaken later."};
-        for (int k = 0; k < 3; ++k) {
-            ui::DrawTextCentered(*ctx.font, lines[k], {ctx.S(kLeftX + gridW * 0.5f), ctx.S(noteY + 28.0f * static_cast<float>(k))}, ctx.S(18.0f),
-                                 k == 2 ? theme::kTextMuted : theme::kText, theme::kOutline, ctx.S(1.0f));
+        if (rows <= 1) {
+            const char* lines[3] = {"Each Mythical form keeps the level, EXP and skill ranks of the pet it grew from.",
+                                    "It takes the same place in your collection: one spirit, a stronger shape.",
+                                    "More Mythical elements will awaken later."};
+            for (int k = 0; k < 3; ++k) {
+                ui::DrawTextCentered(*ctx.font, lines[k], {ctx.S(kLeftX + gridW * 0.5f), ctx.S(noteY + 28.0f * static_cast<float>(k))}, ctx.S(18.0f),
+                                     k == 2 ? theme::kTextMuted : theme::kText, theme::kOutline, ctx.S(1.0f));
+            }
         }
     } else {
         for (int row = 0; row * kCols < count; ++row) {  // element strip at the left of each row

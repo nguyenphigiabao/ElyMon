@@ -87,6 +87,8 @@ void WorldRenderer::DrawZones(const GameSession& session, float time) {
     for (const GroundZone& z : session.Combat().Zones()) {
         const float fade = std::min({1.0f, z.age / 0.2f, z.remaining / 0.4f});
         if (z.element == Element::Magma) { DrawMagmaZone(z, fade, time); continue; }  // Mythical Magma
+        if (z.element == Element::Glacial) { DrawGlacialZone(z, fade, time); continue; }  // Mythical Glacial
+        if (z.element == Element::Tidal) { DrawTidalZone(z, fade, time); continue; }  // Mythical Tidal
         if (z.style == 1) { DrawWebZone(z, std::min(1.0f, z.remaining / 0.4f), time); continue; }
         if (z.style == 2) { DrawFrogRainZone(z, fade, time); continue; }
         if (z.style >= 3) { DrawBeastZone(z, fade, time); continue; }
@@ -603,6 +605,14 @@ void WorldRenderer::DrawProjectiles(const GameSession& session, float time) {
             DrawMagmaProjectile(p, time);  // MythicRenderer.cpp
             continue;
         }
+        if (p.look == ProjectileLook::GlacialShard || p.look == ProjectileLook::GlacialOrb || p.look == ProjectileLook::GlacialLance) {
+            DrawGlacialProjectile(p, time);  // GlacialRenderer.cpp
+            continue;
+        }
+        if (p.look == ProjectileLook::AbyssOrb || p.look == ProjectileLook::TideSpear) {
+            DrawTidalProjectile(p, time);  // TidalRenderer.cpp
+            continue;
+        }
         if (p.element == Element::Water || p.element == Element::Earth) {
             DrawElementProjectile(p, time);
             continue;
@@ -664,7 +674,12 @@ void WorldRenderer::DrawProjectiles(const GameSession& session, float time) {
             case ProjectileLook::WebBall:
             case ProjectileLook::MagmaFeather:
             case ProjectileLook::MagmaOrb:
-            case ProjectileLook::MagmaBolt: break;  // drawn above
+            case ProjectileLook::MagmaBolt:
+            case ProjectileLook::GlacialShard:
+            case ProjectileLook::GlacialOrb:
+            case ProjectileLook::GlacialLance:
+            case ProjectileLook::AbyssOrb:
+            case ProjectileLook::TideSpear: break;  // drawn above
         }
     }
 }
@@ -707,6 +722,10 @@ void WorldRenderer::DrawStatusVisuals(const StatusEffects& status, Vector2 p, fl
                 }
                 break;
             case StatusType::Freeze: {
+                if (e.strength2 > 0.5f) {  // the Glacial freeze (Mythical Glacial pets): an ice tomb
+                    DrawGlacialTomb(p, radius, e.duration - e.remaining, e.remaining);
+                    break;
+                }
                 DrawIced(p, radius, e.duration - e.remaining, true, e.remaining);
                 break;
             }

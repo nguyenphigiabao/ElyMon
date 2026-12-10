@@ -50,6 +50,12 @@ float Pivot(VfxSprite s) {
         case VfxSprite::Tentacle: return 0.95f;
         case VfxSprite::LavaPillar: return 0.95f;
         case VfxSprite::VolcanoCone: return 0.86f;
+        case VfxSprite::GlacialPillar: return 0.95f;
+        case VfxSprite::GlacialBlock: return 0.93f;
+        case VfxSprite::FrostBeam: return 0.94f;
+        case VfxSprite::WaterSpout: return 0.96f;
+        case VfxSprite::KrakenArm: return 0.95f;
+        case VfxSprite::PressureBurst: return 0.94f;
         default: return 0.5f;
     }
 }
@@ -120,7 +126,8 @@ void WorldRenderer::DrawVfx(const EffectsSystem& effects, VfxLayer layer) {
                 frame = (p.frame0 + static_cast<int>((p.maxLife - p.life) * p.frameRate)) % p.frames;
             }
             const VfxSprite sprite = static_cast<VfxSprite>(static_cast<int>(p.sprite) + frame);
-            const Rectangle src = vfxAtlas_.Source(sprite);
+            Rectangle src = vfxAtlas_.Source(sprite);
+            if (p.mirror) src.width = -src.width;
             float h = size * 2.0f;
             float w = h * vfxAtlas_.Aspect(sprite);
             float rotation = p.angle;

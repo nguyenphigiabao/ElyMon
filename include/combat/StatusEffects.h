@@ -49,6 +49,10 @@ struct StatusRules {
     float freezeMaxNormal = 3.0f;
     float petrifyMaxNormal = 3.0f;      // same cap as Freeze for normal targets
     float bossHardCcReduction = 0.7f;   // bosses take 70% shorter hard CC
+    // Mythical Glacial (owner 2026-12-10): a stronger freeze, not shortened by bossHardCcReduction.
+    float glacialFreeze = 3.0f;         // normal targets
+    float glacialBossFreeze = 2.5f;     // bosses
+    float glacialBossGuard = 4.0f;      // a boss cannot be Glacial-frozen again this long after one ends
     float maxSlow = 0.8f;
     float tickInterval = 0.5f;
 };

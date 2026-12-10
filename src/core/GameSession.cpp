@@ -661,13 +661,22 @@ void GameSession::UpdateMythicAura(float dt) {
     }
     if (audio_ == nullptr) return;
     mythicLoopRetry_ = std::max(0.0f, mythicLoopRetry_ - dt);
+    // The aura bed follows the element: molten bubbling (Magma) or howling wind (Glacial, 2026-12-10).
+    const Element auraElement = active ? pet_.Data()->element : Element::Neutral;
+    const char* bed = auraElement == Element::Glacial ? "glacial/aura" : auraElement == Element::Tidal ? "tidal/aura" : "mythic/aura";
+    if (active && mythicAuraLoop_ != 0 && mythicAuraBed_ != bed) {  // swapped to a form of another element
+        audio_->StopLoop(mythicAuraLoop_, 0.4f);
+        mythicAuraLoop_ = 0;
+        mythicLoopRetry_ = 0.0f;
+    }
     if (active && (mythicAuraLoop_ == 0 || !audio_->LoopActive(mythicAuraLoop_)) && mythicLoopRetry_ <= 0.0f) {
         SoundParams p;
         p.volume = 0.32f;
         p.priority = SoundPriority::Status;
         p.positional = true;
         p.position = pet_.position;
-        mythicAuraLoop_ = audio_->StartLoop("mythic/aura", p, 0.8f);
+        mythicAuraLoop_ = audio_->StartLoop(bed, p, 0.8f);
+        mythicAuraBed_ = bed;
         mythicLoopRetry_ = 1.0f;  // a full mixer is retried once a second, not every frame
     }
     if (active && mythicAuraLoop_ != 0) audio_->SetLoopPosition(mythicAuraLoop_, pet_.position);

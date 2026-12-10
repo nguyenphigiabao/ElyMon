@@ -1,5 +1,7 @@
 #include "systems/UnitSystem.h"
 
+#include "systems/MythicVfx.h"
+
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -120,6 +122,7 @@ void UnitSystem::Update(float dt, World& world, CollisionSystem& collision, Play
             u.wasPetrified = false;
             u.iceChillVisual = 0.0f;
             u.brittleFreezeSound = false;
+            u.glacialGuard = 0.0f;
             u.respawnTimer -= dt;
             if (u.respawnTimer <= 0.0f) {
                 u.alive = true;
@@ -133,10 +136,18 @@ void UnitSystem::Update(float dt, World& world, CollisionSystem& collision, Play
         }
 
         // Damage / healing over time from statuses.
-        const bool wasFrozen = u.status.Has(StatusType::Freeze);
+        const StatusEffect* ice = u.status.Find(StatusType::Freeze);
+        const bool wasFrozen = ice != nullptr;
+        const bool glacialIce = ice != nullptr && ice->strength2 > 0.5f;  // a Mythical Glacial freeze
+        u.glacialGuard = std::max(0.0f, u.glacialGuard - dt);
         const StatusTick tick = u.status.Update(dt);
         if (wasFrozen && !u.status.Has(StatusType::Freeze)) {
-            vfx::FreezeBreak(effects, u.position, u.radius, u.brittleFreezeSound);
+            if (glacialIce) {  // the ice tomb shatters off the body (owner 2026-12-10)
+                vfx::GlacialShatter(effects, u.position, u.radius, u.isBoss);
+                if (u.isBoss) u.glacialGuard = StatusEffects::Rules().glacialBossGuard;
+            } else {
+                vfx::FreezeBreak(effects, u.position, u.radius, u.brittleFreezeSound);
+            }
             u.brittleFreezeSound = false;
         }
         if (tick.ready && tick.damage > 0.0f) {
@@ -307,6 +318,23 @@ void UnitSystem::ApplyStatus(int id, StatusType type, float duration, float stre
         u->dormant = false;
     }
     u->status.Apply(type, duration, strength, strength2, maxStacks, u->isBoss, petTag != 0 ? petTag : activePet_);
+}
+
+bool UnitSystem::ApplyGlacialFreeze(int id, int petTag) {
+    Unit* u = Get(id);
+    if (u == nullptr || !u->alive || u->kind == UnitKind::BossPart) return false;
+    if (u->isBoss && u->glacialGuard > 0.0f && !u->status.Has(StatusType::Freeze)) return false;
+    if (IsDriven(u->kind)) {
+        u->lastPetTouch = clock_;
+        if (petTag == 0 || petTag == activePet_) u->activePetTouch = clock_;
+        u->dormant = false;
+    }
+    const StatusRules& rules = StatusEffects::Rules();
+    const float seconds = u->isBoss ? rules.glacialBossFreeze : rules.glacialFreeze;
+    // isBoss = false: the Glacial freeze sets its own boss length instead of the 70% hard-CC cut.
+    // strength2 = 1 marks it Glacial (ice tomb look, shatter when it ends).
+    u->status.Apply(StatusType::Freeze, seconds, 1.0f, 1.0f, 1, false, petTag != 0 ? petTag : activePet_);
+    return true;
 }
 
 int UnitSystem::WeakPoint(int id, Vector2 at) const {

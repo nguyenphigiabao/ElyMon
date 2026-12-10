@@ -22,7 +22,9 @@ class World;
 // Venom = Cobra basic glob, PoisonOrb = Cobra Q (both VFX v2 since D4).
 enum class ProjectileLook : std::uint8_t { Orb, Shard, Feather, Bubble, Stone, Boulder, Venom, Apple, FlameBolt, Fireball, PoisonOrb, InfernoOrb, WaterJet, TidalWave,
                                           StormFeather, Plasma, WebBall,  // Base Pet signatures (2026-12-07)
-                                          MagmaFeather, MagmaOrb, MagmaBolt };  // Mythical Magma (2026-12-09)
+                                          MagmaFeather, MagmaOrb, MagmaBolt,  // Mythical Magma (2026-12-09)
+                                          GlacialShard, GlacialOrb, GlacialLance,  // Mythical Glacial (2026-12-10)
+                                          AbyssOrb, TideSpear };  // Mythical Tidal (2026-12-10)
 
 struct Projectile {
     ProjectileLook look = ProjectileLook::Orb;
@@ -69,6 +71,8 @@ struct GroundZone {
     float tickTimer = 0.0f;
     HitPayload tick;          // applied to every enemy inside, each tick
     float endFreeze = 0.0f;   // Frozen Field: freeze whoever is still inside at the end
+    bool endBurst = false;    // Mythical Tidal Maelstrom: the whirlpool collapses in a final hit (endHit)
+    HitPayload endHit;
     int strikes = 0, strikesDone = 0; // Thunderstorm pulse schedule, not regular area ticks
     bool small = false;       // trail patches
     std::uint8_t visual = 0;  // 0 default look, 2 Inferno, 3 Glacial Bloom

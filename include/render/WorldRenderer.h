@@ -255,6 +255,17 @@ private:
     void MythicEyeGlow(Vector2 at, float size, float strength, float time);
     void DrawMagmaZone(const GroundZone& zone, float fade, float time);
     void DrawMagmaProjectile(const Projectile& projectile, float time);
+    // GLACIAL batch (GlacialRenderer.cpp).
+    void DrawGlacialAura(const Pet& pet, Vector2 ground, float radius, float time, float windup, float coil);
+    void GlacialEyeGlow(Vector2 at, float size, float strength, float time);
+    void DrawGlacialZone(const GroundZone& zone, float fade, float time);
+    void DrawGlacialProjectile(const Projectile& projectile, float time);
+    void DrawGlacialTomb(Vector2 position, float radius, float elapsed, float remaining);
+    // TIDAL batch (TidalRenderer.cpp). Eye tone: 0 abyssal blue, 1 Kraken amber, 2 Hippocampus turquoise.
+    void DrawTidalAura(const Pet& pet, Vector2 ground, float radius, float time, float windup, float coil);
+    void TidalEyeGlow(Vector2 at, float size, float strength, float time, int tone);
+    void DrawTidalZone(const GroundZone& zone, float fade, float time);
+    void DrawTidalProjectile(const Projectile& projectile, float time);
     void DrawProjectiles(const GameSession& session, float time);
     void DrawCombatEffects(const EffectsSystem& effects);
     void DrawStatusVisuals(const StatusEffects& status, Vector2 position, float radius, float time, bool iceChill = false, Element element = Element::Neutral);

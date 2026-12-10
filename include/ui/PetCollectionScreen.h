@@ -53,7 +53,7 @@ private:
     Tab tab_ = Tab::Base;
     bool lab_ = false;
     std::array<float, 32> cardAnim_{};
-    std::array<float, 8> mythicAnim_{};
+    std::array<float, 18> mythicAnim_{};  // one per Mythical form (18 planned)
     std::array<float, 2> tabAnim_{};
     std::array<ui::ButtonAnim, 2> buttons_{};
     float appear_ = 0.0f;

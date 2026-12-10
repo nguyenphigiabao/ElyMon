@@ -122,6 +122,29 @@ const char* VfxSpriteName(VfxSprite sprite) {
         case VfxSprite::HellMaw: return "mythic/hell_maw";
         case VfxSprite::MagmaFang: return "mythic/magma_fang";
         case VfxSprite::MoltenClaw: return "mythic/molten_claw";
+        case VfxSprite::MagmaSerpent: return "mythic/magma_serpent";
+        case VfxSprite::GlacialPillar: return "glacial/ice_pillar";
+        case VfxSprite::GlacialBlock: return "glacial/ice_block";
+        case VfxSprite::GlacialLance: return "glacial/ice_lance";
+        case VfxSprite::FrostCrack: return "glacial/frost_crack";
+        case VfxSprite::FrozenGround: return "glacial/frozen_ground";
+        case VfxSprite::GlacialTomb: return "glacial/ice_tomb";
+        case VfxSprite::YetiSpirit: return "glacial/yeti_spirit";
+        case VfxSprite::QilinSpirit: return "glacial/qilin_spirit";
+        case VfxSprite::WyrmSpirit: return "glacial/wyrm_spirit";
+        case VfxSprite::FrostBeam: return "glacial/frost_beam";
+        case VfxSprite::BlizzardCurl: return "glacial/blizzard_curl";
+        case VfxSprite::TidalWave: return "tidal/tidal_wave";
+        case VfxSprite::WaterSpout: return "tidal/water_spout";
+        case VfxSprite::Whirlpool: return "tidal/whirlpool";
+        case VfxSprite::KrakenArm: return "tidal/kraken_arm";
+        case VfxSprite::TideSpear: return "tidal/tide_spear";
+        case VfxSprite::PressureBurst: return "tidal/pressure_burst";
+        case VfxSprite::WetGround: return "tidal/wet_ground";
+        case VfxSprite::LeviathanSpirit: return "tidal/leviathan_spirit";
+        case VfxSprite::KrakenSpirit: return "tidal/kraken_spirit";
+        case VfxSprite::HippocampusSpirit: return "tidal/hippocampus_spirit";
+        case VfxSprite::SeaCrystal: return "tidal/sea_crystal";
     }
     return "none";
 }
@@ -190,7 +213,7 @@ void EffectsSystem::Emit(const VfxSpec& spec, Vector2 position, int count, float
         p.stretch = spec.stretch;
         p.alignToVelocity = spec.alignToVelocity;
         p.spin = Random(spec.spinMin, spec.spinMax) * (Random(0.0f, 1.0f) < 0.5f ? -1.0f : 1.0f);
-        p.angle = spec.randomAngle ? Random(0.0f, kTau) : 0.0f;
+        p.angle = spec.randomAngle ? Random(0.0f, kTau) : spec.angle;
         p.sprite = spec.sprite == VfxSprite::None ? VfxSprite::SoftGlow : spec.sprite;
         p.blend = spec.blend;
         p.layer = spec.layer;
@@ -202,6 +225,7 @@ void EffectsSystem::Emit(const VfxSpec& spec, Vector2 position, int count, float
             p.frameRate = static_cast<float>(p.frames) / std::max(0.01f, p.maxLife);
         }
         p.delay = std::max(0.0f, spec.delay) + emitDelay_;
+        p.mirror = spec.mirror;
         p.alive = true;
     }
 }

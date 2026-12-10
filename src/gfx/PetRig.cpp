@@ -667,6 +667,110 @@ std::vector<VariantInfo> Variants() {
         list.push_back({"phoenix", "a", "Phoenix - Firebird", "Huge burning wings, obsidian armour, hooked beak", {0, 0}, {0, 0}, 0.0f, 0.0f, m,
                         true, 3});
     }
+    // Mythical Pets, GLACIAL (2026-12-10, tools/gen_glacial_pets_svg.py): the Yeti lumbers, the Qilin strides
+    // high and fast, the Wyrm hovers on slow heavy wing beats.
+    {
+        RigMotion m;  // Yeti: knuckle-walking ape, the slowest and heaviest gait, horns static
+        m.tailSwayDeg = 0.0f;
+        m.hop = 0.04f;
+        m.headBob = 0.045f;
+        m.breathe = 0.04f;
+        m.lookDeg = 10.0f;
+        m.lungeHead = 0.24f;
+        m.gaitRate = 0.58f;
+        m.crestMode = 2;
+        m.mythic = true;
+        list.push_back({"yeti", "a", "Yeti - Glacier Titan", "Shaggy white ape, curled horns, glacier armour, huge dark hands",
+                        {0.34f, 0.74f}, {-0.62f, 0.5f}, 0.24f, 0.14f, m, true, 1});
+    }
+    {
+        RigMotion m;  // Glacial Qilin: proud, high-stepping, ribbon tail streaming
+        m.tailSwayDeg = 10.0f;
+        m.tailRunDeg = 6.0f;
+        m.tailSpring = 48.0f;
+        m.hop = 0.04f;
+        m.headBob = 0.03f;
+        m.lookDeg = 14.0f;
+        m.lungeHead = 0.3f;
+        m.gaitRate = 0.85f;
+        m.crestMode = 2;
+        m.mythic = true;
+        list.push_back({"glacial_qilin", "a", "Glacial Qilin", "Dragon scales, ice antlers and horn, ribbon mane",
+                        {0.24f, 0.36f}, {-0.86f, 0.34f}, 0.12f, 0.2f, m, true, 5});
+    }
+    {
+        RigMotion m;  // Frost Wyrm: hovers, slow wide wing beats, long serpentine tail
+        m.tailSwayDeg = 10.0f;
+        m.tailRunDeg = 5.0f;
+        m.tailSpring = 40.0f;
+        m.hop = 0.04f;
+        m.headBob = 0.02f;
+        m.lookDeg = 12.0f;
+        m.lungeHead = 0.3f;
+        m.headLeadMax = 0.7f;
+        m.wingRestDeg = 4.0f;
+        m.wingFlapDeg = 24.0f;
+        m.gaitRate = 0.62f;
+        m.crestMode = 2;
+        m.mythic = true;
+        list.push_back({"frost_wyrm", "a", "Frost Wyrm - Ancient Ice Dragon", "Steel-blue scales, crown of ice spikes, cyan wings", {0, 0}, {0, 0},
+                        0.0f, 0.0f, m, true, 7});
+    }
+    // Mythical Pets, TIDAL (2026-12-10, tools/gen_tidal_pets_svg.py): the Leviathan swims in great slow
+    // S-curves, the Kraken hauls itself on eight arms that each move on their own, the Hippocampus gallops.
+    {
+        RigMotion m;  // Leviathan: a long serpent, the whole body sways, horns static, fins row slowly
+        m.slither = true;
+        m.tailSwayDeg = 9.0f;
+        m.tailRunDeg = 7.0f;
+        m.tailSpring = 34.0f;
+        m.tailLag = 0.16f;
+        m.hop = 0.0f;
+        m.headBob = 0.0f;
+        m.breathe = 0.03f;
+        m.lookDeg = 10.0f;
+        m.lungeHead = 0.36f;
+        m.headLeadMax = 0.5f;
+        m.wingRestDeg = 8.0f;
+        m.wingFlapDeg = 16.0f;
+        m.gaitRate = 0.55f;
+        m.crestMode = 2;
+        m.mythic = true;
+        list.push_back({"leviathan", "a", "Leviathan - Wrath of the Deep", "Long armoured sea serpent, dorsal spines, horned bony head, abyssal lights",
+                        {0, 0}, {0, 0}, 0.0f, 0.0f, m, true, 6});
+    }
+    {
+        RigMotion m;  // Kraken: heavy, the mantle heaves, the head barely bobs; the arms carry the motion
+        m.hop = 0.015f;
+        m.headBob = 0.015f;
+        m.breathe = 0.05f;
+        m.lookDeg = 14.0f;
+        m.lungeHead = 0.2f;
+        m.headLeadMax = 0.45f;
+        m.gaitRate = 0.6f;
+        m.mythic = true;
+        list.push_back({"kraken", "a", "Kraken - Terror of the Deep", "Armoured mantle and brow, burning eyes, eight great spiked arms",
+                        {0, 0}, {0, 0}, 0.0f, 0.0f, m, true, 3});
+    }
+    {
+        RigMotion m;  // Hippocampus: a warhorse at the gallop, mane of water flickering, fish tail lashing
+        m.earSpring = 110.0f;
+        m.earFlattenDeg = 22.0f;
+        m.tailSwayDeg = 12.0f;
+        m.tailRunDeg = 9.0f;
+        m.tailSpring = 52.0f;
+        m.hop = 0.06f;
+        m.headBob = 0.045f;
+        m.lookDeg = 16.0f;
+        m.lungeHead = 0.3f;
+        m.wingRestDeg = 6.0f;
+        m.wingFlapDeg = 22.0f;
+        m.gaitRate = 1.05f;
+        m.crestMode = 0;
+        m.mythic = true;
+        list.push_back({"hippocampus", "a", "Hippocampus - Sea Warhorse", "Warhorse front in sea-scale armour, water mane, coral, fish tail",
+                        {0.44f, 0.6f}, {-0.16f, 0.2f}, 0.16f, 0.24f, m, true, 5});
+    }
     return list;
 }
 
@@ -729,6 +833,8 @@ void RegisterPetRigs(AssetManager& assets, const std::string& assetRoot) {
         rig.wing = LoadPart(assets, dir, idBase, "wing");
         rig.head2 = LoadPart(assets, dir, idBase, "head2");
         rig.back = LoadPart(assets, dir, idBase, "back");
+        rig.arm = LoadPart(assets, dir, idBase, "arm");
+        rig.arms = rig.arm.Valid() ? 8 : 0;
         rig.eyeOpen = LoadPart(assets, dir, idBase, "eye_open");
         rig.eyeClosed = LoadPart(assets, dir, idBase, "eye_closed");
         rig.eyeHappy = LoadPart(assets, dir, idBase, "eye_happy");

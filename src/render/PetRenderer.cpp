@@ -152,6 +152,21 @@ void DrawPetRigStill(const AssetManager& assets, const PetRig& rig, Vector2 cent
         for (int i = 0; i < n; ++i) segs[i] = std::sin(time * (2.6f + 7.0f * run) - static_cast<float>(i) * 0.7f) * amp;
         DrawSpriteBent(get(rig.tail), B(rig.tail.pivot), R, angle, segs, n, tint);
     }
+    if (rig.arm.Valid() && rig.arms > 0 && !headOnly) {  // Kraken: the eight arms fanned out, each swaying on its own
+        for (int i = 0; i < std::min(rig.arms, 8); ++i) {
+            const float side = i % 2 ? 1.0f : -1.0f;
+            const float fi = static_cast<float>(i);
+            const float base = (16.0f + static_cast<float>(i / 2) * 36.0f) * kDegToRad;
+            const float dir = angle + side * (base + 0.07f * std::sin(time * (0.7f + 0.13f * fi) + fi * 1.9f));
+            const Vector2 rootLocal{rig.head.pivot.x - 2.0f + std::cos(side * base) * 8.0f, std::sin(side * base) * 10.0f};
+            float segs[4] = {};
+            for (int j = 0; j < 4; ++j) {
+                const float fj = static_cast<float>(j);
+                segs[j] = std::sin(time * (1.1f + 0.23f * static_cast<float>(i % 3)) + fi * 1.7f - fj * 0.85f) * (0.16f + 0.07f * fj) * side;
+            }
+            DrawSpriteBent(get(rig.arm), B(rootLocal), R * (0.78f + 0.04f * static_cast<float>((i / 2) % 2)), dir + kPi, segs, 4, tint);
+        }
+    }
     if (!headOnly) DrawSpriteEx(get(rig.body), B(rig.body.pivot), R, deg, tint, 1.0f, sy);
     if (rig.wing.Valid() && !headOnly) {
         const float open = rig.motion.wingRestDeg * kDegToRad + 0.04f * std::sin(time * 2.4f) +
@@ -178,6 +193,8 @@ void DrawPetRigStill(const AssetManager& assets, const PetRig& rig, Vector2 cent
     if (rig.crest.Valid() && rig.motion.crestMode == 0) {
         const float flicker = 1.0f + 0.07f * std::sin(time * 13.0f);
         DrawSpriteEx(get(rig.crest), H(rig.crest.pivot), R, deg, tint, flicker, 1.0f);
+    } else if (rig.crest.Valid() && rig.motion.crestMode == 2) {  // fixed crest (the Leviathan's horns)
+        DrawSpriteEx(get(rig.crest), H(rig.crest.pivot), R, deg, tint, 1.0f, 1.0f);
     }
     if (rig.eyeOpen.Valid()) {
         const bool blink = std::fmod(time + 0.7f, 3.8f) < 0.13f && rig.eyeClosed.Valid();
@@ -382,7 +399,11 @@ void WorldRenderer::DrawRiggedPet(const Pet& pet, const PetRig& rig, float time,
     const Vector2 bodyPos{ground.x, ground.y - hop - windup * R * .2f + slam * R * .08f};
     auto B = [&](Vector2 art) { return Add(bodyPos, Rot({art.x * k * sx, art.y * k * sy}, body)); };
 
-    if (mo.mythic) DrawMythicAura(pet, pet.position, R, time, st.windup, coil);
+    const bool glacial = mo.mythic && pet.Data() != nullptr && pet.Data()->element == Element::Glacial;
+    const bool tidal = mo.mythic && pet.Data() != nullptr && pet.Data()->element == Element::Tidal;
+    if (glacial) DrawGlacialAura(pet, pet.position, R, time, st.windup, coil);
+    else if (tidal) DrawTidalAura(pet, pet.position, R, time, st.windup, coil);
+    else if (mo.mythic) DrawMythicAura(pet, pet.position, R, time, st.windup, coil);
     else DrawPetAura(pet, pet.position, R, time);
 
     // --- paws: planted on the ground, stepping in diagonal pairs
@@ -423,6 +444,40 @@ void WorldRenderer::DrawRiggedPet(const Pet& pet, const PetRig& rig, float time,
             prev = st.tail[i].x;
         }
         DrawSpriteBent(assets_->Get(assets_->Find(rig.tail.sprite)), B(rig.tail.pivot), R, body, segs, n, rigTint_);
+    }
+
+    // --- Kraken arms: eight great tentacles fanned around the head, each curling on its own springs and
+    // phase; they stream back while it moves, rear up and spread through a charge, the front pair whips
+    // forward on a strike and they all lash in on a cast.
+    if (rig.arm.Valid() && rig.arms > 0) {
+        const Sprite& armSprite = assets_->Get(assets_->Find(rig.arm.sprite));
+        const int count = std::min(rig.arms, 8);
+        for (int i = 0; i < count; ++i) {
+            const float side = i % 2 ? 1.0f : -1.0f;
+            const int pair = i / 2;  // 0 = the front pair .. 3 = the back pair
+            const float fi = static_cast<float>(i);
+            const float base = (16.0f + static_cast<float>(pair) * 36.0f) * kDegToRad;
+            float spread = base * (1.0f + 0.22f * st.windup) + moving * 0.28f * static_cast<float>(pair + 1) / 4.0f;
+            spread += 0.07f * std::sin(time * (0.7f + 0.13f * fi) + fi * 1.9f);  // each drifts on its own
+            if (pair <= 1) spread -= strike * base * 0.55f;                  // the front arms whip forward
+            spread -= castPush * base * 0.3f;
+            const float dir = body + side * spread;
+            const Vector2 rootLocal{rig.head.pivot.x - 2.0f + std::cos(side * base) * 8.0f, std::sin(side * base) * 10.0f};
+            float segs[4] = {};
+            const float rate = 1.1f + 0.23f * static_cast<float>(i % 3) + 0.9f * moving;
+            for (int j = 0; j < 4; ++j) {
+                const float fj = static_cast<float>(j);
+                const float phase = time * rate + fi * 1.7f - fj * 0.85f;
+                float target = std::sin(phase) * (0.16f + 0.07f * fj) * side;
+                target += side * (0.12f * st.windup + 0.18f * coil) * (fj + 1.0f) * 0.5f;  // curl up, ready to strike
+                target -= side * strike * (pair <= 1 ? 0.22f : 0.06f);
+                target += side * moving * 0.05f * std::sin(phase * 1.6f);
+                st.arm[i][j].Step(target, 34.0f + 6.0f * fj, 6.5f, dt);
+                segs[j] = st.arm[i][j].x;
+            }
+            const float len = (0.78f + 0.04f * static_cast<float>(pair % 2)) * (1.0f + 0.12f * strike * (pair <= 1 ? 1.0f : 0.0f));
+            DrawSpriteBent(armSprite, B(rootLocal), R * len, dir + kPi, segs, 4, rigTint_);
+        }
     }
 
     // --- body
@@ -549,8 +604,17 @@ void WorldRenderer::DrawRiggedPet(const Pet& pet, const PetRig& rig, float time,
                      1.0f, true);
         if (mo.mythic) {  // the eyes burn: a glow that flares when attacking or charging
             const float flare = expr == PetExpression::Focus ? 0.95f : 0.65f;
-            MythicEyeGlow(H(rig.eyeOpen.pivot), R * 0.17f, flare, time);
-            MythicEyeGlow(H({rig.eyeOpen.pivot.x, -rig.eyeOpen.pivot.y}), R * 0.17f, flare, time + 0.5f);
+            if (glacial) {  // ice-blue
+                GlacialEyeGlow(H(rig.eyeOpen.pivot), R * 0.17f, flare, time);
+                GlacialEyeGlow(H({rig.eyeOpen.pivot.x, -rig.eyeOpen.pivot.y}), R * 0.17f, flare, time + 0.5f);
+            } else if (tidal) {  // abyssal blue / amber (Kraken) / turquoise (Hippocampus)
+                const int tone = rig.petId == "kraken" ? 1 : rig.petId == "hippocampus" ? 2 : 0;
+                TidalEyeGlow(H(rig.eyeOpen.pivot), R * 0.17f, flare, time, tone);
+                TidalEyeGlow(H({rig.eyeOpen.pivot.x, -rig.eyeOpen.pivot.y}), R * 0.17f, flare, time + 0.5f, tone);
+            } else {
+                MythicEyeGlow(H(rig.eyeOpen.pivot), R * 0.17f, flare, time);
+                MythicEyeGlow(H({rig.eyeOpen.pivot.x, -rig.eyeOpen.pivot.y}), R * 0.17f, flare, time + 0.5f);
+            }
         }
     }
 

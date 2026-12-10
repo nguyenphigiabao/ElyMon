@@ -29,6 +29,10 @@ PAL = {
     "Poison": dict(dark="#4E2488", base="#8E4FD8", light="#C49AF0", core="#EAFFB0", accent="#A6E04A"),
     # Mythical Magma (2026-12-09): molten lava over obsidian
     "Magma": dict(dark="#8E1A10", base="#E2401C", light="#FF9A3A", core="#FFF2B0", accent="#FFD25A"),
+    # Mythical Glacial (2026-12-10): glacier ice with cold cyan light
+    "Glacial": dict(dark="#2E5EA8", base="#8FCDF0", light="#D4F2FF", core="#FFFFFF", accent="#7FF0FF"),
+    # Mythical Tidal (2026-12-10): deep sea blue, turquoise water, white foam
+    "Tidal": dict(dark="#0E3C7A", base="#2E9AD8", light="#8EE4F2", core="#F2FFFF", accent="#4FE6D6"),
 }
 OBSIDIAN = dict(dark="#1C1416", base="#3A2A2C", light="#6E565A")
 # Bone / horn / tooth tones shared by every element (subjects that are not energy).
@@ -476,6 +480,235 @@ def fissure(P):
     return out
 
 
+# --- Mythical Glacial (2026-12-10) ---------------------------------------------------------------
+def ice_shard(P, x, y, h, w, rot, sw=3.0):
+    """A wide-based ice crystal with a chipped slanted top (owner rule), inked, lit facet."""
+    c, s_ = math.cos(math.radians(rot)), math.sin(math.radians(rot))
+
+    def T(px, py):
+        return (x + px * c - py * s_, y + px * s_ + py * c)
+    body = [T(-w / 2, 0), T(-w * 0.42, -h * 0.74), T(-w * 0.05, -h), T(w * 0.36, -h * 0.84), T(w / 2, 0)]
+    facet = [T(-w / 2, 0), T(-w * 0.42, -h * 0.74), T(-w * 0.05, -h), T(0, -h * 0.3)]
+    return [poly(body, P["base"], sw), poly(facet, P["light"], 0), line(f"M {f(T(0, -h * 0.15)[0])},{f(T(0, -h * 0.15)[1])} L {f(T(-w * 0.12, -h * 0.7)[0])},{f(T(-w * 0.12, -h * 0.7)[1])}", P["core"], 1.6)]
+
+
+def glacier(P):
+    """Giant ice blocks heaving up out of cracked ground one after another (Glacial Cataclysm)."""
+    out = [poly([(6, 104), (36, 92), (92, 92), (122, 104), (110, 120), (18, 120)], "#E8F4FA", 3.4),
+           line("M 24,108 L 44,100 L 60,110 L 80,98 L 104,108", P["dark"], 3)]
+    for (x, y, h, w, r) in ((30, 102, 40, 30, -10), (98, 100, 46, 32, 12), (64, 98, 70, 40, 0)):
+        out += ice_shard(P, x, y, h, w, r, 3.4)
+    for (x, y, r) in ((18, 40, 4), (110, 34, 5), (62, 18, 3.5)):
+        out.append(poly([(x, y - r), (x + r * 0.7, y), (x, y + r), (x - r * 0.7, y)], P["light"], 2))
+    return out
+
+
+def lance(P):
+    """A great spear of ice flying diagonally, frost streaming behind (Frost Lance)."""
+    out = [line("M 18,110 L 52,76", P["light"], 9), line("M 26,112 L 54,84", P["accent"], 3)]
+    out.append(poly([(36, 96), (98, 28), (116, 12), (104, 34), (44, 102)], P["base"], 3.4))
+    out.append(poly([(36, 96), (98, 28), (116, 12), (70, 66)], P["light"], 0))
+    for k in range(4):
+        x, y = 54 + k * 14, 80 - k * 15
+        out.append(line(f"M {x - 4},{y - 4} L {x + 4},{y + 4}", P["dark"], 2))
+    return out
+
+
+def prison(P):
+    """Crystals closing round a trapped silhouette (Crystal Prison)."""
+    out = [ellipse(64, 104, 46, 10, P["dark"], 0, ' opacity="0.5"'), circle(64, 70, 16, "#3A4A66", 3)]
+    for (x, h, r) in ((24, 50, 18), (42, 74, 8), (86, 70, -8), (104, 54, -18), (64, 40, 0)):
+        out += ice_shard(P, x, 108 if x != 64 else 112, h, 24 if x != 64 else 18, r, 3.2)
+    return out
+
+
+def spears(P):
+    """Ice spears raining down slantwise into a storm-dark ground (Eternal Winter)."""
+    out = [path("M 8,30 C 30,10 98,8 120,30 C 104,40 24,40 8,30 Z", "#5A6C90", 3), line("M 20,30 C 44,22 84,22 108,30", "#8A9CC0", 3)]
+    for (x, y, ln) in ((30, 98, 40), (62, 112, 52), (96, 100, 42)):
+        out.append(poly([(x - 5, y - ln), (x + 5, y - ln), (x + 2, y - 6), (x, y), (x - 2, y - 6)], P["base"], 3))
+        out.append(poly([(x - 5, y - ln), (x, y - ln), (x, y)], P["light"], 0))
+        out.append(line(f"M {x - 10},{y - 2} L {x - 16},{y + 4} M {x + 10},{y - 2} L {x + 16},{y + 4}", P["light"], 2.4))
+    for (x, y) in ((44, 56), (82, 60), (110, 70), (20, 66)):
+        out.append(inked_line(f"M {x - 4},{y} L {x + 4},{y} M {x},{y - 4} L {x},{y + 4}", "#FFFFFF", 1.6))
+    return out
+
+
+def beam(P):
+    """A column of cold light driving down onto ground that freezes, pillars rising (Absolute Zero)."""
+    out = [path("M 46,6 L 82,6 L 76,96 L 52,96 Z", P["accent"], 0, ' opacity="0.55"'),
+           path("M 56,6 L 72,6 L 68,96 L 60,96 Z", P["core"], 0),
+           ellipse(64, 100, 50, 14, P["light"], 3)]
+    for (x, h, w, r) in ((20, 34, 18, -12), (108, 40, 20, 12), (38, 22, 14, -4), (90, 26, 14, 6)):
+        out += ice_shard(P, x, 104, h, w, r, 3)
+    return out
+
+
+def spikes(P):
+    """A row of great ice spikes bursting up one after another into the distance (Ice Spikes)."""
+    out = [line("M 10,112 L 120,64", P["dark"], 4)]
+    for i, (x, y) in enumerate(((22, 114), (46, 104), (72, 92), (98, 80), (118, 70))):
+        k = 1.0 - i * 0.14
+        out += ice_shard(P, x, y, 46 * k + (8 if i % 2 else 0), 26 * k, -8 + i * 4, 3)
+    return out
+
+
+def snowball(P):
+    """The Yeti curled into a rolling avalanche, snow spraying behind (Avalanche Charge)."""
+    out = [circle(74, 64, 38, "#EEF6FB", 4), path("M 50,40 C 70,30 96,40 104,58 C 90,48 68,44 50,52 Z", "#FFFFFF", 0),
+           path("M 46,86 C 62,100 92,100 106,82 C 96,96 66,104 46,86 Z", P["base"], 0)]
+    out += ice_shard(P, 60, 46, 18, 14, -40, 2.6) + ice_shard(P, 92, 52, 16, 12, 30, 2.6)
+    for (x, y, r) in ((24, 50, 6), (16, 70, 8), (28, 88, 5), (10, 92, 4)):
+        out.append(circle(x, y, r, "#FFFFFF", 2.4))
+    return out
+
+
+def breath(P):
+    """A dragon's jaws pouring a widening stream of freezing breath (Frost Breath)."""
+    out = [path("M 44,58 C 70,40 100,22 122,14 L 122,110 C 100,98 70,82 44,70 Z", P["light"], 0, ' opacity="0.8"'),
+           path("M 44,60 C 70,50 96,40 122,36 L 122,88 C 96,80 70,74 44,68 Z", P["accent"], 0, ' opacity="0.7"')]
+    out.append(poly([(4, 54), (34, 46), (50, 56), (30, 60)], "#3E5A7E", 3.2))
+    out.append(poly([(4, 72), (32, 80), (50, 70), (30, 66)], "#263A58", 3.2))
+    for x in (18, 30, 40):
+        out.append(poly([(x - 3, 54), (x + 3, 54), (x, 62)], "#F2F6FA", 1.8))
+    for (x, y) in ((80, 40), (100, 70), (110, 30), (90, 92)):
+        out.append(inked_line(f"M {x - 4},{y} L {x + 4},{y} M {x},{y - 4} L {x},{y + 4}", "#FFFFFF", 1.6))
+    return out
+
+
+def shard(P):
+    """A bolt of rime: a slim crystal with frost trailing (Rime Bolt)."""
+    out = [line("M 18,104 C 36,90 50,80 62,70", P["light"], 7)]
+    out += ice_shard(P, 66, 66, 52, 22, 48, 3.2)
+    return out
+
+
+# --- Mythical Tidal (2026-12-10) -----------------------------------------------------------------
+def crest(P, x, y, w, h, sw=3.4):
+    """A curling wave crest breaking to the right, foam on the lip."""
+    out = [path(f"M {x},{y} C {x + w * 0.1},{y - h * 0.6} {x + w * 0.5},{y - h * 1.05} {x + w * 0.86},{y - h * 0.92} "
+                f"C {x + w * 1.02},{y - h * 0.86} {x + w * 1.02},{y - h * 0.62} {x + w * 0.88},{y - h * 0.56} "
+                f"C {x + w * 0.78},{y - h * 0.66} {x + w * 0.66},{y - h * 0.62} {x + w * 0.7},{y - h * 0.46} "
+                f"C {x + w * 0.8},{y - h * 0.2} {x + w},{y - h * 0.1} {x + w},{y} Z", P["base"], sw),
+           path(f"M {x + w * 0.12},{y - h * 0.2} C {x + w * 0.2},{y - h * 0.62} {x + w * 0.5},{y - h * 0.92} {x + w * 0.8},{y - h * 0.86} "
+                f"C {x + w * 0.5},{y - h * 0.72} {x + w * 0.3},{y - h * 0.5} {x + w * 0.24},{y - h * 0.1} Z", P["light"], 0),
+           path(f"M {x + w * 0.62},{y - h * 0.98} C {x + w * 0.8},{y - h * 1.06} {x + w * 1.02},{y - h * 0.9} {x + w * 0.96},{y - h * 0.66} "
+                f"C {x + w * 0.9},{y - h * 0.82} {x + w * 0.76},{y - h * 0.9} {x + w * 0.62},{y - h * 0.98} Z", P["core"], 2.2)]
+    return out
+
+
+def tsunami(P):
+    """A towering wave curling over to break (Tidal Surge, Tsunami Breaker)."""
+    out = [path("M 4,118 L 4,104 C 30,96 60,98 90,104 L 124,108 L 124,118 Z", P["dark"], 3)]
+    out += crest(P, 8, 110, 112, 96, 3.6)
+    for (x, y, r) in ((112, 26, 4), (104, 14, 3), (120, 40, 3)):
+        out.append(circle(x, y, r, P["core"], 2))
+    return out
+
+
+def whirlpool(P):
+    """A whirlpool spiralling down, foam arms dragged round (Maelstrom, Tidal Prison, Whirlpool Kick)."""
+    out = [ellipse(64, 70, 56, 40, P["dark"], 3.4)]
+    for i, (rx, ry, col) in enumerate(((46, 32, P["base"]), (32, 22, P["light"]), (18, 12, P["dark"]))):
+        out.append(ellipse(64, 70, rx, ry, col, 0))
+    for k in range(4):
+        a0 = k * 90
+        pts = []
+        for j in range(9):
+            t = j / 8
+            a = math.radians(a0 + t * 200)
+            r = 52 - t * 42
+            pts.append((64 + math.cos(a) * r, 70 + math.sin(a) * r * 0.7))
+        out.append(line("M " + " L ".join(f"{f(x)},{f(y)}" for x, y in pts), P["core"], 3.6 - k * 0.3))
+    return out
+
+
+def column(P):
+    """A great twisting column of water bursting up, spray at the top (Wrath of the Deep)."""
+    out = [ellipse(64, 108, 50, 12, P["dark"], 3)]
+    out.append(path("M 46,108 C 40,80 54,60 46,34 C 42,22 50,10 64,8 C 78,10 86,22 82,34 C 74,60 88,80 82,108 Z", P["base"], 3.6))
+    out.append(path("M 56,104 C 52,80 62,60 56,36 C 54,26 58,18 64,16 C 60,30 66,60 64,104 Z", P["light"], 0))
+    for k in range(4):
+        y = 92 - k * 20
+        out.append(line(f"M {48 + k},{y} C 58,{y - 8} 70,{y - 4} {80 - k},{y - 12}", P["core"], 2.4))
+    for (x, y, r) in ((30, 30, 5), (98, 24, 6), (20, 54, 4), (108, 50, 4), (44, 12, 3)):
+        out.append(circle(x, y, r, P["light"], 2.2))
+    return out
+
+
+def fangs(P):
+    """The Leviathan's jaw from the side: a row of great fangs over dark water (Abyssal Fang)."""
+    out = [path("M 6,48 C 34,30 84,28 122,40 L 122,60 C 84,52 40,54 8,66 Z", "#1E4C6E", 3.4),
+           path("M 6,90 C 40,80 88,80 122,86 L 122,104 C 84,100 40,102 8,112 Z", "#13334E", 3.4)]
+    for i, x in enumerate((24, 46, 68, 90, 110)):
+        h = 26 - abs(i - 2) * 4
+        out.append(poly([(x - 7, 54 - i * 0.4), (x + 7, 54 - i * 0.6), (x + 1, 54 + h)], BONE["base"], 2.6))
+        out.append(poly([(x - 6, 88), (x + 6, 88), (x, 88 - h * 0.7)], BONE["base"], 2.6))
+    out.append(line("M 10,74 C 40,70 80,70 120,72", P["accent"], 3))
+    return out
+
+
+def pressure(P):
+    """A crushing weight of deep water pressing down (Crushing Depths)."""
+    out = [path("M 64,10 C 80,34 96,52 96,72 C 96,92 82,108 64,108 C 46,108 32,92 32,72 C 32,52 48,34 64,10 Z", P["dark"], 3.6),
+           path("M 64,30 C 74,46 84,58 84,72 C 84,86 76,96 64,96 C 52,96 44,86 44,72 C 44,58 54,46 64,30 Z", P["base"], 0),
+           path("M 56,52 C 50,62 50,74 54,82 C 50,72 52,60 60,48 Z", P["core"], 0)]
+    for x in (16, 112):
+        out.append(inked_line(f"M {x},30 L {x},70 M {x - 7},62 L {x},72 L {x + 7},62", P["light"], 3))
+    out.append(ellipse(64, 114, 44, 7, P["light"], 2.4))
+    return out
+
+
+def slam(P):
+    """A great spiked arm slamming down into a burst of water (Crushing Grip)."""
+    out = [path("M 6,116 C 30,104 60,104 90,110 L 122,116 Z", P["dark"], 3)]
+    out.append(path("M 116,12 C 92,20 70,44 56,70 C 48,86 40,98 24,104 C 40,108 56,100 66,86 C 80,62 98,38 120,28 Z", "#6E4C8A", 3.6))
+    for (x, y) in ((96, 26), (80, 42), (66, 62), (54, 82)):
+        out.append(poly([(x - 4, y - 2), (x + 4, y - 4), (x + 10, y - 14)], "#D8E4EE", 2.2))
+    for (x, y, r) in ((70, 76, 4), (82, 56, 4), (96, 38, 3.5)):
+        out.append(circle(x + 8, y + 6, r, "#EED2E2", 2))
+    for k in range(5):
+        a = math.radians(200 + k * 30)
+        out.append(line(f"M {f(28 + math.cos(a) * 10)},{f(102 + math.sin(a) * 10)} L {f(28 + math.cos(a) * 26)},{f(102 + math.sin(a) * 22)}", P["core"], 3.4))
+    return out
+
+
+def kraken(P):
+    """Arms rising out of a stormy sea all round (Kraken's Wrath)."""
+    out = [path("M 4,96 C 24,88 40,100 64,94 C 88,88 104,100 124,92 L 124,124 L 4,124 Z", P["dark"], 3)]
+    for (x, lean, h) in ((22, -10, 64), (50, 6, 84), (82, -6, 76), (108, 12, 58)):
+        tip_x = x + lean
+        out.append(path(f"M {x - 9},100 C {x - 10},{100 - h * 0.5} {tip_x - 10},{100 - h * 0.8} {tip_x},{100 - h} "
+                        f"C {tip_x + 10},{100 - h * 0.9} {tip_x + 2},{100 - h * 0.7} {tip_x - 2},{100 - h * 0.72} "
+                        f"C {x + 8},{100 - h * 0.5} {x + 9},{100 - h * 0.3} {x + 8},100 Z", "#6E4C8A", 3.2))
+        for j in range(3):
+            out.append(circle(x + 4 + lean * j * 0.2, 92 - j * h * 0.22, 3, "#EED2E2", 1.6))
+    out += crest(P, 10, 104, 40, 20, 2.6)
+    return out
+
+
+def hoof(P):
+    """A sea-armoured hoof striking water into spray (Tide Hoof)."""
+    out = [ellipse(60, 106, 46, 10, P["light"], 2.6)]
+    out.append(path("M 44,24 C 60,20 74,22 82,30 L 86,74 C 70,70 54,70 42,74 Z", "#1D6F82", 3.4))
+    out.append(path("M 38,72 C 54,66 76,66 92,72 L 96,94 C 76,90 52,90 34,94 Z", "#2A3A44", 3.4))
+    out.append(path("M 50,30 C 60,28 70,30 76,34 L 78,64 C 66,62 56,62 48,64 Z", "#74D2CC", 0))
+    for (x, y, r) in ((20, 92, 5), (104, 88, 6), (14, 72, 4), (112, 68, 4), (28, 64, 3)):
+        out.append(circle(x, y, r, P["core"], 2))
+    return out
+
+
+def tspear(P):
+    """A spear of pressurised sea water flying diagonally, spiral of spray (Tidal Spear)."""
+    out = [line("M 14,114 C 30,100 40,90 52,78", P["light"], 8)]
+    out.append(path("M 30,100 C 52,76 82,46 112,14 C 104,40 76,72 42,108 Z", P["base"], 3.4))
+    out.append(path("M 40,96 C 62,72 86,46 108,20 C 90,46 68,72 46,100 Z", P["core"], 0))
+    for k in range(4):
+        x, y = 46 + k * 15, 88 - k * 17
+        out.append(line(f"M {x - 10},{y + 2} C {x - 4},{y - 10} {x + 8},{y - 6} {x + 6},{y + 6}", P["accent"], 2.6))
+    return out
+
+
 SUBJECTS = {
     "claw": lambda P: claw(P), "maul": lambda P: paw(P), "bite": jaw, "gore": horn, "charge": charge, "stomp": stomp,
     "quake": quake, "trunk": trunk, "trumpet": lambda P: waves(P, "trumpet"), "tail": tail, "pincer": pincer, "sting": stinger,
@@ -487,11 +720,27 @@ SUBJECTS = {
     "orb": orb, "arc": arc, "nova": nova, "coil": coil, "eye": eye, "guard": guard, "dash": dash, "mark": mark,
     "paw": lambda P: paw(P), "drops": droplets,
     "volcano": volcano, "jaw3": jaw3, "fissure": fissure,
+    "glacier": glacier, "lance": lance, "prison": prison, "spears": spears, "beam": beam, "spikes": spikes,
+    "snowball": snowball, "breath": breath, "shard": shard,
+    "tsunami": tsunami, "whirlpool": whirlpool, "column": column, "fangs": fangs, "pressure": pressure, "slam": slam,
+    "kraken": kraken, "hoof": hoof, "tspear": tspear,
 }
 
 # Subject from the skill name first (most specific phrase first), then its fx, then its behavior, so the six
 # icons of one pet never repeat a subject (pick_subjects). The fx alone often repeats inside a kit.
 KEYWORDS = [
+    # Mythical Tidal (2026-12-10)
+    ("wrath of the deep", "column"), ("maelstrom", "whirlpool"), ("tidal surge", "tsunami"), ("abyssal bite", "bite"),
+    ("abyssal fang", "fangs"), ("crushing depths", "pressure"), ("kraken's wrath", "kraken"), ("tidal prison", "whirlpool"),
+    ("abyssal grasp", "coil"), ("crushing tentacles", "tentacle"), ("crushing grip", "slam"), ("abyssal ink", "ink"),
+    ("tsunami breaker", "tsunami"), ("whirlpool kick", "whirlpool"), ("oceanic rush", "dash"), ("tidal spear", "tspear"),
+    ("riptide", "drops"), ("tide hoof", "hoof"),
+    # Mythical Glacial (2026-12-10)
+    ("cataclysm", "glacier"), ("absolute zero", "beam"), ("eternal winter", "spears"), ("crystal prison", "prison"),
+    ("ice spikes", "spikes"), ("frost lance", "lance"), ("avalanche charge", "snowball"), ("frost breath", "breath"),
+    ("rime bolt", "shard"), ("blizzard wings", "wing"), ("absolute frost", "roar"), ("frozen smash", "quake"),
+    ("frost fist", "paw"), ("glacier hide", "shell"), ("rime scales", "shell"), ("frostbite", "eye"), ("frost orb", "orb"),
+    ("glacial dash", "dash"),
     # Mythical Magma (2026-12-09)
     ("triple", "jaw3"), ("gates", "fissure"), ("volcanic eruption", "volcano"), ("eruption", "volcano"),
     ("rebirth", "nova"), ("hellfang", "bite"), ("hunger", "eye"), ("eternal", "aurora"), ("goat", "gore"),
@@ -570,6 +819,12 @@ def sigil(element, P):
         return [poly([(x - 10, y + 8), (x - 8, y - 4), (x + 2, y - 10), (x + 10, y - 2), (x + 8, y + 8)], "#B08A5A", 2.6)]
     if element == "Lightning":
         return [path(f"M {x + 2},{y - 13} L {x - 8},{y + 2} L {x},{y + 2} L {x - 4},{y + 13} L {x + 8},{y - 3} L {x},{y - 3} L {x + 6},{y - 13} Z", P["accent"], 2.2)]
+    if element == "Tidal":
+        return [path(f"M {x - 11},{y + 8} C {x - 10},{y - 2} {x - 2},{y - 12} {x + 8},{y - 10} C {x + 12},{y - 9} {x + 12},{y - 3} {x + 7},{y - 3} "
+                     f"C {x + 3},{y - 3} {x + 1},{y + 1} {x + 4},{y + 4} C {x + 7},{y + 7} {x + 11},{y + 8} {x + 11},{y + 8} Z", P["base"], 2.4)]
+    if element == "Glacial":
+        return [poly([(x - 10, y + 8), (x - 7, y - 6), (x, y - 13), (x + 6, y - 4), (x + 10, y + 8)], P["base"], 2.4),
+                poly([(x - 7, y - 6), (x, y - 13), (x, y + 8), (x - 10, y + 8)], P["light"], 0)]
     if element == "Magma":
         return [poly([(x - 11, y + 9), (x - 3, y - 6), (x + 3, y - 6), (x + 11, y + 9)], OBSIDIAN["base"], 2.4),
                 path(f"M {x - 3},{y - 6} C {x - 4},{y - 12} {x},{y - 16} {x},{y - 16} C {x},{y - 16} {x + 4},{y - 12} {x + 3},{y - 6} Z", P["accent"], 2)]

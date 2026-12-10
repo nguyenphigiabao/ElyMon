@@ -30,6 +30,7 @@ struct HitPayload {
     float decayDefPct = 0.0f;  // 0..1
     float decayDuration = 0.0f;
     bool brittleIceSound = false; // presentation only: Q/E/R fracture sounds, F keeps its approved bank
+    bool glacial = false;         // Mythical Glacial: its freeze is the Glacial one (3 s / bosses 2.5 s, shatters)
     // Base Pet Expansion (2026-12-06): beast mechanics, all data-driven (skills.json).
     float lifestealPct = 0.0f;  // 0..1 of the damage dealt heals the pet (CombatSystem::TakeLifesteal)
     float pull = 0.0f;          // drags the target toward the hit origin (tentacles, tongue)
@@ -45,6 +46,7 @@ struct HitPayload {
     // Adds the statuses of another payload (used for on-hit passives).
     void Merge(const HitPayload& other) {
         brittleIceSound = brittleIceSound || other.brittleIceSound;
+        glacial = glacial || other.glacial;
         damage += other.damage;
         if (other.burnDps > 0.0f) {
             burnDps = std::max(burnDps, other.burnDps);

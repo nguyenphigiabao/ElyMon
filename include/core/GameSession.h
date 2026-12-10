@@ -503,6 +503,7 @@ private:
     void UpdateMythicAura(float dt);
     float mythicAuraAcc_ = 0.0f, mythicStepTimer_ = 0.0f, mythicLoopRetry_ = 0.0f;
     int mythicAuraLoop_ = 0;
+    const char* mythicAuraBed_ = nullptr;  // which aura loop is playing (mythic/aura or glacial/aura)
     std::vector<std::uint8_t> explored_;
     int exploreCols_ = 0;
     int exploreRows_ = 0;

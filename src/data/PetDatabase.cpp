@@ -132,6 +132,12 @@ const std::vector<SkillStatInfo>& SkillStatRegistry() {
         {"hits", "Bites", "", true, false},                        // Cerberus Triple Bite (2026-12-09)
         {"hitInterval", "Bite Interval", "s", false, false},
         {"followUpPct", "Follow-up Damage", "%", false, false},
+        {"burstDamage", "Beam Damage", "", true, false},           // Frost Wyrm Absolute Zero (2026-12-10)
+        {"burstScaling", "Beam ATK Scaling", "% ATK", true, false},
+        {"tickPull", "Whirlpool Pull", "", true, false},           // Mythical Tidal (2026-12-10)
+        {"endDamage", "Collapse Damage", "", true, false},
+        {"endScaling", "Collapse ATK Scaling", "% ATK", true, false},
+        {"endStun", "Collapse Stun", "s", true, false},
     };
     return registry;
 }

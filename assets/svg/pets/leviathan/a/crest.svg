@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-100 -110 170 220" data-units="4" data-pivot="22 0">
+  <!-- Leviathan - two great ridged bone horns sweeping out and back, hooked spines (static). -->
+  <path d="M 50.0,-30.0 L 47.0,-38.4 L 39.0,-50.7 L 30.0,-62.0 L 21.1,-70.4 L 11.1,-77.8 L 0.0,-84.0 L -15.1,-89.9 L -31.3,-94.7 L -40.0,-96.0 L -35.6,-91.9 L -23.6,-84.1 L -12.0,-76.0 L -3.3,-68.1 L 4.9,-59.7 L 12.0,-52.0 L 17.0,-45.0 L 21.0,-38.7 L 26.0,-34.0 L 34.9,-30.3 L 44.9,-28.1 Z" fill="#DCD4BC" stroke="#2B1D1A" stroke-width="4.5" stroke-linejoin="round"/>
+  <path d="M 46.0,-32.0 L 43.4,-38.4 L 35.3,-50.7 L 26.0,-62.0 L 14.9,-71.1 L 2.7,-79.1 L -4.0,-82.0 L -1.4,-76.7 L 6.7,-66.2 L 16.0,-56.0 L 27.1,-45.9 L 39.3,-35.9 Z" fill="#F2ECD8" opacity="0.85"/>
+  <path d="M -16.0,-86.0 L -23.6,-90.0 L -34.2,-94.4 L -40.0,-96.0 L -36.0,-91.8 L -27.1,-84.7 L -20.0,-80.0 L -16.4,-80.2 L -14.7,-82.9 Z" fill="#A89C80"/>
+    <path d="M 28.0,-39.0 L 38.0,-47.0" fill="none" stroke="#A89C80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 15.2,-48.6 L 25.2,-56.6" fill="none" stroke="#A89C80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 2.4,-58.2 L 12.4,-66.2" fill="none" stroke="#A89C80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M -10.4,-67.8 L -0.4,-75.8" fill="none" stroke="#A89C80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M -23.2,-77.4 L -13.2,-85.4" fill="none" stroke="#A89C80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 20.9,-37.4 L 5.4,-46.9 L -0.8,-58.1 L 2.8,-43.8 L 15.1,-30.6 Z" fill="#DCD4BC" stroke="#2B1D1A" stroke-width="3.0" stroke-linejoin="round"/>
+  <path d="M 20.9,-37.4 L 5.4,-46.9 L -0.8,-58.1 L 4.2,-45.6 Z" fill="#FFFFFF" opacity="0.28"/>
+  <path d="M -0.6,-33.8 L -16.1,-36.8 L -24.5,-44.0 L -17.3,-33.5 L -3.4,-26.2 Z" fill="#DCD4BC" stroke="#2B1D1A" stroke-width="3.0" stroke-linejoin="round"/>
+  <path d="M -0.6,-33.8 L -16.1,-36.8 L -24.5,-44.0 L -16.7,-35.3 Z" fill="#FFFFFF" opacity="0.28"/>
+  <path d="M 50.0,30.0 L 47.0,38.4 L 39.0,50.7 L 30.0,62.0 L 21.1,70.4 L 11.1,77.8 L 0.0,84.0 L -15.1,89.9 L -31.3,94.7 L -40.0,96.0 L -35.6,91.9 L -23.6,84.1 L -12.0,76.0 L -3.3,68.1 L 4.9,59.7 L 12.0,52.0 L 17.0,45.0 L 21.0,38.7 L 26.0,34.0 L 34.9,30.3 L 44.9,28.1 Z" fill="#DCD4BC" stroke="#2B1D1A" stroke-width="4.5" stroke-linejoin="round"/>
+  <path d="M 46.0,32.0 L 43.4,38.4 L 35.3,50.7 L 26.0,62.0 L 14.9,71.1 L 2.7,79.1 L -4.0,82.0 L -1.4,76.7 L 6.7,66.2 L 16.0,56.0 L 27.1,45.9 L 39.3,35.9 Z" fill="#F2ECD8" opacity="0.85"/>
+  <path d="M -16.0,86.0 L -23.6,90.0 L -34.2,94.4 L -40.0,96.0 L -36.0,91.8 L -27.1,84.7 L -20.0,80.0 L -16.4,80.2 L -14.7,82.9 Z" fill="#A89C80"/>
+    <path d="M 28.0,39.0 L 38.0,47.0" fill="none" stroke="#A89C80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 15.2,48.6 L 25.2,56.6" fill="none" stroke="#A89C80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 2.4,58.2 L 12.4,66.2" fill="none" stroke="#A89C80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M -10.4,67.8 L -0.4,75.8" fill="none" stroke="#A89C80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M -23.2,77.4 L -13.2,85.4" fill="none" stroke="#A89C80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 15.1,30.6 L 3.1,44.2 L -9.0,48.4 L 5.7,47.3 L 20.9,37.4 Z" fill="#DCD4BC" stroke="#2B1D1A" stroke-width="3.0" stroke-linejoin="round"/>
+  <path d="M 15.1,30.6 L 3.1,44.2 L -9.0,48.4 L 4.2,45.6 Z" fill="#FFFFFF" opacity="0.28"/>
+  <path d="M -3.4,26.2 L -17.2,33.8 L -28.2,33.7 L -16.0,37.2 L -0.6,33.8 Z" fill="#DCD4BC" stroke="#2B1D1A" stroke-width="3.0" stroke-linejoin="round"/>
+  <path d="M -3.4,26.2 L -17.2,33.8 L -28.2,33.7 L -16.7,35.3 Z" fill="#FFFFFF" opacity="0.28"/>
+  <path d="M 4.0,-5.0 L -16.4,-2.0 L -29.9,-7.2 L -16.4,2.5 L 4.0,5.0 Z" fill="#DCD4BC" stroke="#2B1D1A" stroke-width="3.0" stroke-linejoin="round"/>
+  <path d="M 4.0,-5.0 L -16.4,-2.0 L -29.9,-7.2 L -16.4,0.0 Z" fill="#FFFFFF" opacity="0.28"/>
+</svg>

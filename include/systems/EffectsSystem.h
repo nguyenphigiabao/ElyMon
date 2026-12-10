@@ -80,6 +80,14 @@ enum class VfxSprite : std::uint8_t {
     // Mythical Pets, Magma (2026-12-09, assets/svg/vfx/mythic, tools/gen_mythic_vfx_svg.py)
     LavaPillar, VolcanoCone, MagmaCrack, LavaPool, LavaBlob, VolcanicRock, MagmaFeather, PhoenixSpirit, HellMaw, MagmaFang,
     MoltenClaw,
+    // Mythical Pets, Glacial (2026-12-10, assets/svg/vfx/glacial, tools/gen_glacial_vfx_svg.py)
+    GlacialPillar, GlacialBlock, GlacialLance, FrostCrack, FrozenGround, GlacialTomb, YetiSpirit, QilinSpirit, WyrmSpirit,
+    FrostBeam, BlizzardCurl,
+    // 2026-12-10: Magma Chimera Serpent Lash redone
+    MagmaSerpent,
+    // Mythical Pets, Tidal (2026-12-10, assets/svg/vfx/tidal, tools/gen_tidal_vfx_svg.py)
+    TidalWave, WaterSpout, Whirlpool, KrakenArm, TideSpear, PressureBurst, WetGround, LeviathanSpirit, KrakenSpirit,
+    HippocampusSpirit, SeaCrystal,
     Count
 };
 const char* VfxSpriteName(VfxSprite sprite);
@@ -115,6 +123,8 @@ struct VfxSpec {
     float spinMin = 0.0f;     // radians per second
     float spinMax = 0.0f;
     bool randomAngle = true;
+    float angle = 0.0f;       // starting sprite rotation (radians) when randomAngle is false (Tidal, 2026-12-10)
+    bool mirror = false;      // drawn flipped left-right (a side-view spirit charging toward -X stays upright)
     bool alignToVelocity = false;
     float stretch = 0.0f;     // extra length per (world unit / s) of speed, for streaks
     float spawnRadius = 0.0f;
@@ -154,6 +164,7 @@ struct Particle {
     std::uint8_t frame0 = 0;     // starting frame
     float frameRate = 0.0f;
     float delay = 0.0f;          // not drawn or moved until this runs out
+    bool mirror = false;         // flipped left-right
 };
 
 // A sound to play with an effect (name in the AudioSystem bank). Gameplay systems queue it

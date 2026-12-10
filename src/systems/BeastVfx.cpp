@@ -26,6 +26,8 @@ Pal PalOf(Element e) {
     switch (e) {
         case Element::Fire: return {{255, 122, 48, 255}, {255, 226, 110, 255}, {170, 42, 22, 255}};
         case Element::Ice: return {{140, 222, 255, 255}, {240, 252, 255, 255}, {52, 120, 196, 255}};
+        case Element::Glacial: return {{150, 220, 255, 255}, {236, 255, 255, 255}, {34, 68, 126, 255}};
+        case Element::Tidal: return {{60, 170, 240, 255}, {226, 252, 255, 255}, {18, 52, 120, 255}};
         case Element::Water: return {{72, 160, 250, 255}, {176, 244, 252, 255}, {22, 76, 160, 255}};
         case Element::Earth: return {{186, 140, 84, 255}, {246, 206, 128, 255}, {96, 72, 40, 255}};
         case Element::Lightning: return {{255, 218, 70, 255}, {255, 255, 236, 255}, {64, 132, 230, 255}};
@@ -3313,6 +3315,7 @@ void BeastCharge(EffectsSystem& fx, const std::string& style, Element e, Vector2
 
 void BeastZoneTick(EffectsSystem& fx, Element e, Vector2 at, float radius, float fade, float dt, float& accumulator) {
     if (e == Element::Magma) { MagmaFieldTick(fx, at, radius, fade, false, dt, accumulator); return; }
+    if (e == Element::Glacial) { GlacialFieldTick(fx, at, radius, fade, false, dt, accumulator); return; }
     if (fade <= 0.05f) return;
     const Pal p = PalOf(e);
     VfxSpec s;

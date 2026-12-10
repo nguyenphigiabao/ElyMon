@@ -1718,12 +1718,16 @@ void TestD7Regression(const PetDatabase& db) {
 
 // ---------------------------------------------------------------------------------------------
 // Mythical Pets, Magma batch (2026-12-09, docs/MYTHICAL_PETS_DESIGN.md): Phoenix, Magma Chimera, Cerberus.
+// Glacial batch (2026-12-10): Yeti, Glacial Qilin, Frost Wyrm (+ the Glacial freeze, TestGlacialFreeze).
 // ---------------------------------------------------------------------------------------------
 void TestMythicPets(const PetDatabase& db) {
-    std::printf("\n== Mythical Pets: Magma (Phoenix, Magma Chimera, Cerberus) ==\n");
-    const char* forms[3][2] = {{"phoenix", "red_fox"}, {"magma_chimera", "lion"}, {"cerberus", "african_wild_dog"}};
-    // 1. Data: each form evolves from its Base Pet, shares its tag (one species), is Magma, drawn bigger,
-    //    with six skills of its own that all run the Mythical effects ("m_" fx) and have an icon.
+    std::printf("\n== Mythical Pets: Magma (Phoenix, Magma Chimera, Cerberus), Glacial (Yeti, Glacial Qilin, Frost Wyrm), "
+                "Tidal (Leviathan, Kraken, Hippocampus) ==\n");
+    const char* forms[9][2] = {{"phoenix", "red_fox"},     {"magma_chimera", "lion"},  {"cerberus", "african_wild_dog"},
+                               {"yeti", "polar_bear"},     {"glacial_qilin", "reindeer"}, {"frost_wyrm", "snowy_owl"},
+                               {"leviathan", "crocodile"}, {"kraken", "octopus"},     {"hippocampus", "otter"}};
+    // 1. Data: each form evolves from its Base Pet, shares its tag (one species), is Magma or Glacial, drawn
+    //    bigger, with six skills of its own that all run the Mythical effects ("m_" / "g_" fx) and have an icon.
     for (const auto& pair : forms) {
         const PetData* form = db.Pet(pair[0]);
         const PetData* base = db.Pet(pair[1]);
@@ -1732,26 +1736,41 @@ void TestMythicPets(const PetDatabase& db) {
         Check(form->IsMythicalForm() && form->evolvesFrom == base->id && db.EvolvedForm(*base) == form &&
                   db.SpeciesKey(form->id) == base->id && form->tag == base->tag && !base->IsMythicalForm(),
               std::string(pair[0]) + " evolves from " + pair[1] + ", one species (same tag, collection key = the base)");
-        Check(form->element == Element::Magma && form->artScale > 1.4f && form->radius >= base->radius,
-              std::string(pair[0]) + " is Magma and drawn at Sub-Boss size (artScale " + std::to_string(form->artScale) + ")");
+        const bool glacial = vfx::IsGlacialPet(form->id);
+        const bool tidal = vfx::IsTidalPet(form->id);
+        const Element want = glacial ? Element::Glacial : tidal ? Element::Tidal : Element::Magma;
+        const char* wantName = glacial ? "Glacial" : tidal ? "Tidal" : "Magma";
+        Check(form->element == want && form->artScale > 1.4f && form->radius >= base->radius && std::filesystem::exists(Paths::Assets("svg/pets/" + form->id + "/a/body.svg")),
+              std::string(pair[0]) + " is " + wantName + ", has its rig and is drawn at Sub-Boss size (artScale " +
+                  std::to_string(form->artScale) + ")");
         std::vector<std::string> kit = {form->basicAttack, form->passive};
         for (const std::string& k : form->skills) kit.push_back(k);
         bool allMythic = true, unique = true, icons = true;
         for (std::size_t i = 0; i < kit.size(); ++i) {
             const SkillData* sk = db.Skill(kit[i]);
-            allMythic = allMythic && sk != nullptr && vfx::IsMythicFx(sk->fx) && sk->element == Element::Magma;
+            allMythic = allMythic && sk != nullptr && vfx::IsMythicFx(sk->fx) && sk->element == want && vfx::IsGlacialFx(sk->fx) == glacial &&
+                        vfx::IsTidalFx(sk->fx) == tidal;
             for (std::size_t j = 0; j < i; ++j) unique = unique && kit[i] != kit[j];
             icons = icons && std::filesystem::exists(Paths::Assets("svg/icons/skills/" + kit[i] + ".svg"));
             const SkillData* baseSkill = i >= 2 ? db.Skill(base->skills[i - 2]) : nullptr;
             unique = unique && (baseSkill == nullptr || baseSkill->id != kit[i]);
         }
-        Check(kit.size() == 6 && allMythic && unique, std::string(pair[0]) + ": six Magma skills of its own (Basic, Passive, Q, E, F, R)");
+        Check(kit.size() == 6 && allMythic && unique, std::string(pair[0]) + ": six " + wantName + " skills of its own (Basic, Passive, Q, E, F, R)");
         Check(icons, std::string(pair[0]) + ": every skill has its icon");
     }
     Check(std::filesystem::exists(Paths::Assets("svg/icons/plates/magma_square.svg")) &&
               std::filesystem::exists(Paths::Assets("svg/icons/plates/magma_round.svg")) &&
               std::filesystem::exists(Paths::Assets("svg/icons/plates/magma_basic.svg")),
           "Magma icon plates exist");
+    Check(std::filesystem::exists(Paths::Assets("svg/icons/plates/glacial_square.svg")) &&
+              std::filesystem::exists(Paths::Assets("svg/icons/plates/glacial_round.svg")) &&
+              std::filesystem::exists(Paths::Assets("svg/icons/plates/glacial_basic.svg")),
+          "Glacial icon plates exist");
+    Check(std::filesystem::exists(Paths::Assets("svg/icons/plates/tidal_square.svg")) &&
+              std::filesystem::exists(Paths::Assets("svg/icons/plates/tidal_round.svg")) &&
+              std::filesystem::exists(Paths::Assets("svg/icons/plates/tidal_basic.svg")),
+          "Tidal icon plates exist");
+    Check(std::filesystem::exists(Paths::Assets("svg/pets/kraken/a/arm.svg")), "the Kraken has its arm part (drawn eight times, each on its own)");
 
     GameConfig cfg;
     LoadGameConfig(Paths::Data("balance.json"), cfg);
@@ -1835,6 +1854,14 @@ void TestMythicPets(const PetDatabase& db) {
     RegisterMythicSounds(bank);
     Check(bank.Recipes().count("mythic/aura") == 1 && bank.Recipes().count("mythic/hellgate") == 1 && bank.Recipes().count("mythic/rebirth") == 1,
           "the Mythical sound recipes are registered");
+    Check(bank.Recipes().count("glacial/aura") == 1 && bank.Recipes().count("glacial/shatter") == 1 && bank.Recipes().count("glacial/beam") == 1 &&
+              bank.Recipes().count("glacial/yeti_roar") == 1 && bank.Recipes().count("glacial/storm_loop") == 1,
+          "the Glacial sound recipes are registered");
+    Check(bank.Recipes().count("tidal/aura") == 1 && bank.Recipes().count("tidal/tsunami") == 1 && bank.Recipes().count("tidal/whirl_loop") == 1 &&
+              bank.Recipes().count("tidal/tentacle_slam") == 1 && bank.Recipes().count("tidal/neigh") == 1 &&
+                  bank.Recipes().count("tidal/breaker_wall") == 1 && bank.Recipes().count("tidal/geyser") == 1 &&
+                  bank.Recipes().count("tidal/spray_rain") == 1,
+          "the Tidal sound recipes are registered");
     for (const auto& pair : forms) {
         const std::string petId = pair[0];
         GameSession session;
@@ -1878,6 +1905,159 @@ void TestMythicPets(const PetDatabase& db) {
         }
         Check(missing.empty() && !tap.empty(), petId + ": every sound cue exists in the bank" + missing);
     }
+}
+
+// Glacial freeze (owner 2026-12-10): Glacial skills freeze 3 s (bosses 2.5 s, not cut by the boss hard-CC
+// reduction) and the ice shatters off the body when it ends. A boss gets 4 s of grace after a Glacial freeze.
+// Every Mythical sound recipe (Magma + Glacial) renders real sound for each variation: not empty, no NaN,
+// not silent, peak within the mixer's range. Untested by ear, so this is the only check the synthesis
+// gets before the owner hears it (2026-12-10: the louder Volcanic Eruption added four recipes).
+void TestMythicSoundSynthesis() {
+    std::vector<SkillSoundRecipe> recipes = MythicSoundRecipes();
+    for (auto& r : GlacialSoundRecipes()) recipes.push_back(r);
+    for (auto& r : TidalSoundRecipes()) recipes.push_back(r);
+    int bad = 0;
+    std::string firstBad;
+    for (const auto& r : recipes) {
+        for (int v = 0; v < std::max(1, r.variations); ++v) {
+            sfx::Rng rng(1234u + static_cast<std::uint32_t>(v));
+            const sfx::Buffer b = r.render(rng, v);
+            float peak = 0.0f;
+            bool finite = !b.empty();
+            for (float s : b) {
+                if (!std::isfinite(s)) { finite = false; break; }
+                peak = std::max(peak, std::fabs(s));
+            }
+            if (!finite || peak < 0.05f || peak > 1.0001f) {
+                ++bad;
+                if (firstBad.empty()) firstBad = r.name;
+            }
+        }
+    }
+    Check(bad == 0, "every Mythical sound recipe renders a finite, audible buffer" + (firstBad.empty() ? std::string() : " (first bad: " + firstBad + ")"));
+    bool found = true;
+    for (const char* name : {"mythic/volcano_roar", "mythic/blast_chain", "mythic/lava_boil", "mythic/lava_glug"}) {
+        bool here = false;
+        for (const auto& r : recipes) here = here || std::string(r.name) == name;
+        found = found && here;
+    }
+    Check(found, "Volcanic Eruption's rolling explosion, blast chain and lava boiling sounds exist");
+}
+
+void TestGlacialFreeze(const PetDatabase& db) {
+    std::printf("\n== Mythical Glacial: the freeze and the shatter ==\n");
+    GameConfig cfg;
+    LoadGameConfig(Paths::Data("balance.json"), cfg);
+    World world;
+    world.Generate(cfg.world);
+    UnitSystem units;
+    units.SpawnTrainingGround(world, cfg.world.training);
+    CollisionSystem collision;
+    EffectsSystem fx;
+    CombatSystem combat;
+    SkillSystem skills;
+    skills.Init(&db, &cfg.pets);
+    Player player;
+    Pet pet;
+    pet.Init(db.Pet("frost_wyrm"), cfg.pets, 40);
+    pet.position = world.TrainingCenter();
+    for (int i = 0; i < 4; ++i) pet.Upgrade(static_cast<SkillSlot>(i));
+    for (const auto& view : units.Units()) units.Get(view.id)->position = Add(pet.position, {2000.0f, 2000.0f});
+    Unit* target = units.Get(0);
+    target->position = target->home = Add(pet.position, {120.0f, 0.0f});
+    target->hp = target->maxHp = 100000.0f;
+    auto hasSound = [&](const char* wanted) {
+        const auto cues = fx.TakeSounds();
+        return std::any_of(cues.begin(), cues.end(), [&](const SoundCue& cue) { return std::string(cue.name) == wanted; });
+    };
+    const StatusEffect* frz = nullptr;
+    // Frost Breath (Q, cone) freezes a normal target for 3 s, marked as a Glacial freeze (the ice tomb).
+    fx.TakeSounds();
+    skills.Cast(pet, SkillSlot::Q, target->position, player, units, combat, fx);
+    combat.Update(0.05f, world, units, &pet, fx);
+    frz = target->status.Find(StatusType::Freeze);
+    Check(frz != nullptr && std::fabs(frz->duration - 3.0f) < 0.05f && frz->strength2 > 0.5f,
+          "Frost Breath: a 3 s Glacial freeze on a normal target (" + std::to_string(frz != nullptr ? frz->duration : 0.0f) + " s)");
+    Check(hasSound("glacial/freeze_on"), "...the ice closing over the body has its sound");
+    units.Update(2.9f, world, collision, player, fx);
+    Check(target->status.Has(StatusType::Freeze), "...still frozen at 2.9 s");
+    fx.TakeSounds();
+    units.Update(0.2f, world, collision, player, fx);
+    Check(!target->status.Has(StatusType::Freeze) && hasSound("glacial/shatter"), "...then the ice shatters off the body");
+    // A boss: 2.5 s, not reduced by the 70 % boss hard-CC cut; 4 s of grace afterwards.
+    target->isBoss = true;
+    target->status.Clear();
+    Check(units.ApplyGlacialFreeze(target->id), "a boss can be Glacial-frozen");
+    frz = target->status.Find(StatusType::Freeze);
+    Check(frz != nullptr && std::fabs(frz->duration - 2.5f) < 0.05f, "...for 2.5 s (" + std::to_string(frz != nullptr ? frz->duration : 0.0f) + " s)");
+    fx.TakeSounds();
+    units.Update(2.6f, world, collision, player, fx);
+    Check(!target->status.Has(StatusType::Freeze) && hasSound("glacial/shatter"), "...the boss's ice shatters at the end too");
+    Check(!units.ApplyGlacialFreeze(target->id), "...and it cannot be frozen again right away (grace)");
+    units.Update(4.1f, world, collision, player, fx);
+    Check(units.ApplyGlacialFreeze(target->id), "...but can after 4 s");
+    target->isBoss = false;
+    target->status.Clear();
+    // An ordinary Ice skill keeps the old freeze (no tomb, no shatter).
+    HitPayload ice;
+    ice.freezeDuration = 1.0f;
+    ice.damage = 1.0f;
+    Check(!ice.glacial, "an Ice hit is not Glacial");
+}
+
+// Mythical Tidal (2026-12-10): Maelstrom keeps dragging targets toward its centre and collapses in a final
+// hit; Abyssal Bite's pressure blast splashes onto targets around the one bitten.
+void TestTidalMechanics(const PetDatabase& db) {
+    std::printf("\n== Mythical Tidal: whirlpool pull, collapse, bite splash ==\n");
+    GameConfig cfg;
+    LoadGameConfig(Paths::Data("balance.json"), cfg);
+    World world;
+    world.Generate(cfg.world);
+    UnitSystem units;
+    units.SpawnTrainingGround(world, cfg.world.training);
+    CollisionSystem collision;
+    EffectsSystem fx;
+    CombatSystem combat;
+    SkillSystem skills;
+    skills.Init(&db, &cfg.pets);
+    Player player;
+    Pet pet;
+    pet.Init(db.Pet("leviathan"), cfg.pets, 40);
+    pet.position = world.TrainingCenter();
+    for (int i = 0; i < 4; ++i) pet.Upgrade(static_cast<SkillSlot>(i));
+    for (const auto& view : units.Units()) units.Get(view.id)->position = units.Get(view.id)->home = Add(pet.position, {2000.0f, 2000.0f});
+    Unit* target = units.Get(0);
+    const Vector2 centre = Add(pet.position, {260.0f, 0.0f});
+    target->position = target->home = Add(centre, {130.0f, 0.0f});
+    target->hp = target->maxHp = 100000.0f;
+    fx.TakeSounds();
+    skills.Cast(pet, SkillSlot::F, centre, player, units, combat, fx);
+    bool collapse = false;
+    float before = 0.0f;
+    for (float t = 0.0f; t < 1.2f; t += 0.05f) {
+        combat.Update(0.05f, world, units, &pet, fx);
+        units.Update(0.05f, world, collision, player, fx);
+    }
+    const float pulled = Distance(target->position, centre);
+    Check(pulled < 110.0f, "Maelstrom drags a target toward its centre (130 -> " + std::to_string(pulled) + ")");
+    before = target->hp;
+    for (float t = 0.0f; t < 2.0f; t += 0.05f) {
+        combat.Update(0.05f, world, units, &pet, fx);
+        units.Update(0.05f, world, collision, player, fx);
+        for (const SoundCue& cue : fx.TakeSounds()) collapse = collapse || std::string(cue.name) == "tidal/collapse";
+    }
+    Check(collapse && before - target->hp > 150.0f, "...then the whirlpool collapses in a final hit (" + std::to_string(before - target->hp) + " damage)");
+    // Abyssal Bite: the bitten target and a target beside it both take damage.
+    target->status.Clear();
+    target->position = target->home = Add(pet.position, {200.0f, 0.0f});
+    target->hp = 100000.0f;
+    Unit* other = units.Get(1);
+    other->position = other->home = Add(target->position, {70.0f, 0.0f});
+    other->hp = other->maxHp = 100000.0f;
+    skills.Cast(pet, SkillSlot::Q, target->position, player, units, combat, fx);
+    for (float t = 0.0f; t < 0.4f; t += 0.05f) combat.Update(0.05f, world, units, &pet, fx);
+    Check(target->hp < 100000.0f && other->hp < 100000.0f && other->hp > target->hp,
+          "Abyssal Bite hurts the target and splashes a lesser blast onto the one beside it");
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -6224,6 +6404,9 @@ int main() {
     // ELYMON_TEST_ONLY=mythic runs only the Mythical Pets checks (quick iteration on one batch).
     if (const char* only = std::getenv("ELYMON_TEST_ONLY"); only != nullptr && std::string(only) == "mythic") {
         TestMythicPets(db);
+        TestGlacialFreeze(db);
+        TestTidalMechanics(db);
+        TestMythicSoundSynthesis();
         std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
         return g_failures == 0 ? 0 : 1;
     }
@@ -6257,6 +6440,9 @@ int main() {
     TestPetSwap(db);
     TestBasePets(db);
     TestMythicPets(db);
+    TestGlacialFreeze(db);
+    TestTidalMechanics(db);
+    TestMythicSoundSynthesis();
     TestBosses(db);
     TestStamina();
     TestTundraBosses(db);

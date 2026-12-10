@@ -15,6 +15,7 @@
 #include "systems/VfxLibrary.h"
 #include "systems/ElementVfx.h"
 #include "systems/BeastVfx.h"
+#include "systems/MythicVfx.h"
 
 namespace elymon {
 
@@ -51,6 +52,11 @@ ProjectileLook LookByName(const std::string& look, Element e, bool basic) {
     if (look == "magmaFeather") return ProjectileLook::MagmaFeather;
     if (look == "magmaOrb") return ProjectileLook::MagmaOrb;
     if (look == "magmaBolt") return ProjectileLook::MagmaBolt;
+    if (look == "glacialShard") return ProjectileLook::GlacialShard;
+    if (look == "glacialOrb") return ProjectileLook::GlacialOrb;
+    if (look == "glacialLance") return ProjectileLook::GlacialLance;
+    if (look == "abyssOrb") return ProjectileLook::AbyssOrb;
+    if (look == "tideSpear") return ProjectileLook::TideSpear;
     return LookFor(e, basic);
 }
 
@@ -107,6 +113,7 @@ HitPayload SkillSystem::Payload(const SkillData& s, int r, const Pet& pet) const
     h.element = s.element;
     h.petTag = pet.Tag();
     h.brittleIceSound = s.id == "ice_shard" || s.id == "frost_wind" || s.id == "glacial_bloom";
+    h.glacial = s.element == Element::Glacial;
     const float atk = pet.Attack();
     h.damage = s.Get("damage", r) + s.Get("attackScaling", r) * atk;
     if (s.Has("burnDps")) {
@@ -544,6 +551,11 @@ CastResult SkillSystem::Execute(Pet& pet, const SkillData& s, int r, Vector2 aim
                     z.tick.element = s.element;
                     z.tick.petTag = pet.Tag();
                     z.tick.damage = s.Get("tickDamage", r) * z.tickInterval;
+                    if (s.element == Element::Tidal && s.Has("slowPct")) {  // Wrath of the Deep: the flood drags at legs
+                        z.tick.slowPct = s.Get("slowPct", r) / 100.0f;
+                        z.tick.slowDuration = 0.6f;
+                    }
+                    if (s.element == Element::Tidal) z.style = 4;  // the flood left by the tsunami
                     z.visual = 6;
                     combat.AddZone(z);
                 }
@@ -624,7 +636,18 @@ CastResult SkillSystem::Execute(Pet& pet, const SkillData& s, int r, Vector2 aim
                     storm.strikes = static_cast<int>(s.Get("strikes", r));
                     storm.tick = Payload(s, r, pet);
                     storm.tickInterval = storm.duration / static_cast<float>(std::max(1, storm.strikes - 1));
-                    storm.visual = s.element == Element::Magma ? 6 : 5;  // Magma: a volcano, not a thunderstorm
+                    const bool mythic = s.element == Element::Magma || s.element == Element::Glacial || s.element == Element::Tidal;
+                    storm.visual = mythic ? 6 : 5;  // Magma: a volcano, Glacial: falling ice, Tidal: tentacles; not a thunderstorm
+                    storm.style = s.fx == "g_zero" ? 2 : 1;  // Glacial: 1 ice spears fall (Qilin), 2 ice pillars rise (Wyrm)
+                    // Frost Wyrm Absolute Zero: the beam first freezes the whole area, then the strikes follow.
+                    const float beamFreeze = s.Get("freezeDuration", r);
+                    if (beamFreeze > 0.0f) {
+                        HitPayload beam = storm.tick;
+                        beam.damage = s.Get("burstDamage", r) + s.Get("burstScaling", r) * pet.Attack();
+                        beam.freezeDuration = beamFreeze;
+                        combat.HitCircle(at, radius, beam, units, effects);
+                    }
+                    storm.tick.freezeDuration = 0.0f;
                     combat.AddZone(storm);
                     vfx::BeastZoneStart(effects, s.fx, s.element, at, radius, storm.duration);
                     break;
@@ -645,10 +668,25 @@ CastResult SkillSystem::Execute(Pet& pet, const SkillData& s, int r, Vector2 aim
                 z.tick.slowDuration = std::min(z.tick.slowDuration, 0.8f);
                 z.endFreeze = s.Get("freezeDuration", r);
                 z.visual = 6;
+                if (s.element == Element::Tidal) {
+                    // Mythical Tidal whirlpools keep dragging enemies to the centre (Maelstrom, Tidal Prison);
+                    // the Maelstrom then collapses in a burst of water pressure.
+                    z.tick.pull = s.Get("tickPull", r);
+                    z.tick.slowPct = s.Get("slowPct", r) / 100.0f;
+                    if (s.Has("endDamage")) {
+                        z.endBurst = true;
+                        z.endHit.element = s.element;
+                        z.endHit.petTag = pet.Tag();
+                        z.endHit.damage = s.Get("endDamage", r) + s.Get("endScaling", r) * pet.Attack();
+                        z.endHit.stunDuration = s.Get("endStun", r);
+                    }
+                }
                 // Tarantula web, dart-frog toxin rain, crocodile river, boar quake, scorpion venom eruption,
                 // salamander firestorm.
                 z.style = s.fx == "web" ? 1 : s.fx == "croak" ? 2 : (s.fx == "bite" && s.element == Element::Water) ? 3
                         : s.fx == "quake" ? 4 : s.fx == "sting" ? 5 : (s.fx == "spit" && s.element == Element::Fire) ? 6 : 0;
+                // Mythical Tidal: 1 Maelstrom whirlpool, 2 Tidal Prison, 3 churned water after Crushing Tentacles.
+                if (s.element == Element::Tidal) z.style = s.fx == "t_maelstrom" ? 1 : s.fx == "t_prison" ? 2 : 3;
                 combat.AddZone(z);
                 vfx::BeastZoneStart(effects, s.fx, s.element, at, radius, z.duration);
                 break;
@@ -835,6 +873,17 @@ CastResult SkillSystem::Execute(Pet& pet, const SkillData& s, int r, Vector2 aim
                 vfx::BeastDashStart(effects, s.fx, s.element, from, std::atan2(to.y - from.y, to.x - from.x), true);
             }
             combat.ApplyHit(target, Payload(s, r, pet), pet.position, units, effects);
+            if (beast && s.Has("splashRadius")) {
+                // Leviathan Abyssal Bite: the jaws slam shut and the water pressure bursts around the prey.
+                HitPayload splash = Payload(s, r, pet);
+                splash.damage *= s.Get("splashPct", r, 50.0f) / 100.0f;
+                const float reach = s.Get("splashRadius", r, 120.0f);
+                for (const Unit& u : units.Units()) {
+                    if (!u.alive || u.id == target) continue;
+                    const float d = reach + u.radius;
+                    if (DistanceSq(u.position, to) <= d * d) combat.ApplyHit(u.id, splash, to, units, effects);
+                }
+            }
             if (beast) {
                 // Mythical multi-bite (Cerberus Triple Bite): the next bites land a beat apart (PetController).
                 const int hits = static_cast<int>(s.Get("hits", r, 1.0f));
@@ -950,6 +999,11 @@ void SkillSystem::PerformBasicAttack(Pet& pet, int unitId, UnitSystem& units, Co
     if (!basic->fx.empty()) {
         p.signature = vfx::CurrentBeastSignature();
         vfx::BeastShot(effects, basic->fx, basic->element, p.position, pet.facing);
+        // Kraken (Crushing Grip): every third ink ball, a great arm rises at the target and slams as it lands.
+        if (empowered && basic->fx == "t_orb") {
+            const float travel = Distance(p.position, target->position) / std::max(1.0f, p.speed);
+            vfx::TidalTentacleSlam(effects, target->position, travel);
+        }
         combat.Fire(p);
         return;
     }

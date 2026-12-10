@@ -51,6 +51,7 @@ struct Unit {
     bool wasPetrified = false; // effect trigger only: the stone breaks (VFX + sound) when Petrify ends
     float iceChillVisual = 0.0f; // presentation only; Poison's slow keeps its existing look
     bool brittleFreezeSound = false; // sound of the current Freeze onset/expiry; no gameplay effect
+    float glacialGuard = 0.0f;  // bosses: seconds before another Glacial freeze can take hold (2026-12-10)
     float facing = 0.0f;
     Vector2 patrolA{0.0f, 0.0f};
     Vector2 patrolB{0.0f, 0.0f};
@@ -152,6 +153,10 @@ public:
     void Knockback(int id, Vector2 direction, float strength);
     void ApplyStatus(int id, StatusType type, float duration, float strength, float strength2 = 0.0f, int maxStacks = 1,
                      int petTag = 0);
+
+    // Mythical Glacial freeze (2026-12-10): 3 s on normal targets, 2.5 s on bosses (not cut by the boss hard-CC
+    // rule), marked so it shatters off the body when it ends. False when it did not take hold.
+    bool ApplyGlacialFreeze(int id, int petTag = 0);
 
     int UnitAt(Vector2 point, float extraRadius) const;          // -1 when none
     int NearestTo(Vector2 point, float maxDistance, const std::vector<int>& exclude = {}) const;

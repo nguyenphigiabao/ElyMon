@@ -353,6 +353,62 @@ Buffer Volcano(Rng& rng, int) {  // Volcanic Eruption: a volcano heaves up and b
     return Done(b, 0.95f, 0.5f);
 }
 
+// 2026-12-10, the owner asked Volcanic Eruption to sound more explosive and relentless: a long rolling
+// explosion that keeps going, rapid blast chains, and thick bubbling lava.
+// A big glugging lava bubble: a low resonant "blorp" (pitch rising as it opens) and its splash.
+void Glug(Buffer& b, Rng& rng, float start, float f, float volume) {
+    const float len = rng.Range(0.09f, 0.16f);
+    Tone(b, start, len, f, f * rng.Range(2.0f, 2.8f), volume, {0.004f, len * 0.3f, len * 0.5f}, Wave::Sine);
+    Tone(b, start, len * 0.8f, f * 0.5f, f * 0.9f, volume * 0.5f, {0.004f, len * 0.2f, len * 0.5f}, Wave::Sine);
+    Noise(b, rng, start + len * 0.7f, 0.08f, volume * 0.35f, {0.002f, 0.01f, 0.05f}, Filter::BandPass, 900.0f, 500.0f, 1.2f);
+}
+
+Buffer VolcanoRoar(Rng& rng, int) {  // the eruption keeps going: a rolling explosion that will not stop (3.6 s)
+    Buffer b = Make(3.8f);
+    Rumble(b, rng, 0.0f, 3.6f, 0.85f);
+    Tone(b, 0.0f, 3.4f, 40.0f, 26.0f, 0.6f, {0.05f, 2.4f, 0.9f}, Wave::Sine, 5.0f, 0.08f);  // the mountain groaning
+    FireRoar(b, rng, 0.0f, 3.4f, 0.5f, 500.0f, 180.0f);
+    const float at[] = {0.0f, 0.22f, 0.5f, 0.68f, 1.0f, 1.25f, 1.6f, 1.85f, 2.3f, 2.8f};
+    const float sz[] = {1.6f, 0.8f, 1.3f, 0.7f, 1.2f, 0.9f, 1.1f, 0.7f, 0.9f, 0.7f};
+    for (int i = 0; i < 10; ++i) Boom(b, rng, at[i] + rng.Range(-0.03f, 0.03f), 0.95f - 0.05f * static_cast<float>(i), sz[i]);
+    Debris(b, rng, 0.05f, 3.3f, 0.45f);
+    for (int i = 0; i < 14; ++i) Glug(b, rng, rng.Range(0.6f, 3.4f), rng.Range(55.0f, 110.0f), 0.4f);
+    return Done(b, 0.95f, 0.8f);
+}
+
+Buffer BlastChain(Rng& rng, int v) {  // rapid-fire blasts from the crater, one on top of the other
+    Buffer b = Make(1.5f);
+    const float p = Pitch(v);
+    for (int i = 0; i < 5; ++i) {
+        const float s = 0.1f * static_cast<float>(i) + rng.Range(0.0f, 0.03f);
+        Boom(b, rng, s, 1.0f - 0.1f * static_cast<float>(i), (1.1f - 0.1f * static_cast<float>(i)) * p);
+    }
+    Debris(b, rng, 0.04f, 0.9f, 0.45f);
+    FireRoar(b, rng, 0.0f, 0.9f, 0.4f, 1100.0f, 300.0f);
+    Rumble(b, rng, 0.0f, 1.2f, 0.5f);
+    return Done(b, 0.9f, 0.35f);
+}
+
+Buffer LavaBoil(Rng& rng, int) {  // thick lava boiling hard (loop): deep glugs, dense small bubbles, a molten roar
+    Buffer b = Make(3.0f);
+    for (int i = 0; i < 26; ++i) Glug(b, rng, rng.Range(0.0f, 2.85f), rng.Range(48.0f, 120.0f), rng.Range(0.35f, 0.7f));
+    Bubbles(b, rng, 0.0f, 3.0f, 36.0f, 0.4f, 90.0f, 320.0f);
+    Noise(b, rng, 0.0f, 3.0f, 0.4f, {0.2f, 2.6f, 0.2f}, Filter::LowPass, 220.0f, 160.0f, 1.0f);
+    Crackle(b, rng, 0.0f, 3.0f, 14.0f, 0.18f, 0.008f, 2200.0f, 0.5f);  // spitting
+    LowPass(b, 3200.0f);
+    MakeLoopable(b, 0.4f);
+    Normalize(b, 0.6f);
+    return b;
+}
+
+Buffer LavaGlug(Rng& rng, int v) {  // a burst of big lava bubbles bursting at the surface
+    Buffer b = Make(0.7f);
+    const int n = 3 + v;
+    for (int i = 0; i < n; ++i) Glug(b, rng, 0.03f + 0.12f * static_cast<float>(i) + rng.Range(0.0f, 0.04f), rng.Range(60.0f, 130.0f), 0.8f);
+    Bubbles(b, rng, 0.0f, 0.6f, 30.0f, 0.3f, 120.0f, 380.0f);
+    return Done(b, 0.6f, 0.15f);
+}
+
 Buffer Bomb(Rng& rng, int v) {  // a burning rock whistling down, then the impact
     Buffer b = Make(0.9f);
     Tone(b, 0.0f, 0.28f, 1300.0f * Pitch(v), 500.0f, 0.18f, {0.05f, 0.15f, 0.05f}, Wave::Sine);
@@ -450,6 +506,10 @@ std::vector<SkillSoundRecipe> MythicSoundRecipes() {
         {"mythic/lava_splash", [](Rng& r, int v) { return LavaSplash(r, v); }, 3},
         {"mythic/volcano", [](Rng& r, int v) { return Volcano(r, v); }, 1},
         {"mythic/bomb", [](Rng& r, int v) { return Bomb(r, v); }, 3},
+        {"mythic/volcano_roar", [](Rng& r, int v) { return VolcanoRoar(r, v); }, 1},
+        {"mythic/blast_chain", [](Rng& r, int v) { return BlastChain(r, v); }, 3},
+        {"mythic/lava_boil", [](Rng& r, int v) { return LavaBoil(r, v); }, 1},
+        {"mythic/lava_glug", [](Rng& r, int v) { return LavaGlug(r, v); }, 3},
         {"mythic/phoenix_cry", [](Rng& r, int v) { return PhoenixCry(r, v); }, 2},
         {"mythic/dive", [](Rng& r, int v) { return Dive(r, v); }, 2},
         {"mythic/rebirth", [](Rng& r, int v) { return Rebirth(r, v); }, 1},
@@ -460,6 +520,8 @@ std::vector<SkillSoundRecipe> MythicSoundRecipes() {
 
 void RegisterMythicSounds(AudioSystem& audio) {
     for (const auto& r : MythicSoundRecipes()) audio.RegisterRecipe(r.name, r.render, r.variations);
+    for (const auto& r : GlacialSoundRecipes()) audio.RegisterRecipe(r.name, r.render, r.variations);
+    for (const auto& r : TidalSoundRecipes()) audio.RegisterRecipe(r.name, r.render, r.variations);
 }
 
 }  // namespace elymon

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <path d="M 12.0,100.0 L 37.8,100.8 L 65.7,101.9 L 97.7,92.2 L 119.9,106.1 L 146.1,95.2 L 184.0,99.5 L 188.0,99.6" fill="none" stroke="#D8F2FF" stroke-width="8.0" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+  <path d="M 12.0,100.0 L 37.8,100.8 L 65.7,101.9 L 97.7,92.2 L 119.9,106.1 L 146.1,95.2 L 184.0,99.5 L 188.0,99.6" fill="none" stroke="#22447E" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 12.0,100.0 L 37.8,100.8 L 65.7,101.9 L 97.7,92.2 L 119.9,106.1 L 146.1,95.2 L 184.0,99.5 L 188.0,99.6" fill="none" stroke="#7FF0FF" stroke-width="1.6500000000000001" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 65.7,101.9 L 74.6,93.5 L 77.5,85.2" fill="none" stroke="#D8F2FF" stroke-width="6.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+  <path d="M 65.7,101.9 L 74.6,93.5 L 77.5,85.2" fill="none" stroke="#22447E" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 65.7,101.9 L 74.6,93.5 L 77.5,85.2" fill="none" stroke="#7FF0FF" stroke-width="0.9900000000000001" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 119.9,106.1 L 132.2,119.1 L 138.4,132.1" fill="none" stroke="#D8F2FF" stroke-width="6.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+  <path d="M 119.9,106.1 L 132.2,119.1 L 138.4,132.1" fill="none" stroke="#22447E" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 119.9,106.1 L 132.2,119.1 L 138.4,132.1" fill="none" stroke="#7FF0FF" stroke-width="0.9900000000000001" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 184.0,99.5 L 196.2,87.7 L 202.4,75.9" fill="none" stroke="#D8F2FF" stroke-width="6.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+  <path d="M 184.0,99.5 L 196.2,87.7 L 202.4,75.9" fill="none" stroke="#22447E" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 184.0,99.5 L 196.2,87.7 L 202.4,75.9" fill="none" stroke="#7FF0FF" stroke-width="0.9900000000000001" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -185,14 +185,19 @@ void CombatSystem::ApplyHit(int unitId, const HitPayload& h, Vector2 from, UnitS
     if (h.slowPct > 0.0f && h.slowDuration > 0.0f) {
         const bool chilled = u->status.Has(StatusType::Chill);
         units.ApplyStatus(unitId, StatusType::Chill, h.slowDuration, h.slowPct, 0.0f, 1, h.petTag);
-        if (h.element == Element::Ice) {
+        if (h.element == Element::Ice || h.element == Element::Glacial) {
             Unit* iced = units.Get(unitId);
             iced->iceChillVisual = std::max(iced->iceChillVisual, h.slowDuration);
             if (!chilled) vfx::ChillOn(effects, target, u->radius, h.brittleIceSound);
         }
     }
     if (h.stunDuration > 0.0f) units.ApplyStatus(unitId, StatusType::Shock, h.stunDuration, 1.0f, 0.0f, 1, h.petTag);
-    if (h.freezeDuration > 0.0f) {
+    if (h.freezeDuration > 0.0f && h.glacial) {  // Mythical Glacial: 3 s, bosses 2.5 s, an ice tomb
+        const bool frozen = u->status.Has(StatusType::Freeze);
+        if (units.ApplyGlacialFreeze(unitId, h.petTag) && !frozen) {
+            vfx::GlacialFreezeOn(effects, target, u->radius, u->isBoss);
+        }
+    } else if (h.freezeDuration > 0.0f) {
         const bool frozen = u->status.Has(StatusType::Freeze);
         units.ApplyStatus(unitId, StatusType::Freeze, h.freezeDuration, 1.0f, 0.0f, 1, h.petTag);
         if (!frozen && u->status.Has(StatusType::Freeze)) {
@@ -383,7 +388,9 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
         const bool plasmaLook = p.look == ProjectileLook::Plasma;
         const bool webLook = p.look == ProjectileLook::WebBall;
         const bool magmaLook = p.look == ProjectileLook::MagmaFeather || p.look == ProjectileLook::MagmaOrb || p.look == ProjectileLook::MagmaBolt;
-        if (fireLook || venomLook || iceLook || newLook || stormLook || webLook || magmaLook) {
+        const bool glacialLook = p.look == ProjectileLook::GlacialShard || p.look == ProjectileLook::GlacialOrb || p.look == ProjectileLook::GlacialLance;
+        const bool tidalLook = p.look == ProjectileLook::AbyssOrb || p.look == ProjectileLook::TideSpear;
+        if (fireLook || venomLook || iceLook || newLook || stormLook || webLook || magmaLook || glacialLook || tidalLook) {
             // Visual-only comet tail history (60 Hz) and the travel emitter.
             p.trailTimer += dt;
             if (p.trailTimer >= 1.0f / 60.0f) {
@@ -392,7 +399,11 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
                 p.trail[0] = p.position;
                 p.trailCount = std::min(p.trailCount + 1, static_cast<int>(p.trail.size()));
             }
-            if (magmaLook) {
+            if (tidalLook) {
+                vfx::TidalTravel(effects, p.position, p.velocity, p.radius, p.look == ProjectileLook::TideSpear ? 1 : 0, dt, p.fxAccum);
+            } else if (glacialLook) {
+                vfx::GlacialTravel(effects, p.position, p.velocity, p.radius, static_cast<int>(p.look) - static_cast<int>(ProjectileLook::GlacialShard), dt, p.fxAccum);
+            } else if (magmaLook) {
                 vfx::MagmaTravel(effects, p.position, p.velocity, p.radius, p.look == ProjectileLook::MagmaFeather, dt, p.fxAccum);
             } else if (stormLook) {
                 vfx::StormTravel(effects, p.position, p.velocity, plasmaLook, dt, p.fxAccum);
@@ -522,24 +533,35 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
             while(z.strikesDone<z.strikes && z.age+0.0001f>=z.strikesDone*z.tickInterval){
                 // Each storm pulse strikes all currently living targets in the area.
                 const bool magma = z.element == Element::Magma;  // Volcanic Eruption: burning rock rains down
+                const bool glacial = z.element == Element::Glacial;  // Eternal Winter spears / Absolute Zero pillars
+                const bool tidal = z.element == Element::Tidal;      // Kraken's Wrath: giant arms pound the field
                 for (const auto& u : units.Units()) {
                     if (!u.alive || DistanceSq(u.position,z.position) > (z.radius+u.radius)*(z.radius+u.radius)) continue;
                     const Vector2 at = u.position;
                     ApplyHit(u.id,z.tick,z.position,units,effects);
                     if (magma) vfx::MagmaBomb(effects, at, 1.0f);
+                    else if (glacial) vfx::GlacialStrikeFall(effects, at, 1.0f, z.style == 2);
+                    else if (tidal) vfx::TidalStrikeFall(effects, at, 1.0f);
                     else vfx::ElectricStrike(effects,{at.x-30,at.y-210},at,true);
                 }
-                if (magma) {  // and a few on empty ground, so the whole crater erupts
-                    for (int k = 0; k < 2; ++k) {
+                if (magma || glacial || tidal) {  // and a few on empty ground, so the whole area erupts
+                    for (int k = 0; k < (tidal ? 1 : 2); ++k) {
                         const float a = effects.RandomUnit() * kTau;
                         const float d = std::sqrt(effects.RandomUnit()) * z.radius * 0.9f;
-                        vfx::MagmaBomb(effects, Add(z.position, Scale(FromAngle(a), d)), 0.8f);
+                        const Vector2 p = Add(z.position, Scale(FromAngle(a), d));
+                        if (magma) vfx::MagmaBomb(effects, p, 0.8f);
+                        else if (glacial) vfx::GlacialStrikeFall(effects, p, 0.8f, z.style == 2);
+                        else vfx::TidalStrikeFall(effects, p, 0.8f);
                     }
                 }
                 ++z.strikesDone;
             }
             if (z.element == Element::Magma) {
                 vfx::MagmaFieldTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.3f, z.remaining / 0.6f}), false, dt, z.fxAccum);
+            } else if (z.element == Element::Glacial) {
+                vfx::GlacialFieldTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.3f, z.remaining / 0.6f}), false, dt, z.fxAccum);
+            } else if (z.element == Element::Tidal) {
+                vfx::TidalFieldTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.3f, z.remaining / 0.6f}), 0, false, dt, z.fxAccum);
             }
             continue;
         }
@@ -553,6 +575,10 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
         // Element particles rising from the zone.
         if (z.element == Element::Magma) {  // Mythical Magma: lava pools, fissures, the Cerberus lava trail
             vfx::MagmaFieldTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.3f, z.remaining / 0.6f}), z.small, dt, z.fxAccum);
+        } else if (z.element == Element::Tidal) {  // Mythical Tidal: whirlpools, churned water, the flood
+            vfx::TidalFieldTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.3f, z.remaining / 0.6f}), z.style, z.small, dt, z.fxAccum);
+        } else if (z.element == Element::Glacial) {  // Mythical Glacial: frozen ground, blizzard, the Qilin ice trail
+            vfx::GlacialFieldTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.3f, z.remaining / 0.6f}), z.small, dt, z.fxAccum);
         } else if (z.style == 1) {
             vfx::WebZoneTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.5f, z.remaining / 0.6f}), dt, z.fxAccum);
         } else if (z.style == 2) {
@@ -588,11 +614,16 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
             const float d = z.radius * 0.8f * std::fabs(std::sin(z.age * 3.1f));
             effects.Burst(Add(z.position, Scale(FromAngle(a), d)), 1, mote);
         }
+        if (z.remaining <= 0.0f && z.endBurst) {  // Maelstrom: the whirlpool collapses in a burst of water pressure
+            HitCircle(z.position, z.radius, z.endHit, units, effects);
+            vfx::TidalCollapse(effects, z.position, z.radius);
+        }
         if (z.remaining <= 0.0f && z.endFreeze > 0.0f) {
             HitPayload freeze;
             freeze.petTag = z.tick.petTag;
             freeze.element = z.element;
             freeze.freezeDuration = z.endFreeze;
+            freeze.glacial = z.element == Element::Glacial;
             const int frozen = HitCircle(z.position, z.radius, freeze, units, effects);
             if (frozen > 0 && z.element != Element::Ice) effects.Ring(z.position, z.radius, Color{220, 248, 255, 255}, 0.5f);
         }
