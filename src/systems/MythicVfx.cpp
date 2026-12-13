@@ -294,7 +294,11 @@ int Head(const std::string& fx) { return fx == "m_triple" ? 1 : 0; }
 
 bool IsGlacialFx(const std::string& fx) { return fx.size() > 2 && fx[0] == 'g' && fx[1] == '_'; }
 
-bool IsMythicFx(const std::string& fx) { return fx.size() > 2 && (fx[0] == 'm' || fx[0] == 'g' || fx[0] == 't') && fx[1] == '_'; }
+bool IsMythicFx(const std::string& fx) {
+    return fx.size() > 2 && (fx[0] == 'm' || fx[0] == 'g' || fx[0] == 't' || fx[0] == 's' || fx[0] == 'q' || fx[0] == 'v') && fx[1] == '_';
+}
+
+bool IsThunderFx(const std::string& fx) { return fx.size() > 2 && fx[0] == 's' && fx[1] == '_'; }
 
 bool IsTidalFx(const std::string& fx) { return fx.size() > 2 && fx[0] == 't' && fx[1] == '_'; }
 
@@ -302,8 +306,19 @@ bool IsGlacialPet(const std::string& petId) { return petId == "yeti" || petId ==
 
 bool IsTidalPet(const std::string& petId) { return petId == "leviathan" || petId == "kraken" || petId == "hippocampus"; }
 
+bool IsThunderPet(const std::string& petId) { return petId == "thunderbird" || petId == "raiju" || petId == "storm_pegasus"; }
+
+bool IsQuakeFx(const std::string& fx) { return fx.size() > 2 && fx[0] == 'q' && fx[1] == '_'; }
+
+bool IsQuakePet(const std::string& petId) { return petId == "behemoth" || petId == "world_turtle" || petId == "gargoyle"; }
+
+bool IsVenomFx(const std::string& fx) { return fx.size() > 2 && fx[0] == 'v' && fx[1] == '_'; }
+
+bool IsVenomPet(const std::string& petId) { return petId == "hydra" || petId == "basilisk" || petId == "manticore"; }
+
 bool IsMythicPet(const std::string& petId) {
-    return petId == "phoenix" || petId == "magma_chimera" || petId == "cerberus" || IsGlacialPet(petId) || IsTidalPet(petId);
+    return petId == "phoenix" || petId == "magma_chimera" || petId == "cerberus" || IsGlacialPet(petId) || IsTidalPet(petId) ||
+           IsThunderPet(petId) || IsQuakePet(petId) || IsVenomPet(petId);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -312,6 +327,9 @@ bool IsMythicPet(const std::string& petId) {
 void MythicSignatureHit(EffectsSystem& fx, const std::string& petId, Vector2 at, float angle, float size, float power) {
     if (IsGlacialPet(petId)) { GlacialSignatureHit(fx, petId, at, angle, size, power); return; }
     if (IsTidalPet(petId)) { TidalSignatureHit(fx, petId, at, angle, size, power); return; }
+    if (IsThunderPet(petId)) { ThunderSignatureHit(fx, petId, at, angle, size, power); return; }
+    if (IsQuakePet(petId)) { QuakeSignatureHit(fx, petId, at, angle, size, power); return; }
+    if (IsVenomPet(petId)) { VenomSignatureHit(fx, petId, at, angle, size, power); return; }
     const float s = size * (0.8f + 0.3f * power);
     if (power >= 1.5f) {  // an exploding projectile (Magma Orb, Goat's Hellfire)
         MagmaBlast(fx, at, s * (petId == "phoenix" ? 2.6f : 1.9f), petId == "phoenix" ? 0.28f : 0.16f,
@@ -344,6 +362,9 @@ void MythicSignatureHit(EffectsSystem& fx, const std::string& petId, Vector2 at,
 void MythicStrike(EffectsSystem& fx, const std::string& style, Vector2 from, Vector2 to, float petRadius, bool empowered) {
     if (IsGlacialFx(style)) { GlacialStrike(fx, style, from, to, petRadius, empowered); return; }
     if (IsTidalFx(style)) { TidalStrike(fx, style, from, to, petRadius, empowered); return; }
+    if (IsThunderFx(style)) { ThunderStrike(fx, style, from, to, petRadius, empowered); return; }
+    if (IsQuakeFx(style)) { QuakeStrike(fx, style, from, to, petRadius, empowered); return; }
+    if (IsVenomFx(style)) { VenomStrike(fx, style, from, to, petRadius, empowered); return; }
     const float angle = std::atan2(to.y - from.y, to.x - from.x);
     if (style == "m_maul") {  // Chimera: anticipation sparks off the claws, then the rake lands
         Still(fx, VfxSprite::MoltenClaw, to, petRadius * (empowered ? 1.5f : 1.1f), angle - kPi * 0.25f, 0.45f, VfxLayer::Over, 1.05f, 0.12f);
@@ -376,6 +397,9 @@ void MythicStrike(EffectsSystem& fx, const std::string& style, Vector2 from, Vec
 void MythicShot(EffectsSystem& fx, const std::string& style, Vector2 at, float angle) {
     if (IsGlacialFx(style)) { GlacialShot(fx, style, at, angle); return; }
     if (IsTidalFx(style)) { TidalShot(fx, style, at, angle); return; }
+    if (IsThunderFx(style)) { ThunderShot(fx, style, at, angle); return; }
+    if (IsQuakeFx(style)) { QuakeShot(fx, style, at, angle); return; }
+    if (IsVenomFx(style)) { VenomShot(fx, style, at, angle); return; }
     (void)style;
     Light(fx, at, 26.0f, kOrange, 0.22f, 0.7f);
     bossvfx::Flames(fx, at, 8.0f, 3, angle, 0.7f);
@@ -389,6 +413,9 @@ void MythicShot(EffectsSystem& fx, const std::string& style, Vector2 at, float a
 void MythicCast(EffectsSystem& fx, const std::string& style, Vector2 at, float angle, float petRadius) {
     if (IsGlacialFx(style)) { GlacialCast(fx, style, at, angle, petRadius); return; }
     if (IsTidalFx(style)) { TidalCast(fx, style, at, angle, petRadius); return; }
+    if (IsThunderFx(style)) { ThunderCast(fx, style, at, angle, petRadius); return; }
+    if (IsQuakeFx(style)) { QuakeCast(fx, style, at, angle, petRadius); return; }
+    if (IsVenomFx(style)) { VenomCast(fx, style, at, angle, petRadius); return; }
     if (style == "m_goat") {  // Chimera Q: the goat head on the back rears and spits
         const Vector2 head = Add(at, Scale(FromAngle(angle + kPi), petRadius * 1.0f));
         Light(fx, head, petRadius * 0.9f, kOrange, 0.3f, 0.7f);
@@ -463,6 +490,9 @@ void MagmaTravel(EffectsSystem& fx, Vector2 at, Vector2 velocity, float radius, 
 void MythicCone(EffectsSystem& fx, const std::string& style, Vector2 origin, float angle, float spread, float range) {
     if (IsGlacialFx(style)) { GlacialCone(fx, style, origin, angle, spread, range); return; }
     if (IsTidalFx(style)) { TidalCone(fx, style, origin, angle, spread, range); return; }
+    if (IsThunderFx(style)) { ThunderCone(fx, style, origin, angle, spread, range); return; }
+    if (IsQuakeFx(style)) { QuakeCone(fx, style, origin, angle, spread, range); return; }
+    if (IsVenomFx(style)) { VenomCone(fx, style, origin, angle, spread, range); return; }
     (void)style;
     // Serpent Lash, in four beats.
     // Prepare: the serpent tail rears behind the Chimera and hisses, embers spit from its jaws.
@@ -554,6 +584,9 @@ void MythicCone(EffectsSystem& fx, const std::string& style, Vector2 origin, flo
 void MythicPulse(EffectsSystem& fx, const std::string& style, Vector2 at, float radius) {
     if (IsGlacialFx(style)) { GlacialPulse(fx, style, at, radius); return; }
     if (IsTidalFx(style)) { TidalPulse(fx, style, at, radius); return; }
+    if (IsThunderFx(style)) { ThunderPulse(fx, style, at, radius); return; }
+    if (IsQuakeFx(style)) { QuakePulse(fx, style, at, radius); return; }
+    if (IsVenomFx(style)) { VenomPulse(fx, style, at, radius); return; }
     (void)style;
     // Three throats roar: the three heads in magma over the hound, then the ground answers.
     Still(fx, VfxSprite::HellMaw, Add(at, {0.0f, -radius * 0.45f}), radius * 0.42f, 0.0f, 0.8f, VfxLayer::Top, 1.25f, 0.25f, 0.95f);
@@ -582,6 +615,9 @@ void MythicPulse(EffectsSystem& fx, const std::string& style, Vector2 at, float 
 void MythicNova(EffectsSystem& fx, const std::string& style, Vector2 at, float radius) {
     if (IsGlacialFx(style)) { GlacialNova(fx, style, at, radius); return; }
     if (IsTidalFx(style)) { TidalNova(fx, style, at, radius); return; }
+    if (IsThunderFx(style)) { ThunderNova(fx, style, at, radius); return; }
+    if (IsQuakeFx(style)) { QuakeNova(fx, style, at, radius); return; }
+    if (IsVenomFx(style)) { VenomNova(fx, style, at, radius); return; }
     if (style == "m_rebirth") {
         // Cast: a column of fire swallows the Phoenix, then the firebird spirit spreads its wings.
         Pillar(fx, at, radius * 0.85f, 0.9f, false);
@@ -649,6 +685,9 @@ void MythicNova(EffectsSystem& fx, const std::string& style, Vector2 at, float r
 void MythicZoneStart(EffectsSystem& fx, const std::string& style, Vector2 at, float radius, float duration) {
     if (IsGlacialFx(style)) { GlacialZoneStart(fx, style, at, radius, duration); return; }
     if (IsTidalFx(style)) { TidalZoneStart(fx, style, at, radius, duration); return; }
+    if (IsThunderFx(style)) { ThunderZoneStart(fx, style, at, radius, duration); return; }
+    if (IsQuakeFx(style)) { QuakeZoneStart(fx, style, at, radius, duration); return; }
+    if (IsVenomFx(style)) { VenomZoneStart(fx, style, at, radius, duration); return; }
     if (style == "m_volcano") {
         // Prepare: the ground bulges and splits; cast: a volcano heaves out and erupts; the bombs follow (ticks).
         Fissures(fx, at, radius, 6, duration + 0.6f, false);
@@ -789,6 +828,9 @@ void MagmaBomb(EffectsSystem& fx, Vector2 at, float size) {
 void MythicBite(EffectsSystem& fx, const std::string& style, Vector2 from, Vector2 to, float targetRadius) {
     if (IsGlacialFx(style)) { GlacialBite(fx, style, from, to, targetRadius); return; }
     if (IsTidalFx(style)) { TidalBite(fx, style, from, to, targetRadius); return; }
+    if (IsThunderFx(style)) { ThunderBite(fx, style, from, to, targetRadius); return; }
+    if (IsQuakeFx(style)) { QuakeBite(fx, style, from, to, targetRadius); return; }
+    if (IsVenomFx(style)) { VenomBite(fx, style, from, to, targetRadius); return; }
     (void)style;
     const float angle = std::atan2(to.y - from.y, to.x - from.x);
     // The lunge leaves a smear of embers; the first head bites.
@@ -802,7 +844,9 @@ void MythicBite(EffectsSystem& fx, const std::string& style, Vector2 from, Vecto
 }
 
 void MythicFollowUpBite(EffectsSystem& fx, const std::string& style, int index, Vector2 from, Vector2 to, float targetRadius) {
-    (void)style;
+    if (IsThunderFx(style)) { ThunderFollowUp(fx, style, index, from, to, targetRadius); return; }
+    if (IsQuakeFx(style)) { QuakeFollowUp(fx, style, index, from, to, targetRadius); return; }
+    if (IsVenomFx(style)) { VenomFollowUp(fx, style, index, from, to, targetRadius); return; }
     const float angle = std::atan2(to.y - from.y, to.x - from.x);
     const bool last = index >= 2;
     const float tilt = index == 1 ? 0.35f : 0.0f;
@@ -825,6 +869,9 @@ void MythicFollowUpBite(EffectsSystem& fx, const std::string& style, int index, 
 void MythicDashStart(EffectsSystem& fx, const std::string& style, Vector2 at, float angle, bool leap) {
     if (IsGlacialFx(style)) { GlacialDashStart(fx, style, at, angle, leap); return; }
     if (IsTidalFx(style)) { TidalDashStart(fx, style, at, angle, leap); return; }
+    if (IsThunderFx(style)) { ThunderDashStart(fx, style, at, angle, leap); return; }
+    if (IsQuakeFx(style)) { QuakeDashStart(fx, style, at, angle, leap); return; }
+    if (IsVenomFx(style)) { VenomDashStart(fx, style, at, angle, leap); return; }
     (void)leap;
     if (style == "m_dive") {
         bossvfx::Flames(fx, at, 30.0f, 12, kUp, 1.6f);
@@ -852,6 +899,9 @@ void MythicDashStart(EffectsSystem& fx, const std::string& style, Vector2 at, fl
 void MythicDashStep(EffectsSystem& fx, const std::string& style, Vector2 at, float angle, bool leap, float dt, float& accumulator) {
     if (IsGlacialFx(style)) { GlacialDashStep(fx, style, at, angle, leap, dt, accumulator); return; }
     if (IsTidalFx(style)) { TidalDashStep(fx, style, at, angle, leap, dt, accumulator); return; }
+    if (IsThunderFx(style)) { ThunderDashStep(fx, style, at, angle, leap, dt, accumulator); return; }
+    if (IsQuakeFx(style)) { QuakeDashStep(fx, style, at, angle, leap, dt, accumulator); return; }
+    if (IsVenomFx(style)) { VenomDashStep(fx, style, at, angle, leap, dt, accumulator); return; }
     (void)leap;
     accumulator += dt;
     const float back = angle + kPi;
@@ -887,6 +937,9 @@ void MythicDashStep(EffectsSystem& fx, const std::string& style, Vector2 at, flo
 void MythicDashHit(EffectsSystem& fx, const std::string& style, Vector2 at) {
     if (IsGlacialFx(style)) { GlacialDashHit(fx, style, at); return; }
     if (IsTidalFx(style)) { TidalDashHit(fx, style, at); return; }
+    if (IsThunderFx(style)) { ThunderDashHit(fx, style, at); return; }
+    if (IsQuakeFx(style)) { QuakeDashHit(fx, style, at); return; }
+    if (IsVenomFx(style)) { VenomDashHit(fx, style, at); return; }
     (void)style;
     Gobbets(fx, at, 4, 220.0f, kUp, 1.8f, 4.5f);
     Rocks(fx, at, 2, 220.0f, kUp, kTau, 5.0f);
@@ -897,6 +950,9 @@ void MythicDashHit(EffectsSystem& fx, const std::string& style, Vector2 at) {
 void MythicImpact(EffectsSystem& fx, const std::string& style, Vector2 at, float radius) {
     if (IsGlacialFx(style)) { GlacialImpact(fx, style, at, radius); return; }
     if (IsTidalFx(style)) { TidalImpact(fx, style, at, radius); return; }
+    if (IsThunderFx(style)) { ThunderImpact(fx, style, at, radius); return; }
+    if (IsQuakeFx(style)) { QuakeImpact(fx, style, at, radius); return; }
+    if (IsVenomFx(style)) { VenomImpact(fx, style, at, radius); return; }
     if (style == "m_dive") {  // the firebird hits: ring of six eruptions, magma spray, scorched ground
         MagmaBlast(fx, at, radius * 0.8f, 0.45f, "mythic/eruption_big");
         for (int i = 0; i < 6; ++i) {
@@ -931,6 +987,9 @@ void MythicImpact(EffectsSystem& fx, const std::string& style, Vector2 at, float
 void MythicChargeStart(EffectsSystem& fx, const std::string& style, Vector2 at) {
     if (IsGlacialFx(style)) { GlacialChargeStart(fx, style, at); return; }
     if (IsTidalFx(style)) { TidalChargeStart(fx, style, at); return; }
+    if (IsThunderFx(style)) { ThunderChargeStart(fx, style, at); return; }
+    if (IsQuakeFx(style)) { QuakeChargeStart(fx, style, at); return; }
+    if (IsVenomFx(style)) { VenomChargeStart(fx, style, at); return; }
     fx.Sound("mythic/pressure", at, 5, 0.9f, 0.3f);
     if (style == "m_rebirth") {
         fx.Sound("mythic/wing_flap", at, 4, 0.8f, 0.1f);
@@ -949,6 +1008,9 @@ void MythicChargeStart(EffectsSystem& fx, const std::string& style, Vector2 at) 
 void MythicCharge(EffectsSystem& fx, const std::string& style, Vector2 at, float radius, float progress, float dt, float& accumulator) {
     if (IsGlacialFx(style)) { GlacialCharge(fx, style, at, radius, progress, dt, accumulator); return; }
     if (IsTidalFx(style)) { TidalCharge(fx, style, at, radius, progress, dt, accumulator); return; }
+    if (IsThunderFx(style)) { ThunderCharge(fx, style, at, radius, progress, dt, accumulator); return; }
+    if (IsQuakeFx(style)) { QuakeCharge(fx, style, at, radius, progress, dt, accumulator); return; }
+    if (IsVenomFx(style)) { VenomCharge(fx, style, at, radius, progress, dt, accumulator); return; }
     accumulator += dt;
     if (accumulator < 0.05f) return;
     accumulator = 0.0f;
@@ -976,6 +1038,9 @@ void MythicCharge(EffectsSystem& fx, const std::string& style, Vector2 at, float
 void MythicEvolution(EffectsSystem& fx, Element element, Vector2 at, float radius) {
     if (element == Element::Glacial) { GlacialEvolution(fx, at, radius); return; }
     if (element == Element::Tidal) { TidalEvolution(fx, at, radius); return; }
+    if (element == Element::Thunder) { ThunderEvolution(fx, at, radius); return; }
+    if (element == Element::Quake) { QuakeEvolution(fx, at, radius); return; }
+    if (element == Element::Venom) { VenomEvolution(fx, at, radius); return; }
     fx.Sound("mythic/evolve", at, 5, 1.0f, 0.5f);
     Light(fx, at, radius * 2.0f, kGold, 1.2f, 0.5f, VfxLayer::Under);
     Fissures(fx, at, radius * 2.4f, 10, 4.0f, true);
@@ -996,6 +1061,9 @@ void MythicAuraTick(EffectsSystem& fx, const std::string& petId, Vector2 at, flo
                     float intensity, float dt, float& accumulator, float& soundTimer) {
     if (IsGlacialPet(petId)) { GlacialAuraTick(fx, petId, at, radius, facing, moving, intensity, dt, accumulator, soundTimer); return; }
     if (IsTidalPet(petId)) { TidalAuraTick(fx, petId, at, radius, facing, moving, intensity, dt, accumulator, soundTimer); return; }
+    if (IsThunderPet(petId)) { ThunderAuraTick(fx, petId, at, radius, facing, moving, intensity, dt, accumulator, soundTimer); return; }
+    if (IsQuakePet(petId)) { QuakeAuraTick(fx, petId, at, radius, facing, moving, intensity, dt, accumulator, soundTimer); return; }
+    if (IsVenomPet(petId)) { VenomAuraTick(fx, petId, at, radius, facing, moving, intensity, dt, accumulator, soundTimer); return; }
     accumulator += dt * intensity;
     soundTimer -= dt;
     const Vector2 fwd = FromAngle(facing);

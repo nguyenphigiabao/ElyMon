@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-212 -30 118 60" data-units="4" data-pivot="-104 0">
+  <!-- Behemoth - short thick tail, shaggy tuft, slate band. -->
+  <defs>
+    <path id="sil" d="M -104.0,-15.0 L -114.0,-13.6 L -124.0,-12.1 L -134.0,-10.7 L -144.0,-9.3 L -154.0,-7.9 L -164.0,-6.4 L -174.0,-5.0 L -182.0,-12.0 L -196.0,-4.0 L -190.0,0.0 L -198.0,6.0 L -182.0,12.0 L -174.0,5.0 L -164.0,6.4 L -154.0,7.9 L -144.0,9.3 L -134.0,10.7 L -124.0,12.1 L -114.0,13.6 L -104.0,15.0 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#6A4428"/>
+  <g clip-path="url(#clip)">
+    <path d="M -104.0,-3.0 L -176.0,-2.0 L -176.0,2.0 L -104.0,3.0 Z" fill="#8A5E36" opacity="0.7"/>
+    <path d="M -170.0,-14.0 L -200.0,-8.0 L -200.0,8.0 L -170.0,14.0 Z" fill="#301C10"/>
+    <path d="M -130.0,-10.0 L -120.0,-10.0 L -120.0,10.0 L -130.0,10.0 Z" fill="#56646A"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="7"/>
+</svg>

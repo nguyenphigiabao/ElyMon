@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-30 -30 80 60" data-units="4" data-pivot="0 0">
+  <!-- Manticore - lion paw with hooked claws. -->
+  <defs>
+    <path id="sil" d="M -18.0,-14.0 L -12.7,-16.0 L -5.8,-17.4 L 1.6,-18.1 L 8.0,-18.0 L 13.4,-16.9 L 18.4,-14.9 L 22.7,-12.4 L 26.0,-10.0 L 28.2,-7.6 L 29.4,-5.1 L 29.9,-2.5 L 30.0,0.0 L 29.9,2.5 L 29.4,5.1 L 28.2,7.6 L 26.0,10.0 L 22.7,12.4 L 18.4,14.9 L 13.4,16.9 L 8.0,18.0 L 1.6,18.1 L -5.8,17.4 L -12.7,16.0 L -18.0,14.0 L -21.2,11.2 L -23.0,7.6 L -23.8,3.7 L -24.0,0.0 L -23.8,-3.7 L -23.0,-7.6 L -21.2,-11.2 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#7E4C2A"/>
+  <g clip-path="url(#clip)">
+    <path d="M -16.0,-8.0 L -14.8,-9.2 L -11.8,-10.5 L -7.5,-11.9 L -2.7,-13.0 L 2.1,-13.8 L 6.0,-14.0 L 9.6,-13.4 L 13.6,-12.2 L 17.5,-10.6 L 20.8,-8.9 L 23.1,-7.3 L 24.0,-6.0 L 23.1,-5.0 L 20.8,-4.0 L 17.5,-3.1 L 13.6,-2.4 L 9.6,-2.0 L 6.0,-2.0 L 2.1,-2.4 L -2.7,-3.3 L -7.5,-4.4 L -11.8,-5.6 L -14.8,-6.9 Z" fill="#A06C3E"/>
+    <path d="M -18.0,10.0 L -16.3,10.9 L -12.5,12.2 L -7.4,13.6 L -1.7,14.9 L 3.7,15.8 L 8.0,16.0 L 11.7,15.4 L 15.4,14.1 L 18.9,12.4 L 21.7,10.6 L 23.5,9.0 L 24.0,8.0 L 22.8,7.5 L 20.1,7.3 L 16.4,7.4 L 12.1,7.6 L 7.9,7.8 L 4.0,8.0 L -0.1,8.2 L -5.0,8.4 L -9.9,8.6 L -14.1,9.0 L -17.1,9.4 Z" fill="#56321C"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="5"/>
+  <path d="M 28.7,-8.6 L 36.3,-12.4 L 42.3,-12.3 L 35.7,-14.6 L 27.3,-13.4 Z" fill="#E4DCC2" stroke="#2B1D1A" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M 28.7,-8.6 L 36.3,-12.4 L 42.3,-12.3 L 36.1,-13.4 Z" fill="#FFFFFF" opacity="0.28"/>
+  <path d="M 28.3,-1.5 L 36.5,-3.9 L 42.3,-2.7 L 36.2,-6.1 L 27.7,-6.5 Z" fill="#E4DCC2" stroke="#2B1D1A" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M 28.3,-1.5 L 36.5,-3.9 L 42.3,-2.7 L 36.4,-4.9 Z" fill="#FFFFFF" opacity="0.28"/>
+  <path d="M 27.7,6.5 L 36.2,5.9 L 41.7,8.2 L 36.5,3.6 L 28.3,1.5 Z" fill="#E4DCC2" stroke="#2B1D1A" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M 27.7,6.5 L 36.2,5.9 L 41.7,8.2 L 36.4,4.9 Z" fill="#FFFFFF" opacity="0.28"/>
+  <path d="M 27.3,13.4 L 35.8,14.3 L 40.7,17.6 L 36.4,12.2 L 28.7,8.6 Z" fill="#E4DCC2" stroke="#2B1D1A" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M 27.3,13.4 L 35.8,14.3 L 40.7,17.6 L 36.1,13.4 Z" fill="#FFFFFF" opacity="0.28"/>
+</svg>

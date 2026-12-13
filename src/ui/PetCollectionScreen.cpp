@@ -408,7 +408,7 @@ void PetCollectionScreen::DrawMythicCard(ui::Context& ctx, const GameSession& se
                   selected ? theme::kGoldLight : (active ? kActive : (hovered ? theme::kBorderHover : Color{96, 70, 60, 255})));
 
     // Portrait: a glowing ember disc behind the creature (a dark silhouette while it sleeps).
-    const Vector2 pc{r.x + r.width * 0.5f, r.y + ctx.S(150.0f) * k};
+    const Vector2 pc{r.x + r.width * 0.5f, r.y + ctx.S(k >= 0.6f ? 150.0f : 128.0f) * k};
     const float pulse = 0.5f + 0.5f * std::sin(ctx.time * 2.2f + static_cast<float>(index));
     if (unlocked) {
         DrawCircleV(pc, ctx.S(118.0f) * k, gfx::WithAlpha(elem, (0.10f + 0.06f * pulse) * (ko ? 0.4f : 1.0f)));
@@ -423,11 +423,15 @@ void PetCollectionScreen::DrawMythicCard(ui::Context& ctx, const GameSession& se
     const float cx = r.x + r.width * 0.5f;
     float size = 32.0f * fk;
     while (size > 18.0f && ui::MeasureText(*ctx.titleFont, data.name, ctx.S(size)).x > r.width - ctx.S(24.0f)) size -= 1.0f;
-    ui::DrawTextCentered(*ctx.titleFont, data.name, {cx, r.y + ctx.S(290.0f) * k}, ctx.S(size), unlocked ? (active ? theme::kGold : theme::kText) : theme::kTextMuted,
+    ui::DrawTextCentered(*ctx.titleFont, data.name, {cx, r.y + ctx.S(k >= 0.6f ? 290.0f : 262.0f) * k}, ctx.S(size), unlocked ? (active ? theme::kGold : theme::kText) : theme::kTextMuted,
                          theme::kOutline, ctx.S(2.5f));
-    ui::DrawTextCentered(*ctx.font, data.role, {cx, r.y + ctx.S(324.0f) * k}, ctx.S(16.0f) * fk, theme::kTextMuted, theme::kOutline, 0.0f);
-    const std::string from = "Evolves from " + (base != nullptr ? base->name : std::string("?")) + " at Lv " + std::to_string(session.MythicalLevel());
-    ui::DrawTextCentered(*ctx.font, from, {cx, r.y + ctx.S(348.0f) * k}, ctx.S(16.0f) * fk, gfx::Mix(elem, WHITE, 0.45f), theme::kOutline, ctx.S(1.0f));
+    // Short cards (four element rows, THUNDER 2026-12-10) have no room for the role and evolution lines: the
+    // details panel on the right shows both.
+    if (k >= 0.6f) {
+        ui::DrawTextCentered(*ctx.font, data.role, {cx, r.y + ctx.S(324.0f) * k}, ctx.S(16.0f) * fk, theme::kTextMuted, theme::kOutline, 0.0f);
+        const std::string from = "Evolves from " + (base != nullptr ? base->name : std::string("?")) + " at Lv " + std::to_string(session.MythicalLevel());
+        ui::DrawTextCentered(*ctx.font, from, {cx, r.y + ctx.S(348.0f) * k}, ctx.S(16.0f) * fk, gfx::Mix(elem, WHITE, 0.45f), theme::kOutline, ctx.S(1.0f));
+    }
 
     const Rectangle bar{r.x + ctx.S(24.0f), r.y + r.height - ctx.S(40.0f) * k, r.width - ctx.S(48.0f), ctx.S(18.0f) * fk};
     if (unlocked) {

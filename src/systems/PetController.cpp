@@ -227,6 +227,69 @@ void PetController::UpdateDash(Pet& pet, float dt, World& world, CollisionSystem
             }
             vfx::BeastImpact(effects, pet.dashStyle, pet.dashPayload.element, pet.position,
                              std::max(pet.dashImpactRadius, pet.Radius() * 1.6f));
+            if (pet.dashPoolDuration > 0.0f && pet.dashPoolRadius > 0.0f) {
+                // Basilisk Venom Strike: a small pool of venom where the strike ended, still poisoning.
+                GroundZone pool;
+                pool.element = pet.dashPayload.element;
+                pool.position = pet.position;
+                pool.radius = pet.dashPoolRadius;
+                pool.duration = pool.remaining = pet.dashPoolDuration;
+                pool.tickInterval = 0.5f;
+                pool.tickTimer = pool.tickInterval;
+                pool.tick.element = pool.element;
+                pool.tick.petTag = pet.dashPayload.petTag;
+                pool.tick.damage = pet.dashPoolDps * pool.tickInterval;
+                pool.tick.poisonDps = pet.dashPayload.poisonDps;
+                pool.tick.poisonDuration = std::min(2.0f, pet.dashPayload.poisonDuration);
+                pool.tick.poisonStacks = pet.dashPayload.poisonStacks;
+                pool.small = true;
+                pool.visual = 6;
+                combat.AddZone(pool);
+                pet.dashPoolDuration = 0.0f;
+            }
+            if (pet.dashUltimate && pet.dashPayload.element == Element::Venom) {
+                // Manticore Plague Execution: the plague lingers over the crater (poisoning, slowing) for 4 s.
+                GroundZone plague;
+                plague.element = Element::Venom;
+                plague.position = pet.position;
+                plague.radius = std::max(pet.dashImpactRadius, pet.Radius() * 1.6f) * 0.95f;
+                plague.duration = plague.remaining = 4.0f;
+                plague.tickInterval = 0.5f;
+                plague.tickTimer = plague.tickInterval;
+                plague.tick = pet.dashPayload;
+                plague.tick.damage = pet.dashPayload.damage * 0.06f;
+                plague.tick.stunDuration = plague.tick.knockback = plague.tick.pull = 0.0f;
+                plague.tick.poisonDuration = std::min(2.0f, plague.tick.poisonDuration);
+                plague.tick.slowPct = 0.3f;
+                plague.tick.slowDuration = 0.6f;
+                plague.tick.lifestealPct = 0.0f;
+                plague.visual = 6;
+                plague.style = venom_zone::kPlague;
+                combat.AddZone(plague);
+            }
+            if (pet.dashPillars > 0) {
+                // Gargoyle Colossus Awakening: giant stone pillars erupt one after another under the enemies round
+                // the landing (a storm of strikes, QuakeStrikeFall style kPillars), starting a beat after the crash.
+                GroundZone pillars;
+                pillars.element = pet.dashPayload.element;
+                pillars.position = pet.position;
+                pillars.radius = std::max(pet.dashImpactRadius, pet.Radius() * 1.6f) * 1.15f;
+                // Storm Pegasus Heaven's Thunder (owner 2026-12-13, "more explosive"): the same frame, lightning keeps
+                // striking round the crater for 2.4 s (style 2 = the great thunderstorm bolts).
+                const bool quake = pillars.element == Element::Quake;
+                pillars.duration = quake ? 1.7f : 2.4f;
+                pillars.remaining = pillars.duration + 0.35f;  // the first pillar waits 0.25 s (age starts below 0)
+                pillars.strikes = pet.dashPillars;
+                pillars.tickInterval = pillars.duration / static_cast<float>(std::max(1, pillars.strikes));
+                pillars.age = -0.25f;
+                pillars.tick = pet.dashPillarHit;
+                pillars.visual = 6;
+                pillars.style = quake ? quake_zone::kPillars : 2;
+                combat.AddZone(pillars);
+                // Owner 2026-12-13: the shattered ground and the pillars stay ~7 s from the cast (the dive takes ~0.6 s).
+                if (quake) combat.AddQuakeRuins(pillars.position, pillars.radius, 6.4f, 0.2f, pillars.duration, 2);
+                pet.dashPillars = 0;
+            }
             pet.dashStyle.clear();
             pet.dashUltimate = false;
             pet.dashLeap = false;
@@ -309,6 +372,11 @@ bool PetController::Update(Pet& pet, float dt, World& world, CollisionSystem& co
 
     if (pet.dashing) {
         UpdateDash(pet, dt, world, collision, units, combat, effects);
+        return false;
+    }
+    if (pet.shellTimer > 0.0f) {  // World Turtle Fortress Shell: withdrawn, it holds its ground until it bursts out
+        pet.shellTimer = std::max(0.0f, pet.shellTimer - dt);
+        pet.velocity = {0.0f, 0.0f};
         return false;
     }
 

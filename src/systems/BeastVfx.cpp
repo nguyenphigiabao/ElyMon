@@ -27,7 +27,10 @@ Pal PalOf(Element e) {
         case Element::Fire: return {{255, 122, 48, 255}, {255, 226, 110, 255}, {170, 42, 22, 255}};
         case Element::Ice: return {{140, 222, 255, 255}, {240, 252, 255, 255}, {52, 120, 196, 255}};
         case Element::Glacial: return {{150, 220, 255, 255}, {236, 255, 255, 255}, {34, 68, 126, 255}};
+        case Element::Thunder: return {{255, 200, 80, 255}, {255, 250, 225, 255}, {110, 66, 10, 255}};  // gold (owner 2026-12-11)
         case Element::Tidal: return {{60, 170, 240, 255}, {226, 252, 255, 255}, {18, 52, 120, 255}};
+        case Element::Quake: return {{206, 150, 76, 255}, {255, 224, 150, 255}, {70, 48, 28, 255}};  // stone, seismic amber
+        case Element::Venom: return {{132, 214, 64, 255}, {214, 255, 140, 255}, {70, 26, 110, 255}};  // acid toxin, venom violet
         case Element::Water: return {{72, 160, 250, 255}, {176, 244, 252, 255}, {22, 76, 160, 255}};
         case Element::Earth: return {{186, 140, 84, 255}, {246, 206, 128, 255}, {96, 72, 40, 255}};
         case Element::Lightning: return {{255, 218, 70, 255}, {255, 255, 236, 255}, {64, 132, 230, 255}};
@@ -2852,6 +2855,7 @@ void BeastZoneStart(EffectsSystem& fx, const std::string& style, Element e, Vect
 
 void BeastPool(EffectsSystem& fx, Element e, Vector2 at, float radius, float duration) {
     if (e == Element::Magma) { MagmaPool(fx, at, radius, duration); return; }
+    if (e == Element::Venom) { VenomPool(fx, at, radius, duration); return; }
     const Pal p = PalOf(e);
     if (e == Element::Fire) GroundDecal(fx, VfxSprite::Scorch, at, radius, 0.0f, WHITE, duration + 0.4f, 0.85f);
     else if (e == Element::Poison) GroundDecal(fx, VfxSprite::Puddle, at, radius, 0.0f, WHITE, duration, 0.85f);
@@ -2862,6 +2866,8 @@ void BeastPool(EffectsSystem& fx, Element e, Vector2 at, float radius, float dur
 }
 
 void BeastChain(EffectsSystem& fx, const std::string& style, Element e, Vector2 from, Vector2 to, bool last) {
+    if (IsThunderFx(style)) { ThunderChain(fx, style, from, to, last); return; }
+    if (IsVenomFx(style)) { VenomChain(fx, style, from, to, last); return; }
     const Pal p = PalOf(e);
     if (g_ultimate && g_signature == "african_wild_dog") PackBlitzBounce(fx, from, to, last);
     if (g_ultimate && g_signature == "snow_leopard") AvalancheBounce(fx, from, to, last);
@@ -2939,6 +2945,7 @@ void BeastBite(EffectsSystem& fx, const std::string& style, Element e, Vector2 f
 }
 
 void BeastBuff(EffectsSystem& fx, const std::string& style, Element e, Vector2 at, float radius) {
+    if (IsQuakeFx(style)) { QuakeBuff(fx, style, at, radius); return; }  // Stone Fortress, Fortress Shell
     const Pal p = PalOf(e);
     radius = std::min(radius, 120.0f);  // a buff wraps the pet, never the whole screen
     const std::string& id = g_signature;

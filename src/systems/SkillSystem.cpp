@@ -57,6 +57,9 @@ ProjectileLook LookByName(const std::string& look, Element e, bool basic) {
     if (look == "glacialLance") return ProjectileLook::GlacialLance;
     if (look == "abyssOrb") return ProjectileLook::AbyssOrb;
     if (look == "tideSpear") return ProjectileLook::TideSpear;
+    if (look == "thunderQuill") return ProjectileLook::ThunderQuill;
+    if (look == "venomGlob") return ProjectileLook::VenomGlob;
+    if (look == "venomSpike") return ProjectileLook::VenomSpike;
     return LookFor(e, basic);
 }
 
@@ -507,7 +510,35 @@ CastResult SkillSystem::Execute(Pet& pet, const SkillData& s, int r, Vector2 aim
                 pet.dashFx = 0.0f;
                 pet.dashStyle = s.fx;
                 pet.dashUltimate = s.slot == "R";
+                pet.dashPillars = static_cast<int>(s.Get("pillars", r));
+                if (pet.dashPillars > 0) {  // Gargoyle Colossus Awakening: pillars erupt one after another round the landing
+                    pet.dashPillarHit = Payload(s, r, pet);
+                    pet.dashPillarHit.damage = s.Get("pillarDamage", r) + s.Get("pillarScaling", r) * pet.Attack();
+                    pet.dashPillarHit.knockback = 0.0f;
+                    pet.dashPillarHit.stunDuration = 0.15f;
+                }
+                // Basilisk Venom Strike: a small pool of venom is left where the strike ends.
+                pet.dashPoolRadius = s.Get("poolRadius", r);
+                pet.dashPoolDuration = s.Get("poolDuration", r);
+                pet.dashPoolDps = s.Get("poolDps", r);
                 pet.facing = std::atan2(plan.direction.y, plan.direction.x);
+                if (s.element == Element::Venom && pet.dashPillars > 0) {
+                    // Manticore Plague Execution (owner 2026-12-13): from high up it rains giant venom spikes on the
+                    // battlefield first, then dives; the spikes start falling round the landing as it leaps.
+                    GroundZone spikes;
+                    spikes.element = s.element;
+                    spikes.position = Add(pet.position, Scale(plan.direction, plan.distance));
+                    spikes.radius = s.Get("impactRadius", r) * 1.25f;
+                    spikes.duration = 1.3f;
+                    spikes.remaining = spikes.duration + 0.2f;
+                    spikes.strikes = pet.dashPillars;
+                    spikes.tickInterval = spikes.duration / static_cast<float>(std::max(1, spikes.strikes));
+                    spikes.tick = pet.dashPillarHit;
+                    spikes.visual = 6;
+                    spikes.style = venom_zone::kSpikes;
+                    combat.AddZone(spikes);
+                    pet.dashPillars = 0;
+                }
                 vfx::BeastDashStart(effects, s.fx, s.element, pet.position, pet.facing, leap);
                 break;
             }
@@ -551,11 +582,28 @@ CastResult SkillSystem::Execute(Pet& pet, const SkillData& s, int r, Vector2 aim
                     z.tick.element = s.element;
                     z.tick.petTag = pet.Tag();
                     z.tick.damage = s.Get("tickDamage", r) * z.tickInterval;
-                    if (s.element == Element::Tidal && s.Has("slowPct")) {  // Wrath of the Deep: the flood drags at legs
+                    if ((s.element == Element::Tidal || s.element == Element::Quake) && s.Has("slowPct")) {
+                        // Wrath of the Deep: the flood drags at legs; Continental Collapse / Earthen Wings: broken ground, dust
                         z.tick.slowPct = s.Get("slowPct", r) / 100.0f;
                         z.tick.slowDuration = 0.6f;
                     }
+                    if (s.element == Element::Venom) {  // Corrosive Tail: the corroding splash keeps poisoning and slowing
+                        z.tick = Payload(s, r, pet);
+                        z.tick.damage = s.Get("tickDamage", r) * z.tickInterval;
+                        z.tick.stunDuration = z.tick.knockback = z.tick.pull = 0.0f;
+                        z.tick.petrifyDuration = 0.0f;
+                        z.tick.slowDuration = 0.6f;
+                        z.tick.poisonDuration = std::min(2.0f, z.tick.poisonDuration);
+                        z.style = venom_zone::kCorrode;
+                    }
                     if (s.element == Element::Tidal) z.style = 4;  // the flood left by the tsunami
+                    if (s.element == Element::Quake) z.style = s.fx == "q_wings" ? quake_zone::kDustWhirl : quake_zone::kBroken;
+                    if (s.fx == "q_collapse") {
+                        // Continental Collapse (owner 2026-12-13): the deformed battlefield stays 10 s; the damage zone keeps
+                        // its own duration, the ruins draw the look of both.
+                        z.style = quake_zone::kHidden;
+                        combat.AddQuakeRuins(pet.position, radius, std::max(10.0f, z.duration), 0.15f, 0.9f, 1);
+                    }
                     z.visual = 6;
                     combat.AddZone(z);
                 }
@@ -636,9 +684,23 @@ CastResult SkillSystem::Execute(Pet& pet, const SkillData& s, int r, Vector2 aim
                     storm.strikes = static_cast<int>(s.Get("strikes", r));
                     storm.tick = Payload(s, r, pet);
                     storm.tickInterval = storm.duration / static_cast<float>(std::max(1, storm.strikes - 1));
-                    const bool mythic = s.element == Element::Magma || s.element == Element::Glacial || s.element == Element::Tidal;
+                    const bool mythic = s.element == Element::Magma || s.element == Element::Glacial || s.element == Element::Tidal ||
+                                        s.element == Element::Thunder || s.element == Element::Quake || s.element == Element::Venom;
                     storm.visual = mythic ? 6 : 5;  // Magma: a volcano, Glacial: falling ice, Tidal: tentacles; not a thunderstorm
                     storm.style = s.fx == "g_zero" ? 2 : 1;  // Glacial: 1 ice spears fall (Qilin), 2 ice pillars rise (Wyrm)
+                    if (s.element == Element::Thunder) storm.style = s.fx == "s_wrath" ? 2 : 1;  // 2 = the great thunderstorm
+                    if (s.element == Element::Quake) {  // Worldbreaker: boulders burst up; the broken ground stays 10 s
+                        storm.style = quake_zone::kQuake;
+                        combat.AddQuakeRuins(at, radius, std::max(10.0f, storm.duration + 1.0f), 0.3f, storm.duration * 0.9f, 0);
+                    }
+                    if (s.element == Element::Venom) storm.style = s.fx == "v_stare" ? venom_zone::kStare : venom_zone::kStorm;
+                    if (s.Has("endDamage")) {  // Wrath of the Storm: the storm ends in a thunderclap over the whole area
+                        storm.endBurst = true;
+                        storm.endHit.element = s.element;
+                        storm.endHit.petTag = pet.Tag();
+                        storm.endHit.damage = s.Get("endDamage", r) + s.Get("endScaling", r) * pet.Attack();
+                        storm.endHit.stunDuration = s.Get("endStun", r);
+                    }
                     // Frost Wyrm Absolute Zero: the beam first freezes the whole area, then the strikes follow.
                     const float beamFreeze = s.Get("freezeDuration", r);
                     if (beamFreeze > 0.0f) {
@@ -647,7 +709,17 @@ CastResult SkillSystem::Execute(Pet& pet, const SkillData& s, int r, Vector2 aim
                         beam.freezeDuration = beamFreeze;
                         combat.HitCircle(at, radius, beam, units, effects);
                     }
+                    // Basilisk Death Stare: the stare first turns everything in the area to stone.
+                    const float stone = s.element == Element::Venom ? s.Get("petrifyDuration", r) : 0.0f;
+                    if (stone > 0.0f) {
+                        HitPayload stare = storm.tick;
+                        stare.damage = s.Get("burstDamage", r) + s.Get("burstScaling", r) * pet.Attack();
+                        stare.petrifyDuration = stone;
+                        combat.HitCircle(at, radius, stare, units, effects);
+                    }
                     storm.tick.freezeDuration = 0.0f;
+                    storm.tick.petrifyDuration = 0.0f;
+                    if (s.element == Element::Venom) storm.endHit.poisonDps = 0.0f;
                     combat.AddZone(storm);
                     vfx::BeastZoneStart(effects, s.fx, s.element, at, radius, storm.duration);
                     break;
@@ -668,8 +740,9 @@ CastResult SkillSystem::Execute(Pet& pet, const SkillData& s, int r, Vector2 aim
                 z.tick.slowDuration = std::min(z.tick.slowDuration, 0.8f);
                 z.endFreeze = s.Get("freezeDuration", r);
                 z.visual = 6;
-                if (s.element == Element::Tidal) {
-                    // Mythical Tidal whirlpools keep dragging enemies to the centre (Maelstrom, Tidal Prison);
+                if (s.element == Element::Tidal || s.element == Element::Thunder) {
+                    // Mythical Tidal whirlpools keep dragging enemies to the centre (Maelstrom, Tidal Prison), and so
+                    // does the Storm Pegasus' cyclone;
                     // the Maelstrom then collapses in a burst of water pressure.
                     z.tick.pull = s.Get("tickPull", r);
                     z.tick.slowPct = s.Get("slowPct", r) / 100.0f;
@@ -687,6 +760,13 @@ CastResult SkillSystem::Execute(Pet& pet, const SkillData& s, int r, Vector2 aim
                         : s.fx == "quake" ? 4 : s.fx == "sting" ? 5 : (s.fx == "spit" && s.element == Element::Fire) ? 6 : 0;
                 // Mythical Tidal: 1 Maelstrom whirlpool, 2 Tidal Prison, 3 churned water after Crushing Tentacles.
                 if (s.element == Element::Tidal) z.style = s.fx == "t_maelstrom" ? 1 : s.fx == "t_prison" ? 2 : 3;
+                if (s.element == Element::Thunder) z.style = s.fx == "s_cyclone" ? 1 : 3;  // 1 cyclone, 3 charged ground
+                if (s.element == Element::Quake) {  // World Turtle Earth Guardian: a ring of stone walls keeps enemies out
+                    z.style = quake_zone::kWalls;
+                    z.wall = true;
+                    z.tick.damage = 0.0f;
+                    z.tick.slowPct = z.tick.slowDuration = 0.0f;
+                }
                 combat.AddZone(z);
                 vfx::BeastZoneStart(effects, s.fx, s.element, at, radius, z.duration);
                 break;
@@ -807,6 +887,34 @@ CastResult SkillSystem::Execute(Pet& pet, const SkillData& s, int r, Vector2 aim
             if (s.Has("attackSpeedPct")) pet.status.Apply(StatusType::Overcharge, duration, s.Get("attackSpeedPct", r) / 100.0f);
             if (s.Has("moveSpeedPct")) pet.status.Apply(StatusType::Haste, duration, s.Get("moveSpeedPct", r) / 100.0f);
             effects.Text({pet.position.x, pet.position.y - 40.0f}, s.name + "!", kBuffText, 20.0f, 1.0f);
+            if (beast && s.element == Element::Quake && (s.Has("tickDamage") || s.Has("endDamage"))) {
+                // Behemoth Stone Fortress: jagged rock grinds whoever stands close. World Turtle Fortress Shell: it
+                // withdraws and stores the force, released as a shockwave when it comes out (endHit).
+                GroundZone z;
+                z.element = s.element;
+                z.position = pet.position;
+                z.radius = s.Get("radius", r, 180.0f);
+                z.duration = z.remaining = duration;
+                z.followPet = true;
+                z.tickInterval = s.Get("tickInterval", r, 0.5f);
+                z.tickTimer = z.tickInterval;
+                z.tick.element = s.element;
+                z.tick.petTag = pet.Tag();
+                z.tick.damage = s.Get("tickDamage", r) * z.tickInterval;
+                z.visual = 6;
+                z.style = s.Has("endDamage") ? quake_zone::kShell : quake_zone::kFortress;
+                if (s.Has("endDamage")) {
+                    z.endBurst = true;
+                    z.endHit.element = s.element;
+                    z.endHit.petTag = pet.Tag();
+                    z.endHit.damage = s.Get("endDamage", r) + s.Get("endScaling", r) * pet.Attack();
+                    z.endHit.stunDuration = s.Get("endStun", r);
+                    z.endHit.knockback = s.Get("knockback", r);
+                    pet.shellTimer = duration;
+                    pet.velocity = {0.0f, 0.0f};
+                }
+                combat.AddZone(z);
+            }
             if (beast) {
                 if (s.Has("shield")) vfx::BeastShield(effects, s.element, pet.position, pet.Radius());
                 vfx::BeastBuff(effects, s.fx, s.element, pet.position, pet.Radius() * 2.2f);
@@ -820,6 +928,32 @@ CastResult SkillSystem::Execute(Pet& pet, const SkillData& s, int r, Vector2 aim
         case SkillBehavior::ChainLightning: {
             const int first = UnitTarget(pet, s, r, aim, units);
             if (first < 0) return CastResult::NoTarget;
+            if (beast && s.Get("volley", r) > 0.0f) {
+                // Hydra Serpent Barrage (owner 2026-12-13): every head strikes at once in its own direction, bite after
+                // bite on the enemies around the Hydra (nearest first); with fewer enemies the heads bite again.
+                const float reach = s.Get("bounceRange", r, 340.0f);
+                std::vector<std::pair<float, int>> around;
+                for (const Unit& u : units.Units()) {
+                    const float d = Distance(u.position, pet.position);
+                    if (u.alive && d <= reach + u.radius) around.push_back({u.id == first ? -1.0f : d, u.id});
+                }
+                std::sort(around.begin(), around.end());
+                const int bites = std::max(1, static_cast<int>(s.Get("bites", r, 5.0f)));
+                const HitPayload h = Payload(s, r, pet);
+                const float delay0 = effects.EmitDelay();
+                for (int i = 0; i < bites && !around.empty(); ++i) {
+                    const int id = around[static_cast<std::size_t>(i) % around.size()].second;
+                    const Unit* u = units.Get(id);
+                    if (u == nullptr || !u->alive) continue;
+                    effects.SetEmitDelay(delay0 + 0.075f * static_cast<float>(i));
+                    vfx::BeastChain(effects, s.fx, s.element, pet.position, u->position, i + 1 == bites);
+                    effects.SetEmitDelay(delay0);
+                    combat.ApplyHit(id, h, pet.position, units, effects);
+                }
+                pet.headTurn = 0;
+                pet.targetUnit = pet.targetUnit < 0 ? first : pet.targetUnit;
+                break;
+            }
             HitPayload h = Payload(s, r, pet);
             const int bounces = static_cast<int>(s.Get("bounces", r, 2.0f));
             const float bounceRange = s.Get("bounceRange", r, 220.0f);
@@ -854,6 +988,19 @@ CastResult SkillSystem::Execute(Pet& pet, const SkillData& s, int r, Vector2 aim
                 if (LengthSq(back) < 1.0f) back = FromAngle(pet.facing + kPi);
                 pet.position = Add(from, Scale(Normalize(back), lastRadius + pet.Radius() + 6.0f));
                 pet.velocity = {0.0f, 0.0f};
+            }
+            if (beast && s.Has("finishRadius")) {
+                // Raiju Thunder God Rampage: the rampage ends in one giant blow on the last target (thunderclap +
+                // shockwave around it). The legs of an Ultimate chain play 0.09 s apart, so the finisher waits too.
+                HitPayload finish = Payload(s, r, pet);
+                finish.damage = s.Get("finishDamage", r) + s.Get("finishScaling", r) * pet.Attack();
+                finish.stunDuration = s.Get("finishStun", r);
+                const float reach = s.Get("finishRadius", r);
+                combat.HitCircle(from, reach, finish, units, effects);
+                const float delay0 = effects.EmitDelay();
+                if (s.slot == "R") effects.SetEmitDelay(delay0 + 0.09f * static_cast<float>(hit.size()));
+                vfx::BeastImpact(effects, s.fx, s.element, from, reach);
+                effects.SetEmitDelay(delay0);
             }
             pet.targetUnit = pet.targetUnit < 0 ? first : pet.targetUnit;
             break;
@@ -949,7 +1096,8 @@ void SkillSystem::PerformBasicAttack(Pet& pet, int unitId, UnitSystem& units, Co
     const Vector2 dir = Normalize(Sub(target->position, pet.position));
     pet.facing = std::atan2(dir.y, dir.x);
     pet.attackAnim = 1.0f;
-    pet.headTurn = (pet.headTurn + 1) % 3;  // Cerberus: the three heads take turns (drawing only)
+    // Cerberus: the three heads take turns; the Hydra's five (drawing only).
+    pet.headTurn = (pet.headTurn + 1) % (pet.Data() != nullptr && pet.Data()->id == "hydra" ? 4 : 3);
     // Base Pet Expansion: every Nth basic attack carries the passive (bonus damage, stun, freeze...).
     bool empowered = false;
     if (const SkillData* passive = Passive(pet); passive != nullptr && passive->passive == PassiveEffect::EveryNth) {
@@ -1003,6 +1151,11 @@ void SkillSystem::PerformBasicAttack(Pet& pet, int unitId, UnitSystem& units, Co
         if (empowered && basic->fx == "t_orb") {
             const float travel = Distance(p.position, target->position) / std::max(1.0f, p.speed);
             vfx::TidalTentacleSlam(effects, target->position, travel);
+        }
+        // Thunderbird (Sky's Judgement): every third feather, a bolt from the sky strikes as it lands.
+        if (empowered && basic->fx == "s_quill") {
+            const float travel = Distance(p.position, target->position) / std::max(1.0f, p.speed);
+            vfx::ThunderSkyStrike(effects, target->position, travel);
         }
         combat.Fire(p);
         return;

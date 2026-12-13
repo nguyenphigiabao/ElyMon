@@ -51,7 +51,7 @@ const std::vector<SkillStatInfo>& SkillStatRegistry() {
     // Order = tooltip order.
     static const std::vector<SkillStatInfo> registry = {
         {"damage", "Damage", "", true, false},
-        {"strikes", "Lightning strikes", "", true, false},
+        {"strikes", "Strikes", "", true, false},  // lightning, burning rock, ice, boulders (Mythical zones)
         {"healRadius", "Heal radius", "", true, false},
         {"healScaling", "Heal ATK Scaling", "% ATK", true, false},
         {"attackScaling", "Attack Scaling", "% ATK", true, false},
@@ -129,15 +129,24 @@ const std::vector<SkillStatInfo>& SkillStatRegistry() {
         {"splashPct", "Splash Damage", "%", true, false},
         {"critPct", "Critical Chance", "%", true, false},          // Jaguar (2026-12-07)
         {"critMultiplier", "Critical Damage", "x", true, false},
-        {"hits", "Bites", "", true, false},                        // Cerberus Triple Bite (2026-12-09)
-        {"hitInterval", "Bite Interval", "s", false, false},
+        {"hits", "Hits", "", true, false},                         // Cerberus Triple Bite (2026-12-09), Raiju claws
+        {"hitInterval", "Hit Interval", "s", false, false},
         {"followUpPct", "Follow-up Damage", "%", false, false},
         {"burstDamage", "Beam Damage", "", true, false},           // Frost Wyrm Absolute Zero (2026-12-10)
         {"burstScaling", "Beam ATK Scaling", "% ATK", true, false},
-        {"tickPull", "Whirlpool Pull", "", true, false},           // Mythical Tidal (2026-12-10)
-        {"endDamage", "Collapse Damage", "", true, false},
-        {"endScaling", "Collapse ATK Scaling", "% ATK", true, false},
-        {"endStun", "Collapse Stun", "s", true, false},
+        {"tickPull", "Pull", "", true, false},                     // Mythical Tidal (2026-12-10), Thunder cyclone
+        {"endDamage", "Final Blast", "", true, false},             // Maelstrom collapse, Wrath of the Storm clap
+        {"endScaling", "Final Blast Scaling", "% ATK", true, false},
+        {"endStun", "Final Blast Stun", "s", true, false},
+        {"finishRadius", "Finisher Radius", "", true, false},      // Mythical Thunder (2026-12-10): Raiju R
+        {"finishDamage", "Finisher Damage", "", true, false},
+        {"finishScaling", "Finisher Scaling", "% ATK", true, false},
+        {"finishStun", "Finisher Stun", "s", true, false},
+        {"pillars", "Follow-up Strikes", "", true, false},          // Gargoyle R stone pillars, Storm Pegasus R bolts
+        {"pillarDamage", "Follow-up Damage", "", true, false},
+        {"pillarScaling", "Follow-up Scaling", "% ATK", true, false},
+        {"volley", "Volley", "", false, false},                   // Mythical Venom (2026-12-13): Hydra Serpent Barrage
+        {"bites", "Bites", "", true, false},
     };
     return registry;
 }

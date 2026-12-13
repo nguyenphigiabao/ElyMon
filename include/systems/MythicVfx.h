@@ -36,6 +36,30 @@ class EffectsSystem;
 //   Leviathan:   t_fang (basic + passive), t_bite (Q), t_surge (E), t_maelstrom (F), t_wrath (R)
 //   Kraken:      t_orb (basic + passive), t_tentacles (Q), t_grasp (E), t_prison (F), t_kraken (R)
 //   Hippocampus: t_hoof (basic + passive), t_spear (Q), t_rush (E), t_kick (F), t_breaker (R)
+//
+// THUNDER (Thunderbird, Raiju, Storm Pegasus; 2026-12-10, systems/ThunderVfx.cpp, sounds "thunder/*"): branching
+// natural lightning, storm clouds and flashes are energy (flat tones + capped additive glow, no ink); storm
+// crystal shards are solids. The sound is real thunder (clap, roll, echo), never a plain zap. fx names start
+// with "s_" (storm) and are routed from every Mythic* entry point to the Thunder* twin below.
+//   Thunderbird:   s_quill (basic + passive), s_talons (Q), s_dive (E), s_barrage (F), s_wrath (R)
+//   Raiju:         s_rake (basic + passive), s_claws (Q), s_flash (E), s_chain (F), s_rampage (R)
+//   Storm Pegasus: s_hoof (basic + passive), s_stomp (Q), s_flight (E), s_cyclone (F), s_heaven (R)
+//
+// QUAKE (Behemoth, World Turtle, Gargoyle; 2026-12-11, systems/QuakeVfx.cpp, sounds "quake/*"): seismic power,
+// mountain rock and the destruction of the ground. Boulders, pillars, strata plates, walls and shards are solids
+// (cel shading + ink); dust, glowing crack light and shock fronts are energy (flat tones, no ink; fronts are dust
+// thrown outward and cracks racing out, never a ring). fx names start with "q_".
+//   Behemoth:     q_tusk (basic + passive), q_slam (Q), q_charge (E), q_fortress (F), q_worldbreaker (R)
+//   World Turtle: q_jaw (basic + passive), q_stomp (Q), q_shell (E), q_guardian (F), q_collapse (R)
+//   Gargoyle:     q_claw (basic + passive), q_talons (Q), q_dive (E), q_wings (F), q_colossus (R)
+//
+// VENOM (Hydra, Basilisk, Manticore; 2026-12-13, systems/VenomVfx.cpp, sounds "venom/*"): deadly venom, corrosion
+// and toxins. Toxic mist, clouds, corrosive liquid and the glow of venom are energy (flat tones, a thin capped
+// additive glow, a dark violet rim, no ink); spikes, fangs and the stone of the stare are solids (cel + ink).
+// fx names start with "v_".
+//   Hydra:     v_fang (basic + passive), v_bite (Q), v_barrage (E), v_spit (F), v_eternal (R)
+//   Basilisk:  v_strike (basic + passive), v_gaze (Q), v_lunge (E), v_tail (F), v_stare (R)
+//   Manticore: v_claw (basic + passive), v_rake (Q), v_rush (E), v_spikes (F), v_plague (R)
 namespace vfx {
 bool IsMythicFx(const std::string& fx);
 bool IsMythicPet(const std::string& petId);
@@ -43,6 +67,12 @@ bool IsGlacialFx(const std::string& fx);
 bool IsGlacialPet(const std::string& petId);
 bool IsTidalFx(const std::string& fx);
 bool IsTidalPet(const std::string& petId);
+bool IsThunderFx(const std::string& fx);
+bool IsThunderPet(const std::string& petId);
+bool IsQuakeFx(const std::string& fx);
+bool IsQuakePet(const std::string& petId);
+bool IsVenomFx(const std::string& fx);
+bool IsVenomPet(const std::string& petId);
 
 // Beast-frame entry points (called by the matching Beast* function when IsMythicFx).
 void MythicStrike(EffectsSystem&, const std::string& fx, Vector2 from, Vector2 to, float petRadius, bool empowered);
@@ -125,6 +155,98 @@ void TidalTravel(EffectsSystem&, Vector2 at, Vector2 velocity, float radius, int
 void TidalStrikeFall(EffectsSystem&, Vector2 at, float size);
 void TidalCollapse(EffectsSystem&, Vector2 at, float radius);
 void TidalTentacleSlam(EffectsSystem&, Vector2 at, float delay);
+
+// Thunder twins of the entry points above (ThunderVfx.cpp).
+void ThunderStrike(EffectsSystem&, const std::string& fx, Vector2 from, Vector2 to, float petRadius, bool empowered);
+void ThunderShot(EffectsSystem&, const std::string& fx, Vector2 at, float angle);
+void ThunderCast(EffectsSystem&, const std::string& fx, Vector2 at, float angle, float petRadius);
+void ThunderCone(EffectsSystem&, const std::string& fx, Vector2 origin, float angle, float spread, float range);
+void ThunderPulse(EffectsSystem&, const std::string& fx, Vector2 at, float radius);
+void ThunderNova(EffectsSystem&, const std::string& fx, Vector2 at, float radius);
+void ThunderZoneStart(EffectsSystem&, const std::string& fx, Vector2 at, float radius, float duration);
+void ThunderBite(EffectsSystem&, const std::string& fx, Vector2 from, Vector2 to, float targetRadius);
+void ThunderFollowUp(EffectsSystem&, const std::string& fx, int index, Vector2 from, Vector2 to, float targetRadius);
+void ThunderChain(EffectsSystem&, const std::string& fx, Vector2 from, Vector2 to, bool last);
+void ThunderDashStart(EffectsSystem&, const std::string& fx, Vector2 at, float angle, bool leap);
+void ThunderDashStep(EffectsSystem&, const std::string& fx, Vector2 at, float angle, bool leap, float dt, float& accumulator);
+void ThunderDashHit(EffectsSystem&, const std::string& fx, Vector2 at);
+void ThunderImpact(EffectsSystem&, const std::string& fx, Vector2 at, float radius);
+void ThunderChargeStart(EffectsSystem&, const std::string& fx, Vector2 at);
+void ThunderCharge(EffectsSystem&, const std::string& fx, Vector2 at, float radius, float progress, float dt, float& accumulator);
+void ThunderSignatureHit(EffectsSystem&, const std::string& petId, Vector2 at, float angle, float size, float power);
+void ThunderEvolution(EffectsSystem&, Vector2 at, float radius);
+void ThunderAuraTick(EffectsSystem&, const std::string& petId, Vector2 at, float radius, float facing, float moving,
+                     float intensity, float dt, float& accumulator, float& soundTimer);
+// Thunder matter: zones (style 0 storm, 1 cyclone, 2 great thunderstorm, 3 charged ground, 4 storm under strikes),
+// the thunder quill in flight, one bolt of a storm zone (style 1 barrage, 2 Wrath of the Storm), the
+// thunderclap that ends the Wrath, and the Thunderbird's empowered feather (a bolt from the sky after `delay`).
+void ThunderFieldTick(EffectsSystem&, Vector2 at, float radius, float fade, int style, bool small, float dt, float& accumulator);
+void ThunderTravel(EffectsSystem&, Vector2 at, Vector2 velocity, float radius, int kind, float dt, float& accumulator);
+void ThunderStrikeFall(EffectsSystem&, Vector2 at, float size, int style);
+void ThunderClap(EffectsSystem&, Vector2 at, float radius);
+void ThunderCycloneLash(EffectsSystem&, Vector2 cyclone, float radius, Vector2 target, int index);  // F Cyclone Wings
+void ThunderSkyStrike(EffectsSystem&, Vector2 at, float delay);
+// A natural branching lightning bolt from `from` to `to` (midpoint displacement, forks that thin out).
+void ThunderBolt(EffectsSystem&, Vector2 from, Vector2 to, float width, float life, int forks);
+
+// Quake twins of the entry points above (QuakeVfx.cpp).
+void QuakeStrike(EffectsSystem&, const std::string& fx, Vector2 from, Vector2 to, float petRadius, bool empowered);
+void QuakeShot(EffectsSystem&, const std::string& fx, Vector2 at, float angle);
+void QuakeCast(EffectsSystem&, const std::string& fx, Vector2 at, float angle, float petRadius);
+void QuakeCone(EffectsSystem&, const std::string& fx, Vector2 origin, float angle, float spread, float range);
+void QuakePulse(EffectsSystem&, const std::string& fx, Vector2 at, float radius);
+void QuakeNova(EffectsSystem&, const std::string& fx, Vector2 at, float radius);
+void QuakeZoneStart(EffectsSystem&, const std::string& fx, Vector2 at, float radius, float duration);
+void QuakeBite(EffectsSystem&, const std::string& fx, Vector2 from, Vector2 to, float targetRadius);
+void QuakeFollowUp(EffectsSystem&, const std::string& fx, int index, Vector2 from, Vector2 to, float targetRadius);
+void QuakeDashStart(EffectsSystem&, const std::string& fx, Vector2 at, float angle, bool leap);
+void QuakeDashStep(EffectsSystem&, const std::string& fx, Vector2 at, float angle, bool leap, float dt, float& accumulator);
+void QuakeDashHit(EffectsSystem&, const std::string& fx, Vector2 at);
+void QuakeImpact(EffectsSystem&, const std::string& fx, Vector2 at, float radius);
+void QuakeChargeStart(EffectsSystem&, const std::string& fx, Vector2 at);
+void QuakeCharge(EffectsSystem&, const std::string& fx, Vector2 at, float radius, float progress, float dt, float& accumulator);
+void QuakeBuff(EffectsSystem&, const std::string& fx, Vector2 at, float radius);  // Stone Fortress, Fortress Shell
+void QuakeSignatureHit(EffectsSystem&, const std::string& petId, Vector2 at, float angle, float size, float power);
+void QuakeEvolution(EffectsSystem&, Vector2 at, float radius);
+void QuakeAuraTick(EffectsSystem&, const std::string& petId, Vector2 at, float radius, float facing, float moving,
+                   float intensity, float dt, float& accumulator, float& soundTimer);
+// Quake matter: zones (style = quake_zone::k* in CombatSystem.h), one strike of a storm zone (a boulder bursting up
+// under the target for Worldbreaker, a giant stone pillar for Colossus Awakening), and a zone's final blast (the
+// Worldbreaker collapse, the Fortress Shell shockwave).
+void QuakeFieldTick(EffectsSystem&, Vector2 at, float radius, float fade, int style, bool small, float dt, float& accumulator);
+void QuakeStrikeFall(EffectsSystem&, Vector2 at, float size, int style);
+void QuakeCollapse(EffectsSystem&, Vector2 at, float radius, int style);
+
+// Venom twins of the entry points above (VenomVfx.cpp).
+void VenomStrike(EffectsSystem&, const std::string& fx, Vector2 from, Vector2 to, float petRadius, bool empowered);
+void VenomShot(EffectsSystem&, const std::string& fx, Vector2 at, float angle);
+void VenomCast(EffectsSystem&, const std::string& fx, Vector2 at, float angle, float petRadius);
+void VenomCone(EffectsSystem&, const std::string& fx, Vector2 origin, float angle, float spread, float range);
+void VenomPulse(EffectsSystem&, const std::string& fx, Vector2 at, float radius);
+void VenomNova(EffectsSystem&, const std::string& fx, Vector2 at, float radius);
+void VenomZoneStart(EffectsSystem&, const std::string& fx, Vector2 at, float radius, float duration);
+void VenomBite(EffectsSystem&, const std::string& fx, Vector2 from, Vector2 to, float targetRadius);
+void VenomFollowUp(EffectsSystem&, const std::string& fx, int index, Vector2 from, Vector2 to, float targetRadius);
+void VenomChain(EffectsSystem&, const std::string& fx, Vector2 from, Vector2 to, bool last);  // Serpent Barrage: one head's bite
+void VenomDashStart(EffectsSystem&, const std::string& fx, Vector2 at, float angle, bool leap);
+void VenomDashStep(EffectsSystem&, const std::string& fx, Vector2 at, float angle, bool leap, float dt, float& accumulator);
+void VenomDashHit(EffectsSystem&, const std::string& fx, Vector2 at);
+void VenomImpact(EffectsSystem&, const std::string& fx, Vector2 at, float radius);
+void VenomChargeStart(EffectsSystem&, const std::string& fx, Vector2 at);
+void VenomCharge(EffectsSystem&, const std::string& fx, Vector2 at, float radius, float progress, float dt, float& accumulator);
+void VenomSignatureHit(EffectsSystem&, const std::string& petId, Vector2 at, float angle, float size, float power);
+void VenomEvolution(EffectsSystem&, Vector2 at, float radius);
+void VenomAuraTick(EffectsSystem&, const std::string& petId, Vector2 at, float radius, float facing, float moving,
+                   float intensity, float dt, float& accumulator, float& soundTimer);
+// Venom matter: zones (style = venom_zone::k* in CombatSystem.h), the glob / spike in flight (kind 0 / 1), a pool
+// opening, one strike of a storm zone (a torrent of venom, the stare crushing a target, a giant spike falling), a
+// zone's final burst, and one damage tick of a Venom pet's poison on its victim (fiercer with the stacks).
+void VenomFieldTick(EffectsSystem&, Vector2 at, float radius, float fade, int style, bool small, float dt, float& accumulator);
+void VenomMythTravel(EffectsSystem&, Vector2 at, Vector2 velocity, float radius, int kind, float dt, float& accumulator);
+void VenomPool(EffectsSystem&, Vector2 at, float radius, float duration);
+void VenomStrikeFall(EffectsSystem&, Vector2 at, float size, int style);
+void VenomBurst(EffectsSystem&, Vector2 at, float radius, int style);
+void VenomPoisonTick(EffectsSystem&, Vector2 at, float radius, int stacks, float damage);
 
 // The evolution itself (GameSession::UpdateEvolution): an eruption of the new element around the pet.
 void MythicEvolution(EffectsSystem&, Element element, Vector2 at, float radius);

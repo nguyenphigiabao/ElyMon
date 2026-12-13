@@ -109,6 +109,54 @@ void DrawSpriteBent(const Sprite& sprite, Vector2 pivotWorld, float radius, floa
     rlSetTexture(0);
 }
 
+// The far end of a strip drawn by DrawSpriteBent (its tip, behind the pivot) and the direction it travels there
+// (Hydra: where each neck's head sits). Mirrors DrawSpriteBent's bend integration.
+// Hydra (owner 2026-12-13: four heads, a long python body): where each neck grows from the front of the trunk, how
+// far it fans out, how long it is and which head sits on it. Outer left = head3 (short, blunt, crested), inner left =
+// head (the big horned one), inner right = head2 (slender, long fangs), outer right = head4 (horned crown); the right
+// ones are mirrored.
+struct HydraNeck {
+    float side, spreadDeg, rootX, rootY, len, headScale;
+    Vector2 eye;  // eye position on the head, art units at head scale 1
+    int head;
+};
+const HydraNeck& HydraNeckOf(int i) {
+    static const HydraNeck k[4] = {{-1.0f, 50.0f, 11.0f, -9.0f, 0.5f, 0.7f, {12.0f, 5.0f}, 3},
+                                   {-1.0f, 18.0f, 14.0f, -4.0f, 0.58f, 0.78f, {16.5f, 6.0f}, 1},
+                                   {1.0f, 18.0f, 14.0f, 4.0f, 0.58f, 0.72f, {15.7f, 4.2f}, 2},
+                                   {1.0f, 50.0f, 11.0f, 9.0f, 0.5f, 0.72f, {14.0f, 5.8f}, 4}};
+    return k[std::clamp(i, 0, 3)];
+}
+const RigPart& HydraHead(const PetRig& rig, int head) {
+    const RigPart& h = head == 2 ? rig.head2 : head == 3 ? rig.head3 : head == 4 ? rig.head4 : rig.head;
+    return h.Valid() ? h : rig.head;
+}
+
+Vector2 BentTip(const Sprite& sprite, Vector2 pivotWorld, float radius, float baseAngle, const float* segAngles, int segCount,
+                float* travelAngle) {
+    if (sprite.baseRadius <= 0.0f || segCount <= 0) {
+        if (travelAngle != nullptr) *travelAngle = baseAngle + kPi;
+        return pivotWorld;
+    }
+    const float back = sprite.worldWidth * (radius / sprite.baseRadius) * sprite.pivot.x;
+    const float segLen = back / static_cast<float>(segCount);
+    auto angleAt = [&](float s) {
+        float angle = baseAngle;
+        float remaining = s;
+        for (int i = 0; i < segCount && remaining > 0.0f; ++i) {
+            angle += segAngles[i] * std::min(remaining, segLen) / segLen;
+            remaining -= segLen;
+        }
+        return angle;
+    };
+    const int steps = 16;
+    const float ds = back / static_cast<float>(steps);
+    Vector2 p = pivotWorld;
+    for (int i = 0; i < steps; ++i) p = Sub(p, Scale(FromAngle(angleAt((static_cast<float>(i) + 0.5f) * ds)), ds));
+    if (travelAngle != nullptr) *travelAngle = angleAt(back) + kPi;
+    return p;
+}
+
 void FillCircleAlpha(Vector2 c, float r, Color color, float alpha) { DrawCircleV(c, r, gfx::WithAlpha(color, alpha)); }
 
 void RingAlpha(Vector2 c, float r, float width, Color color, float alpha) {
@@ -140,12 +188,12 @@ void DrawPetRigStill(const AssetManager& assets, const PetRig& rig, Vector2 cent
         const Vector2 slots[4] = {{rig.frontPaw.x, -rig.frontPaw.y}, {rig.frontPaw.x, rig.frontPaw.y},
                                   {rig.backPaw.x, -rig.backPaw.y}, {rig.backPaw.x, rig.backPaw.y}};
         const float phases[4] = {0.0f, kPi, kPi, 0.0f};
-        for (int i = 0; i < 4; ++i) {
+        for (int i = 0; i < (rig.motion.twoLegs ? 2 : 4); ++i) {
             const float step = std::sin(gait + phases[i]) * stride;
             DrawSprite(get(rig.paw), Add(center, Rot({(slots[i].x + step) * R, slots[i].y * R}, angle)), R, deg, tint);
         }
     }
-    if (rig.tail.Valid() && !headOnly) {
+    if (rig.tail.Valid() && !headOnly && !rig.motion.tailOver) {
         float segs[6] = {};
         const int n = std::clamp(rig.tailSegments, 1, 6);
         const float amp = Lerp(rig.motion.tailSwayDeg, rig.motion.tailRunDeg, run) * kDegToRad;
@@ -175,6 +223,23 @@ void DrawPetRigStill(const AssetManager& assets, const PetRig& rig, Vector2 cent
         DrawSpriteEx(get(rig.wing), B({rig.wing.pivot.x, -rig.wing.pivot.y}), R, (angle - open) * kRadToDeg, tint, 1.0f,
                      1.0f, true);
     }
+    if (rig.neck.Valid() && rig.necks > 0 && !headOnly) {  // Hydra: the four necks fanned out, a head on each
+        static constexpr int kOrder[4] = {0, 3, 1, 2};
+        for (int oi = 0; oi < 4; ++oi) {
+            const int i = kOrder[oi];
+            const float fi = static_cast<float>(i);
+            const HydraNeck& n = HydraNeckOf(i);
+            const float dir = angle + n.side * n.spreadDeg * kDegToRad + 0.08f * std::sin(time * (0.6f + 0.17f * fi) + fi * 2.3f);
+            float segs[4] = {};
+            for (int j = 0; j < 4; ++j) segs[j] = std::sin(time * (1.0f + 0.27f * static_cast<float>((i * 3) % 5)) + fi * 1.9f - static_cast<float>(j) * 0.9f) * (0.13f + 0.05f * static_cast<float>(j));
+            const Vector2 root = B({n.rootX, n.rootY});
+            DrawSpriteBent(get(rig.neck), root, R * n.len, dir + kPi, segs, 4, tint);
+            float headA = dir;
+            const Vector2 tip = BentTip(get(rig.neck), root, R * n.len, dir + kPi, segs, 4, &headA);
+            DrawSpriteEx(get(HydraHead(rig, n.head)), tip, R * n.headScale, headA * kRadToDeg, tint, 1.0f, 1.0f, n.side > 0.0f);
+        }
+        return;
+    }
     Vector2 neck = B(rig.head.pivot);
     if (headOnly) {
         // Put the centre of the head sprite on `center`.
@@ -201,6 +266,12 @@ void DrawPetRigStill(const AssetManager& assets, const PetRig& rig, Vector2 cent
         const Sprite& eye = get(blink ? rig.eyeClosed : rig.eyeOpen);
         DrawSpriteEx(eye, H(rig.eyeOpen.pivot), R, deg, tint, 1.0f, 1.0f, false);
         DrawSpriteEx(eye, H({rig.eyeOpen.pivot.x, -rig.eyeOpen.pivot.y}), R, deg, tint, 1.0f, 1.0f, true);
+    }
+    if (rig.tail.Valid() && rig.motion.tailOver && !headOnly) {  // Manticore: the scorpion tail arched over the back
+        float segs[6] = {};
+        const int n = std::clamp(rig.tailSegments, 1, 6);
+        for (int i = 0; i < n; ++i) segs[i] = 0.2f + std::sin(time * 1.3f - static_cast<float>(i) * 0.6f) * 0.07f;
+        DrawSpriteBent(get(rig.tail), B(rig.tail.pivot), R * 0.88f, angle + kPi, segs, n, tint);
     }
 }
 
@@ -357,7 +428,7 @@ void WorldRenderer::DrawRiggedPet(const Pet& pet, const PetRig& rig, float time,
     // release or a cancel. The cast lunge is held back until the skill actually fires.
     const float chargeGoal = pet.Charging() ? 1.0f - pet.chargeRemaining / std::max(.01f, pet.chargeTotal) : 0.0f;
     st.windup += (chargeGoal - st.windup) * (1.0f - std::exp(-22.0f * dt));
-    const bool earthSlam = rig.petId == "pangolin";
+    const bool earthSlam = rig.petId == "pangolin" || rig.petId == "behemoth" || rig.petId == "world_turtle";  // heavy stamps
     const float castPush = pet.Charging() ? 0.0f : cast;
     const float windup = earthSlam ? st.windup : 0.0f;
     const float slam = earthSlam ? castPush : 0.0f;
@@ -401,8 +472,21 @@ void WorldRenderer::DrawRiggedPet(const Pet& pet, const PetRig& rig, float time,
 
     const bool glacial = mo.mythic && pet.Data() != nullptr && pet.Data()->element == Element::Glacial;
     const bool tidal = mo.mythic && pet.Data() != nullptr && pet.Data()->element == Element::Tidal;
+    const bool thunder = mo.mythic && pet.Data() != nullptr && pet.Data()->element == Element::Thunder;
+    const bool quake = mo.mythic && pet.Data() != nullptr && pet.Data()->element == Element::Quake;
+    const bool venom = mo.mythic && pet.Data() != nullptr && pet.Data()->element == Element::Venom;
+    // World Turtle Fortress Shell: head, legs and tail drawn in under the shell while it lasts.
+    const float tuck = Clamp(pet.shellTimer * 6.0f, 0.0f, 1.0f);
+    const bool headHidden = tuck > 0.5f;
+    if (thunder && pet.dashing && pet.dashStyle == "s_flash") {  // Raiju Flashstep: it IS the bolt, no body
+        DrawRaijuFlash(pet, R, time);
+        return;
+    }
     if (glacial) DrawGlacialAura(pet, pet.position, R, time, st.windup, coil);
     else if (tidal) DrawTidalAura(pet, pet.position, R, time, st.windup, coil);
+    else if (thunder) DrawThunderAura(pet, pet.position, R, time, st.windup, coil);
+    else if (quake) DrawQuakeAura(pet, pet.position, R, time, st.windup, coil);
+    else if (venom) DrawVenomAura(pet, pet.position, R, time, st.windup, coil);
     else if (mo.mythic) DrawMythicAura(pet, pet.position, R, time, st.windup, coil);
     else DrawPetAura(pet, pet.position, R, time);
 
@@ -419,16 +503,18 @@ void WorldRenderer::DrawRiggedPet(const Pet& pet, const PetRig& rig, float time,
                                {{rig.backPaw.x, -rig.backPaw.y}, kPi},
                                {{rig.backPaw.x, rig.backPaw.y}, 0.0f}};
         const Vector2 feet = Add(Add(pet.position, Scale(fwd, lunge * 0.5f)), {0.0f, -air});
-        for (const Slot& s : slots) {
+        for (int si = 0; si < (mo.twoLegs ? 2 : 4); ++si) {
+            const Slot& s = slots[si];
             const float step = std::sin(gait + s.phase) * stride;
-            const Vector2 at = Add(feet, Rot({(s.at.x + step) * R, s.at.y * R}, body));
+            const float in = 1.0f - 0.5f * tuck;
+            const Vector2 at = Add(feet, Rot({(s.at.x + step) * R * in, s.at.y * R * in}, body));
             const float lift = 1.0f + 0.14f * std::max(0.0f, std::cos(gait + s.phase)) * moving;
-            DrawSprite(paw, at, R * lift, body * kRadToDeg, rigTint_);
+            DrawSprite(paw, at, R * lift * (1.0f - 0.35f * tuck), body * kRadToDeg, rigTint_);
         }
     }
 
-    // --- tail: spring chain with follow-through, bent along the curve
-    if (rig.tail.Valid()) {
+    // --- tail: spring chain with follow-through, bent along the curve (the Manticore's is drawn over the back, below)
+    if (rig.tail.Valid() && !mo.tailOver) {
         const int n = std::clamp(rig.tailSegments, 1, 6);
         const float swayAmp = Lerp(mo.tailSwayDeg, mo.tailRunDeg, moving) * kDegToRad;
         const float swayRate = 2.6f + 7.0f * moving;
@@ -443,7 +529,7 @@ void WorldRenderer::DrawRiggedPet(const Pet& pet, const PetRig& rig, float time,
             segs[i] = st.tail[i].x;
             prev = st.tail[i].x;
         }
-        DrawSpriteBent(assets_->Get(assets_->Find(rig.tail.sprite)), B(rig.tail.pivot), R, body, segs, n, rigTint_);
+        DrawSpriteBent(assets_->Get(assets_->Find(rig.tail.sprite)), B(rig.tail.pivot), R * (1.0f - 0.45f * tuck), body, segs, n, rigTint_);
     }
 
     // --- Kraken arms: eight great tentacles fanned around the head, each curling on its own springs and
@@ -507,7 +593,56 @@ void WorldRenderer::DrawRiggedPet(const Pet& pet, const PetRig& rig, float time,
         DrawSpriteEx(wing, B({rig.wing.pivot.x, -rig.wing.pivot.y}), R, (body - open) * kRadToDeg, rigTint_, 1.0f, 1.0f, true);
     }
 
+    // --- Hydra: four necks from the front of the long trunk, each swaying on its own springs with its own head (no
+    // two alike, HydraNeckOf). The neck whose turn
+    // it is (Pet::headTurn) strikes out; on a cast they all lunge a beat apart; charging the Ultimate they rear back
+    // and spread, the heads swelling as they rise.
+    if (rig.neck.Valid() && rig.necks > 0) {
+        const Sprite& neckSprite = assets_->Get(assets_->Find(rig.neck.sprite));
+        static constexpr int kOrder[4] = {0, 3, 1, 2};  // outer pair first, the inner pair on top
+        static constexpr int kBiter[4] = {1, 2, 0, 3};  // Pet::headTurn -> the neck that bites
+        const int biter = kBiter[std::clamp(pet.headTurn, 0, 3)];
+        for (int oi = 0; oi < 4; ++oi) {
+            const int i = kOrder[oi];
+            const float fi = static_cast<float>(i);
+            const HydraNeck& n = HydraNeckOf(i);
+            const float side = n.side;
+            const float bite = i == biter ? strike : 0.0f;
+            const float lungeI = pet.Charging() ? 0.0f : std::sin(kPi * Clamp(pet.castAnim * 1.25f - 0.08f * fi, 0.0f, 1.0f));
+            float spread = side * n.spreadDeg * kDegToRad;
+            spread *= 1.0f + 0.3f * st.windup - 0.15f * moving - 0.55f * bite - 0.25f * lungeI;
+            spread += 0.08f * std::sin(time * (0.6f + 0.17f * fi) + fi * 2.3f);
+            const float dir = body + spread;
+            float segs[4] = {};
+            const float rate = 1.0f + 0.27f * static_cast<float>((i * 3) % 5) + 0.8f * moving;
+            for (int j = 0; j < 4; ++j) {
+                const float fj = static_cast<float>(j);
+                float target = std::sin(time * rate + fi * 1.9f - fj * 0.9f) * (0.13f + 0.05f * fj);
+                target += moving * 0.08f * std::sin(time * 6.0f + fi - fj * 1.2f);
+                target *= 1.0f - 0.8f * bite - 0.5f * lungeI;
+                target -= side * (0.1f * st.windup + 0.08f * coil) * (j < 2 ? 1.0f : -0.6f);  // an S: rearing
+                st.arm[i][j].Step(target, 36.0f + 6.0f * fj, 7.0f, dt);
+                segs[j] = st.arm[i][j].x;
+            }
+            const float len = n.len * (1.0f + 0.4f * bite + 0.22f * lungeI - 0.14f * st.windup - 0.1f * coil);
+            const Vector2 root = B({n.rootX, n.rootY});
+            DrawSpriteBent(neckSprite, root, R * len, dir + kPi, segs, 4, rigTint_);
+            float tipAngle = dir;
+            const Vector2 tip = BentTip(neckSprite, root, R * len, dir + kPi, segs, 4, &tipAngle);
+            const RigPart& hp = HydraHead(rig, n.head);
+            const float hs = n.headScale * (1.0f + 0.18f * st.windup + 0.12f * bite);
+            const float headA = tipAngle + 0.1f * std::sin(time * 1.3f + fi);
+            DrawSpriteEx(assets_->Get(assets_->Find(hp.sprite)), tip, R * hs, headA * kRadToDeg, rigTint_, 1.0f, 1.0f, side > 0.0f);
+            const Vector2 eye = n.eye;
+            const float flare = 0.6f + 0.35f * std::max(bite, std::max(lungeI, st.windup));
+            for (float e : {-1.0f, 1.0f}) {
+                VenomEyeGlow(Add(tip, Rot({eye.x * k * hs, e * eye.y * k * hs}, headA)), R * 0.08f * hs, flare, time + fi * 0.37f + e, 0);
+            }
+        }
+    }
+
     // --- head: leads the turn, looks around, bobs a beat after the hop, reaches on attacks
+    if (!headHidden && rig.necks == 0) {
     const float headAngle = body - wiggle * 1.3f + headLead + st.headTurn.x;
     // Cerberus: the two side heads snarl and look around on their own and lunge when it is their bite
     // (Pet::headTurn 1 = left, 2 = right; the middle head bites on 0).
@@ -611,6 +746,18 @@ void WorldRenderer::DrawRiggedPet(const Pet& pet, const PetRig& rig, float time,
                 const int tone = rig.petId == "kraken" ? 1 : rig.petId == "hippocampus" ? 2 : 0;
                 TidalEyeGlow(H(rig.eyeOpen.pivot), R * 0.17f, flare, time, tone);
                 TidalEyeGlow(H({rig.eyeOpen.pivot.x, -rig.eyeOpen.pivot.y}), R * 0.17f, flare, time + 0.5f, tone);
+            } else if (thunder) {  // blazing: storm blue (Thunderbird), gold (Raiju), pale blue (Pegasus)
+                const int tone = rig.petId == "raiju" ? 1 : rig.petId == "storm_pegasus" ? 2 : 0;
+                ThunderEyeGlow(H(rig.eyeOpen.pivot), R * 0.17f, flare, time, tone);
+                ThunderEyeGlow(H({rig.eyeOpen.pivot.x, -rig.eyeOpen.pivot.y}), R * 0.17f, flare, time + 0.37f, tone);
+            } else if (quake) {  // molten-ore amber (Behemoth), mineral teal (World Turtle), orange (Gargoyle)
+                const int tone = rig.petId == "world_turtle" ? 1 : rig.petId == "gargoyle" ? 2 : 0;
+                QuakeEyeGlow(H(rig.eyeOpen.pivot), R * 0.17f, flare, time, tone);
+                QuakeEyeGlow(H({rig.eyeOpen.pivot.x, -rig.eyeOpen.pivot.y}), R * 0.17f, flare, time + 0.41f, tone);
+            } else if (venom) {  // toxic green (Basilisk), blood red (Manticore)
+                const int tone = rig.petId == "basilisk" ? 1 : rig.petId == "manticore" ? 2 : 0;
+                VenomEyeGlow(H(rig.eyeOpen.pivot), R * 0.15f, flare, time, tone);
+                VenomEyeGlow(H({rig.eyeOpen.pivot.x, -rig.eyeOpen.pivot.y}), R * 0.15f, flare, time + 0.43f, tone);
             } else {
                 MythicEyeGlow(H(rig.eyeOpen.pivot), R * 0.17f, flare, time);
                 MythicEyeGlow(H({rig.eyeOpen.pivot.x, -rig.eyeOpen.pivot.y}), R * 0.17f, flare, time + 0.5f);
@@ -618,6 +765,34 @@ void WorldRenderer::DrawRiggedPet(const Pet& pet, const PetRig& rig, float time,
         }
     }
 
+    }  // !headHidden
+
+    // --- Manticore: the scorpion tail arched over the back from the rump, the stinger over the head; it never
+    // stops searching, cocks back in the wind-up and whips forward to sting on a strike or a cast.
+    if (rig.tail.Valid() && mo.tailOver) {
+        const int n = std::clamp(rig.tailSegments, 1, 6);
+        const float stab = std::max(strike, castPush);
+        float segs[6] = {};
+        for (int i = 0; i < n; ++i) {
+            const float fi = static_cast<float>(i);
+            float target = 0.2f + std::sin(time * (1.3f + 0.4f * moving) - fi * 0.6f) * 0.09f + std::sin(time * 3.1f + fi) * 0.025f;
+            if (i == 0) target += -st.turnRate * mo.tailLag;
+            target += (st.windup + coil) * (i < 3 ? -0.08f : 0.12f);  // cocked back, ready
+            target *= 1.0f - 0.75f * stab;                              // the sting straightens it
+            st.tail[i].Step(target, mo.tailSpring, 8.0f, dt);
+            segs[i] = st.tail[i].x;
+        }
+        const float len = 0.88f + 0.3f * stab - 0.1f * (st.windup + coil);
+        const Sprite& tailSprite = assets_->Get(assets_->Find(rig.tail.sprite));
+        DrawSpriteBent(tailSprite, B(rig.tail.pivot), R * len * (1.0f - 0.45f * tuck), body + kPi, segs, n, rigTint_);
+        float tipAngle = body;
+        const Vector2 tip = BentTip(tailSprite, B(rig.tail.pivot), R * len, body + kPi, segs, n, &tipAngle);
+        BeginBlendMode(BLEND_ADDITIVE);  // the venom glowing in the stinger
+        const float pulse = 0.8f + 0.2f * std::sin(time * 4.0f);
+        DrawVfxSprite(VfxSprite::SoftGlow, Add(tip, Scale(FromAngle(tipAngle), R * 0.1f)), R * 0.55f * pulse, 0.0f,
+                      gfx::WithAlpha(Color{176, 96, 236, 255}, 0.4f + 0.4f * stab));
+        EndBlendMode();
+    }
     if (pet.dashing && !mo.mythic) {  // Mythical dashes have their own trails (MythicVfx)
         for (int i = 1; i <= 3; ++i) {
             const Vector2 back = Sub(bodyPos, Scale(fwd, R * 0.8f * static_cast<float>(i)));

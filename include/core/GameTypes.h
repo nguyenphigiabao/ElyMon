@@ -31,7 +31,7 @@ inline const char* ResourceName(ResourceType type) { return type == ResourceType
 // Six basic elements and their mythical counterparts (GAME_DESIGN.md section 10).
 enum class Element : std::uint8_t {
     Fire, Ice, Water, Earth, Lightning, Poison,
-    Magma, Glacial, Tidal, Quake, Thunder, Blight,
+    Magma, Glacial, Tidal, Quake, Thunder, Venom,
     Neutral,
     Count
 };

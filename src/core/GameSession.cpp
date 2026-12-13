@@ -663,7 +663,9 @@ void GameSession::UpdateMythicAura(float dt) {
     mythicLoopRetry_ = std::max(0.0f, mythicLoopRetry_ - dt);
     // The aura bed follows the element: molten bubbling (Magma) or howling wind (Glacial, 2026-12-10).
     const Element auraElement = active ? pet_.Data()->element : Element::Neutral;
-    const char* bed = auraElement == Element::Glacial ? "glacial/aura" : auraElement == Element::Tidal ? "tidal/aura" : "mythic/aura";
+    const char* bed = auraElement == Element::Glacial ? "glacial/aura" : auraElement == Element::Tidal ? "tidal/aura"
+                    : auraElement == Element::Thunder ? "thunder/aura" : auraElement == Element::Quake ? "quake/aura"
+                    : auraElement == Element::Venom ? "venom/aura" : "mythic/aura";
     if (active && mythicAuraLoop_ != 0 && mythicAuraBed_ != bed) {  // swapped to a form of another element
         audio_->StopLoop(mythicAuraLoop_, 0.4f);
         mythicAuraLoop_ = 0;

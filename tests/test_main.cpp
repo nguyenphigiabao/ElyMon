@@ -1722,10 +1722,14 @@ void TestD7Regression(const PetDatabase& db) {
 // ---------------------------------------------------------------------------------------------
 void TestMythicPets(const PetDatabase& db) {
     std::printf("\n== Mythical Pets: Magma (Phoenix, Magma Chimera, Cerberus), Glacial (Yeti, Glacial Qilin, Frost Wyrm), "
-                "Tidal (Leviathan, Kraken, Hippocampus) ==\n");
-    const char* forms[9][2] = {{"phoenix", "red_fox"},     {"magma_chimera", "lion"},  {"cerberus", "african_wild_dog"},
-                               {"yeti", "polar_bear"},     {"glacial_qilin", "reindeer"}, {"frost_wyrm", "snowy_owl"},
-                               {"leviathan", "crocodile"}, {"kraken", "octopus"},     {"hippocampus", "otter"}};
+                "Tidal (Leviathan, Kraken, Hippocampus), Thunder (Thunderbird, Raiju, Storm Pegasus), "
+                "Quake (Behemoth, World Turtle, Gargoyle), Venom (Hydra, Basilisk, Manticore) ==\n");
+    const char* forms[18][2] = {{"phoenix", "red_fox"},     {"magma_chimera", "lion"},  {"cerberus", "african_wild_dog"},
+                                {"yeti", "polar_bear"},     {"glacial_qilin", "reindeer"}, {"frost_wyrm", "snowy_owl"},
+                                {"leviathan", "crocodile"}, {"kraken", "octopus"},     {"hippocampus", "otter"},
+                                {"thunderbird", "golden_eagle"}, {"raiju", "cheetah"}, {"storm_pegasus", "peregrine_falcon"},
+                                {"behemoth", "elephant"}, {"world_turtle", "pangolin"}, {"gargoyle", "rhinoceros"},
+                                {"hydra", "cobra"}, {"basilisk", "komodo_dragon"}, {"manticore", "scorpion"}};
     // 1. Data: each form evolves from its Base Pet, shares its tag (one species), is Magma or Glacial, drawn
     //    bigger, with six skills of its own that all run the Mythical effects ("m_" / "g_" fx) and have an icon.
     for (const auto& pair : forms) {
@@ -1738,8 +1742,12 @@ void TestMythicPets(const PetDatabase& db) {
               std::string(pair[0]) + " evolves from " + pair[1] + ", one species (same tag, collection key = the base)");
         const bool glacial = vfx::IsGlacialPet(form->id);
         const bool tidal = vfx::IsTidalPet(form->id);
-        const Element want = glacial ? Element::Glacial : tidal ? Element::Tidal : Element::Magma;
-        const char* wantName = glacial ? "Glacial" : tidal ? "Tidal" : "Magma";
+        const bool thunder = vfx::IsThunderPet(form->id);
+        const bool quake = vfx::IsQuakePet(form->id);
+        const bool venom = vfx::IsVenomPet(form->id);
+        const Element want = glacial ? Element::Glacial : tidal ? Element::Tidal : thunder ? Element::Thunder : quake ? Element::Quake
+                           : venom ? Element::Venom : Element::Magma;
+        const char* wantName = glacial ? "Glacial" : tidal ? "Tidal" : thunder ? "Thunder" : quake ? "Quake" : venom ? "Venom" : "Magma";
         Check(form->element == want && form->artScale > 1.4f && form->radius >= base->radius && std::filesystem::exists(Paths::Assets("svg/pets/" + form->id + "/a/body.svg")),
               std::string(pair[0]) + " is " + wantName + ", has its rig and is drawn at Sub-Boss size (artScale " +
                   std::to_string(form->artScale) + ")");
@@ -1749,7 +1757,7 @@ void TestMythicPets(const PetDatabase& db) {
         for (std::size_t i = 0; i < kit.size(); ++i) {
             const SkillData* sk = db.Skill(kit[i]);
             allMythic = allMythic && sk != nullptr && vfx::IsMythicFx(sk->fx) && sk->element == want && vfx::IsGlacialFx(sk->fx) == glacial &&
-                        vfx::IsTidalFx(sk->fx) == tidal;
+                        vfx::IsTidalFx(sk->fx) == tidal && vfx::IsThunderFx(sk->fx) == thunder && vfx::IsQuakeFx(sk->fx) == quake && vfx::IsVenomFx(sk->fx) == venom;
             for (std::size_t j = 0; j < i; ++j) unique = unique && kit[i] != kit[j];
             icons = icons && std::filesystem::exists(Paths::Assets("svg/icons/skills/" + kit[i] + ".svg"));
             const SkillData* baseSkill = i >= 2 ? db.Skill(base->skills[i - 2]) : nullptr;
@@ -1770,6 +1778,28 @@ void TestMythicPets(const PetDatabase& db) {
               std::filesystem::exists(Paths::Assets("svg/icons/plates/tidal_round.svg")) &&
               std::filesystem::exists(Paths::Assets("svg/icons/plates/tidal_basic.svg")),
           "Tidal icon plates exist");
+    Check(std::filesystem::exists(Paths::Assets("svg/icons/plates/thunder_square.svg")) &&
+              std::filesystem::exists(Paths::Assets("svg/icons/plates/thunder_round.svg")) &&
+              std::filesystem::exists(Paths::Assets("svg/icons/plates/thunder_basic.svg")),
+          "Thunder icon plates exist");
+    Check(std::filesystem::exists(Paths::Assets("svg/icons/plates/quake_square.svg")) &&
+              std::filesystem::exists(Paths::Assets("svg/icons/plates/quake_round.svg")) &&
+              std::filesystem::exists(Paths::Assets("svg/icons/plates/quake_basic.svg")),
+          "Quake icon plates exist");
+    Check(std::filesystem::exists(Paths::Assets("svg/icons/plates/venom_square.svg")) &&
+              std::filesystem::exists(Paths::Assets("svg/icons/plates/venom_round.svg")) &&
+              std::filesystem::exists(Paths::Assets("svg/icons/plates/venom_basic.svg")),
+          "Venom icon plates exist");
+    Check(std::filesystem::exists(Paths::Assets("svg/pets/hydra/a/neck.svg")) && std::filesystem::exists(Paths::Assets("svg/pets/hydra/a/head2.svg")) &&
+              std::filesystem::exists(Paths::Assets("svg/pets/hydra/a/head3.svg")) && std::filesystem::exists(Paths::Assets("svg/pets/hydra/a/head4.svg")) && std::filesystem::exists(Paths::Assets("svg/pets/basilisk/a/crest.svg")) &&
+              std::filesystem::exists(Paths::Assets("svg/pets/manticore/a/tail.svg")) && std::filesystem::exists(Paths::Assets("svg/vfx/venom/toxic_cloud.svg")),
+          "Venom rigs: the Hydra has its neck and four different heads, the Basilisk its comb, the Manticore its scorpion tail; Venom VFX sprites exist");
+    Check(std::filesystem::exists(Paths::Assets("svg/pets/gargoyle/a/wing.svg")) && std::filesystem::exists(Paths::Assets("svg/pets/behemoth/a/back.svg")) &&
+              std::filesystem::exists(Paths::Assets("svg/pets/world_turtle/a/back.svg")) && std::filesystem::exists(Paths::Assets("svg/vfx/quake/stone_pillar.svg")),
+          "Quake rigs: the Gargoyle has stone wings, the Behemoth its spikes, the World Turtle the mountain on its shell; Quake VFX sprites exist");
+    Check(std::filesystem::exists(Paths::Assets("svg/pets/raiju/a/paw.svg")) && std::filesystem::exists(Paths::Assets("svg/pets/storm_pegasus/a/wing.svg")) &&
+              std::filesystem::exists(Paths::Assets("svg/pets/thunderbird/a/wing.svg")),
+          "Thunder rigs: the Raiju has paws, the Storm Pegasus and the Thunderbird have wings");
     Check(std::filesystem::exists(Paths::Assets("svg/pets/kraken/a/arm.svg")), "the Kraken has its arm part (drawn eight times, each on its own)");
 
     GameConfig cfg;
@@ -1862,6 +1892,10 @@ void TestMythicPets(const PetDatabase& db) {
                   bank.Recipes().count("tidal/breaker_wall") == 1 && bank.Recipes().count("tidal/geyser") == 1 &&
                   bank.Recipes().count("tidal/spray_rain") == 1,
           "the Tidal sound recipes are registered");
+    Check(bank.Recipes().count("thunder/aura") == 1 && bank.Recipes().count("thunder/clap") == 1 && bank.Recipes().count("thunder/clap_huge") == 1 &&
+              bank.Recipes().count("thunder/roll") == 1 && bank.Recipes().count("thunder/strike") == 1 &&
+              bank.Recipes().count("thunder/eagle_cry") == 1 && bank.Recipes().count("thunder/roar") == 1 && bank.Recipes().count("thunder/neigh") == 1,
+          "the Thunder sound recipes are registered (thunderclap, rolling thunder, eagle cry, beast roar, war-horse neigh)");
     for (const auto& pair : forms) {
         const std::string petId = pair[0];
         GameSession session;
@@ -1916,6 +1950,9 @@ void TestMythicSoundSynthesis() {
     std::vector<SkillSoundRecipe> recipes = MythicSoundRecipes();
     for (auto& r : GlacialSoundRecipes()) recipes.push_back(r);
     for (auto& r : TidalSoundRecipes()) recipes.push_back(r);
+    for (auto& r : ThunderSoundRecipes()) recipes.push_back(r);
+    for (auto& r : QuakeSoundRecipes()) recipes.push_back(r);
+    for (auto& r : VenomSoundRecipes()) recipes.push_back(r);
     int bad = 0;
     std::string firstBad;
     for (const auto& r : recipes) {
@@ -1942,6 +1979,88 @@ void TestMythicSoundSynthesis() {
         found = found && here;
     }
     Check(found, "Volcanic Eruption's rolling explosion, blast chain and lava boiling sounds exist");
+
+    // Owner (2026-12-11): the Thunder skills sounded "electric", not like thunder. Guard the rebuild: the thunder
+    // sounds carry their weight low (energy under ~400 Hz) far above the hiss and crackle over ~2.5 kHz, and they
+    // last (the roll), they are not short zaps.
+    auto bandEnergy = [](const sfx::Buffer& b, float lowHz, float highHz, float& low, float& high) {
+        const float cl = 1.0f - std::exp(-6.2831853f * lowHz / static_cast<float>(sfx::kRate));
+        const float ch = 1.0f - std::exp(-6.2831853f * highHz / static_cast<float>(sfx::kRate));
+        float lp = 0.0f, lp2 = 0.0f, hpBase = 0.0f;
+        low = high = 0.0f;
+        for (float s : b) {
+            lp += cl * (s - lp);
+            lp2 += cl * (lp - lp2);
+            hpBase += ch * (s - hpBase);
+            low += lp2 * lp2;
+            high += (s - hpBase) * (s - hpBase);
+        }
+    };
+    int electric = 0;
+    std::string firstElectric;
+    for (const auto& r : ThunderSoundRecipes()) {
+        const std::string name = r.name;
+        if (name != "thunder/clap" && name != "thunder/clap_huge" && name != "thunder/strike" && name != "thunder/crack" &&
+            name != "thunder/arc" && name != "thunder/claw" && name != "thunder/flash" && name != "thunder/bolt_hit") {
+            continue;
+        }
+        sfx::Rng rng(77u);
+        const sfx::Buffer b = r.render(rng, 0);
+        float low = 0.0f, high = 0.0f;
+        bandEnergy(b, 400.0f, 2500.0f, low, high);
+        const float seconds = static_cast<float>(b.size()) / static_cast<float>(sfx::kRate);
+        if (low < high * 4.0f || seconds < 1.0f) {
+            ++electric;
+            if (firstElectric.empty()) firstElectric = name;
+        }
+    }
+    Check(electric == 0, "Thunder skill sounds are low, heavy thunder with a roll, not a bright electric zap" +
+                             (firstElectric.empty() ? std::string() : " (first: " + firstElectric + ")"));
+
+    // Owner (2026-12-11, second pass): the thunder still sounded "electric" on the laptop, and the Magma skills
+    // should sound like a volcano erupting. Measured: the weight sat under 120 Hz, which a laptop speaker hardly
+    // plays. Guard the fix: the booms carry a good share of their energy between 120 and 800 Hz (what a small
+    // speaker plays) and almost none above 2.5 kHz.
+    auto shares = [](const sfx::Buffer& b, float& mid, float& top) {
+        auto c = [](float hz) { return 1.0f - std::exp(-6.2831853f * hz / static_cast<float>(sfx::kRate)); };
+        const float c120 = c(120.0f), c800 = c(800.0f), c2500 = c(2500.0f);
+        float a1 = 0, a2 = 0, b1 = 0, b2 = 0, d1 = 0, d2 = 0, total = 0, m = 0, h = 0;
+        for (float s : b) {
+            a1 += c120 * (s - a1); a2 += c120 * (a1 - a2);
+            b1 += c800 * (s - b1); b2 += c800 * (b1 - b2);
+            d1 += c2500 * (s - d1); d2 += c2500 * (d1 - d2);
+            total += s * s;
+            m += (b2 - a2) * (b2 - a2);
+            h += (s - d2) * (s - d2);
+        }
+        mid = total > 0.0f ? m / total : 0.0f;
+        top = total > 0.0f ? h / total : 1.0f;
+    };
+    int quiet = 0;
+    std::string firstQuiet;
+    for (const auto& r : recipes) {
+        const std::string name = r.name;
+        static const char* kHeavy[] = {"thunder/clap", "thunder/clap_huge", "thunder/strike", "thunder/crack", "thunder/arc",
+                                       "thunder/claw", "thunder/flash", "thunder/bolt_hit", "thunder/talon", "mythic/explosion",
+                                       "mythic/explosion_big", "mythic/orb_burst", "mythic/eruption", "mythic/eruption_big",
+                                       "mythic/slam", "mythic/blast_chain", "mythic/volcano_roar", "mythic/claw_hit",
+                                       "mythic/fang_hit", "mythic/bite", "mythic/feather_hit", "mythic/bolt_burst",
+                                       // Quake (2026-12-11): the deep impacts, the quake and the collapse
+                                       "quake/slam", "quake/stomp", "quake/impact", "quake/boulder", "quake/pillar",
+                                       "quake/collapse", "quake/dive_crash", "quake/shell_burst", "quake/rumble", "quake/crack"};
+        bool heavy = false;
+        for (const char* k : kHeavy) heavy = heavy || name == k;
+        if (!heavy) continue;
+        sfx::Rng rng(91u);
+        float mid = 0.0f, top = 0.0f;
+        shares(r.render(rng, 0), mid, top);
+        if (mid < 0.28f || top > 0.04f) {
+            ++quiet;
+            if (firstQuiet.empty()) firstQuiet = name + " (mid " + std::to_string(mid) + ", top " + std::to_string(top) + ")";
+        }
+    }
+    Check(quiet == 0, "Thunder, volcanic blasts and quake impacts are heavy where a laptop speaker plays them (120-800 Hz), with no bright fizz" +
+                          (firstQuiet.empty() ? std::string() : " (first: " + firstQuiet + ")"));
 }
 
 void TestGlacialFreeze(const PetDatabase& db) {
@@ -2058,6 +2177,426 @@ void TestTidalMechanics(const PetDatabase& db) {
     for (float t = 0.0f; t < 0.4f; t += 0.05f) combat.Update(0.05f, world, units, &pet, fx);
     Check(target->hp < 100000.0f && other->hp < 100000.0f && other->hp > target->hp,
           "Abyssal Bite hurts the target and splashes a lesser blast onto the one beside it");
+}
+
+// Mythical Thunder (2026-12-10): the Wrath of the Storm ends in a thunderclap that hits, the Raiju's Rampage
+// ends in a giant blow on the last target, the Storm Pegasus' cyclone drags enemies in. Thunder must be heard
+// as real thunder: every strike cues a thunder sound (crack + boom + roll), never only a zap.
+void TestThunderMechanics(const PetDatabase& db) {
+    std::printf("\n== Mythical Thunder: storm, rampage finisher, cyclone pull ==\n");
+    GameConfig cfg;
+    LoadGameConfig(Paths::Data("balance.json"), cfg);
+    EquipmentConfig eq;
+    LoadEquipmentConfig(Paths::Data("equipment.json"), eq);
+    World world;
+    world.Generate(cfg.world);
+    auto lab = [&](const std::string& petId, SkillSlot slot, float seconds, std::vector<std::string>& sounds, float& worstHp) {
+        GameSession session;
+        session.Init(cfg, eq, &db, world, nullptr);
+        session.StartNewRun(world, petId);
+        const Vector2 c = world.TrainingCenter();
+        session.DevPrepareLab(40, {c.x - 250.0f, c.y + 60.0f}, world);
+        std::vector<std::vector<SoundCue>> tap;
+        session.DevTapSounds(&tap);
+        GameSession::FrameInput in;
+        in.castMode = CastMode::Instant;
+        const Unit* dummy = &session.Units().Units()[0];
+        for (const Unit& u : session.Units().Units()) {
+            if (u.alive && Distance(u.position, session.ActivePet().position) < Distance(dummy->position, session.ActivePet().position)) dummy = &u;
+        }
+        const int id = dummy->id;
+        session.DevCast(slot, dummy->position);
+        worstHp = 1.0f;
+        for (float t = 0.0f; t < seconds; t += kStep) {
+            Tap(session, world, in);
+            for (const Unit& u : session.Units().Units()) {
+                if (u.id == id && u.maxHp > 0.0f) worstHp = std::min(worstHp, u.hp / u.maxHp);
+            }
+        }
+        for (const auto& frame : tap) {
+            for (const SoundCue& cue : frame) sounds.push_back(cue.name);
+        }
+    };
+    auto count = [](const std::vector<std::string>& v, const char* name) {
+        return static_cast<int>(std::count(v.begin(), v.end(), std::string(name)));
+    };
+    {
+        std::vector<std::string> s;
+        float hp = 1.0f;
+        lab("thunderbird", SkillSlot::R, 6.5f, s, hp);
+        Check(count(s, "thunder/strike") + count(s, "thunder/crack") >= 6 && count(s, "thunder/clap_huge") >= 1 && hp < 1.0f,
+              "Wrath of the Storm: bolts strike one after another with thunder, then a huge thunderclap (" +
+                  std::to_string(count(s, "thunder/strike") + count(s, "thunder/crack")) + " strikes, " + std::to_string(count(s, "thunder/clap_huge")) + " clap)");
+    }
+    {
+        std::vector<std::string> s;
+        float hp = 1.0f;
+        lab("raiju", SkillSlot::R, 3.0f, s, hp);
+        Check(count(s, "thunder/clap_huge") >= 1 && count(s, "thunder/roar") >= 1 && hp < 1.0f,
+              "Thunder God Rampage ends in a giant blow: roar and thunderclap on the last target, damage dealt");
+    }
+    {
+        std::vector<std::string> s;
+        float hp = 1.0f;
+        lab("storm_pegasus", SkillSlot::R, 4.5f, s, hp);
+        Check(count(s, "thunder/clap_huge") >= 2 && count(s, "thunder/clap") >= 3 && hp < 1.0f,
+              "Heaven's Thunder dives down in a giant bolt and a thunderclap that hits, rings of blasts race out, the sky splits again (" +
+                  std::to_string(count(s, "thunder/clap_huge")) + " huge claps, " + std::to_string(count(s, "thunder/clap")) + " claps)");
+        const SkillData* heaven = db.Skill("heavens_thunder");
+        Check(heaven != nullptr && heaven->Get("pillars", 2) >= 10.0f && heaven->Get("pillarDamage", 2) > 0.0f,
+              "Heaven's Thunder (owner 2026-12-13, more explosive): bolts keep striking round the crater after the landing (10 at rank 3)");
+    }
+    // Cyclone Wings drags a target toward its centre (same pull as the Tidal whirlpool).
+    UnitSystem units;
+    units.SpawnTrainingGround(world, cfg.world.training);
+    CollisionSystem collision;
+    EffectsSystem fx;
+    CombatSystem combat;
+    SkillSystem skills;
+    skills.Init(&db, &cfg.pets);
+    Player player;
+    Pet pet;
+    pet.Init(db.Pet("storm_pegasus"), cfg.pets, 40);
+    pet.position = world.TrainingCenter();
+    for (int i = 0; i < 4; ++i) pet.Upgrade(static_cast<SkillSlot>(i));
+    for (const auto& view : units.Units()) units.Get(view.id)->position = units.Get(view.id)->home = Add(pet.position, {2000.0f, 2000.0f});
+    Unit* target = units.Get(0);
+    const Vector2 centre = Add(pet.position, {260.0f, 0.0f});
+    target->position = target->home = Add(centre, {130.0f, 0.0f});
+    target->hp = target->maxHp = 100000.0f;
+    skills.Cast(pet, SkillSlot::F, centre, player, units, combat, fx);
+    bool cyclone = false;
+    for (float t = 0.0f; t < 1.2f; t += 0.05f) {
+        combat.Update(0.05f, world, units, &pet, fx);
+        units.Update(0.05f, world, collision, player, fx);
+        for (const SoundCue& cue : fx.TakeSounds()) cyclone = cyclone || std::string(cue.name).rfind("thunder/cyclone", 0) == 0;
+    }
+    const float pulled = Distance(target->position, centre);
+    Check(pulled < 115.0f && target->hp < 100000.0f && cyclone,
+          "Cyclone Wings drags a target toward its centre and hurts it, with the roar of the cyclone (130 -> " + std::to_string(pulled) + ")");
+}
+
+// Mythical Venom (2026-12-13): the toxic storm, the Death Stare, Plague Execution, the barrage of heads, the venom
+// pool of Venom Strike and the waves of corrosion sound that come with every Venom poison tick.
+void TestVenomMechanics(const PetDatabase& db) {
+    std::printf("\n== Mythical Venom: toxic storm, Death Stare, Plague Execution, Serpent Barrage, venom pool, poison ticks ==\n");
+    GameConfig cfg;
+    LoadGameConfig(Paths::Data("balance.json"), cfg);
+    EquipmentConfig eq;
+    LoadEquipmentConfig(Paths::Data("equipment.json"), eq);
+    World world;
+    world.Generate(cfg.world);
+    bool petrified = false, venomPoison = false;
+    int zoneStyle = -1;
+    auto lab = [&](const std::string& petId, SkillSlot slot, float seconds, std::vector<std::string>& sounds, float& worstHp) {
+        GameSession session;
+        session.Init(cfg, eq, &db, world, nullptr);
+        session.StartNewRun(world, petId);
+        const Vector2 c = world.TrainingCenter();
+        session.DevPrepareLab(40, {c.x - 250.0f, c.y + 60.0f}, world);
+        std::vector<std::vector<SoundCue>> tap;
+        session.DevTapSounds(&tap);
+        GameSession::FrameInput in;
+        in.castMode = CastMode::Instant;
+        const Unit* dummy = &session.Units().Units()[0];
+        for (const Unit& u : session.Units().Units()) {
+            if (u.alive && Distance(u.position, session.ActivePet().position) < Distance(dummy->position, session.ActivePet().position)) dummy = &u;
+        }
+        const int id = dummy->id;
+        session.DevCast(slot, dummy->position);
+        worstHp = 1.0f;
+        petrified = venomPoison = false;
+        zoneStyle = -1;
+        for (float t = 0.0f; t < seconds; t += kStep) {
+            Tap(session, world, in);
+            for (const Unit& u : session.Units().Units()) {
+                if (u.id != id || u.maxHp <= 0.0f) continue;
+                worstHp = std::min(worstHp, u.hp / u.maxHp);
+                petrified = petrified || u.status.Has(StatusType::Petrify);
+                const StatusEffect* p = u.status.Find(StatusType::Poison);
+                venomPoison = venomPoison || (p != nullptr && p->strength2 > 0.5f);
+            }
+            for (const GroundZone& z : session.Combat().Zones()) {
+                if (z.element == Element::Venom && z.remaining > 0.0f) zoneStyle = std::max(zoneStyle, static_cast<int>(z.style));
+            }
+        }
+        for (const auto& frame : tap) {
+            for (const SoundCue& cue : frame) sounds.push_back(cue.name);
+        }
+    };
+    auto count = [](const std::vector<std::string>& v, const char* name) {
+        return static_cast<int>(std::count(v.begin(), v.end(), std::string(name)));
+    };
+    {
+        std::vector<std::string> s;
+        float hp = 1.0f;
+        lab("hydra", SkillSlot::R, 5.0f, s, hp);
+        Check(count(s, "venom/heads_rise") >= 1 && count(s, "venom/burst_big") >= 1 && count(s, "venom/storm_loop") >= 1 && venomPoison && hp < 1.0f,
+              "Eternal Venom: the heads rear up, a toxic storm breaks over the area and soaks the target in Venom poison");
+    }
+    {
+        std::vector<std::string> s;
+        float hp = 1.0f;
+        lab("basilisk", SkillSlot::R, 6.0f, s, hp);
+        Check(count(s, "venom/gaze_charge") >= 1 && count(s, "venom/stare") >= 1 && petrified && zoneStyle == venom_zone::kStare && hp < 1.0f,
+              "Death Stare: the eyes charge, the stare turns the target to stone and crushes the area");
+        Check(count(s, "venom/burst_big") >= 1, "Death Stare ends in a violent venom burst");
+    }
+    {
+        std::vector<std::string> s;
+        float hp = 1.0f;
+        lab("manticore", SkillSlot::R, 4.0f, s, hp);
+        Check(count(s, "venom/roar") >= 1 && count(s, "venom/plague") >= 1 && count(s, "venom/spike_land") >= 3 && venomPoison && hp < 1.0f,
+              "Plague Execution: a roar and a leap, giant venom spikes rain down, the stinger dive bursts in venom (" +
+                  std::to_string(count(s, "venom/spike_land")) + " spikes)");
+    }
+    {
+        std::vector<std::string> s;
+        float hp = 1.0f;
+        lab("basilisk", SkillSlot::Q, 3.0f, s, hp);
+        Check(petrified && count(s, "venom/gaze") >= 1, "Petrifying Gaze holds the target still for a moment");
+    }
+    // Systems directly: the barrage of heads and the venom pool.
+    auto setup = [&](const char* petId, UnitSystem& units, Pet& pet) {
+        units.SpawnTrainingGround(world, cfg.world.training);
+        pet.Init(db.Pet(petId), cfg.pets, 40);
+        pet.position = world.TrainingCenter();
+        for (int i = 0; i < 4; ++i) pet.Upgrade(static_cast<SkillSlot>(i));
+        for (const auto& view : units.Units()) units.Get(view.id)->position = units.Get(view.id)->home = Add(pet.position, {2000.0f, 2000.0f});
+    };
+    Player player;
+    {  // Serpent Barrage: the heads bite several enemies around the Hydra
+        UnitSystem units;
+        EffectsSystem fx;
+        CombatSystem combat;
+        SkillSystem skills;
+        skills.Init(&db, &cfg.pets);
+        Pet pet;
+        setup("hydra", units, pet);
+        const int n = std::min<int>(3, static_cast<int>(units.Units().size()));
+        for (int i = 0; i < n; ++i) {
+            Unit* u = units.Get(units.Units()[static_cast<std::size_t>(i)].id);
+            u->position = u->home = Add(pet.position, {120.0f + 60.0f * static_cast<float>(i), -60.0f + 60.0f * static_cast<float>(i)});
+            u->hp = u->maxHp = 100000.0f;
+        }
+        skills.Cast(pet, SkillSlot::E, units.Units()[0].position, player, units, combat, fx);
+        int hurt = 0;
+        for (int i = 0; i < n; ++i) hurt += units.Units()[static_cast<std::size_t>(i)].hp < 100000.0f ? 1 : 0;
+        Check(n >= 3 && hurt >= 3, "Serpent Barrage: the heads strike every enemy around the Hydra (" + std::to_string(hurt) + " hit)");
+    }
+    {  // Venom poison: every tick answers with a wave of corrosion, heavier as the stacks pile up
+        UnitSystem units;
+        EffectsSystem fx;
+        CollisionSystem collision;
+        Pet pet;
+        setup("manticore", units, pet);
+        Unit* u = units.Get(units.Units()[0].id);
+        u->position = u->home = Add(pet.position, {200.0f, 0.0f});
+        u->hp = u->maxHp = 100000.0f;
+        int light = 0, heavy = 0, surge = 0;
+        for (float t = 0.0f; t < 6.0f; t += 0.05f) {
+            if (std::fmod(t, 0.5f) < 0.05f) units.ApplyStatus(u->id, StatusType::Poison, 4.0f, 20.0f, 1.0f, 10);
+            units.Update(0.05f, world, collision, player, fx);
+            for (const SoundCue& cue : fx.TakeSounds()) {
+                const std::string n = cue.name;
+                light += n == "venom/corrode_hit";
+                heavy += n == "venom/corrode_heavy";
+                surge += n == "venom/corrode_surge";
+            }
+        }
+        // Classic Poison (Cobra) keeps its own tick, without the Venom corrosion.
+        Unit* v = units.Get(units.Units()[1].id);
+        v->position = v->home = Add(pet.position, {-200.0f, 0.0f});
+        v->hp = v->maxHp = 100000.0f;
+        int classic = 0;
+        units.ApplyStatus(v->id, StatusType::Poison, 3.0f, 20.0f, 0.0f, 4);
+        u->status.Clear();
+        for (float t = 0.0f; t < 2.0f; t += 0.05f) {
+            units.Update(0.05f, world, collision, player, fx);
+            for (const SoundCue& cue : fx.TakeSounds()) classic += std::string(cue.name).rfind("venom/corrode", 0) == 0;
+        }
+        Check(light >= 1 && heavy >= 2 && surge >= 3 && u->hp < 100000.0f && classic == 0,
+              "Venom poison eats in tick after tick, the corrosion sound growing with the stacks (" + std::to_string(light) + " light, " +
+                  std::to_string(heavy) + " heavy, " + std::to_string(surge) + " surging); classic Poison keeps its own sound");
+    }
+    {  // Venom Strike: the dash leaves a small pool of venom where it bit
+        GameSession session;
+        session.Init(cfg, eq, &db, world, nullptr);
+        session.StartNewRun(world, "basilisk");
+        const Vector2 c = world.TrainingCenter();
+        session.DevPrepareLab(40, {c.x - 250.0f, c.y + 60.0f}, world);
+        GameSession::FrameInput in;
+        in.castMode = CastMode::Instant;
+        session.DevCast(SkillSlot::E, Add(session.ActivePet().position, {300.0f, 0.0f}));
+        bool pool = false;
+        for (float t = 0.0f; t < 1.5f; t += kStep) {
+            Tap(session, world, in);
+            for (const GroundZone& z : session.Combat().Zones()) pool = pool || (z.element == Element::Venom && z.style == venom_zone::kPool && z.remaining > 0.0f);
+        }
+        Check(pool, "Venom Strike leaves a small pool of venom where it lands");
+    }
+}
+
+void TestQuakeMechanics(const PetDatabase& db) {
+    std::printf("\n== Mythical Quake: fortress aura, shell, walls, pillars, Worldbreaker ==\n");
+    GameConfig cfg;
+    LoadGameConfig(Paths::Data("balance.json"), cfg);
+    EquipmentConfig eq;
+    LoadEquipmentConfig(Paths::Data("equipment.json"), eq);
+    World world;
+    world.Generate(cfg.world);
+    // Ultimates in the Training Ground: the right sounds play and the nearest dummy is hurt. `ruins` = the longest
+    // a visual-only ruins zone (owner 2026-12-13) stayed alive, measured from the cast; `inertHurt` = it hit nobody.
+    float ruins = 0.0f;
+    auto lab = [&](const std::string& petId, SkillSlot slot, float seconds, std::vector<std::string>& sounds, float& worstHp) {
+        GameSession session;
+        session.Init(cfg, eq, &db, world, nullptr);
+        session.StartNewRun(world, petId);
+        const Vector2 c = world.TrainingCenter();
+        session.DevPrepareLab(40, {c.x - 250.0f, c.y + 60.0f}, world);
+        std::vector<std::vector<SoundCue>> tap;
+        session.DevTapSounds(&tap);
+        GameSession::FrameInput in;
+        in.castMode = CastMode::Instant;
+        const Unit* dummy = &session.Units().Units()[0];
+        for (const Unit& u : session.Units().Units()) {
+            if (u.alive && Distance(u.position, session.ActivePet().position) < Distance(dummy->position, session.ActivePet().position)) dummy = &u;
+        }
+        const int id = dummy->id;
+        session.DevCast(slot, dummy->position);
+        worstHp = 1.0f;
+        ruins = 0.0f;
+        for (float t = 0.0f; t < seconds; t += kStep) {
+            Tap(session, world, in);
+            for (const Unit& u : session.Units().Units()) {
+                if (u.id == id && u.maxHp > 0.0f) worstHp = std::min(worstHp, u.hp / u.maxHp);
+            }
+            for (const GroundZone& z : session.Combat().Zones()) {
+                if (z.inert && z.style == quake_zone::kRuins && z.remaining > 0.0f) ruins = t;
+            }
+        }
+        for (const auto& frame : tap) {
+            for (const SoundCue& cue : frame) sounds.push_back(cue.name);
+        }
+    };
+    auto count = [](const std::vector<std::string>& v, const char* name) {
+        return static_cast<int>(std::count(v.begin(), v.end(), std::string(name)));
+    };
+    // Owner 2026-12-13: the broken ground, rock and walls of the Ultimates stay 10 s (Behemoth, World Turtle) and
+    // 7 s (Gargoyle), as a visual-only zone (the damage numbers are unchanged).
+    {
+        std::vector<std::string> s;
+        float hp = 1.0f;
+        lab("behemoth", SkillSlot::R, 12.0f, s, hp);
+        Check(ruins > 9.0f && ruins < 11.5f, "Worldbreaker: the broken ground and jutting rock stay about 10 s (" + std::to_string(ruins) + " s)");
+        lab("world_turtle", SkillSlot::R, 12.0f, s, hp);
+        Check(ruins > 9.0f && ruins < 11.5f, "Continental Collapse: the deformed battlefield stays about 10 s (" + std::to_string(ruins) + " s)");
+        lab("gargoyle", SkillSlot::R, 10.0f, s, hp);
+        Check(ruins > 6.0f && ruins < 8.5f, "Colossus Awakening: the shattered ground and the pillars stay about 7 s (" + std::to_string(ruins) + " s)");
+    }
+    {
+        std::vector<std::string> s;
+        float hp = 1.0f;
+        lab("behemoth", SkillSlot::R, 5.0f, s, hp);
+        Check(count(s, "quake/boulder") >= 6 && count(s, "quake/collapse") >= 1 && hp < 1.0f,
+              "Worldbreaker: boulders burst up one after another, then everything collapses in one blast (" +
+                  std::to_string(count(s, "quake/boulder")) + " boulders, " + std::to_string(count(s, "quake/collapse")) + " collapse)");
+    }
+    {
+        std::vector<std::string> s;
+        float hp = 1.0f;
+        lab("gargoyle", SkillSlot::R, 4.0f, s, hp);
+        Check(count(s, "quake/dive_crash") >= 1 && count(s, "quake/pillar") >= 4 && hp < 1.0f,
+              "Colossus Awakening: a crashing dive, then stone pillars erupt one after another (" + std::to_string(count(s, "quake/pillar")) + " pillars)");
+    }
+    {
+        std::vector<std::string> s;
+        float hp = 1.0f;
+        lab("world_turtle", SkillSlot::R, 2.0f, s, hp);
+        Check(count(s, "quake/collapse") >= 1 && count(s, "quake/crack") >= 2 && hp < 1.0f,
+              "Continental Collapse: strata break and heave up all round, the blast hurts");
+    }
+    // Systems directly: the riding fortress aura, the shell, the walls.
+    auto setup = [&](const char* petId, UnitSystem& units, Pet& pet) {
+        units.SpawnTrainingGround(world, cfg.world.training);
+        pet.Init(db.Pet(petId), cfg.pets, 40);
+        pet.position = world.TrainingCenter();
+        for (int i = 0; i < 4; ++i) pet.Upgrade(static_cast<SkillSlot>(i));
+        for (const auto& view : units.Units()) units.Get(view.id)->position = units.Get(view.id)->home = Add(pet.position, {2000.0f, 2000.0f});
+    };
+    CollisionSystem collision;
+    Player player;
+    {  // Stone Fortress: the grinding aura rides with the Behemoth and hurts what stands next to it
+        UnitSystem units;
+        EffectsSystem fx;
+        CombatSystem combat;
+        SkillSystem skills;
+        skills.Init(&db, &cfg.pets);
+        Pet pet;
+        setup("behemoth", units, pet);
+        skills.Cast(pet, SkillSlot::F, pet.position, player, units, combat, fx);
+        bool follow = false;
+        for (const GroundZone& z : combat.Zones()) follow = follow || (z.followPet && z.element == Element::Quake);
+        pet.position = Add(pet.position, {400.0f, 0.0f});
+        Unit* target = units.Get(0);
+        target->position = target->home = Add(pet.position, {90.0f, 0.0f});
+        target->hp = target->maxHp = 100000.0f;
+        for (float t = 0.0f; t < 1.0f; t += 0.05f) {
+            combat.Update(0.05f, world, units, &pet, fx);
+            units.Update(0.05f, world, collision, player, fx);
+        }
+        bool moved = false;
+        for (const GroundZone& z : combat.Zones()) moved = moved || (z.followPet && Distance(z.position, pet.position) < 1.0f);
+        Check(follow && moved && target->hp < 100000.0f && pet.status.ShieldAmount() > 0.0f,
+              "Stone Fortress: a shield, and a grinding aura that rides with the Behemoth and hurts what stands next to it");
+    }
+    {  // Fortress Shell: the turtle holds still in its shell, then bursts out and hits what is around
+        UnitSystem units;
+        EffectsSystem fx;
+        CombatSystem combat;
+        SkillSystem skills;
+        skills.Init(&db, &cfg.pets);
+        Pet pet;
+        setup("world_turtle", units, pet);
+        Unit* target = units.Get(0);
+        target->position = target->home = Add(pet.position, {120.0f, 0.0f});
+        target->hp = target->maxHp = 100000.0f;
+        skills.Cast(pet, SkillSlot::E, pet.position, player, units, combat, fx);
+        const bool shelled = pet.shellTimer > 2.0f && pet.status.ShieldAmount() > 0.0f;
+        float before = target->hp;
+        bool burst = false;
+        for (float t = 0.0f; t < 3.6f; t += 0.05f) {
+            combat.Update(0.05f, world, units, &pet, fx);
+            units.Update(0.05f, world, collision, player, fx);
+            pet.shellTimer = std::max(0.0f, pet.shellTimer - 0.05f);
+            for (const SoundCue& cue : fx.TakeSounds()) burst = burst || std::string(cue.name) == "quake/shell_burst";
+        }
+        Check(shelled && burst && target->hp < before, "Fortress Shell: withdrawn and shielded, then it bursts out of the shell and hits what is around");
+    }
+    {  // Earth Guardian: the walls shove enemies inside out through the ring and keep them out
+        UnitSystem units;
+        EffectsSystem fx;
+        CombatSystem combat;
+        SkillSystem skills;
+        skills.Init(&db, &cfg.pets);
+        Pet pet;
+        setup("world_turtle", units, pet);
+        Unit* target = units.Get(0);
+        target->position = target->home = Add(pet.position, {60.0f, 0.0f});
+        target->hp = target->maxHp = 100000.0f;
+        target->kind = UnitKind::MovingTarget;  // an enemy walking about inside the ring (not a dummy on a spring)
+        target->patrolA = target->patrolB = target->home;
+        skills.Cast(pet, SkillSlot::F, pet.position, player, units, combat, fx);
+        float radius = 0.0f;
+        for (const GroundZone& z : combat.Zones()) if (z.wall) radius = z.radius;
+        float d = 0.0f;  // it keeps walking back in; the walls keep shoving it out
+        for (float t = 0.0f; t < 1.5f; t += 0.05f) {
+            combat.Update(0.05f, world, units, &pet, fx);
+            units.Update(0.05f, world, collision, player, fx);
+            d = std::max(d, Distance(target->position, pet.position));
+        }
+        Check(radius > 0.0f && d > radius, "Earth Guardian: the stone walls shove an enemy inside out through the ring (" + std::to_string(d) + " > " + std::to_string(radius) + ")");
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -6385,8 +6924,44 @@ void TestBasePets(const PetDatabase& db) {
     }
 }
 
+// Dev: ELYMON_DUMP_SOUNDS=<dir> writes every Mythical synth recipe (variation 0) as a 16-bit mono WAV, so the
+// sounds can be measured and played outside the game (`<dir>/thunder__clap.wav`), then quits.
+int DumpMythicSounds(const std::string& dir) {
+    std::vector<SkillSoundRecipe> recipes = MythicSoundRecipes();
+    for (auto& r : GlacialSoundRecipes()) recipes.push_back(r);
+    for (auto& r : TidalSoundRecipes()) recipes.push_back(r);
+    for (auto& r : ThunderSoundRecipes()) recipes.push_back(r);
+    for (auto& r : QuakeSoundRecipes()) recipes.push_back(r);
+    for (auto& r : VenomSoundRecipes()) recipes.push_back(r);
+    int written = 0;
+    for (const auto& r : recipes) {
+        std::string name = r.name;
+        for (char& c : name) if (c == '/') c = '_';
+        const std::string path = dir + "/" + name.substr(0, name.find('_')) + "__" + name.substr(name.find('_') + 1) + ".wav";
+        sfx::Rng rng(1234u);
+        const sfx::Buffer b = r.render(rng, 0);
+        std::FILE* f = std::fopen(path.c_str(), "wb");
+        if (f == nullptr) continue;
+        const std::uint32_t rate = static_cast<std::uint32_t>(sfx::kRate), bytes = static_cast<std::uint32_t>(b.size() * 2);
+        auto u32 = [&](std::uint32_t v) { std::fwrite(&v, 4, 1, f); };
+        auto u16 = [&](std::uint16_t v) { std::fwrite(&v, 2, 1, f); };
+        std::fwrite("RIFF", 1, 4, f); u32(36 + bytes); std::fwrite("WAVEfmt ", 1, 8, f);
+        u32(16); u16(1); u16(1); u32(rate); u32(rate * 2); u16(2); u16(16);
+        std::fwrite("data", 1, 4, f); u32(bytes);
+        for (float s : b) {
+            const std::int16_t v = static_cast<std::int16_t>(std::lround(std::clamp(s, -1.0f, 1.0f) * 32767.0f));
+            std::fwrite(&v, 2, 1, f);
+        }
+        std::fclose(f);
+        ++written;
+    }
+    std::printf("%d sounds written to %s\n", written, dir.c_str());
+    return 0;
+}
+
 int main() {
     std::setvbuf(stdout, nullptr, _IONBF, 0);  // a hang shows where it stopped
+    if (const char* dir = std::getenv("ELYMON_DUMP_SOUNDS"); dir != nullptr && *dir != '\0') return DumpMythicSounds(dir);
     TestHexColor();
     TestMoveInput();
     TestStateStack();
@@ -6406,6 +6981,9 @@ int main() {
         TestMythicPets(db);
         TestGlacialFreeze(db);
         TestTidalMechanics(db);
+        TestThunderMechanics(db);
+        TestQuakeMechanics(db);
+        TestVenomMechanics(db);
         TestMythicSoundSynthesis();
         std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
         return g_failures == 0 ? 0 : 1;
@@ -6442,6 +7020,9 @@ int main() {
     TestMythicPets(db);
     TestGlacialFreeze(db);
     TestTidalMechanics(db);
+    TestThunderMechanics(db);
+    TestQuakeMechanics(db);
+    TestVenomMechanics(db);
     TestMythicSoundSynthesis();
     TestBosses(db);
     TestStamina();

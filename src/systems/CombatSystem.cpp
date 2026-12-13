@@ -69,9 +69,9 @@ Color CombatSystem::ElementColor(Element e) {
         case Element::Magma: return Color{255, 90, 30, 255};
         case Element::Glacial: return Color{150, 220, 255, 255};
         case Element::Tidal: return Color{40, 160, 230, 255};
-        case Element::Quake: return Color{140, 100, 60, 255};
-        case Element::Thunder: return Color{255, 230, 90, 255};
-        case Element::Blight: return Color{120, 60, 170, 255};
+        case Element::Quake: return Color{206, 150, 76, 255};  // seismic amber (Mythical Quake, 2026-12-11)
+        case Element::Thunder: return Color{150, 140, 255, 255};  // storm blue (Mythical Thunder, 2026-12-10)
+        case Element::Venom: return Color{132, 214, 64, 255};  // acid toxin green (Mythical Venom, 2026-12-13)
         default: return Color{235, 235, 235, 255};
     }
 }
@@ -84,6 +84,7 @@ Color CombatSystem::ElementAccent(Element e) {
         case Element::Earth: return Color{130, 176, 84, 255};
         case Element::Lightning: return Color{255, 255, 235, 255};
         case Element::Poison: return Color{156, 226, 64, 255};
+        case Element::Venom: return Color{176, 96, 236, 255};  // venom violet
         default: return Color{255, 255, 255, 255};
     }
 }
@@ -180,7 +181,9 @@ void CombatSystem::ApplyHit(int unitId, const HitPayload& h, Vector2 from, UnitS
         units.ApplyStatus(unitId, StatusType::Inferno, h.infernoDuration, h.infernoDps, 0.0f, 1, h.petTag);
     }
     if (h.poisonDps > 0.0f && h.poisonDuration > 0.0f) {
-        units.ApplyStatus(unitId, StatusType::Poison, h.poisonDuration, h.poisonDps, 0.0f, h.poisonStacks, h.petTag);
+        // Mythical Venom (2026-12-13): strength2 marks the poison of a Venom pet (its ticks play the corrosive hits).
+        units.ApplyStatus(unitId, StatusType::Poison, h.poisonDuration, h.poisonDps, h.element == Element::Venom ? 1.0f : 0.0f,
+                          h.poisonStacks, h.petTag);
     }
     if (h.slowPct > 0.0f && h.slowDuration > 0.0f) {
         const bool chilled = u->status.Has(StatusType::Chill);
@@ -235,6 +238,37 @@ int CombatSystem::HitCircle(Vector2 center, float radius, const HitPayload& payl
     return count;
 }
 
+int CombatSystem::LashFromCyclone(const GroundZone& z, UnitSystem& units, EffectsSystem& effects) {
+    // The Storm Pegasus' cyclone throws bolts out of its funnel at up to kMaxLashes enemies within kReach x its
+    // radius (inside or just outside it), nearest first: 60 % of a tick and a short jolt (Shock).
+    constexpr int kMaxLashes = 4;
+    constexpr float kReach = 1.9f;
+    std::vector<std::pair<float, int>> near;
+    for (const Unit& u : units.Units()) {
+        if (!u.alive) continue;
+        const float r = z.radius * kReach + u.radius;
+        const float d2 = DistanceSq(z.position, u.position);
+        if (d2 <= r * r) near.emplace_back(d2, u.id);
+    }
+    std::sort(near.begin(), near.end());
+    HitPayload jolt = z.tick;
+    jolt.damage = z.tick.damage * 0.6f;
+    jolt.pull = 0.0f;
+    jolt.knockback = 0.0f;
+    jolt.stunDuration = std::max(jolt.stunDuration, 0.25f);
+    int count = 0;
+    for (const auto& [d2, id] : near) {
+        if (count >= kMaxLashes) break;
+        const Unit* u = units.Get(id);
+        if (u == nullptr || !u->alive) continue;
+        const Vector2 at = u->position;
+        vfx::ThunderCycloneLash(effects, z.position, z.radius, at, count);
+        ApplyHit(id, jolt, z.position, units, effects);
+        ++count;
+    }
+    return count;
+}
+
 int CombatSystem::HitCone(Vector2 origin, float angle, float spread, float range, const HitPayload& payload,
                           UnitSystem& units, EffectsSystem& effects) {
     int count = 0;
@@ -280,6 +314,12 @@ void CombatSystem::Explode(const Projectile& p, const World& world, UnitSystem& 
             z.tick.slowDuration = 0.8f;
         }
         z.visual = 6;  // beast pool (BeastVfx look)
+        if (p.element == Element::Venom) {  // Mythical Venom: the corrosive pools keep piling poison on whoever stands in them
+            z.tick.poisonDps = p.payload.poisonDps;
+            z.tick.poisonDuration = std::min(2.0f, p.payload.poisonDuration);
+            z.tick.poisonStacks = p.payload.poisonStacks;
+            z.small = true;
+        }
         AddZone(z);
         vfx::BeastPool(effects, p.element, z.position, z.radius, z.duration);
     }
@@ -390,7 +430,9 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
         const bool magmaLook = p.look == ProjectileLook::MagmaFeather || p.look == ProjectileLook::MagmaOrb || p.look == ProjectileLook::MagmaBolt;
         const bool glacialLook = p.look == ProjectileLook::GlacialShard || p.look == ProjectileLook::GlacialOrb || p.look == ProjectileLook::GlacialLance;
         const bool tidalLook = p.look == ProjectileLook::AbyssOrb || p.look == ProjectileLook::TideSpear;
-        if (fireLook || venomLook || iceLook || newLook || stormLook || webLook || magmaLook || glacialLook || tidalLook) {
+        const bool thunderLook = p.look == ProjectileLook::ThunderQuill;
+        const bool venomMythLook = p.look == ProjectileLook::VenomGlob || p.look == ProjectileLook::VenomSpike;
+        if (venomMythLook || fireLook || venomLook || iceLook || newLook || stormLook || webLook || magmaLook || glacialLook || tidalLook || thunderLook) {
             // Visual-only comet tail history (60 Hz) and the travel emitter.
             p.trailTimer += dt;
             if (p.trailTimer >= 1.0f / 60.0f) {
@@ -399,7 +441,11 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
                 p.trail[0] = p.position;
                 p.trailCount = std::min(p.trailCount + 1, static_cast<int>(p.trail.size()));
             }
-            if (tidalLook) {
+            if (venomMythLook) {
+                vfx::VenomMythTravel(effects, p.position, p.velocity, p.radius, p.look == ProjectileLook::VenomSpike ? 1 : 0, dt, p.fxAccum);
+            } else if (thunderLook) {
+                vfx::ThunderTravel(effects, p.position, p.velocity, p.radius, 0, dt, p.fxAccum);
+            } else if (tidalLook) {
                 vfx::TidalTravel(effects, p.position, p.velocity, p.radius, p.look == ProjectileLook::TideSpear ? 1 : 0, dt, p.fxAccum);
             } else if (glacialLook) {
                 vfx::GlacialTravel(effects, p.position, p.velocity, p.radius, static_cast<int>(p.look) - static_cast<int>(ProjectileLook::GlacialShard), dt, p.fxAccum);
@@ -528,6 +574,10 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
                        projectiles_.end());
 
     for (GroundZone& z : zones_) {
+        if (z.followPet) {  // Mythical Quake: Stone Fortress / Fortress Shell ride with their pet
+            if (pet != nullptr && pet->Valid() && !pet->IsKnockedOut() && pet->Tag() == z.tick.petTag) z.position = pet->position;
+            else z.remaining = std::min(z.remaining, 0.0f);
+        }
         if(z.strikes>0){
             z.age+=dt;z.remaining-=dt;
             while(z.strikesDone<z.strikes && z.age+0.0001f>=z.strikesDone*z.tickInterval){
@@ -535,6 +585,9 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
                 const bool magma = z.element == Element::Magma;  // Volcanic Eruption: burning rock rains down
                 const bool glacial = z.element == Element::Glacial;  // Eternal Winter spears / Absolute Zero pillars
                 const bool tidal = z.element == Element::Tidal;      // Kraken's Wrath: giant arms pound the field
+                const bool thunder = z.element == Element::Thunder;  // Lightning Barrage / Wrath of the Storm: bolts
+                const bool quake = z.element == Element::Quake;      // Worldbreaker boulders / Colossus pillars burst up
+                const bool venom = z.element == Element::Venom;      // Eternal Venom torrents / Death Stare / venom spikes
                 for (const auto& u : units.Units()) {
                     if (!u.alive || DistanceSq(u.position,z.position) > (z.radius+u.radius)*(z.radius+u.radius)) continue;
                     const Vector2 at = u.position;
@@ -542,15 +595,21 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
                     if (magma) vfx::MagmaBomb(effects, at, 1.0f);
                     else if (glacial) vfx::GlacialStrikeFall(effects, at, 1.0f, z.style == 2);
                     else if (tidal) vfx::TidalStrikeFall(effects, at, 1.0f);
+                    else if (thunder) vfx::ThunderStrikeFall(effects, at, 1.0f, z.style);
+                    else if (quake) vfx::QuakeStrikeFall(effects, at, 1.0f, z.style);
+                    else if (venom) vfx::VenomStrikeFall(effects, at, 1.0f, z.style);
                     else vfx::ElectricStrike(effects,{at.x-30,at.y-210},at,true);
                 }
-                if (magma || glacial || tidal) {  // and a few on empty ground, so the whole area erupts
+                if (magma || glacial || tidal || thunder || quake || venom) {  // and a few on empty ground, so the whole area erupts
                     for (int k = 0; k < (tidal ? 1 : 2); ++k) {
                         const float a = effects.RandomUnit() * kTau;
                         const float d = std::sqrt(effects.RandomUnit()) * z.radius * 0.9f;
                         const Vector2 p = Add(z.position, Scale(FromAngle(a), d));
                         if (magma) vfx::MagmaBomb(effects, p, 0.8f);
                         else if (glacial) vfx::GlacialStrikeFall(effects, p, 0.8f, z.style == 2);
+                        else if (thunder) vfx::ThunderStrikeFall(effects, p, 0.8f, z.style);
+                        else if (quake) vfx::QuakeStrikeFall(effects, p, 0.8f, z.style);
+                        else if (venom) vfx::VenomStrikeFall(effects, p, 0.8f, z.style);
                         else vfx::TidalStrikeFall(effects, p, 0.8f);
                     }
                 }
@@ -562,21 +621,53 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
                 vfx::GlacialFieldTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.3f, z.remaining / 0.6f}), false, dt, z.fxAccum);
             } else if (z.element == Element::Tidal) {
                 vfx::TidalFieldTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.3f, z.remaining / 0.6f}), 0, false, dt, z.fxAccum);
+            } else if (z.element == Element::Thunder) {
+                vfx::ThunderFieldTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.3f, z.remaining / 0.6f}), z.style == 2 ? 4 : 0,
+                                      false, dt, z.fxAccum);
+            } else if (z.element == Element::Quake) {
+                vfx::QuakeFieldTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.3f, z.remaining / 0.6f}), z.style, false, dt, z.fxAccum);
+            } else if (z.element == Element::Venom) {
+                vfx::VenomFieldTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.3f, z.remaining / 0.6f}), z.style, false, dt, z.fxAccum);
+            }
+            if (z.remaining <= 0.0f && z.endBurst) {  // Wrath of the Storm: the final thunderclap; Worldbreaker: the collapse
+                HitCircle(z.position, z.radius, z.endHit, units, effects);
+                if (z.element == Element::Quake) vfx::QuakeCollapse(effects, z.position, z.radius, z.style);
+                else if (z.element == Element::Venom) vfx::VenomBurst(effects, z.position, z.radius, z.style);
+                else vfx::ThunderClap(effects, z.position, z.radius);
             }
             continue;
         }
         z.remaining -= dt;
         z.age += dt;
         z.tickTimer -= dt;
-        if (z.tickTimer <= 0.0f) {
+        if (!z.inert && z.tickTimer <= 0.0f) {
             z.tickTimer += z.tickInterval;
-            HitCircle(z.position, z.radius, z.tick, units, effects);
+            if (z.wall) {
+                // Earth Guardian: the walls shove anyone inside back out through the ring and keep them out.
+                for (const Unit& u : units.Units()) {
+                    if (!u.alive) continue;
+                    const float d = Distance(u.position, z.position);
+                    if (d >= z.radius + u.radius * 0.4f) continue;
+                    const Vector2 out = d > 1.0f ? Sub(u.position, z.position) : Vector2{1.0f, 0.0f};
+                    // strength 1.2 x the distance to clear: knockback travels ~6/7 of its strength
+                    units.Knockback(u.id, out, std::clamp((z.radius + u.radius - d) * 1.2f, 40.0f, 240.0f));
+                }
+            } else {
+                HitCircle(z.position, z.radius, z.tick, units, effects);
+            }
+            if (z.element == Element::Thunder && z.style == 1 && !z.small) LashFromCyclone(z, units, effects);
         }
         // Element particles rising from the zone.
         if (z.element == Element::Magma) {  // Mythical Magma: lava pools, fissures, the Cerberus lava trail
             vfx::MagmaFieldTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.3f, z.remaining / 0.6f}), z.small, dt, z.fxAccum);
         } else if (z.element == Element::Tidal) {  // Mythical Tidal: whirlpools, churned water, the flood
             vfx::TidalFieldTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.3f, z.remaining / 0.6f}), z.style, z.small, dt, z.fxAccum);
+        } else if (z.element == Element::Thunder) {  // Mythical Thunder: the cyclone, charged ground, the trails
+            vfx::ThunderFieldTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.3f, z.remaining / 0.6f}), z.style, z.small, dt, z.fxAccum);
+        } else if (z.element == Element::Quake) {  // Mythical Quake: fortress aura, shell, walls, broken ground, dust whirl
+            vfx::QuakeFieldTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.3f, z.remaining / 0.6f}), z.style, z.small, dt, z.fxAccum);
+        } else if (z.element == Element::Venom) {  // Mythical Venom: corrosive pools, toxic clouds, the plague
+            vfx::VenomFieldTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.3f, z.remaining / 0.6f}), z.style, z.small, dt, z.fxAccum);
         } else if (z.element == Element::Glacial) {  // Mythical Glacial: frozen ground, blizzard, the Qilin ice trail
             vfx::GlacialFieldTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.3f, z.remaining / 0.6f}), z.small, dt, z.fxAccum);
         } else if (z.style == 1) {
@@ -616,7 +707,10 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
         }
         if (z.remaining <= 0.0f && z.endBurst) {  // Maelstrom: the whirlpool collapses in a burst of water pressure
             HitCircle(z.position, z.radius, z.endHit, units, effects);
-            vfx::TidalCollapse(effects, z.position, z.radius);
+            if (z.element == Element::Thunder) vfx::ThunderClap(effects, z.position, z.radius);
+            else if (z.element == Element::Quake) vfx::QuakeCollapse(effects, z.position, z.radius, z.style);  // Fortress Shell
+            else if (z.element == Element::Venom) vfx::VenomBurst(effects, z.position, z.radius, z.style);
+            else vfx::TidalCollapse(effects, z.position, z.radius);
         }
         if (z.remaining <= 0.0f && z.endFreeze > 0.0f) {
             HitPayload freeze;

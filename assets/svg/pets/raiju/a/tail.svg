@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-310 -50 220 100" data-units="4" data-pivot="-100 0">
+  <!-- Raiju - long spiked tail, gold bands, a lightning-bolt tuft. -->
+  <defs>
+    <path id="sil" d="M -100.0,-20.0 L -98.2,-21.6 L -110.0,-19.5 L -120.0,-19.0 L -130.0,-18.5 L -128.6,-21.0 L -140.0,-18.0 L -150.0,-17.4 L -160.0,-16.8 L -160.7,-22.1 L -170.0,-16.2 L -180.0,-15.6 L -190.0,-14.9 L -200.4,-18.9 L -200.0,-14.1 L -210.0,-13.2 L -220.0,-12.3 L -231.8,-13.4 L -230.0,-11.1 L -240.0,-9.6 L -250.0,-6.0 L -263.0,-3.3 L -262.0,0.0 L -250.0,6.0 L -240.0,9.6 L -241.9,11.6 L -230.0,11.1 L -220.0,12.3 L -210.0,13.2 L -211.3,16.8 L -200.0,14.1 L -190.0,14.9 L -180.0,15.6 L -173.9,22.8 L -170.0,16.2 L -160.0,16.8 L -150.0,17.4 L -138.8,21.0 L -140.0,18.0 L -130.0,18.5 L -120.0,19.0 L -108.3,21.3 L -110.0,19.5 L -100.0,20.0 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#2A5DC6"/>
+  <g clip-path="url(#clip)">
+    <path d="M -100.0,-4.0 L -250.0,-2.0 L -250.0,2.0 L -100.0,4.0 Z" fill="#86BCFF" opacity="0.7"/>
+    <path d="M -118.0,-16.0 L -126.0,-4.0 L -120.0,4.0 L -128.0,16.0" fill="none" stroke="#B07812" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M -118.0,-16.0 L -126.0,-4.0 L -120.0,4.0 L -128.0,16.0" fill="none" stroke="#F2B52A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M -146.0,-16.0 L -154.0,-4.0 L -148.0,4.0 L -156.0,16.0" fill="none" stroke="#B07812" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M -146.0,-16.0 L -154.0,-4.0 L -148.0,4.0 L -156.0,16.0" fill="none" stroke="#F2B52A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M -174.0,-16.0 L -182.0,-4.0 L -176.0,4.0 L -184.0,16.0" fill="none" stroke="#B07812" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M -174.0,-16.0 L -182.0,-4.0 L -176.0,4.0 L -184.0,16.0" fill="none" stroke="#F2B52A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M -202.0,-16.0 L -210.0,-4.0 L -204.0,4.0 L -212.0,16.0" fill="none" stroke="#B07812" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M -202.0,-16.0 L -210.0,-4.0 L -204.0,4.0 L -212.0,16.0" fill="none" stroke="#F2B52A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M -230.0,-16.0 L -238.0,-4.0 L -232.0,4.0 L -240.0,16.0" fill="none" stroke="#B07812" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M -230.0,-16.0 L -238.0,-4.0 L -232.0,4.0 L -240.0,16.0" fill="none" stroke="#F2B52A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="8"/>
+  <path d="M -246.0,-7.0 L -268.0,-24.0 L -262.0,-6.0 L -292.0,-12.0 L -268.0,4.0 L -298.0,16.0 L -258.0,11.0 L -246.0,8.0 Z" fill="#F2B52A" stroke="#2B1D1A" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M -250.0,-2.0 L -266.0,-14.0 L -262.0,-4.0 L -284.0,-8.0" fill="none" stroke="#FFEFA0" stroke-width="2"/>
+</svg>

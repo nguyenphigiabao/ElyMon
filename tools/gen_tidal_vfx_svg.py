@@ -573,10 +573,76 @@ def sea_crystal():
     write("sea_crystal", out, f"0 0 {S} {S}")
 
 
+def kraken_maelstrom():
+    """Kraken's Wrath (owner 2026-12-11: the whirlpool was too small): a giant maelstrom pit that fills the zone.
+    Churning water at the rim (lobed, broken by foam crests, never a clean ring), the water darkening step by step
+    toward a deep hole, seven spiral arms winding in, foam riding the arms, spray streaks, and the abyss at the eye."""
+    S = 512
+    c = S / 2
+    rng = random.Random(21)
+    out = ""
+    # the sea surface churned round the pit (lobed), then the funnel walls darkening as they sink
+    tones = [(246, SEA, 0.55, 0.07), (226, "#1E6FB0", 0.7, 0.08), (196, DEEP, 0.8, 0.09), (160, "#123F76", 0.85, 0.1),
+             (122, ABYSS, 0.9, 0.11), (84, "#0A2348", 0.95, 0.12), (50, RIM, 1.0, 0.14)]
+    for r, col, op, wob in tones:
+        out += path(poly(blob(c, c, r, 56, rng, wob)), col, f' opacity="{op}"')
+    arms = 7
+    # dark troughs between the arms (the water drops away into the pit)
+    for j in range(arms):
+        pts_w, widths = [], []
+        for k in range(48):
+            t = k / 47
+            a = j * math.tau / arms + 0.45 + t * 5.0
+            r = 232 * (1 - t) ** 0.85 + 10
+            pts_w.append((c + math.cos(a) * r, c + math.sin(a) * r))
+            widths.append(4 + 22 * math.sin(t * math.pi) * (1 - 0.55 * t))
+        out += path(poly(band(pts_w, widths)), "#071A3A", ' opacity="0.7"')
+    # the spiral arms of moving water, lit on their crest
+    for j in range(arms):
+        pts_w, widths = [], []
+        for k in range(48):
+            t = k / 47
+            a = j * math.tau / arms + t * 5.0
+            r = 236 * (1 - t) ** 0.85 + 12
+            pts_w.append((c + math.cos(a) * r, c + math.sin(a) * r))
+            widths.append(3 + 16 * math.sin(t * math.pi) * (1 - 0.45 * t))
+        out += path(poly(band(pts_w, widths)), AQUA, ' opacity="0.75"')
+        crest = [(x, y) for x, y in pts_w[3:34]]
+        out += stroke(crest, FOAM, 4.0, ' opacity="0.85"')
+        out += stroke(pts_w[8:28], CORE, 1.6, ' opacity="0.7"')
+    # foam crests breaking on the rim (separate scallops, not a ring)
+    for i in range(22):
+        a = i / 22 * math.tau + rng.random() * 0.15
+        r = 220 + rng.random() * 22
+        sweep = []
+        for k in range(10):
+            u = k / 9
+            sweep.append((c + math.cos(a + u * 0.32) * (r - 10 * u), c + math.sin(a + u * 0.32) * (r - 10 * u)))
+        out += stroke(sweep, FOAM, 3 + rng.random() * 4, f' opacity="{0.55 + 0.4 * rng.random():.2f}"')
+    # spray streaks racing round
+    for i in range(40):
+        a = rng.random() * math.tau
+        r = 60 + rng.random() * 170
+        streak = [(c + math.cos(a + u * 0.25) * r, c + math.sin(a + u * 0.25) * r) for u in (0, 0.33, 0.66, 1.0)]
+        out += stroke(streak, SPRAY, 1.2 + rng.random() * 2, f' opacity="{0.35 + 0.45 * rng.random():.2f}"')
+    # foam flecks
+    for _ in range(70):
+        a = rng.random() * math.tau
+        r = 40 + rng.random() * 200
+        out += path(poly(blob(c + math.cos(a) * r, c + math.sin(a) * r, 2 + rng.random() * 4, 7, rng, 0.2)), FOAM,
+                    f' opacity="{0.45 + 0.5 * rng.random():.2f}"')
+    # the eye: a black hole with a faint abyssal glow far down
+    out += path(poly(blob(c, c, 34, 22, rng, 0.15)), "#04102A")
+    out += path(poly(blob(c, c, 20, 18, rng, 0.2)), "#020818")
+    out += path(poly(blob(c + 3, c - 2, 9, 12, rng, 0.2)), GLOW, ' opacity="0.35"')
+    write("kraken_maelstrom", out, f"0 0 {S} {S}")
+
+
 def main():
     tidal_wave()
     water_spout()
     whirlpool()
+    kraken_maelstrom()
     kraken_arm()
     tide_spear()
     pressure_burst()

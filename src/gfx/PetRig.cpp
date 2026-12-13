@@ -771,6 +771,176 @@ std::vector<VariantInfo> Variants() {
         list.push_back({"hippocampus", "a", "Hippocampus - Sea Warhorse", "Warhorse front in sea-scale armour, water mane, coral, fish tail",
                         {0.44f, 0.6f}, {-0.16f, 0.2f}, 0.16f, 0.24f, m, true, 5});
     }
+    // Mythical Pets, THUNDER (2026-12-10, tools/gen_thunder_pets_svg.py, after the owner's three reference images):
+    // the Thunderbird hovers on huge slow wing beats, the Raiju prowls low and fast, the Pegasus gallops with its
+    // great wings half raised.
+    {
+        RigMotion m;  // Thunderbird: hovering storm eagle, wide heavy wing beats, crest static, fanned tail
+        m.tailSwayDeg = 6.0f;
+        m.tailRunDeg = 3.0f;
+        m.tailSpring = 55.0f;
+        m.hop = 0.05f;
+        m.headBob = 0.02f;
+        m.lookDeg = 18.0f;
+        m.lungeHead = 0.28f;
+        m.headLeadMax = 0.8f;
+        m.wingRestDeg = 6.0f;
+        m.wingFlapDeg = 32.0f;
+        m.gaitRate = 0.78f;
+        m.crestMode = 2;
+        m.mythic = true;
+        list.push_back({"thunderbird", "a", "Thunderbird - Storm Eagle", "White head, hooked beak, navy storm plumage, gold under-feathers, lightning wings",
+                        {0, 0}, {0, 0}, 0.0f, 0.0f, m, true, 2});
+    }
+    {
+        RigMotion m;  // Raiju: a low, fast prowl, ears pinned, the spiked tail lashing
+        m.earSpring = 120.0f;
+        m.earFlattenDeg = 24.0f;
+        m.tailSwayDeg = 14.0f;
+        m.tailRunDeg = 10.0f;
+        m.tailSpring = 60.0f;
+        m.hop = 0.035f;
+        m.headBob = 0.03f;
+        m.lookDeg = 16.0f;
+        m.lungeHead = 0.34f;
+        m.gaitRate = 1.15f;
+        m.crestMode = 2;
+        m.mythic = true;
+        list.push_back({"raiju", "a", "Raiju - Thunder Beast", "Long muscular cat, spiked blue fur, gold brow marks, lightning spine",
+                        {0.34f, 0.42f}, {-0.74f, 0.4f}, 0.13f, 0.2f, m, true, 6});
+    }
+    {
+        RigMotion m;  // Storm Pegasus: a war-horse gallop, wings half raised and beating, storm mane flickering
+        m.earSpring = 110.0f;
+        m.earFlattenDeg = 20.0f;
+        m.tailSwayDeg = 11.0f;
+        m.tailRunDeg = 8.0f;
+        m.tailSpring = 48.0f;
+        m.hop = 0.055f;
+        m.headBob = 0.045f;
+        m.lookDeg = 15.0f;
+        m.lungeHead = 0.3f;
+        m.wingRestDeg = -12.0f;  // owner 2026-12-13: wings smaller against the body, folded back a little (was 8)
+        m.wingFlapDeg = 22.0f;
+        m.gaitRate = 1.0f;
+        m.crestMode = 0;
+        m.mythic = true;
+        list.push_back({"storm_pegasus", "a", "Storm Pegasus - Storm War Steed", "Silver-grey war horse, storm-steel armour, crystal brow crest, huge grey wings",
+                        {0.46f, 0.5f}, {-0.66f, 0.46f}, 0.15f, 0.22f, m, true, 4});
+    }
+    // QUAKE batch (2026-12-11): slow, ground-shaking gaits; heads that lower before a blow.
+    {
+        RigMotion m;  // Behemoth: a mountain on legs - slow heavy stride, head swinging the tusks, short tail
+        m.earRestDeg = -6.0f;
+        m.earFlattenDeg = 8.0f;
+        m.tailSwayDeg = 12.0f;
+        m.tailRunDeg = 6.0f;
+        m.tailSpring = 40.0f;
+        m.hop = 0.025f;
+        m.headBob = 0.05f;
+        m.breathe = 0.035f;
+        m.lookDeg = 12.0f;
+        m.lungeHead = 0.26f;
+        m.headLeadMax = 0.4f;
+        m.gaitRate = 0.55f;
+        m.crestMode = 2;
+        m.mythic = true;
+        list.push_back({"behemoth", "a", "Behemoth - Walking Mountain", "Shaggy brown mammoth, slate armour with gold trim and teal crystal, vast tusks, rock spikes",
+                        {0.42f, 0.52f}, {-0.72f, 0.5f}, 0.2f, 0.13f, m, true, 2});
+    }
+    {
+        RigMotion m;  // World Turtle: pillar legs plodding, the shell barely rocking, the head thrust out
+        m.tailSwayDeg = 8.0f;
+        m.tailRunDeg = 4.0f;
+        m.tailSpring = 40.0f;
+        m.hop = 0.015f;
+        m.headBob = 0.035f;
+        m.breathe = 0.02f;
+        m.lookDeg = 16.0f;
+        m.lungeHead = 0.3f;
+        m.headLeadMax = 0.5f;
+        m.gaitRate = 0.5f;
+        m.crestMode = 2;
+        m.mythic = true;
+        list.push_back({"world_turtle", "a", "World Turtle - The Living Continent", "Mountain shell of strata with trees and crystals, pillar legs, horned spiked head",
+                        {0.44f, 0.66f}, {-0.8f, 0.6f}, 0.2f, 0.11f, m, true, 2});
+    }
+    {
+        RigMotion m;  // Gargoyle: still as a statue at rest, then heavy wing beats and a low prowl
+        m.earRestDeg = 4.0f;
+        m.earSpring = 90.0f;
+        m.tailSwayDeg = 10.0f;
+        m.tailRunDeg = 7.0f;
+        m.tailSpring = 44.0f;
+        m.hop = 0.04f;
+        m.headBob = 0.03f;
+        m.breathe = 0.008f;  // a statue barely breathes
+        m.lookDeg = 18.0f;
+        m.lungeHead = 0.34f;
+        m.wingRestDeg = -26.0f;  // folded back along the body like a statue; they spread to beat and to cast
+        m.wingFlapDeg = 22.0f;
+        m.gaitRate = 0.85f;
+        m.crestMode = 2;
+        m.mythic = true;
+        list.push_back({"gargoyle", "a", "Gargoyle - Stone Demon", "Grey stone demon, torn stone bat wings, curved horns, spiked tail, glowing cracks",
+                        {0.38f, 0.42f}, {-0.6f, 0.38f}, 0.13f, 0.2f, m, true, 5});
+    }
+    // Mythical Pets, VENOM (2026-12-13, tools/gen_venom_pets_svg.py, after the owner's three reference images): the
+    // Hydra slithers on a long python body with four necks swaying each on its own, the Basilisk crawls on two clawed
+    // forelimbs with its comb raised, the Manticore prowls like a lion with its scorpion tail arched over its back.
+    {
+        RigMotion m;  // Hydra: four heads on a long python body
+        m.tailSwayDeg = 15.0f;
+        m.tailRunDeg = 11.0f;
+        m.tailSpring = 40.0f;
+        m.hop = 0.02f;
+        m.headBob = 0.02f;
+        m.breathe = 0.03f;
+        m.lookDeg = 10.0f;
+        m.lungeHead = 0.3f;
+        m.headLeadMax = 0.4f;
+        m.gaitRate = 0.7f;
+        m.slither = true;
+        m.mythic = true;
+        list.push_back({"hydra", "a", "Hydra - The Many-Headed", "Long swamp python: four different heads on long necks, spiked frills, venom sacs",
+                        {0, 0}, {0, 0}, 0.0f, 0.0f, m, true, 6});
+    }
+    {
+        RigMotion m;  // Basilisk: a serpent king on two forelimbs, head held high, comb fixed
+        m.tailSwayDeg = 12.0f;
+        m.tailRunDeg = 9.0f;
+        m.tailSpring = 44.0f;
+        m.hop = 0.02f;
+        m.headBob = 0.02f;
+        m.breathe = 0.025f;
+        m.lookDeg = 14.0f;
+        m.lungeHead = 0.36f;
+        m.headLeadMax = 0.55f;
+        m.gaitRate = 0.8f;
+        m.slither = true;
+        m.crestMode = 2;
+        m.twoLegs = true;
+        m.mythic = true;
+        list.push_back({"basilisk", "a", "Basilisk - The Serpent King", "Green serpent, red comb and wattle, hooked beak, spines, two clawed forelimbs",
+                        {0.34f, 0.5f}, {0, 0}, 0.16f, 0.2f, m, true, 6});
+    }
+    {
+        RigMotion m;  // Manticore: a lion's prowl, the scorpion tail searching over its back
+        m.earSpring = 100.0f;
+        m.tailSwayDeg = 9.0f;
+        m.tailRunDeg = 6.0f;
+        m.tailSpring = 42.0f;
+        m.hop = 0.05f;
+        m.headBob = 0.035f;
+        m.breathe = 0.03f;
+        m.lookDeg = 16.0f;
+        m.lungeHead = 0.32f;
+        m.gaitRate = 0.85f;
+        m.tailOver = true;
+        m.mythic = true;
+        list.push_back({"manticore", "a", "Manticore - The Plague Lion", "Lion with a spiky dark-red mane, chitin plates, a great scorpion tail",
+                        {0.3f, 0.48f}, {-0.7f, 0.44f}, 0.17f, 0.18f, m, true, 6});
+    }
     return list;
 }
 
@@ -835,6 +1005,10 @@ void RegisterPetRigs(AssetManager& assets, const std::string& assetRoot) {
         rig.back = LoadPart(assets, dir, idBase, "back");
         rig.arm = LoadPart(assets, dir, idBase, "arm");
         rig.arms = rig.arm.Valid() ? 8 : 0;
+        rig.neck = LoadPart(assets, dir, idBase, "neck");
+        rig.head3 = LoadPart(assets, dir, idBase, "head3");
+        rig.head4 = LoadPart(assets, dir, idBase, "head4");
+        rig.necks = rig.neck.Valid() ? 4 : 0;
         rig.eyeOpen = LoadPart(assets, dir, idBase, "eye_open");
         rig.eyeClosed = LoadPart(assets, dir, idBase, "eye_closed");
         rig.eyeHappy = LoadPart(assets, dir, idBase, "eye_happy");

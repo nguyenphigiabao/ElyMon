@@ -56,6 +56,11 @@ float Pivot(VfxSprite s) {
         case VfxSprite::WaterSpout: return 0.96f;
         case VfxSprite::KrakenArm: return 0.95f;
         case VfxSprite::PressureBurst: return 0.94f;
+        case VfxSprite::StormCyclone: return 0.95f;
+        case VfxSprite::StonePillar: return 0.95f;  // Mythical Quake
+        case VfxSprite::StrataPlate: return 0.9f;
+        case VfxSprite::StoneWall: return 0.9f;
+        case VfxSprite::PlagueSpike: return 0.94f;  // Mythical Venom
         default: return 0.5f;
     }
 }

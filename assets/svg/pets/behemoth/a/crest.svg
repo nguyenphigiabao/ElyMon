@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-80 -130 160 260" data-units="4" data-pivot="18 0">
+  <!-- Behemoth - horns of slate curving back from the brow, gold-ringed at the root. -->
+  <path d="M 49.8,-44.0 L -1.5,-65.6 L -45.1,-58.7 L -6.7,-56.6 L 38.2,-24.0 Z" fill="#3A464C" stroke="#2B1D1A" stroke-width="3.4" stroke-linejoin="round"/>
+  <path d="M 49.8,-44.0 L -1.5,-65.6 L -45.1,-58.7 L -3.8,-61.6 Z" fill="#FFFFFF" opacity="0.28"/>
+  <path d="M 40.0,-36.0 L 16.0,-58.0" fill="none" stroke="#E2B246" stroke-width="2.4"/>
+  <path d="M 38.2,24.0 L -6.1,57.6 L -45.1,58.7 L -0.9,66.6 L 49.8,44.0 Z" fill="#3A464C" stroke="#2B1D1A" stroke-width="3.4" stroke-linejoin="round"/>
+  <path d="M 38.2,24.0 L -6.1,57.6 L -45.1,58.7 L -3.8,61.6 Z" fill="#FFFFFF" opacity="0.28"/>
+  <path d="M 40.0,36.0 L 16.0,58.0" fill="none" stroke="#E2B246" stroke-width="2.4"/>
+</svg>

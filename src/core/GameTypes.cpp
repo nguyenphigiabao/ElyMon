@@ -4,7 +4,7 @@ namespace elymon {
 
 namespace {
 constexpr const char* kElementNames[] = {"Fire",  "Ice",     "Water", "Earth", "Lightning", "Poison", "Magma",
-                                         "Glacial", "Tidal", "Quake", "Thunder", "Blight",  "Neutral"};
+                                         "Glacial", "Tidal", "Quake", "Thunder", "Venom",   "Neutral"};
 }
 
 const char* ElementName(Element element) {

@@ -88,6 +88,16 @@ enum class VfxSprite : std::uint8_t {
     // Mythical Pets, Tidal (2026-12-10, assets/svg/vfx/tidal, tools/gen_tidal_vfx_svg.py)
     TidalWave, WaterSpout, Whirlpool, KrakenArm, TideSpear, PressureBurst, WetGround, LeviathanSpirit, KrakenSpirit,
     HippocampusSpirit, SeaCrystal,
+    KrakenMaelstrom,  // 2026-12-11: the giant pit of Kraken's Wrath
+    // Mythical Pets, Thunder (2026-12-10, assets/svg/vfx/thunder, tools/gen_thunder_vfx_svg.py)
+    StormCloud, LightningScorch, ThunderBurst, ThunderClaw, ThunderQuill, StormCyclone, ThunderbirdSpirit, RaijuSpirit,
+    PegasusSpirit, StormCrystal,
+    // Mythical Pets, Quake (2026-12-11, assets/svg/vfx/quake, tools/gen_quake_vfx_svg.py)
+    QuakeBoulder, StonePillar, StrataPlate, SeismicCrack, QuakeFissure, Rubble, StoneWall,
+    StoneTalon, RockShard, DustCloud, QuakeCrystal, BehemothSpirit, TurtleSpirit, GargoyleSpirit,
+    // Mythical Pets, Venom (2026-12-13, assets/svg/vfx/venom, tools/gen_venom_vfx_svg.py)
+    ToxicCloud, AcidPool, CorrodeMark, VenomSplash, VenomDrop, VenomGlob, VenomSpike, PlagueSpike,
+    FangMark, VenomRake, SerpentHead, MantiStinger, GazeEye, HydraSpirit, BasiliskSpirit, ManticoreSpirit,
     Count
 };
 const char* VfxSpriteName(VfxSprite sprite);
@@ -247,6 +257,7 @@ struct LightningBolt {
     float life = 0.0f;
     float maxLife = 0.25f;
     float delay = 0.0f;  // seconds before it strikes (EffectsSystem::SetEmitDelay); not drawn while > 0
+    Color core{0, 0, 0, 0};  // a > 0: a white-hot core line down the middle (Mythical Thunder branching bolts)
 };
 
 struct BurstStyle {
@@ -324,6 +335,9 @@ public:
     void Ring(Vector2 position, float maxRadius, Color color, float life = 0.6f);
     void Cone(Vector2 origin, float angle, float spread, float range, Color color, float life = 0.3f);
     void Bolt(Vector2 from, Vector2 to, Color color, float width = 4.0f, float life = 0.25f);
+    // A bolt along given points (natural branching lightning, Mythical Thunder 2026-12-10); `core` with alpha > 0
+    // draws a thinner bright core line inside it.
+    void BoltPath(std::vector<Vector2> points, Color color, float width, float life, Color core = Color{0, 0, 0, 0});
 
     void SetDensity(float density) { density_ = density; }  // kept for compatibility; SetQuality sets it
 

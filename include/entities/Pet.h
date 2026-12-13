@@ -126,6 +126,15 @@ public:
     HitPayload dashImpactPayload;
     std::string dashStyle;
     bool dashUltimate = false;  // the dash is the pet's R (visual only: Thunder Stoop vs Stoop Dive)
+    // Mythical Quake (Gargoyle Colossus Awakening): stone pillars erupt one after another where the leap lands.
+    int dashPillars = 0;
+    HitPayload dashPillarHit;
+    // Mythical Venom (Basilisk Venom Strike): a pool of venom left where the dash ends.
+    float dashPoolRadius = 0.0f;
+    float dashPoolDuration = 0.0f;
+    float dashPoolDps = 0.0f;
+    // Mythical Quake (World Turtle Fortress Shell): > 0 while it is withdrawn into its shell (drawing; it holds still).
+    float shellTimer = 0.0f;
     // Passives (SkillSystem::UpdatePassiveAura): Pet Armor share of damage ignored, Shield Pulse timer,
     // EveryNth basic attack counter.
     float damageReduction = 0.0f;

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-176 -30 92 60" data-units="4" data-pivot="-96 0">
+  <!-- World Turtle - short thick tail with a ridge of stone spikes. -->
+  <defs>
+    <path id="sil" d="M -96.0,-16.0 L -104.6,-14.1 L -113.1,-12.3 L -121.7,-10.4 L -130.3,-8.6 L -138.9,-6.7 L -147.4,-4.9 L -156.0,-3.0 L -164.0,0.0 L -156.0,3.0 L -147.4,4.9 L -138.9,6.7 L -130.3,8.6 L -121.7,10.4 L -113.1,12.3 L -104.6,14.1 L -96.0,16.0 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#5C5646"/>
+  <g clip-path="url(#clip)">
+    <path d="M -96.0,-3.0 L -160.0,-1.0 L -160.0,1.0 L -96.0,3.0 Z" fill="#9C9478" opacity="0.5"/>
+    <path d="M -96.0,16.0 L -104.6,14.1 L -113.1,12.3 L -121.7,10.4 L -130.3,8.6 L -120.0,0.0 Z" fill="#3E3A2E" opacity="0.5"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="7"/>
+  <path d="M -99.0,-2.0 L -110.0,-14.0 L -109.0,-2.0 Z" fill="#8E8676" stroke="#2B1D1A" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M -99.0,-2.0 L -110.0,-14.0 L -104.0,-2.0 Z" fill="#B0A894" opacity="0.7"/>
+  <path d="M -115.0,-2.0 L -126.0,-12.0 L -125.0,-2.0 Z" fill="#8E8676" stroke="#2B1D1A" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M -115.0,-2.0 L -126.0,-12.0 L -120.0,-2.0 Z" fill="#B0A894" opacity="0.7"/>
+  <path d="M -131.0,-2.0 L -142.0,-10.0 L -141.0,-2.0 Z" fill="#8E8676" stroke="#2B1D1A" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M -131.0,-2.0 L -142.0,-10.0 L -136.0,-2.0 Z" fill="#B0A894" opacity="0.7"/>
+  <path d="M -145.0,-2.0 L -156.0,-8.0 L -155.0,-2.0 Z" fill="#8E8676" stroke="#2B1D1A" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M -145.0,-2.0 L -156.0,-8.0 L -150.0,-2.0 Z" fill="#B0A894" opacity="0.7"/>
+</svg>

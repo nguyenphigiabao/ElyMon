@@ -603,14 +603,22 @@ void TidalNova(EffectsSystem& fx, const std::string& style, Vector2 at, float ra
     Drops(fx, at, fx.Extras() ? 30 : 18, 700.0f, kUp, 1.4f, 8.0f);  // the column falling back as rain
     {
         const Beat b(fx, 0.08f);
-        Tsunami(fx, at, radius * 0.22f, radius * 1.05f, 0.55f, radius * 0.24f);
+        // owner 2026-12-13: the rolling surge lasts a little longer (crests 0.55 -> 1.0 s, a third surge)
+        Tsunami(fx, at, radius * 0.22f, radius * 1.15f, 1.0f, radius * 0.24f);
         fx.Sound("tidal/tsunami", at, 5, 1.0f, 0.1f);
         fx.Shake(0.5f);
     }
     {
-        const Beat b(fx, 0.32f);  // a second, lower surge behind the first
-        Tsunami(fx, at, radius * 0.15f, radius * 0.8f, 0.5f, radius * 0.17f);
+        const Beat b(fx, 0.38f);  // a second, lower surge behind the first
+        Tsunami(fx, at, radius * 0.15f, radius * 0.95f, 0.95f, radius * 0.18f);
         Swirl(fx, at, radius * 0.9f, fx.Extras() ? 14 : 8, 0.9f);
+        fx.Sound("tidal/wave_big", at, 4, 0.8f, 0.1f);
+    }
+    {
+        const Beat b(fx, 0.8f);  // and a third swell still rolling out as the flood settles
+        Tsunami(fx, at, radius * 0.3f, radius * 1.05f, 0.9f, radius * 0.15f);
+        Swirl(fx, at, radius * 0.8f, fx.Extras() ? 10 : 6, 1.0f);
+        fx.Sound("tidal/wave", at, 3, 0.7f, 0.1f);
     }
     for (int i = 0; i < 10; ++i) {  // the flood settles: soaked ground, foam lines
         const float a = Rnd(fx, 0.0f, kTau);
@@ -742,7 +750,10 @@ void TidalFieldTick(EffectsSystem& fx, Vector2 at, float radius, float fade, int
     if (fx.RandomUnit() < k * 1.4f) {
         const float a = Rnd(fx, 0.0f, kTau);
         const Vector2 p = Add(at, Scale(FromAngle(a), radius * std::sqrt(fx.RandomUnit()) * 0.8f));
-        Crest(fx, p, Rnd(fx, 0.0f, kTau), radius * 0.1f + 14.0f, radius * 0.25f, 0.5f, false);
+        // the Wrath of the Deep flood (style 4) keeps swells rolling a little longer and bigger (owner 2026-12-13)
+        const bool flood = style == 4;
+        Crest(fx, p, Rnd(fx, 0.0f, kTau), (radius * 0.1f + 14.0f) * (flood ? 1.3f : 1.0f), radius * (flood ? 0.35f : 0.25f),
+              flood ? 0.9f : 0.5f, flood);
     }
     if (fx.RandomUnit() < k * 1.6f) {
         const Vector2 p = Add(at, Scale(FromAngle(Rnd(fx, 0.0f, kTau)), radius * std::sqrt(fx.RandomUnit()) * 0.85f));
@@ -935,13 +946,19 @@ void TidalImpact(EffectsSystem& fx, const std::string& style, Vector2 at, float 
         // 4. Two tsunami waves roll out of it (crests at uneven angles and starts, never a ring).
         {
             const Beat b(fx, 0.1f);
-            Tsunami(fx, at, R * 0.2f, R * 1.2f, 0.5f, R * 0.3f);
+            // owner 2026-12-13: the rolling waves last a little longer (crests 0.5 -> 1.0 s, a third wave)
+            Tsunami(fx, at, R * 0.2f, R * 1.3f, 1.0f, R * 0.3f);
             fx.Sound("tidal/wave_big", at, 4, 0.9f, 0.05f);
         }
         {
-            const Beat b(fx, 0.45f);
-            Tsunami(fx, at, R * 0.5f, R * 1.5f, 0.55f, R * 0.22f);
+            const Beat b(fx, 0.5f);
+            Tsunami(fx, at, R * 0.5f, R * 1.6f, 1.05f, R * 0.22f);
             fx.Sound("tidal/wave", at, 3, 0.7f, 0.05f);
+        }
+        {
+            const Beat b(fx, 0.95f);
+            Tsunami(fx, at, R * 0.4f, R * 1.4f, 0.95f, R * 0.18f);
+            fx.Sound("tidal/wave", at, 3, 0.6f, 0.1f);
         }
         // 5. Mist drifts over the flooded ground; the sea thrown up rains back down.
         {

@@ -145,6 +145,47 @@ const char* VfxSpriteName(VfxSprite sprite) {
         case VfxSprite::KrakenSpirit: return "tidal/kraken_spirit";
         case VfxSprite::HippocampusSpirit: return "tidal/hippocampus_spirit";
         case VfxSprite::SeaCrystal: return "tidal/sea_crystal";
+        case VfxSprite::KrakenMaelstrom: return "tidal/kraken_maelstrom";
+        case VfxSprite::StormCloud: return "thunder/storm_cloud";
+        case VfxSprite::LightningScorch: return "thunder/lightning_scorch";
+        case VfxSprite::ThunderBurst: return "thunder/thunder_burst";
+        case VfxSprite::ThunderClaw: return "thunder/thunder_claw";
+        case VfxSprite::ThunderQuill: return "thunder/thunder_quill";
+        case VfxSprite::StormCyclone: return "thunder/storm_cyclone";
+        case VfxSprite::ThunderbirdSpirit: return "thunder/thunderbird_spirit";
+        case VfxSprite::RaijuSpirit: return "thunder/raiju_spirit";
+        case VfxSprite::PegasusSpirit: return "thunder/pegasus_spirit";
+        case VfxSprite::StormCrystal: return "thunder/storm_crystal";
+        case VfxSprite::QuakeBoulder: return "quake/boulder";
+        case VfxSprite::StonePillar: return "quake/stone_pillar";
+        case VfxSprite::StrataPlate: return "quake/strata_plate";
+        case VfxSprite::SeismicCrack: return "quake/seismic_crack";
+        case VfxSprite::QuakeFissure: return "quake/quake_fissure";
+        case VfxSprite::Rubble: return "quake/rubble";
+        case VfxSprite::StoneWall: return "quake/stone_wall";
+        case VfxSprite::StoneTalon: return "quake/stone_talon";
+        case VfxSprite::RockShard: return "quake/rock_shard";
+        case VfxSprite::DustCloud: return "quake/dust_cloud";
+        case VfxSprite::QuakeCrystal: return "quake/quake_crystal";
+        case VfxSprite::BehemothSpirit: return "quake/behemoth_spirit";
+        case VfxSprite::TurtleSpirit: return "quake/turtle_spirit";
+        case VfxSprite::GargoyleSpirit: return "quake/gargoyle_spirit";
+        case VfxSprite::ToxicCloud: return "venom/toxic_cloud";
+        case VfxSprite::AcidPool: return "venom/acid_pool";
+        case VfxSprite::CorrodeMark: return "venom/corrode_mark";
+        case VfxSprite::VenomSplash: return "venom/venom_splash";
+        case VfxSprite::VenomDrop: return "venom/venom_drop";
+        case VfxSprite::VenomGlob: return "venom/venom_glob";
+        case VfxSprite::VenomSpike: return "venom/venom_spike";
+        case VfxSprite::PlagueSpike: return "venom/plague_spike";
+        case VfxSprite::FangMark: return "venom/fang_mark";
+        case VfxSprite::VenomRake: return "venom/venom_rake";
+        case VfxSprite::SerpentHead: return "venom/serpent_head";
+        case VfxSprite::MantiStinger: return "venom/stinger";
+        case VfxSprite::GazeEye: return "venom/gaze_eye";
+        case VfxSprite::HydraSpirit: return "venom/hydra_spirit";
+        case VfxSprite::BasiliskSpirit: return "venom/basilisk_spirit";
+        case VfxSprite::ManticoreSpirit: return "venom/manticore_spirit";
     }
     return "none";
 }
@@ -386,6 +427,19 @@ void EffectsSystem::Bolt(Vector2 from, Vector2 to, Color color, float width, flo
         bolt.points.push_back(Add(Add(from, Scale(d, t)), Scale(n, jitter)));
     }
     bolt.points.push_back(to);
+    bolts_.push_back(std::move(bolt));
+}
+
+void EffectsSystem::BoltPath(std::vector<Vector2> points, Color color, float width, float life, Color core) {
+    if (points.size() < 2 || bolts_.size() >= 400) return;  // a storm of bolts is capped
+    LightningBolt bolt;
+    bolt.points = std::move(points);
+    bolt.color = color;
+    bolt.width = width;
+    bolt.life = life;
+    bolt.maxLife = life;
+    bolt.delay = emitDelay_;
+    bolt.core = core;
     bolts_.push_back(std::move(bolt));
 }
 

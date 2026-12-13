@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-60 -90 120 180" data-units="4" data-pivot="10 0">
+  <!-- Gargoyle - curved stone horns sweeping back, a seam of light in each. -->
+  <path d="M 33.8,-26.5 L -1.8,-41.8 L -31.6,-34.2 L -5.1,-36.0 L 26.2,-13.5 Z" fill="#4A4744" stroke="#2B1D1A" stroke-width="3.0" stroke-linejoin="round"/>
+  <path d="M 33.8,-26.5 L -1.8,-41.8 L -31.6,-34.2 L -3.3,-39.2 Z" fill="#FFFFFF" opacity="0.28"/>
+  <path d="M 26.0,-22.0 L 4.0,-38.0" fill="none" stroke="#FF9A2E" stroke-width="1.8" opacity="0.8"/>
+  <path d="M 26.2,13.5 L -4.8,36.6 L -31.6,34.2 L -1.4,42.4 L 33.8,26.5 Z" fill="#4A4744" stroke="#2B1D1A" stroke-width="3.0" stroke-linejoin="round"/>
+  <path d="M 26.2,13.5 L -4.8,36.6 L -31.6,34.2 L -3.3,39.2 Z" fill="#FFFFFF" opacity="0.28"/>
+  <path d="M 26.0,22.0 L 4.0,38.0" fill="none" stroke="#FF9A2E" stroke-width="1.8" opacity="0.8"/>
+</svg>

@@ -44,6 +44,10 @@ struct RigMotion {
     float gaitRate = 1.0f;       // stride frequency (heavy beasts step slower)
     float sideHeadDeg = 0.0f;    // side heads (head2) splay this far from the middle head
     bool mythic = false;         // glowing eyes, wind-up before strikes, the always-on aura
+    // Mythical Venom (2026-12-13): the Basilisk crawls on two forelimbs; the Manticore's scorpion tail is drawn over
+    // the body, from the rump forward over the back (stinger toward the head).
+    bool twoLegs = false;
+    bool tailOver = false;
 };
 
 struct PetRig {
@@ -56,6 +60,10 @@ struct PetRig {
     RigPart back;   // Mythical: rigid piece over the body (Chimera goat head + spikes, Cerberus spine ridge)
     RigPart arm;    // Mythical (Kraken): one great tentacle, drawn `arms` times around the head, each moving on its own
     int arms = 0;
+    RigPart neck;   // Mythical (Hydra): one long neck (root at x = 0, reaching -X), drawn `necks` times, a head on each
+    RigPart head3;  // Mythical (Hydra): the outer left head; head = inner left, head2 = inner right, head4 = outer right
+    RigPart head4;
+    int necks = 0;
     RigPart eyeOpen, eyeClosed, eyeHappy, eyeFocus;
     Vector2 frontPaw{0.20f, 0.34f};  // x, |y| in art radii
     Vector2 backPaw{-0.62f, 0.30f};

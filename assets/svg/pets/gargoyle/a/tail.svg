@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-296 -34 226 68" data-units="4" data-pivot="-80 0">
+  <!-- Gargoyle - long tail of stone segments, spiked ridge, a barbed spade. -->
+  <defs>
+    <path id="sil" d="M -80.0,-14.0 L -91.3,-13.5 L -102.7,-13.0 L -114.0,-12.4 L -125.3,-11.9 L -136.7,-11.3 L -148.0,-10.7 L -159.3,-10.1 L -170.7,-9.5 L -182.0,-8.8 L -193.3,-8.1 L -204.7,-7.4 L -216.0,-6.6 L -227.3,-5.7 L -238.7,-4.7 L -250.0,-3.0 L -252.0,-14.0 L -282.0,0.0 L -252.0,14.0 L -250.0,3.0 L -238.7,4.7 L -227.3,5.7 L -216.0,6.6 L -204.7,7.4 L -193.3,8.1 L -182.0,8.8 L -170.7,9.5 L -159.3,10.1 L -148.0,10.7 L -136.7,11.3 L -125.3,11.9 L -114.0,12.4 L -102.7,13.0 L -91.3,13.5 L -80.0,14.0 Z"/>
+    <clipPath id="clip"><use href="#sil"/></clipPath>
+  </defs>
+  <use href="#sil" fill="#6C6864"/>
+  <g clip-path="url(#clip)">
+    <path d="M -80.0,-3.0 L -250.0,-1.0 L -250.0,1.0 L -80.0,3.0 Z" fill="#AEA9A2" opacity="0.6"/>
+    <path d="M -96.0,-12.0 L -100.0,0.0 L -96.0,12.0" fill="none" stroke="#32302E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M -118.0,-12.0 L -122.0,0.0 L -118.0,12.0" fill="none" stroke="#32302E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M -140.0,-12.0 L -144.0,0.0 L -140.0,12.0" fill="none" stroke="#32302E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M -162.0,-12.0 L -166.0,0.0 L -162.0,12.0" fill="none" stroke="#32302E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M -184.0,-12.0 L -188.0,0.0 L -184.0,12.0" fill="none" stroke="#32302E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M -206.0,-12.0 L -210.0,0.0 L -206.0,12.0" fill="none" stroke="#32302E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M -228.0,-12.0 L -232.0,0.0 L -228.0,12.0" fill="none" stroke="#32302E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M -110.0,0.0 L -150.0,-2.0 L -190.0,1.0" fill="none" stroke="#7A3A10" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M -110.0,0.0 L -150.0,-2.0 L -190.0,1.0" fill="none" stroke="#FF9A2E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M -110.0,0.0 L -150.0,-2.0 L -190.0,1.0" fill="none" stroke="#FFE2A0" stroke-width="0.65" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <use href="#sil" fill="none" stroke="#2B1D1A" stroke-width="7"/>
+  <path d="M -91.0,-3.0 L -104.0,-17.0 L -101.0,-3.0 Z" fill="#8C8882" stroke="#2B1D1A" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M -91.0,-3.0 L -104.0,-17.0 L -96.0,-3.0 Z" fill="#AEA9A2" opacity="0.7"/>
+  <path d="M -117.0,-3.0 L -130.0,-15.6 L -127.0,-3.0 Z" fill="#8C8882" stroke="#2B1D1A" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M -117.0,-3.0 L -130.0,-15.6 L -122.0,-3.0 Z" fill="#AEA9A2" opacity="0.7"/>
+  <path d="M -143.0,-3.0 L -156.0,-14.2 L -153.0,-3.0 Z" fill="#8C8882" stroke="#2B1D1A" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M -143.0,-3.0 L -156.0,-14.2 L -148.0,-3.0 Z" fill="#AEA9A2" opacity="0.7"/>
+  <path d="M -169.0,-3.0 L -182.0,-12.8 L -179.0,-3.0 Z" fill="#8C8882" stroke="#2B1D1A" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M -169.0,-3.0 L -182.0,-12.8 L -174.0,-3.0 Z" fill="#AEA9A2" opacity="0.7"/>
+  <path d="M -195.0,-3.0 L -208.0,-11.4 L -205.0,-3.0 Z" fill="#8C8882" stroke="#2B1D1A" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M -195.0,-3.0 L -208.0,-11.4 L -200.0,-3.0 Z" fill="#AEA9A2" opacity="0.7"/>
+  <path d="M -221.0,-3.0 L -234.0,-10.0 L -231.0,-3.0 Z" fill="#8C8882" stroke="#2B1D1A" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M -221.0,-3.0 L -234.0,-10.0 L -226.0,-3.0 Z" fill="#AEA9A2" opacity="0.7"/>
+  <path d="M -248.0,-14.0 L -284.0,0.0 L -248.0,14.0 L -258.0,0.0 Z" fill="#8C8882" stroke="#2B1D1A" stroke-width="2.6" stroke-linejoin="round"/>
+</svg>

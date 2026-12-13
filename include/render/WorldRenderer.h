@@ -266,6 +266,21 @@ private:
     void TidalEyeGlow(Vector2 at, float size, float strength, float time, int tone);
     void DrawTidalZone(const GroundZone& zone, float fade, float time);
     void DrawTidalProjectile(const Projectile& projectile, float time);
+    // THUNDER batch (ThunderRenderer.cpp). Eye tone: 0 storm blue, 1 Raiju gold, 2 Pegasus pale blue.
+    void DrawThunderAura(const Pet& pet, Vector2 ground, float radius, float time, float windup, float coil);
+    void ThunderEyeGlow(Vector2 at, float size, float strength, float time, int tone);
+    void DrawThunderZone(const GroundZone& zone, float fade, float time);
+    void DrawThunderProjectile(const Projectile& projectile, float time);
+    void DrawRaijuFlash(const Pet& pet, float radius, float time);  // the Raiju as a bolt (Flashstep)
+    // QUAKE batch (QuakeRenderer.cpp). Eye tone: 0 Behemoth earth-gold, 1 World Turtle amber-teal, 2 Gargoyle orange.
+    void DrawQuakeAura(const Pet& pet, Vector2 ground, float radius, float time, float windup, float coil);
+    void QuakeEyeGlow(Vector2 at, float size, float strength, float time, int tone);
+    void DrawQuakeZone(const GroundZone& zone, float fade, float time);
+    // VENOM batch (VenomRenderer.cpp). Eye tone: 0 Hydra yellow, 1 Basilisk toxic green, 2 Manticore blood red.
+    void DrawVenomAura(const Pet& pet, Vector2 ground, float radius, float time, float windup, float coil);
+    void VenomEyeGlow(Vector2 at, float size, float strength, float time, int tone);
+    void DrawVenomZone(const GroundZone& zone, float fade, float time);
+    void DrawVenomMythProjectile(const Projectile& projectile, float time);
     void DrawProjectiles(const GameSession& session, float time);
     void DrawCombatEffects(const EffectsSystem& effects);
     void DrawStatusVisuals(const StatusEffects& status, Vector2 position, float radius, float time, bool iceChill = false, Element element = Element::Neutral);

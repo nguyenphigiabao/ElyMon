@@ -109,6 +109,7 @@ void StatusEffects::Apply(StatusType type, float duration, float strength, float
     if (stacking) {
         existing->stacks = std::min(std::max(1, maxStacks), existing->stacks + 1);
         existing->strength = std::max(existing->strength, strength);
+        existing->strength2 = std::max(existing->strength2, strength2);  // Mythical Venom poison mark (2026-12-13)
         existing->remaining = std::max(existing->remaining, duration);
         existing->duration = std::max(existing->duration, duration);
     } else if (type == StatusType::Shield) {

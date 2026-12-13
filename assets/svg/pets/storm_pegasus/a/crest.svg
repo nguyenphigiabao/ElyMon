@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-100 -50 180 100" data-units="4" data-pivot="24 0">
+  <!-- Storm Pegasus - mane of storm clouds billowing back, lightning flickering inside (no ink). -->
+  <circle cx="58.0" cy="3.0" r="16.7" fill="#2E3444"/>
+  <circle cx="50.5" cy="12.3" r="9.7" fill="#2E3444"/>
+  <circle cx="50.5" cy="-6.3" r="9.0" fill="#2E3444"/>
+  <circle cx="38.0" cy="-1.0" r="18.5" fill="#2E3444"/>
+  <circle cx="28.5" cy="10.8" r="15.9" fill="#2E3444"/>
+  <circle cx="28.5" cy="-12.8" r="15.2" fill="#2E3444"/>
+  <circle cx="18.0" cy="6.0" r="19.4" fill="#2E3444"/>
+  <circle cx="7.5" cy="19.0" r="12.4" fill="#2E3444"/>
+  <circle cx="7.5" cy="-7.0" r="14.8" fill="#2E3444"/>
+  <circle cx="-2.0" cy="0.0" r="23.0" fill="#2E3444"/>
+  <circle cx="-12.0" cy="12.4" r="16.4" fill="#2E3444"/>
+  <circle cx="-12.0" cy="-12.4" r="13.3" fill="#2E3444"/>
+  <circle cx="-22.0" cy="7.0" r="13.9" fill="#2E3444"/>
+  <circle cx="-30.5" cy="17.5" r="11.6" fill="#2E3444"/>
+  <circle cx="-30.5" cy="-3.5" r="14.1" fill="#2E3444"/>
+  <circle cx="-42.0" cy="1.0" r="15.0" fill="#2E3444"/>
+  <circle cx="-48.5" cy="9.1" r="8.9" fill="#2E3444"/>
+  <circle cx="-48.5" cy="-7.1" r="7.7" fill="#2E3444"/>
+  <circle cx="-60.0" cy="6.0" r="8.2" fill="#2E3444"/>
+  <circle cx="-64.5" cy="11.6" r="7.3" fill="#2E3444"/>
+  <circle cx="-64.5" cy="0.4" r="7.5" fill="#2E3444"/>
+  <circle cx="55.0" cy="-1.0" r="13.0" fill="#4E566A"/>
+  <circle cx="47.5" cy="8.3" r="7.6" fill="#4E566A"/>
+  <circle cx="47.5" cy="-10.3" r="7.0" fill="#4E566A"/>
+  <circle cx="35.0" cy="-5.0" r="14.5" fill="#4E566A"/>
+  <circle cx="25.5" cy="6.8" r="12.4" fill="#4E566A"/>
+  <circle cx="25.5" cy="-16.8" r="11.9" fill="#4E566A"/>
+  <circle cx="15.0" cy="2.0" r="15.2" fill="#4E566A"/>
+  <circle cx="4.5" cy="15.0" r="9.7" fill="#4E566A"/>
+  <circle cx="4.5" cy="-11.0" r="11.5" fill="#4E566A"/>
+  <circle cx="-5.0" cy="-4.0" r="17.9" fill="#4E566A"/>
+  <circle cx="-15.0" cy="8.4" r="12.8" fill="#4E566A"/>
+  <circle cx="-15.0" cy="-16.4" r="10.4" fill="#4E566A"/>
+  <circle cx="-25.0" cy="3.0" r="10.9" fill="#4E566A"/>
+  <circle cx="-33.5" cy="13.5" r="9.0" fill="#4E566A"/>
+  <circle cx="-33.5" cy="-7.5" r="11.0" fill="#4E566A"/>
+  <circle cx="-45.0" cy="-3.0" r="11.7" fill="#4E566A"/>
+  <circle cx="-51.5" cy="5.1" r="7.0" fill="#4E566A"/>
+  <circle cx="-51.5" cy="-11.1" r="6.0" fill="#4E566A"/>
+  <circle cx="-63.0" cy="2.0" r="6.4" fill="#4E566A"/>
+  <circle cx="-67.5" cy="7.6" r="5.7" fill="#4E566A"/>
+  <circle cx="-67.5" cy="-3.6" r="5.8" fill="#4E566A"/>
+  <circle cx="53.0" cy="-4.0" r="8.4" fill="#7C8598"/>
+  <circle cx="45.5" cy="5.3" r="4.8" fill="#7C8598"/>
+  <circle cx="45.5" cy="-13.3" r="4.5" fill="#7C8598"/>
+  <circle cx="33.0" cy="-8.0" r="9.3" fill="#7C8598"/>
+  <circle cx="23.5" cy="3.8" r="8.0" fill="#7C8598"/>
+  <circle cx="23.5" cy="-19.8" r="7.6" fill="#7C8598"/>
+  <circle cx="13.0" cy="-1.0" r="9.7" fill="#7C8598"/>
+  <circle cx="2.5" cy="12.0" r="6.2" fill="#7C8598"/>
+  <circle cx="2.5" cy="-14.0" r="7.4" fill="#7C8598"/>
+  <circle cx="-7.0" cy="-7.0" r="11.5" fill="#7C8598"/>
+  <circle cx="-17.0" cy="5.4" r="8.2" fill="#7C8598"/>
+  <circle cx="-17.0" cy="-19.4" r="6.6" fill="#7C8598"/>
+  <circle cx="-27.0" cy="0.0" r="7.0" fill="#7C8598"/>
+  <circle cx="-35.5" cy="10.5" r="5.8" fill="#7C8598"/>
+  <circle cx="-35.5" cy="-10.5" r="7.0" fill="#7C8598"/>
+  <circle cx="-47.0" cy="-6.0" r="7.5" fill="#7C8598"/>
+  <circle cx="-53.5" cy="2.1" r="4.5" fill="#7C8598"/>
+  <circle cx="-53.5" cy="-14.1" r="3.8" fill="#7C8598"/>
+  <circle cx="-65.0" cy="-1.0" r="4.1" fill="#7C8598"/>
+  <circle cx="-69.5" cy="4.6" r="3.7" fill="#7C8598"/>
+  <circle cx="-69.5" cy="-6.6" r="3.7" fill="#7C8598"/>
+  <circle cx="52.0" cy="-6.0" r="4.3" fill="#B8C0CE"/>
+  <circle cx="32.0" cy="-10.0" r="4.8" fill="#B8C0CE"/>
+  <circle cx="12.0" cy="-3.0" r="5.1" fill="#B8C0CE"/>
+  <circle cx="-8.0" cy="-9.0" r="6.0" fill="#B8C0CE"/>
+  <circle cx="-28.0" cy="-2.0" r="3.6" fill="#B8C0CE"/>
+  <circle cx="-48.0" cy="-8.0" r="3.9" fill="#B8C0CE"/>
+  <circle cx="-66.0" cy="-3.0" r="2.1" fill="#B8C0CE"/>
+    <path d="M 40.0,-2.0 L 28.8,-7.9 L 16.7,-3.9 L 5.3,-8.4 L -6.8,-4.3 L -18.2,-8.7 L -30.0,-8.0" fill="none" stroke="#1C4AA8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" opacity="0.8"/>
+    <path d="M 40.0,-2.0 L 28.8,-7.9 L 16.7,-3.9 L 5.3,-8.4 L -6.8,-4.3 L -18.2,-8.7 L -30.0,-8.0" fill="none" stroke="#4FB4FF" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 40.0,-2.0 L 28.8,-7.9 L 16.7,-3.9 L 5.3,-8.4 L -6.8,-4.3 L -18.2,-8.7 L -30.0,-8.0" fill="none" stroke="#F2FAFF" stroke-width="0.65" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 10.0,6.0 L -2.8,13.9 L -15.8,17.6 L -30.0,1.1 L -43.2,2.1 L -56.0,10.0" fill="none" stroke="#1C4AA8" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" opacity="0.8"/>
+    <path d="M 10.0,6.0 L -2.8,13.9 L -15.8,17.6 L -30.0,1.1 L -43.2,2.1 L -56.0,10.0" fill="none" stroke="#4FB4FF" stroke-width="1.19" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 10.0,6.0 L -2.8,13.9 L -15.8,17.6 L -30.0,1.1 L -43.2,2.1 L -56.0,10.0" fill="none" stroke="#F2FAFF" stroke-width="0.455" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

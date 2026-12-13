@@ -142,7 +142,16 @@ void WorldRenderer::DrawTidalZone(const GroundZone& z, float fade, float time) {
         DrawVfxSprite(VfxSprite::WetGround, whirl ? Add(z.position, Scale(FromAngle(a + drift), d)) : at, size, (a + drift) * kRadToDeg,
                       gfx::WithAlpha(WHITE, 0.85f * fade));
     }
-    if (whirl) {
+    if (whirl && z.strikes > 0) {
+        // Kraken's Wrath (owner 2026-12-11: the whirlpool was too small): a giant maelstrom pit opens across the
+        // whole zone (growing out over 0.6 s), a second layer of it turning faster inside, the small whirlpool
+        // racing at the eye.
+        const float u = std::clamp((z.duration - z.remaining) / 0.6f, 0.0f, 1.0f);
+        const float grow = 0.35f + 0.65f * (1.0f - (1.0f - u) * (1.0f - u));
+        DrawVfxSprite(VfxSprite::KrakenMaelstrom, z.position, z.radius * 2.1f * grow, -time * 55.0f, gfx::WithAlpha(WHITE, 0.92f * fade));
+        DrawVfxSprite(VfxSprite::KrakenMaelstrom, z.position, z.radius * 1.3f * grow, -time * 95.0f + 70.0f, gfx::WithAlpha(WHITE, 0.35f * fade));
+        DrawVfxSprite(VfxSprite::Whirlpool, z.position, z.radius * 0.6f * grow, -time * 210.0f, gfx::WithAlpha(WHITE, 0.75f * fade));
+    } else if (whirl) {
         const float spin = z.style == 1 ? 160.0f : 110.0f;
         DrawVfxSprite(VfxSprite::Whirlpool, z.position, z.radius * 1.0f, -time * spin, gfx::WithAlpha(WHITE, 0.85f * fade));
         DrawVfxSprite(VfxSprite::Whirlpool, z.position, z.radius * 0.6f, -time * spin * 1.6f + 40.0f, gfx::WithAlpha(WHITE, 0.6f * fade));

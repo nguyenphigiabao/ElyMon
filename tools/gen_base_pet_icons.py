@@ -33,7 +33,14 @@ PAL = {
     "Glacial": dict(dark="#2E5EA8", base="#8FCDF0", light="#D4F2FF", core="#FFFFFF", accent="#7FF0FF"),
     # Mythical Tidal (2026-12-10): deep sea blue, turquoise water, white foam
     "Tidal": dict(dark="#0E3C7A", base="#2E9AD8", light="#8EE4F2", core="#F2FFFF", accent="#4FE6D6"),
+    # Mythical Thunder (2026-12-10): storm-cloud navy, electric blue lightning, white-hot core, gold
+    "Thunder": dict(dark="#1A2660", base="#4FA8FF", light="#B4DEFF", core="#FFFFFF", accent="#FFD24A"),
+    # Mythical Quake (2026-12-11): slate and sandstone, amber seismic light, teal mineral crystal
+    "Quake": dict(dark="#4A3A2A", base="#A08460", light="#D8C29A", core="#FFE2A0", accent="#FF9A2E"),
+    # Mythical Venom (2026-12-13): venom violet with acid green, dark chitin
+    "Venom": dict(dark="#3E1856", base="#8ED23A", light="#D4FF8A", core="#F2FFD8", accent="#B070E6"),
 }
+STONE = dict(dark="#4C463E", base="#7E766A", light="#B0A894")
 OBSIDIAN = dict(dark="#1C1416", base="#3A2A2C", light="#6E565A")
 # Bone / horn / tooth tones shared by every element (subjects that are not energy).
 BONE = dict(dark="#B8A27E", base="#F2E6CC", light="#FFFFFF")
@@ -709,6 +716,170 @@ def tspear(P):
     return out
 
 
+# --- Mythical Thunder (2026-12-10) ---------------------------------------------------------------
+def thunder_cloud(P, cx, cy, s):
+    """A dark storm cloud (puffs), lit along the top."""
+    out = [path(f"M {cx - 40 * s},{cy + 10 * s} C {cx - 50 * s},{cy - 4 * s} {cx - 34 * s},{cy - 18 * s} {cx - 22 * s},{cy - 12 * s} "
+                f"C {cx - 18 * s},{cy - 30 * s} {cx + 6 * s},{cy - 34 * s} {cx + 14 * s},{cy - 18 * s} "
+                f"C {cx + 30 * s},{cy - 26 * s} {cx + 48 * s},{cy - 10 * s} {cx + 40 * s},{cy + 10 * s} Z", "#3A4466", 3.2),
+           path(f"M {cx - 30 * s},{cy - 8 * s} C {cx - 22 * s},{cy - 22 * s} {cx - 2 * s},{cy - 28 * s} {cx + 10 * s},{cy - 16 * s} "
+                f"C {cx - 4 * s},{cy - 18 * s} {cx - 18 * s},{cy - 14 * s} {cx - 30 * s},{cy - 8 * s} Z", "#8A96B8", 0)]
+    return out
+
+
+def skybolt(P):
+    """A giant bolt from a storm cloud striking the ground in a burst (Wrath of the Storm, Heaven's Thunder)."""
+    out = thunder_cloud(P, 64, 34, 1.15)
+    out.append(path("M 66,40 L 50,70 L 62,70 L 46,108 L 84,62 L 70,62 L 82,40 Z", P["base"], 3.4))
+    out.append(path("M 68,44 L 56,68 L 66,68 L 56,96 L 78,64 L 66,64 L 76,44 Z", P["core"], 0))
+    out.append(line("M 30,112 L 44,104 M 98,112 L 82,104 M 64,118 L 60,108", P["light"], 3))
+    return out
+
+
+def cyclone(P):
+    """A storm cyclone funnel with a bolt inside (Cyclone Wings)."""
+    out = []
+    for i, (y, w) in enumerate(((26, 46), (44, 38), (62, 30), (80, 22), (96, 14))):
+        x = 64 + (i % 2) * 4 - 2
+        out.append(path(f"M {x - w},{y} C {x - w},{y - 9} {x + w},{y - 9} {x + w},{y} C {x + w},{y + 9} {x - w},{y + 9} {x - w},{y} Z",
+                        P["light"] if i % 2 else "#8A96B8", 3))
+    out.append(path("M 64,22 L 54,50 L 64,50 L 56,84 L 76,46 L 66,46 L 72,22 Z", P["base"], 2.6))
+    out.append(line("M 60,108 C 62,112 66,112 68,108", P["light"], 3))
+    return out
+
+
+# --- Mythical Quake (2026-12-11) ----------------------------------------------------------------
+def rock_chunk(x, y, r, tone=None, sw=3.0):
+    t = tone or STONE
+    pts = [(x + r, y - r * 0.2), (x + r * 0.4, y - r * 0.9), (x - r * 0.6, y - r * 0.8), (x - r, y + r * 0.1), (x - r * 0.4, y + r * 0.8), (x + r * 0.7, y + r * 0.6)]
+    return [poly(pts, t["base"], sw), poly([(x + r * 0.9, y - r * 0.2), (x + r * 0.35, y - r * 0.75), (x - r * 0.5, y - r * 0.66), (x - r * 0.1, y - r * 0.1)], t["light"], 0)]
+
+
+def ground_crack(P, y=108):
+    return [path(f"M 4,{y} C 30,{y - 6} 50,{y + 2} 64,{y - 4} C 80,{y - 10} 100,{y} 124,{y - 4} L 124,128 L 4,128 Z", "#3A2E24", 3),
+            line(f"M 30,{y + 2} L 44,{y + 10} L 52,{y + 4} L 66,{y + 14} M 84,{y} L 96,{y + 10}", P["accent"], 3)]
+
+
+def boulders(P):
+    """Giant boulders bursting up out of a split ground (Worldbreaker)."""
+    out = ground_crack(P, 100)
+    out += rock_chunk(64, 50, 28) + rock_chunk(28, 74, 15) + rock_chunk(100, 70, 18)
+    out.append(line("M 52,62 L 60,56 L 58,48 M 70,40 L 76,48", P["accent"], 3))
+    for (x, y) in ((40, 30), (88, 26), (18, 50), (112, 44)):
+        out.append(poly([(x - 4, y + 3), (x, y - 5), (x + 5, y + 2)], STONE["light"], 2))
+    return out
+
+
+def strata(P):
+    """Plates of layered strata heaving up at slants (Continental Collapse)."""
+    out = ground_crack(P, 104)
+    for (x0, lean, h, w) in ((18, -8, 56, 26), (52, 6, 80, 30), (90, -4, 62, 28)):
+        top = 104 - h
+        pts = [(x0, 104), (x0 + lean, top + 8), (x0 + lean + w * 0.5, top), (x0 + lean + w, top + 10), (x0 + w, 104)]
+        out.append(poly(pts, P["base"], 3.4))
+        for k in range(1, 4):
+            yy = top + 10 + k * (h - 10) / 4
+            out.append(line(f"M {f(x0 + 2)},{f(yy + 3)} L {f(x0 + w - 2)},{f(yy - 2)}", P["dark"], 2.6))
+        out.append(poly([(x0 + lean + 2, top + 9), (x0 + lean + w * 0.5, top + 2), (x0 + lean + w - 2, top + 10), (x0 + lean + w * 0.5, top + 14)], "#6E9A3E", 0))
+    return out
+
+
+def pillars(P):
+    """Giant stone pillars erupting in a row from the ground (Colossus Awakening)."""
+    out = ground_crack(P, 110)
+    for (x, h, w) in ((26, 58, 16), (62, 90, 22), (100, 70, 18)):
+        top = 110 - h
+        out.append(poly([(x - w, 110), (x - w + 3, top + 10), (x - 4, top), (x + 6, top + 8), (x + w - 2, top + 4), (x + w, 110)], STONE["base"], 3.4))
+        out.append(poly([(x - w + 4, 108), (x - w + 6, top + 12), (x - 4, top + 3), (x - 2, 108)], STONE["light"], 0))
+        out.append(line(f"M {x + 2},{top + 14} L {x - 2},{top + 34} L {x + 4},{top + 50}", P["accent"], 2.6))
+    return out
+
+
+def wall(P):
+    """A ring of stone walls rising round a shelter (Earth Guardian)."""
+    out = [ellipse(64, 100, 52, 14, "#3A2E24", 3)]
+    for (x, y, h, w) in ((22, 86, 40, 22), (106, 86, 40, 22), (44, 104, 46, 26), (84, 104, 46, 26)):
+        out.append(poly([(x - w / 2, y), (x - w / 2, y - h), (x - w / 4, y - h - 5), (x + w / 4, y - h - 2), (x + w / 2, y - h - 6), (x + w / 2, y)], STONE["base"], 3.2))
+        for k in range(1, 3):
+            out.append(line(f"M {f(x - w / 2 + 2)},{f(y - h * k / 3)} L {f(x + w / 2 - 2)},{f(y - h * k / 3)}", STONE["dark"], 2.2))
+        out.append(line(f"M {f(x)},{f(y - h)} L {f(x)},{f(y - h * 2 / 3)} M {f(x - w / 4)},{f(y - h * 2 / 3)} L {f(x - w / 4)},{f(y - h / 3)}", STONE["dark"], 2))
+    out.append(circle(64, 70, 10, P["accent"], 2.4))
+    return out
+
+
+# --- Mythical Venom (2026-12-13) ----------------------------------------------------------------
+def serpent_head(x, y, s, ang, P, frill=True):
+    """One serpent head (jaws open, fangs) at (x, y) pointing `ang` degrees, size `s`."""
+    import math as _m
+    a = _m.radians(ang)
+    c, sn = _m.cos(a), _m.sin(a)
+
+    def T(px, py):
+        return (x + (px * c - py * sn) * s, y + (px * sn + py * c) * s)
+    out = []
+    if frill:
+        for k in (-1, 0, 1):
+            out.append(poly([T(-6, k * 4), T(-16, k * 12 - 2), T(-2, k * 8)], "#34402A", 2))
+    out.append(poly([T(0, -9), T(14, -10), T(24, -4), T(20, 0), T(24, 4), T(14, 10), T(0, 9), T(-4, 0)], "#5E7048", 3))
+    out.append(poly([T(18, -2), T(26, -5), T(26, 5), T(18, 2)], "#B02A2A", 0))
+    out.append(poly([T(22, -4), T(26, -1), T(23, -1)], BONE["base"], 1.4))
+    out.append(poly([T(22, 4), T(26, 1), T(23, 1)], BONE["base"], 1.4))
+    out.append(circle(*T(12, -5), 2.2 * s, "#F2D23A", 1.4))
+    out.append(circle(*T(12, 5), 2.2 * s, "#F2D23A", 1.4))
+    return out
+
+
+def heads(P):
+    """Serpent heads striking out in every direction from one body (Serpent Barrage)."""
+    out = [ellipse(64, 106, 30, 14, "#46533A", 3.5)]
+    for (ex, ey, ang, sz) in ((22, 40, -130, 1.3), (64, 22, -90, 1.5), (106, 40, -50, 1.3), (16, 82, 180, 1.1), (112, 82, 0, 1.1)):
+        out.append(line(f"M 64,100 C {f((64 + ex) / 2)},{f(96)} {f(ex)},{f(ey + 30)} {f(ex)},{f(ey + 8)}", INK, 15))
+        out.append(line(f"M 64,100 C {f((64 + ex) / 2)},{f(96)} {f(ex)},{f(ey + 30)} {f(ex)},{f(ey + 8)}", "#5E7048", 9))
+        out += serpent_head(ex, ey + 6, sz, ang, P, False)
+    return out
+
+
+def toxstorm(P):
+    """A toxic storm: a churning cloud of venom gas pouring a torrent onto a bubbling pool (Eternal Venom)."""
+    out = [ellipse(64, 108, 54, 14, P["dark"], 3.5), ellipse(64, 106, 42, 9, P["base"])]
+    for (x, y, r) in ((36, 40, 22), (64, 30, 26), (94, 42, 22), (50, 54, 18), (80, 56, 18)):
+        out.append(circle(x, y, r, "#6A2C92", 3.5))
+    for (x, y, r) in ((40, 36, 12), (66, 24, 14), (92, 38, 11)):
+        out.append(circle(x, y, r, P["accent"], 0))
+    for x in (40, 58, 76, 92):
+        out.append(path(f"M {x},64 C {x - 4},78 {x + 2},90 {x - 2},100 L {x + 6},100 C {x + 8},88 {x + 4},76 {x + 6},64 Z", P["base"], 2.4))
+    for (x, y) in ((30, 104), (98, 102), (64, 110)):
+        out.append(circle(x, y, 4, P["light"], 1.6))
+    return out
+
+
+def stare(P):
+    """The Basilisk's stare: a huge serpent eye blazing green, beams pouring down on a stone-grey ground."""
+    out = [path("M 6,48 C 28,14 100,14 122,48 C 100,82 28,82 6,48 Z", "#1A2A12", 3.5),
+           path("M 14,48 C 32,22 96,22 114,48 C 96,74 32,74 14,48 Z", P["base"], 0),
+           path("M 26,48 C 40,30 88,30 102,48 C 88,66 40,66 26,48 Z", P["light"], 0),
+           path("M 64,22 C 72,36 72,60 64,74 C 56,60 56,36 64,22 Z", INK, 0)]
+    for x0 in (30, 64, 98):
+        out.append(path(f"M {x0 - 6},70 L {x0 + 6},70 L {x0 + 16},118 L {x0 - 16},118 Z", P["base"], 0, ' opacity="0.45"'))
+    out.append(path("M 4,112 C 30,104 98,104 124,112 L 124,128 L 4,128 Z", "#8A8478", 3))
+    out.append(line("M 30,114 L 40,120 L 52,114 M 78,116 L 90,121", "#4A463E", 2.4))
+    return out
+
+
+def plague(P):
+    """A giant scorpion stinger plunging down into an eruption of venom (Plague Execution)."""
+    out = [path("M 6,116 C 20,92 40,100 50,84 C 58,96 70,96 78,84 C 88,100 108,92 122,116 Z", P["base"], 3.5),
+           path("M 22,114 C 34,100 46,106 52,96 C 60,104 68,104 76,96 C 82,106 96,100 106,114 Z", P["light"], 0)]
+    for i, (x, y) in enumerate(((106, 12), (96, 22), (86, 32), (76, 42))):
+        out.append(circle(x, y, 12 - i, "#2C2434", 3.5))
+        out.append(ellipse(x - 3, y - 3, 4, 2.5, "#6E5A7C"))
+    out.append(path("M 70,46 C 58,54 60,70 64,86 C 72,70 78,60 80,52 Z", "#18121E", 3.4))
+    out.append(path("M 64,86 L 58,98 L 70,92 Z", BONE["base"], 2.4))
+    for (x, y) in ((34, 72), (94, 70), (20, 92), (110, 92)):
+        out.append(circle(x, y, 5, P["accent"], 2))
+    return out
+
+
 SUBJECTS = {
     "claw": lambda P: claw(P), "maul": lambda P: paw(P), "bite": jaw, "gore": horn, "charge": charge, "stomp": stomp,
     "quake": quake, "trunk": trunk, "trumpet": lambda P: waves(P, "trumpet"), "tail": tail, "pincer": pincer, "sting": stinger,
@@ -724,10 +895,42 @@ SUBJECTS = {
     "snowball": snowball, "breath": breath, "shard": shard,
     "tsunami": tsunami, "whirlpool": whirlpool, "column": column, "fangs": fangs, "pressure": pressure, "slam": slam,
     "kraken": kraken, "hoof": hoof, "tspear": tspear,
+    "skybolt": skybolt, "cyclone": cyclone,
+    "boulders": boulders, "strata": strata, "pillars": pillars, "wall": wall,
+    "heads": heads, "toxstorm": toxstorm, "stare": stare, "plague": plague,
 }
 
 # Subject from the skill name first (most specific phrase first), then its fx, then its behavior, so the six
 # icons of one pet never repeat a subject (pick_subjects). The fx alone often repeats inside a kit.
+# Mythical Thunder (2026-12-10): only for Thunder skills (the Peregrine Falcon also has a "Storm Dive").
+THUNDER_KEYWORDS = [
+    ("wrath of the storm", "skybolt"), ("lightning barrage", "storm"), ("storm dive", "dive"), ("thunder talons", "talon"),
+    ("sky's judgement", "eye"), ("thunder quill", "feather"), ("thunder god rampage", "frenzy"), ("chain thunder", "arc"),
+    ("flashstep", "dash"), ("lightning claw", "claw"), ("static charge", "shock"), ("thunder rake", "paw"),
+    ("heaven's thunder", "skybolt"), ("cyclone wings", "cyclone"), ("tempest flight", "wing"), ("storm hooves", "stomp"),
+    ("sky current", "feather"), ("storm hoof", "hoof"),
+]
+
+# Mythical Quake (2026-12-11): only for Quake skills.
+QUAKE_KEYWORDS = [
+    ("worldbreaker", "boulders"), ("titan slam", "quake"), ("mountain charge", "charge"), ("stone fortress", "guard"),
+    ("living bedrock", "shell"), ("crag tusks", "gore"),
+    ("continental collapse", "strata"), ("tectonic stomp", "stomp"), ("fortress shell", "shell"), ("earth guardian", "wall"),
+    ("ancient bulwark", "guard"), ("strata jaws", "bite"),
+    ("colossus awakening", "pillars"), ("stone talons", "talon"), ("ruinous dive", "dive"), ("earthen wings", "wing"),
+    ("statue's vigil", "eye"), ("granite claw", "claw"),
+]
+
+# Mythical Venom (2026-12-13): only for Venom skills.
+VENOM_KEYWORDS = [
+    ("eternal venom", "toxstorm"), ("toxic spit", "spit"), ("serpent barrage", "heads"), ("venom bite", "bite"),
+    ("many-fanged", "drops"), ("hydra fangs", "fangs"),
+    ("death stare", "stare"), ("corrosive tail", "tail"), ("venom strike", "pounce"), ("petrifying gaze", "eye"),
+    ("baleful", "mark"), ("basilisk fang", "fangs"),
+    ("plague execution", "plague"), ("toxic spikes", "spikes"), ("scorpion rush", "dash"), ("venom claw", "paw"),
+    ("scorpion's sting", "sting"), ("manticore claws", "claw"),
+]
+
 KEYWORDS = [
     # Mythical Tidal (2026-12-10)
     ("wrath of the deep", "column"), ("maelstrom", "whirlpool"), ("tidal surge", "tsunami"), ("abyssal bite", "bite"),
@@ -782,7 +985,8 @@ BEHAVIOR_FALLBACK = {
 
 def candidates(skill):
     name = skill["name"].lower()
-    out = [subj for key, subj in KEYWORDS if key in name]
+    words = (THUNDER_KEYWORDS if skill.get("element") == "Thunder" else []) + (QUAKE_KEYWORDS if skill.get("element") == "Quake" else []) + (VENOM_KEYWORDS if skill.get("element") == "Venom" else []) + KEYWORDS
+    out = [subj for key, subj in words if key in name]
     out.append(skill["fx"])
     out += BEHAVIOR_FALLBACK.get(skill.get("behavior", ""), [])
     out += ["orb", "nova", "mark", "eye", "dash", "guard"]
@@ -819,12 +1023,23 @@ def sigil(element, P):
         return [poly([(x - 10, y + 8), (x - 8, y - 4), (x + 2, y - 10), (x + 10, y - 2), (x + 8, y + 8)], "#B08A5A", 2.6)]
     if element == "Lightning":
         return [path(f"M {x + 2},{y - 13} L {x - 8},{y + 2} L {x},{y + 2} L {x - 4},{y + 13} L {x + 8},{y - 3} L {x},{y - 3} L {x + 6},{y - 13} Z", P["accent"], 2.2)]
+    if element == "Thunder":
+        return [path(f"M {x - 11},{y - 1} C {x - 13},{y - 8} {x - 6},{y - 12} {x - 2},{y - 9} C {x},{y - 15} {x + 9},{y - 15} {x + 10},{y - 8} "
+                     f"C {x + 14},{y - 8} {x + 14},{y - 1} {x + 10},{y - 1} Z", "#4A5478", 2.2),
+                path(f"M {x + 1},{y - 2} L {x - 5},{y + 7} L {x},{y + 7} L {x - 3},{y + 14} L {x + 6},{y + 4} L {x + 1},{y + 4} L {x + 4},{y - 2} Z", P["accent"], 1.8)]
     if element == "Tidal":
         return [path(f"M {x - 11},{y + 8} C {x - 10},{y - 2} {x - 2},{y - 12} {x + 8},{y - 10} C {x + 12},{y - 9} {x + 12},{y - 3} {x + 7},{y - 3} "
                      f"C {x + 3},{y - 3} {x + 1},{y + 1} {x + 4},{y + 4} C {x + 7},{y + 7} {x + 11},{y + 8} {x + 11},{y + 8} Z", P["base"], 2.4)]
     if element == "Glacial":
         return [poly([(x - 10, y + 8), (x - 7, y - 6), (x, y - 13), (x + 6, y - 4), (x + 10, y + 8)], P["base"], 2.4),
                 poly([(x - 7, y - 6), (x, y - 13), (x, y + 8), (x - 10, y + 8)], P["light"], 0)]
+    if element == "Quake":
+        return [poly([(x - 11, y + 8), (x - 8, y - 4), (x + 1, y - 11), (x + 10, y - 3), (x + 9, y + 8)], "#8A8070", 2.4),
+                line(f"M {x - 6},{y - 3} L {x},{y + 2} L {x - 2},{y + 8} M {x},{y + 2} L {x + 6},{y - 4}", P["accent"], 2.2)]
+    if element == "Venom":
+        return [path(f"M {x},{y - 13} C {x + 7},{y - 4} {x + 10},{y + 2} {x + 8},{y + 7} C {x + 6},{y + 12} {x - 6},{y + 12} {x - 8},{y + 7} "
+                     f"C {x - 10},{y + 2} {x - 7},{y - 4} {x},{y - 13} Z", P["base"], 2.4),
+                circle(x - 2, y + 3, 3, P["accent"], 0), circle(x + 4, y - 1, 2, P["accent"], 0)]
     if element == "Magma":
         return [poly([(x - 11, y + 9), (x - 3, y - 6), (x + 3, y - 6), (x + 11, y + 9)], OBSIDIAN["base"], 2.4),
                 path(f"M {x - 3},{y - 6} C {x - 4},{y - 12} {x},{y - 16} {x},{y - 16} C {x},{y - 16} {x + 4},{y - 12} {x + 3},{y - 6} Z", P["accent"], 2)]

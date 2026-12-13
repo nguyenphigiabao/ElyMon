@@ -24,7 +24,31 @@ enum class ProjectileLook : std::uint8_t { Orb, Shard, Feather, Bubble, Stone, B
                                           StormFeather, Plasma, WebBall,  // Base Pet signatures (2026-12-07)
                                           MagmaFeather, MagmaOrb, MagmaBolt,  // Mythical Magma (2026-12-09)
                                           GlacialShard, GlacialOrb, GlacialLance,  // Mythical Glacial (2026-12-10)
-                                          AbyssOrb, TideSpear };  // Mythical Tidal (2026-12-10)
+                                          AbyssOrb, TideSpear,   // Mythical Tidal (2026-12-10)
+                                          ThunderQuill,          // Mythical Thunder (2026-12-10)
+                                          VenomGlob, VenomSpike };  // Mythical Venom (2026-12-13)
+// GroundZone::style for Mythical Venom zones (VenomRenderer, VenomVfx).
+namespace venom_zone {
+constexpr std::uint8_t kPool = 0;     // a corrosive pool (spit, spikes, Venom Strike, trails)
+constexpr std::uint8_t kStorm = 1;    // Eternal Venom: the toxic storm
+constexpr std::uint8_t kStare = 2;    // Death Stare: the field crushed by the stare
+constexpr std::uint8_t kCorrode = 3;  // Corrosive Tail: corroding splash round the Basilisk
+constexpr std::uint8_t kSpikes = 4;   // Plague Execution: giant venom spikes raining down
+constexpr std::uint8_t kPlague = 5;   // Plague Execution: the plague cloud left after the explosion
+}  // namespace venom_zone
+// GroundZone::style for Mythical Quake zones (QuakeRenderer, QuakeVfx).
+namespace quake_zone {
+constexpr std::uint8_t kQuake = 1;      // Worldbreaker: quake ground under boulders (storm of strikes)
+constexpr std::uint8_t kFortress = 2;   // Stone Fortress: jagged rock grinding round the Behemoth
+constexpr std::uint8_t kShell = 3;      // Fortress Shell: the World Turtle's stored force
+constexpr std::uint8_t kWalls = 4;      // Earth Guardian: the ring of stone walls
+constexpr std::uint8_t kBroken = 5;     // Continental Collapse: the broken, heaved battlefield
+constexpr std::uint8_t kDustWhirl = 6;  // Earthen Wings: a whirl of dust and stone shards
+constexpr std::uint8_t kPillars = 7;    // Colossus Awakening: pillars erupting round the landing (storm of strikes)
+constexpr std::uint8_t kRuins = 8;      // the Ultimates' aftermath (owner 2026-12-13): broken ground, rock and walls jutting
+                                        // up, left standing 10 s (Behemoth, World Turtle) / 7 s (Gargoyle); never hits
+constexpr std::uint8_t kHidden = 9;     // a zone that only does its gameplay (its look is drawn by a kRuins zone)
+}  // namespace quake_zone
 
 struct Projectile {
     ProjectileLook look = ProjectileLook::Orb;
@@ -71,7 +95,7 @@ struct GroundZone {
     float tickTimer = 0.0f;
     HitPayload tick;          // applied to every enemy inside, each tick
     float endFreeze = 0.0f;   // Frozen Field: freeze whoever is still inside at the end
-    bool endBurst = false;    // Mythical Tidal Maelstrom: the whirlpool collapses in a final hit (endHit)
+    bool endBurst = false;    // Maelstrom collapse / Wrath of the Storm thunderclap: one final hit (endHit)
     HitPayload endHit;
     int strikes = 0, strikesDone = 0; // Thunderstorm pulse schedule, not regular area ticks
     bool small = false;       // trail patches
@@ -79,6 +103,15 @@ struct GroundZone {
     std::uint8_t style = 0;   // beast signature look: 1 spider web (Tarantula), 2 toxin rain (Poison Dart Frog),
                               // 3 river ambush (Crocodile), 4 stampede quake (Boar), 5 venom eruption (Scorpion)
     float mistDelay = 0.0f;   // Glacial Bloom: frost mist starts after the crystal phase
+    // Mythical Quake (2026-12-11): the zone rides with the pet that cast it (Stone Fortress grinding aura, Fortress
+    // Shell); it ends early if that pet is gone. `wall`: a ring of stone walls pushes enemies out of the circle
+    // and keeps them out (World Turtle Earth Guardian).
+    bool followPet = false;
+    bool wall = false;
+    // Visual-only zone: no ticks, no hits (Quake ruins). Its standing stones rise between riseFrom and
+    // riseFrom + riseSpan seconds of age; `visual` picks the stones (0 Behemoth, 1 World Turtle, 2 Gargoyle).
+    bool inert = false;
+    float riseFrom = 0.0f, riseSpan = 0.0f;
     std::vector<int> burningProps; // visual ignition, no resource destruction/rewards
     float fxAccum = 0.0f;     // visual emitter accumulator
     float age = 0.0f;
@@ -100,11 +133,29 @@ public:
     // Phase 4F: the pet was recalled; apples still flying to it are removed. Returns how many.
     int CancelPetApples();
     void AddZone(const GroundZone& zone) { zones_.push_back(zone); }
+    // Mythical Quake Ultimates: the broken ground and the rock jutting up stay for `seconds` (visual only).
+    void AddQuakeRuins(Vector2 at, float radius, float seconds, float riseFrom, float riseSpan, std::uint8_t variant) {
+        GroundZone z;
+        z.element = Element::Quake;
+        z.position = at;
+        z.radius = radius;
+        z.duration = z.remaining = seconds;
+        z.tickInterval = 1.0e6f;
+        z.tickTimer = 1.0e6f;
+        z.inert = true;
+        z.style = quake_zone::kRuins;
+        z.visual = variant;
+        z.riseFrom = riseFrom;
+        z.riseSpan = riseSpan;
+        zones_.push_back(z);
+    }
 
     // Damage, statuses and knockback on one unit (shared by every behaviour).
     void ApplyHit(int unitId, const HitPayload& payload, Vector2 from, UnitSystem& units, EffectsSystem& effects);
     // Area hits; return the number of units hit.
     int HitCircle(Vector2 center, float radius, const HitPayload& payload, UnitSystem& units, EffectsSystem& effects);
+    // Cyclone Wings (owner 2026-12-11): each tick, bolts lash out of the cyclone and jolt the nearest enemies around it.
+    int LashFromCyclone(const GroundZone& z, UnitSystem& units, EffectsSystem& effects);
     int HitCone(Vector2 origin, float angle, float spread, float range, const HitPayload& payload, UnitSystem& units,
                 EffectsSystem& effects);
 

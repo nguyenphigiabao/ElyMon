@@ -89,6 +89,9 @@ void WorldRenderer::DrawZones(const GameSession& session, float time) {
         if (z.element == Element::Magma) { DrawMagmaZone(z, fade, time); continue; }  // Mythical Magma
         if (z.element == Element::Glacial) { DrawGlacialZone(z, fade, time); continue; }  // Mythical Glacial
         if (z.element == Element::Tidal) { DrawTidalZone(z, fade, time); continue; }  // Mythical Tidal
+        if (z.element == Element::Thunder) { DrawThunderZone(z, fade, time); continue; }  // Mythical Thunder
+        if (z.element == Element::Quake) { DrawQuakeZone(z, fade, time); continue; }      // Mythical Quake
+        if (z.element == Element::Venom) { DrawVenomZone(z, fade, time); continue; }      // Mythical Venom
         if (z.style == 1) { DrawWebZone(z, std::min(1.0f, z.remaining / 0.4f), time); continue; }
         if (z.style == 2) { DrawFrogRainZone(z, fade, time); continue; }
         if (z.style >= 3) { DrawBeastZone(z, fade, time); continue; }
@@ -613,6 +616,14 @@ void WorldRenderer::DrawProjectiles(const GameSession& session, float time) {
             DrawTidalProjectile(p, time);  // TidalRenderer.cpp
             continue;
         }
+        if (p.look == ProjectileLook::ThunderQuill) {
+            DrawThunderProjectile(p, time);  // ThunderRenderer.cpp
+            continue;
+        }
+        if (p.look == ProjectileLook::VenomGlob || p.look == ProjectileLook::VenomSpike) {
+            DrawVenomMythProjectile(p, time);  // VenomRenderer.cpp
+            continue;
+        }
         if (p.element == Element::Water || p.element == Element::Earth) {
             DrawElementProjectile(p, time);
             continue;
@@ -679,7 +690,10 @@ void WorldRenderer::DrawProjectiles(const GameSession& session, float time) {
             case ProjectileLook::GlacialOrb:
             case ProjectileLook::GlacialLance:
             case ProjectileLook::AbyssOrb:
-            case ProjectileLook::TideSpear: break;  // drawn above
+            case ProjectileLook::TideSpear:
+            case ProjectileLook::ThunderQuill:
+            case ProjectileLook::VenomGlob:
+            case ProjectileLook::VenomSpike: break;  // drawn above
         }
     }
 }
@@ -697,6 +711,13 @@ void WorldRenderer::DrawCombatEffects(const EffectsSystem& effects) {
             DrawLineEx(b.points[i - 1], b.points[i], b.width, gfx::WithAlpha(b.color, t));
             if (b.color.r == 90 && b.color.g == 170 && b.color.b == 255)
                 DrawLineEx(b.points[i - 1], b.points[i], b.width * 0.43f, gfx::WithAlpha(Color{239,252,255,255}, t));
+        }
+        if (b.core.a > 0) {  // Mythical Thunder: rounded joints and a white-hot core (flickers as it fades)
+            const float flicker = t > 0.5f ? 1.0f : (0.55f + 0.45f * std::sin(b.life * 90.0f));
+            for (std::size_t i = 0; i < b.points.size(); ++i) {
+                if (b.width >= 3.0f) DrawCircleV(b.points[i], b.width * 0.5f, gfx::WithAlpha(b.color, t));
+                if (i > 0) DrawLineEx(b.points[i - 1], b.points[i], b.width * 0.42f, gfx::WithAlpha(b.core, t * flicker));
+            }
         }
     }
 }

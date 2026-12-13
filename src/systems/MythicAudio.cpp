@@ -1,6 +1,7 @@
 #include "systems/MythicAudio.h"
 
 #include "systems/AudioSystem.h"
+#include "systems/SfxHeavy.h"
 #include "systems/SfxSynth.h"
 
 // Mythical Pets, MAGMA batch (2026-12-09): original layered synthesis for Phoenix, Magma Chimera and
@@ -8,6 +9,10 @@
 // a deep body (sub sine sweeps, low-passed rumble), a texture (magma bubbling, rock crackle, fire roar)
 // and a transient (crack, snap, whoosh). Cinematic but kept short; the mixer limits the sum. Files in
 // assets/audio/sfx/mythic/<name>.wav|ogg replace any recipe. Untested by ear.
+// 2026-12-11 (owner): every skill should sound like a volcano erupting. The shared Boom is now a volcanic
+// blast (systems/SfxHeavy): a deep ground-shaking boom and a second burst a beat later, the roaring jet of
+// gas and ash it throws up, rocks raining back down; lava glugs under the magma; the bright crackle (sparks
+// at 1.5-3 kHz) is taken down to dull spitting so nothing reads as a fizz.
 namespace elymon {
 
 using namespace sfx;
@@ -17,33 +22,41 @@ namespace {
 float Pitch(int v) { return v == 0 ? 1.0f : (v == 1 ? 0.92f : 1.07f); }
 
 // --- shared layers -------------------------------------------------------------------------
+namespace hv = sfx::heavy;
+
+// The ground groaning: a low rolling rumble with deep thumps inside it.
 void Rumble(Buffer& b, Rng& rng, float start, float length, float volume) {
-    Noise(b, rng, start, length, volume, {length * 0.25f, length * 0.3f, length * 0.4f}, Filter::LowPass, 160.0f, 70.0f, 0.9f);
-    Tone(b, start, length, 46.0f, 34.0f, volume * 0.8f, {length * 0.2f, length * 0.4f, length * 0.4f}, Wave::Sine, 3.0f, 0.04f);
+    hv::Rumble(b, rng, start, length, volume, 45.0f, 240.0f, 0.3f, true);
+    Tone(b, start, length, 46.0f, 34.0f, volume * 0.4f, {length * 0.2f, length * 0.4f, length * 0.4f}, Wave::Sine, 3.0f, 0.04f);
 }
 
+// A volcanic blast: the "BÙM" that shakes the ground (a deep boom and a second burst a beat later), the roaring
+// jet of gas and ash thrown up, and rocks raining back down. `size` 1 = a big one.
 void Boom(Buffer& b, Rng& rng, float start, float volume, float size) {
-    Tone(b, start, 0.5f * size, 92.0f, 28.0f, volume, {0.002f, 0.04f, 0.22f * size}, Wave::Sine);
-    Tone(b, start, 0.2f, 180.0f, 60.0f, volume * 0.4f, {0.001f, 0.01f, 0.06f}, Wave::Triangle);
-    Noise(b, rng, start, 0.7f * size, volume * 0.8f, {0.002f, 0.05f, 0.3f * size}, Filter::LowPass, 1800.0f, 120.0f, 1.0f);
-    Noise(b, rng, start, 0.06f, volume * 0.5f, {0.001f, 0.005f, 0.02f}, Filter::HighPass, 2600.0f, 1500.0f, 0.8f);  // snap
+    hv::Boom(b, rng, start, volume, size, 0.82f, 0.4f);
+    hv::Boom(b, rng, start + 0.07f * size + 0.02f, volume * 0.55f, size * 0.6f, 0.95f, 0.3f);
+    hv::Roar(b, rng, start + 0.02f, 0.5f + 0.7f * size, volume * 0.45f, 70.0f, 650.0f, 0.03f);
+    hv::Rocks(b, rng, start + 0.12f, 0.3f + 0.6f * size, 14.0f, volume * 0.3f);
 }
 
-void Debris(Buffer& b, Rng& rng, float start, float length, float volume) {
-    Crackle(b, rng, start, length, 70.0f, volume, 0.012f, 1500.0f, 0.6f);
-    Crackle(b, rng, start + 0.05f, length, 30.0f, volume * 0.8f, 0.02f, 600.0f, 0.4f);
-}
+void Debris(Buffer& b, Rng& rng, float start, float length, float volume) { hv::Rocks(b, rng, start, length, 22.0f, volume * 0.8f); }
 
 void Magma(Buffer& b, Rng& rng, float start, float length, float volume) {
-    Bubbles(b, rng, start, length, 14.0f, volume, 70.0f, 260.0f);
+    hv::Glugs(b, rng, start, length, 10.0f, volume * 0.8f, 55.0f, 130.0f);
+    Bubbles(b, rng, start, length, 10.0f, volume * 0.6f, 70.0f, 240.0f);
     Noise(b, rng, start, length, volume * 0.35f, {0.05f, length * 0.6f, length * 0.3f}, Filter::LowPass, 420.0f, 260.0f, 1.1f);
-    Crackle(b, rng, start, length, 18.0f, volume * 0.3f, 0.008f, 2400.0f, 0.5f);  // spitting
+    Crackle(b, rng, start, length, 12.0f, volume * 0.18f, 0.01f, 1100.0f, 0.5f);  // dull spitting
 }
 
 void FireRoar(Buffer& b, Rng& rng, float start, float length, float volume, float from, float to) {
-    Noise(b, rng, start, length, volume, {length * 0.2f, length * 0.3f, length * 0.4f}, Filter::BandPass, from, to, 1.0f);
-    Crackle(b, rng, start, length, 40.0f, volume * 0.35f, 0.006f, 3000.0f, 0.6f);
+    Noise(b, rng, start, length, volume, {length * 0.2f, length * 0.3f, length * 0.4f}, Filter::BandPass,
+          std::min(from, 1400.0f), std::min(to, 1400.0f), 1.0f);
+    hv::Roar(b, rng, start, length, volume * 0.6f, 60.0f, 420.0f, length * 0.2f);  // the low roar of the flames
+    Crackle(b, rng, start, length, 18.0f, volume * 0.18f, 0.008f, 1200.0f, 0.5f);
 }
+
+// Heavy recipes end here: strip the sub-bass that eats the headroom, drive, take the fizz off, normalize.
+Buffer Heavy(Buffer b, float peak, float fade) { return hv::Finish(b, peak, fade, 1.7f, 38.0f, 2400.0f); }
 
 void Growl(Buffer& b, Rng& rng, float start, float length, float f0, float volume) {
     Tone(b, start, length, f0, f0 * 0.82f, volume, {0.04f, length * 0.5f, length * 0.3f}, Wave::Saw, 11.0f, 0.06f);
@@ -96,25 +109,25 @@ Buffer WingFlap(Rng& rng, int v) {  // a huge burning wing beat
 
 Buffer FeatherShot(Rng& rng, int v) {
     Buffer b = Make(0.3f);
-    FireRoar(b, rng, 0.0f, 0.22f, 0.6f, 1600.0f * Pitch(v), 3200.0f);
+    FireRoar(b, rng, 0.0f, 0.22f, 0.6f, 700.0f * Pitch(v), 1300.0f);
     Tone(b, 0.0f, 0.12f, 520.0f, 260.0f, 0.2f, {0.002f, 0.01f, 0.05f}, Wave::Triangle);
     return Done(b, 0.45f, 0.08f);
 }
 
 Buffer FeatherHit(Rng& rng, int v) {
-    Buffer b = Make(0.4f);
-    Tone(b, 0.0f, 0.2f, 160.0f * Pitch(v), 70.0f, 0.5f, {0.002f, 0.02f, 0.06f}, Wave::Sine);
-    Noise(b, rng, 0.0f, 0.3f, 0.5f, {0.002f, 0.02f, 0.12f}, Filter::BandPass, 2200.0f, 700.0f, 1.0f);
+    Buffer b = Make(0.9f);
+    Boom(b, rng, 0.0f, 0.9f, 0.45f * Pitch(v));
     Bubbles(b, rng, 0.05f, 0.25f, 30.0f, 0.25f, 120.0f, 380.0f);  // sizzle of lava
-    return Done(b, 0.5f, 0.1f);
+    return Heavy(b, 0.6f, 0.2f);
 }
 
 Buffer OrbCast(Rng& rng, int) {
-    Buffer b = Make(0.7f);
+    Buffer b = Make(0.9f);
     FireRoar(b, rng, 0.0f, 0.55f, 0.7f, 400.0f, 1600.0f);
     Tone(b, 0.0f, 0.5f, 90.0f, 140.0f, 0.4f, {0.02f, 0.2f, 0.15f}, Wave::Saw, 6.0f, 0.05f);
     Magma(b, rng, 0.0f, 0.5f, 0.35f);
-    return Done(b, 0.65f, 0.15f, 3000.0f);
+    Rumble(b, rng, 0.0f, 0.6f, 0.6f);
+    return Heavy(b, 0.68f, 0.15f);
 }
 
 Buffer OrbBurst(Rng& rng, int v) {  // Magma Orb explodes into a lava pool
@@ -122,17 +135,17 @@ Buffer OrbBurst(Rng& rng, int v) {  // Magma Orb explodes into a lava pool
     Boom(b, rng, 0.0f, 0.9f, 1.2f * Pitch(v));
     Debris(b, rng, 0.04f, 0.6f, 0.35f);
     Magma(b, rng, 0.2f, 1.0f, 0.4f);
-    return Done(b, 0.85f, 0.3f);
+    return Heavy(b, 0.85f, 0.3f);
 }
 
 Buffer Eruption(Rng& rng, int v) {  // a lava pillar bursting out of the ground
-    Buffer b = Make(1.1f);
+    Buffer b = Make(1.5f);
     Rumble(b, rng, 0.0f, 0.4f, 0.5f);
-    Noise(b, rng, 0.12f, 0.6f, 0.8f, {0.01f, 0.1f, 0.25f}, Filter::BandPass, 300.0f * Pitch(v), 1400.0f, 0.9f);  // the gush
-    Tone(b, 0.12f, 0.4f, 70.0f, 36.0f, 0.6f, {0.004f, 0.05f, 0.2f}, Wave::Sine);
+    Boom(b, rng, 0.12f, 0.9f, 0.8f * Pitch(v));
+    Noise(b, rng, 0.12f, 0.6f, 0.6f, {0.01f, 0.1f, 0.25f}, Filter::BandPass, 300.0f * Pitch(v), 1200.0f, 0.9f);  // the gush
     Magma(b, rng, 0.2f, 0.8f, 0.45f);
     Debris(b, rng, 0.15f, 0.4f, 0.25f);
-    return Done(b, 0.75f, 0.25f);
+    return Heavy(b, 0.75f, 0.25f);
 }
 
 Buffer EruptionBig(Rng& rng, int v) {
@@ -142,7 +155,7 @@ Buffer EruptionBig(Rng& rng, int v) {
     Noise(b, rng, 0.2f, 1.0f, 0.7f, {0.01f, 0.2f, 0.4f}, Filter::BandPass, 250.0f, 1600.0f, 0.9f);
     Debris(b, rng, 0.22f, 0.9f, 0.4f);
     Magma(b, rng, 0.5f, 1.2f, 0.4f);
-    return Done(b, 0.9f, 0.4f);
+    return Heavy(b, 0.9f, 0.4f);
 }
 
 Buffer Explosion(Rng& rng, int v) {
@@ -150,7 +163,7 @@ Buffer Explosion(Rng& rng, int v) {
     Boom(b, rng, 0.0f, 1.0f, 1.2f * Pitch(v));
     Debris(b, rng, 0.03f, 0.6f, 0.4f);
     FireRoar(b, rng, 0.02f, 0.6f, 0.4f, 900.0f, 300.0f);
-    return Done(b, 0.85f, 0.3f);
+    return Heavy(b, 0.85f, 0.3f);
 }
 
 Buffer ExplosionBig(Rng& rng, int v) {  // deep magma explosion: long sub tail, rock rain
@@ -160,48 +173,47 @@ Buffer ExplosionBig(Rng& rng, int v) {  // deep magma explosion: long sub tail, 
     Debris(b, rng, 0.05f, 1.2f, 0.4f);
     FireRoar(b, rng, 0.03f, 1.1f, 0.45f, 1200.0f, 250.0f);
     Magma(b, rng, 0.6f, 1.4f, 0.3f);
-    return Done(b, 0.92f, 0.5f);
+    return Heavy(b, 0.92f, 0.5f);
 }
 
 Buffer RockCrack(Rng& rng, int v) {  // stone splitting, glowing seams opening
-    Buffer b = Make(0.8f);
-    Noise(b, rng, 0.0f, 0.05f, 0.8f, {0.001f, 0.004f, 0.02f}, Filter::HighPass, 3000.0f * Pitch(v), 1800.0f, 0.8f);
-    Crackle(b, rng, 0.0f, 0.5f, 120.0f, 0.5f, 0.006f, 2400.0f, 0.7f);
-    Crackle(b, rng, 0.05f, 0.6f, 40.0f, 0.4f, 0.015f, 700.0f, 0.4f);
-    Tone(b, 0.0f, 0.45f, 80.0f, 40.0f, 0.5f, {0.002f, 0.04f, 0.18f}, Wave::Sine);
-    return Done(b, 0.7f, 0.2f);
+    Buffer b = Make(1.1f);
+    Crackle(b, rng, 0.0f, 0.5f, 70.0f, 0.35f, 0.01f, 1100.0f * Pitch(v), 0.6f);
+    Crackle(b, rng, 0.05f, 0.6f, 40.0f, 0.4f, 0.015f, 600.0f, 0.4f);
+    Boom(b, rng, 0.0f, 0.7f, 0.55f);
+    return Heavy(b, 0.72f, 0.25f);
 }
 
 Buffer RumbleSound(Rng& rng, int) {  // the ground groans (charges, volcano wind-up)
     Buffer b = Make(1.6f);
     Rumble(b, rng, 0.0f, 1.6f, 0.9f);
     Crackle(b, rng, 0.2f, 1.2f, 25.0f, 0.2f, 0.012f, 900.0f, 0.5f);
-    return Done(b, 0.75f, 0.4f, 1200.0f);
+    return Heavy(b, 0.75f, 0.4f);
 }
 
 Buffer Pressure(Rng& rng, int) {  // Ultimate wind-up: pressure building inside the earth / the body
     Buffer b = Make(0.9f);
     Tone(b, 0.0f, 0.85f, 50.0f, 110.0f, 0.6f, {0.3f, 0.4f, 0.1f}, Wave::Saw, 5.0f, 0.06f);
-    Noise(b, rng, 0.0f, 0.85f, 0.5f, {0.3f, 0.4f, 0.1f}, Filter::BandPass, 200.0f, 1400.0f, 1.3f);
+    Noise(b, rng, 0.0f, 0.85f, 0.4f, {0.3f, 0.4f, 0.1f}, Filter::BandPass, 200.0f, 1100.0f, 1.3f);
+    Rumble(b, rng, 0.0f, 0.85f, 0.8f);
     Magma(b, rng, 0.2f, 0.65f, 0.35f);
-    return Done(b, 0.7f, 0.06f, 2500.0f);
+    return Heavy(b, 0.72f, 0.06f);
 }
 
 Buffer Bite(Rng& rng, int v) {  // stone jaws crunching shut
-    Buffer b = Make(0.4f);
-    Noise(b, rng, 0.0f, 0.04f, 0.7f, {0.001f, 0.004f, 0.02f}, Filter::HighPass, 2600.0f, 1500.0f, 0.9f);
-    Tone(b, 0.004f, 0.18f, 220.0f * Pitch(v), 70.0f, 0.7f, {0.002f, 0.02f, 0.07f}, Wave::Sine);
-    Crackle(b, rng, 0.0f, 0.16f, 160.0f, 0.4f, 0.005f, 1800.0f, 0.6f);  // crunch
-    Bubbles(b, rng, 0.06f, 0.25f, 24.0f, 0.2f, 120.0f, 320.0f);         // magma hissing in the wound
-    return Done(b, 0.65f, 0.1f);
+    Buffer b = Make(0.9f);
+    Tone(b, 0.004f, 0.18f, 200.0f * Pitch(v), 70.0f, 0.6f, {0.002f, 0.02f, 0.07f}, Wave::Sine);
+    Crackle(b, rng, 0.0f, 0.16f, 120.0f, 0.3f, 0.006f, 1100.0f, 0.5f);  // crunch
+    Boom(b, rng, 0.02f, 0.8f, 0.45f);
+    Bubbles(b, rng, 0.06f, 0.25f, 24.0f, 0.2f, 120.0f, 320.0f);  // magma in the wound
+    return Heavy(b, 0.68f, 0.2f);
 }
 
 Buffer FangHit(Rng& rng, int v) {
-    Buffer b = Make(0.3f);
-    Noise(b, rng, 0.0f, 0.03f, 0.6f, {0.001f, 0.003f, 0.015f}, Filter::HighPass, 3000.0f, 2000.0f, 0.9f);
-    Tone(b, 0.0f, 0.14f, 180.0f * Pitch(v), 80.0f, 0.5f, {0.002f, 0.01f, 0.05f}, Wave::Sine);
+    Buffer b = Make(0.8f);
+    Boom(b, rng, 0.0f, 0.85f, 0.4f * Pitch(v));
     Bubbles(b, rng, 0.03f, 0.2f, 28.0f, 0.2f, 140.0f, 360.0f);
-    return Done(b, 0.5f, 0.08f);
+    return Heavy(b, 0.58f, 0.2f);
 }
 
 Buffer Lunge(Rng& rng, int v) {
@@ -236,64 +248,67 @@ Buffer Hellgate(Rng& rng, int) {  // the earth tears open: a long low groan, spl
     Buffer b = Make(2.4f);
     Rumble(b, rng, 0.0f, 2.2f, 0.8f);
     Tone(b, 0.0f, 2.2f, 36.0f, 28.0f, 0.6f, {0.3f, 1.4f, 0.5f}, Wave::Saw, 2.0f, 0.04f);
-    Crackle(b, rng, 0.1f, 1.8f, 60.0f, 0.4f, 0.014f, 1100.0f, 0.6f);
+    Crackle(b, rng, 0.1f, 1.8f, 50.0f, 0.35f, 0.014f, 800.0f, 0.6f);
+    Boom(b, rng, 0.25f, 0.8f, 1.2f);  // the earth bursts open
     FireRoar(b, rng, 0.4f, 1.8f, 0.35f, 300.0f, 900.0f);
-    return Done(b, 0.85f, 0.5f, 2200.0f);
+    return Heavy(b, 0.85f, 0.5f);
 }
 
 Buffer Charge(Rng& rng, int v) {  // Infernal Charge: claws dig in, a burst of speed
-    Buffer b = Make(0.7f);
-    Crackle(b, rng, 0.0f, 0.2f, 120.0f, 0.4f, 0.008f, 1800.0f, 0.5f);
-    Noise(b, rng, 0.05f, 0.55f, 0.7f, {0.05f, 0.15f, 0.2f}, Filter::BandPass, 300.0f * Pitch(v), 2000.0f, 1.0f);
+    Buffer b = Make(0.9f);
+    Crackle(b, rng, 0.0f, 0.2f, 80.0f, 0.3f, 0.01f, 1000.0f, 0.5f);
+    Noise(b, rng, 0.05f, 0.55f, 0.6f, {0.05f, 0.15f, 0.2f}, Filter::BandPass, 250.0f * Pitch(v), 1200.0f, 1.0f);
+    Rumble(b, rng, 0.0f, 0.6f, 0.5f);
     Tone(b, 0.0f, 0.3f, 90.0f, 50.0f, 0.5f, {0.002f, 0.04f, 0.12f}, Wave::Sine);
-    return Done(b, 0.7f, 0.15f);
+    return Heavy(b, 0.7f, 0.15f);
 }
 
 Buffer ClawScrape(Rng& rng, int v) {
     Buffer b = Make(0.22f);
-    Noise(b, rng, 0.0f, 0.16f, 0.5f, {0.002f, 0.04f, 0.05f}, Filter::BandPass, 3400.0f * Pitch(v), 2200.0f, 3.0f);
-    Crackle(b, rng, 0.0f, 0.14f, 140.0f, 0.3f, 0.004f, 2800.0f, 0.4f);
+    Noise(b, rng, 0.0f, 0.16f, 0.45f, {0.002f, 0.04f, 0.05f}, Filter::BandPass, 1500.0f * Pitch(v), 1000.0f, 1.6f);
+    Crackle(b, rng, 0.0f, 0.14f, 90.0f, 0.25f, 0.006f, 1100.0f, 0.4f);
     return Done(b, 0.4f, 0.06f);
 }
 
 Buffer ChargeHit(Rng& rng, int v) {
-    Buffer b = Make(0.5f);
+    Buffer b = Make(1.0f);
     Boom(b, rng, 0.0f, 0.7f, 0.6f * Pitch(v));
-    Crackle(b, rng, 0.0f, 0.2f, 100.0f, 0.3f, 0.006f, 1600.0f, 0.5f);
-    return Done(b, 0.65f, 0.12f);
+    Crackle(b, rng, 0.0f, 0.2f, 70.0f, 0.25f, 0.008f, 1000.0f, 0.5f);
+    return Heavy(b, 0.65f, 0.12f);
 }
 
 Buffer Pounce(Rng& rng, int v) {  // Chimera springs: a grunt and stone pushing off
-    Buffer b = Make(0.6f);
+    Buffer b = Make(0.9f);
     Growl(b, rng, 0.0f, 0.4f, 70.0f * Pitch(v), 0.5f);
     Noise(b, rng, 0.0f, 0.45f, 0.6f, {0.03f, 0.1f, 0.15f}, Filter::BandPass, 300.0f, 1500.0f, 1.0f);
-    Crackle(b, rng, 0.0f, 0.15f, 90.0f, 0.3f, 0.01f, 1200.0f, 0.5f);
-    return Done(b, 0.65f, 0.12f);
+    Crackle(b, rng, 0.0f, 0.15f, 60.0f, 0.25f, 0.01f, 900.0f, 0.5f);
+    hv::Boom(b, rng, 0.0f, 0.5f, 0.45f, 0.9f, 0.3f);  // stone heaving under the spring
+    return Heavy(b, 0.65f, 0.12f);
 }
 
 Buffer Slam(Rng& rng, int v) {  // armour hits stone, magma shockwave
     Buffer b = Make(1.5f);
     Boom(b, rng, 0.0f, 1.0f, 1.6f * Pitch(v));
     Debris(b, rng, 0.0f, 0.8f, 0.45f);
-    Tone(b, 0.0f, 0.08f, 300.0f, 120.0f, 0.4f, {0.001f, 0.01f, 0.04f}, Wave::Square);  // metallic clank of the plates
+    Tone(b, 0.0f, 0.08f, 300.0f, 120.0f, 0.3f, {0.001f, 0.01f, 0.04f}, Wave::Triangle);  // the plates clank
     Magma(b, rng, 0.3f, 1.0f, 0.3f);
-    return Done(b, 0.9f, 0.35f);
+    return Heavy(b, 0.9f, 0.35f);
 }
 
 Buffer Maul(Rng& rng, int v) {  // Chimera basic: the claws rake through stone
-    Buffer b = Make(0.5f);
-    Noise(b, rng, 0.0f, 0.18f, 0.6f, {0.004f, 0.03f, 0.08f}, Filter::BandPass, 2600.0f, 800.0f, 1.2f);
-    Tone(b, 0.01f, 0.3f, 110.0f * Pitch(v), 46.0f, 0.7f, {0.002f, 0.03f, 0.12f}, Wave::Sine);
-    Crackle(b, rng, 0.01f, 0.25f, 90.0f, 0.35f, 0.008f, 1400.0f, 0.5f);
+    Buffer b = Make(1.0f);
+    Noise(b, rng, 0.0f, 0.18f, 0.45f, {0.004f, 0.03f, 0.08f}, Filter::BandPass, 1400.0f, 600.0f, 1.0f);
+    Boom(b, rng, 0.02f, 0.85f, 0.5f * Pitch(v));
+    Crackle(b, rng, 0.01f, 0.25f, 60.0f, 0.25f, 0.008f, 1000.0f, 0.5f);
     Bubbles(b, rng, 0.08f, 0.3f, 20.0f, 0.2f, 100.0f, 300.0f);
-    return Done(b, 0.7f, 0.1f);
+    return Heavy(b, 0.72f, 0.2f);
 }
 
 Buffer ClawHit(Rng& rng, int v) {
-    Buffer b = Make(0.35f);
-    Tone(b, 0.0f, 0.2f, 130.0f * Pitch(v), 60.0f, 0.6f, {0.002f, 0.02f, 0.07f}, Wave::Sine);
-    Crackle(b, rng, 0.0f, 0.15f, 120.0f, 0.4f, 0.006f, 1600.0f, 0.5f);
-    return Done(b, 0.55f, 0.08f);
+    Buffer b = Make(0.85f);
+    Boom(b, rng, 0.0f, 0.9f, 0.45f * Pitch(v));
+    Crackle(b, rng, 0.0f, 0.15f, 70.0f, 0.25f, 0.007f, 1000.0f, 0.5f);
+    return Heavy(b, 0.6f, 0.2f);
 }
 
 Buffer GoatBleat(Rng& rng, int v) {  // the goat head: a demonic, distorted bleat over a growl
@@ -305,41 +320,44 @@ Buffer GoatBleat(Rng& rng, int v) {  // the goat head: a demonic, distorted blea
 }
 
 Buffer BoltCast(Rng& rng, int) {  // the goat spits three molten bolts
-    Buffer b = Make(0.6f);
-    for (int i = 0; i < 3; ++i) FireRoar(b, rng, 0.09f * static_cast<float>(i), 0.22f, 0.5f, 900.0f, 2200.0f);
-    Tone(b, 0.0f, 0.3f, 120.0f, 70.0f, 0.4f, {0.004f, 0.05f, 0.1f}, Wave::Sine);
-    return Done(b, 0.6f, 0.12f);
+    Buffer b = Make(0.9f);
+    for (int i = 0; i < 3; ++i) {
+        FireRoar(b, rng, 0.09f * static_cast<float>(i), 0.22f, 0.5f, 600.0f, 1300.0f);
+        hv::Boom(b, rng, 0.09f * static_cast<float>(i), 0.45f, 0.35f, 0.9f, 0.3f);  // each bolt spat with a thump
+    }
+    return Heavy(b, 0.66f, 0.15f);
 }
 
 Buffer BoltBurst(Rng& rng, int v) {
-    Buffer b = Make(0.8f);
+    Buffer b = Make(1.2f);
     Boom(b, rng, 0.0f, 0.8f, 0.9f * Pitch(v));
     Bubbles(b, rng, 0.08f, 0.5f, 26.0f, 0.3f, 90.0f, 280.0f);
-    return Done(b, 0.75f, 0.2f);
+    return Heavy(b, 0.75f, 0.2f);
 }
 
 Buffer Hiss(Rng& rng, int v) {  // the serpent tail rears
     Buffer b = Make(0.6f);
-    Noise(b, rng, 0.0f, 0.55f, 0.6f, {0.04f, 0.3f, 0.12f}, Filter::HighPass, 4200.0f * Pitch(v), 3600.0f, 0.9f);
+    Noise(b, rng, 0.0f, 0.55f, 0.45f, {0.04f, 0.3f, 0.12f}, Filter::BandPass, 2400.0f * Pitch(v), 2000.0f, 0.9f);
     Tremolo(b, 0.0f, 0.55f, 16.0f, 0.35f);
     Crackle(b, rng, 0.0f, 0.5f, 30.0f, 0.15f, 0.006f, 2600.0f, 0.5f);
     return Done(b, 0.45f, 0.12f);
 }
 
 Buffer TailLash(Rng& rng, int v) {  // the serpent whips a lava arc
-    Buffer b = Make(0.8f);
-    Noise(b, rng, 0.0f, 0.3f, 0.7f, {0.05f, 0.05f, 0.1f}, Filter::BandPass, 500.0f, 3000.0f * Pitch(v), 1.2f);  // whip
-    Noise(b, rng, 0.28f, 0.04f, 0.6f, {0.001f, 0.004f, 0.02f}, Filter::HighPass, 3000.0f, 2000.0f, 0.8f);         // crack
+    Buffer b = Make(1.1f);
+    Noise(b, rng, 0.0f, 0.3f, 0.6f, {0.05f, 0.05f, 0.1f}, Filter::BandPass, 400.0f, 1500.0f * Pitch(v), 1.1f);  // whip
+    Boom(b, rng, 0.28f, 0.75f, 0.5f);  // the lava arc slams down
     Magma(b, rng, 0.3f, 0.45f, 0.45f);
-    return Done(b, 0.7f, 0.15f);
+    return Heavy(b, 0.7f, 0.15f);
 }
 
 Buffer LavaSplash(Rng& rng, int v) {
-    Buffer b = Make(0.7f);
+    Buffer b = Make(1.0f);
     Noise(b, rng, 0.0f, 0.3f, 0.6f, {0.004f, 0.04f, 0.12f}, Filter::LowPass, 1200.0f * Pitch(v), 300.0f, 1.0f);
+    hv::Boom(b, rng, 0.0f, 0.6f, 0.5f, 0.9f, 0.3f);
     Bubbles(b, rng, 0.02f, 0.6f, 30.0f, 0.4f, 80.0f, 300.0f);
     Tone(b, 0.0f, 0.2f, 90.0f, 50.0f, 0.4f, {0.002f, 0.02f, 0.08f}, Wave::Sine);
-    return Done(b, 0.6f, 0.15f);
+    return Heavy(b, 0.6f, 0.15f);
 }
 
 Buffer Volcano(Rng& rng, int) {  // Volcanic Eruption: a volcano heaves up and blows
@@ -350,7 +368,7 @@ Buffer Volcano(Rng& rng, int) {  // Volcanic Eruption: a volcano heaves up and b
     Noise(b, rng, 0.4f, 1.6f, 0.6f, {0.02f, 0.4f, 0.6f}, Filter::BandPass, 200.0f, 1100.0f, 0.9f);
     Debris(b, rng, 0.4f, 1.6f, 0.4f);
     Magma(b, rng, 0.9f, 1.6f, 0.35f);
-    return Done(b, 0.95f, 0.5f);
+    return Heavy(b, 0.95f, 0.5f);
 }
 
 // 2026-12-10, the owner asked Volcanic Eruption to sound more explosive and relentless: a long rolling
@@ -367,13 +385,13 @@ Buffer VolcanoRoar(Rng& rng, int) {  // the eruption keeps going: a rolling expl
     Buffer b = Make(3.8f);
     Rumble(b, rng, 0.0f, 3.6f, 0.85f);
     Tone(b, 0.0f, 3.4f, 40.0f, 26.0f, 0.6f, {0.05f, 2.4f, 0.9f}, Wave::Sine, 5.0f, 0.08f);  // the mountain groaning
-    FireRoar(b, rng, 0.0f, 3.4f, 0.5f, 500.0f, 180.0f);
+    hv::Roar(b, rng, 0.0f, 3.5f, 0.6f, 60.0f, 520.0f, 0.1f);  // the jet of gas and ash, on and on
     const float at[] = {0.0f, 0.22f, 0.5f, 0.68f, 1.0f, 1.25f, 1.6f, 1.85f, 2.3f, 2.8f};
     const float sz[] = {1.6f, 0.8f, 1.3f, 0.7f, 1.2f, 0.9f, 1.1f, 0.7f, 0.9f, 0.7f};
     for (int i = 0; i < 10; ++i) Boom(b, rng, at[i] + rng.Range(-0.03f, 0.03f), 0.95f - 0.05f * static_cast<float>(i), sz[i]);
     Debris(b, rng, 0.05f, 3.3f, 0.45f);
     for (int i = 0; i < 14; ++i) Glug(b, rng, rng.Range(0.6f, 3.4f), rng.Range(55.0f, 110.0f), 0.4f);
-    return Done(b, 0.95f, 0.8f);
+    return Heavy(b, 0.95f, 0.8f);
 }
 
 Buffer BlastChain(Rng& rng, int v) {  // rapid-fire blasts from the crater, one on top of the other
@@ -386,7 +404,7 @@ Buffer BlastChain(Rng& rng, int v) {  // rapid-fire blasts from the crater, one 
     Debris(b, rng, 0.04f, 0.9f, 0.45f);
     FireRoar(b, rng, 0.0f, 0.9f, 0.4f, 1100.0f, 300.0f);
     Rumble(b, rng, 0.0f, 1.2f, 0.5f);
-    return Done(b, 0.9f, 0.35f);
+    return Heavy(b, 0.9f, 0.35f);
 }
 
 Buffer LavaBoil(Rng& rng, int) {  // thick lava boiling hard (loop): deep glugs, dense small bubbles, a molten roar
@@ -410,12 +428,12 @@ Buffer LavaGlug(Rng& rng, int v) {  // a burst of big lava bubbles bursting at t
 }
 
 Buffer Bomb(Rng& rng, int v) {  // a burning rock whistling down, then the impact
-    Buffer b = Make(0.9f);
-    Tone(b, 0.0f, 0.28f, 1300.0f * Pitch(v), 500.0f, 0.18f, {0.05f, 0.15f, 0.05f}, Wave::Sine);
-    Noise(b, rng, 0.0f, 0.28f, 0.25f, {0.1f, 0.1f, 0.05f}, Filter::BandPass, 1600.0f, 700.0f, 2.0f);
+    Buffer b = Make(1.3f);
+    Tone(b, 0.0f, 0.28f, 900.0f * Pitch(v), 380.0f, 0.12f, {0.05f, 0.15f, 0.05f}, Wave::Sine);
+    Noise(b, rng, 0.0f, 0.28f, 0.2f, {0.1f, 0.1f, 0.05f}, Filter::BandPass, 1100.0f, 500.0f, 1.6f);
     Boom(b, rng, 0.28f, 0.8f, 0.8f);
     Debris(b, rng, 0.3f, 0.35f, 0.3f);
-    return Done(b, 0.7f, 0.2f);
+    return Heavy(b, 0.7f, 0.2f);
 }
 
 Buffer PhoenixCry(Rng& rng, int v) {  // a raptor scream with a roaring flame inside it
@@ -445,14 +463,14 @@ Buffer Rebirth(Rng& rng, int) {  // Phoenix Rebirth: a column of fire, a rising 
     }
     Boom(b, rng, 0.14f, 0.9f, 1.8f);
     Debris(b, rng, 0.2f, 0.8f, 0.3f);
-    return Done(b, 0.9f, 0.5f, 3800.0f);
+    return Heavy(b, 0.9f, 0.5f);
 }
 
 Buffer FireWave(Rng& rng, int v) {
-    Buffer b = Make(0.7f);
-    FireRoar(b, rng, 0.0f, 0.6f, 0.7f, 1400.0f * Pitch(v), 500.0f);
-    Tone(b, 0.0f, 0.3f, 80.0f, 50.0f, 0.3f, {0.01f, 0.05f, 0.12f}, Wave::Sine);
-    return Done(b, 0.55f, 0.2f);
+    Buffer b = Make(1.1f);
+    FireRoar(b, rng, 0.0f, 0.6f, 0.7f, 1200.0f * Pitch(v), 400.0f);
+    Boom(b, rng, 0.0f, 0.7f, 0.6f);
+    return Heavy(b, 0.55f, 0.2f);
 }
 
 Buffer Evolve(Rng& rng, int) {  // Lv 40 evolution: a long build of pressure, a cry, an eruption
@@ -463,7 +481,7 @@ Buffer Evolve(Rng& rng, int) {  // Lv 40 evolution: a long build of pressure, a 
     Tone(b, 1.2f, 1.8f, 55.0f, 24.0f, 0.6f, {0.004f, 0.3f, 0.7f}, Wave::Sine);
     FireRoar(b, rng, 1.2f, 1.8f, 0.5f, 1200.0f, 300.0f);
     Debris(b, rng, 1.25f, 1.4f, 0.35f);
-    return Done(b, 0.92f, 0.6f);
+    return Heavy(b, 0.92f, 0.6f);
 }
 
 }  // namespace
@@ -522,6 +540,9 @@ void RegisterMythicSounds(AudioSystem& audio) {
     for (const auto& r : MythicSoundRecipes()) audio.RegisterRecipe(r.name, r.render, r.variations);
     for (const auto& r : GlacialSoundRecipes()) audio.RegisterRecipe(r.name, r.render, r.variations);
     for (const auto& r : TidalSoundRecipes()) audio.RegisterRecipe(r.name, r.render, r.variations);
+    for (const auto& r : ThunderSoundRecipes()) audio.RegisterRecipe(r.name, r.render, r.variations);
+    for (const auto& r : QuakeSoundRecipes()) audio.RegisterRecipe(r.name, r.render, r.variations);
+    for (const auto& r : VenomSoundRecipes()) audio.RegisterRecipe(r.name, r.render, r.variations);
 }
 
 }  // namespace elymon
