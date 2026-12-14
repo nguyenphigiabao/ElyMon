@@ -112,7 +112,12 @@ struct LaunchOptions {
     // Phase 4B: --spawn-wild id[,id...] puts these animals around the player (with --quickstart),
     // --die-at-frame N kills the player at frame N (Death Screen screenshots).
     std::string spawnWild;
+    // Celestial Crystal System: --spawn-crystal biome:tier[,...] (or "all" = the 18 kinds in a grid) in front of the
+    // player, --crystal-roll win|lose forces the 70 % roll.
+    std::string spawnCrystal;
+    int crystalRoll = -1;
     std::string spawnBoss;  // Phase 4G: --spawn-boss <id>
+    std::string celestialTest;  // --celestial-test <biome>[:<small|large|ancient>[:<level>]]
     std::string bossMove;   // --boss-move <id>: its first move
     int pickAt = -1;        // --pick-at N: confirm the Starter Select at frame N (Boss Test screenshots)
     bool sprint = false;    // --sprint: hold Shift (screenshots)
@@ -174,6 +179,8 @@ private:
     void SetUpHudDemo();
     bool BossTestPicksPet() const;  // --spawn-boss without --quickstart: choose the pet first
     void SetUpBossTest();           // after the run starts: spawn the boss, Lv 50 player, Lv 40 pet
+    struct CelestialSpec { int biome = -1, tier = -1, level = 0; };  // biome -1 = unreadable
+    CelestialSpec ParseCelestialTest() const;  // --celestial-test
     // VFX Lab (--vfx-lab): pet Lv 40 with every rank, at the Training Ground, unlimited casting.
     void SetUpVfxLab(const std::string& petId);
     void UpdateVfxLab();

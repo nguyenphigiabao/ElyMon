@@ -28,7 +28,8 @@ namespace {
 
 const char* kPageNames[GalleryScene::kPageCount] = {"Characters & Pets", "Environment", "Items & Icons",
                                                     "Pet Close-ups", "Red Fox Design Variants", "Skill Icons",
-                                                    "Biomes (Phase 4A)", "Wildlife (Phase 4B)", "Base Pets (30)"};
+                                                    "Biomes (Phase 4A)", "Wildlife (Phase 4B)", "Base Pets (30)",
+                                                    "Celestial Crystals (18)", "Celestials"};
 const char* kExpressionNames[] = {"Auto", "Open", "Blink", "Happy", "Focus"};
 
 constexpr float kZoomSteps[] = {1.0f, 2.0f, 3.0f};
@@ -274,6 +275,44 @@ void GalleryScene::DrawBasePets(WorldRenderer& renderer, float time) {
         if (col == 0) {
             Label(ElementName(p.Data()->element), {x0 - 190.0f, y}, 22.0f);
         }
+    }
+}
+
+namespace {
+constexpr const char* kCelestialBiomes[6] = {"Verdant", "Glacial", "Shadow", "Solar", "Tidal", "Magma"};
+}
+
+void GalleryScene::DrawCrystals(WorldRenderer& renderer, float time) {
+    // Columns: the six biomes. Rows: Small, Large, Ancient (each drawn standing on its ground point).
+    const float rowY[3] = {-330.0f, -90.0f, 430.0f};
+    const char* tiers[3] = {"Small", "Large", "Ancient"};
+    for (int b = 0; b < 6; ++b) {
+        const float x = -850.0f + 340.0f * static_cast<float>(b);
+        for (int t = 0; t < 3; ++t) {
+            renderer.PreviewCrystal(static_cast<Biome>(b), t, {x, rowY[t]}, 0, time);
+            Label(std::string(kCelestialBiomes[b]) + " " + tiers[t], {x, rowY[t] + (t == 2 ? 70.0f : 44.0f)}, 15.0f);
+        }
+    }
+}
+
+void GalleryScene::DrawCelestials(WorldRenderer& renderer, float time) {
+    // Top: what a crystal looks like before, while it glows, after a Celestial rose from it, after a failed roll.
+    const char* states[4] = {"Dormant", "Glowing (roll)", "Broken (awakened)", "Spent (no roll)"};
+    for (int i = 0; i < 4; ++i) {
+        const float x = -860.0f + 190.0f * static_cast<float>(i);
+        renderer.PreviewCrystal(Biome::FrozenTundra, 0, {x, -300.0f}, i, time);
+        Label(states[i], {x, -262.0f}, 14.0f);
+        const float x2 = 80.0f + 240.0f * static_cast<float>(i);
+        renderer.PreviewCrystal(Biome::InfernoHighlands, 1, {x2, -300.0f}, i, time);
+        Label(states[i], {x2, -255.0f}, 14.0f);
+    }
+    // Middle: the six slender Celestials of Small crystals; bottom: the six massive ones of Large/Ancient crystals.
+    for (int b = 0; b < 6; ++b) {
+        const float x = -850.0f + 340.0f * static_cast<float>(b);
+        renderer.PreviewCelestial(static_cast<Biome>(b), false, {x, -20.0f}, 62.0f, time + static_cast<float>(b), b % 2 == 1 ? 1.0f : 0.0f);
+        Label(std::string(kCelestialBiomes[b]) + " Celestial", {x, 40.0f}, 15.0f);
+        renderer.PreviewCelestial(static_cast<Biome>(b), true, {x, 420.0f}, 96.0f, time + static_cast<float>(b), b % 2 == 0 ? 1.0f : 0.0f);
+        Label(std::string("Greater ") + kCelestialBiomes[b] + " Celestial", {x, 505.0f}, 15.0f);
     }
 }
 
@@ -714,6 +753,8 @@ void GalleryScene::Draw(ui::Context& ctx, WorldRenderer& renderer, float time, f
         case 6: DrawBiomes(renderer, time); break;
         case 7: DrawWildlife(renderer, time); break;
         case 8: DrawBasePets(renderer, time); break;
+        case 9: DrawCrystals(renderer, time); break;
+        case 10: DrawCelestials(renderer, time); break;
         case 3: {
             for (std::size_t i = 0; i < pets_.size(); ++i) {
                 Pet& pet = pets_[i];

@@ -85,6 +85,15 @@ std::array<ItemInfo, kItemCount>& Table() {
         set(ItemId::WaterShard, "water_shard", "Water Shard", "An Elemental Shard attuned with Shells. Buys a Water pet at the Advanced Pet Shop.", ItemCategory::Special, 99);
         set(ItemId::EarthShard, "earth_shard", "Earth Shard", "An Elemental Shard attuned with Stone. Buys an Earth pet at the Advanced Pet Shop.", ItemCategory::Special, 99);
         set(ItemId::LightningShard, "lightning_shard", "Lightning Shard", "An Elemental Shard attuned with Feathers. Buys a Lightning pet at the Advanced Pet Shop.", ItemCategory::Special, 99);
+        set(ItemId::CelestialShard, "celestial_shard", "Celestial Shard",
+            "A prismatic sliver of a Celestial's body, still faintly humming. Dropped by Celestials woken from biome crystals.",
+            ItemCategory::Material, 99);
+        set(ItemId::ElementalCore, "elemental_core", "Elemental Core",
+            "The glowing heart-gem of a Celestial. Larger crystals wake Celestials whose cores survive more often.",
+            ItemCategory::Material, 99);
+        set(ItemId::CrystalEssence, "crystal_essence", "Crystal Essence",
+            "Starlight distilled from an Ancient Crystal. Only the Ancient Celestials leave it behind, and rarely.",
+            ItemCategory::Special, 20);
         set(ItemId::PoisonShard, "poison_shard", "Poison Shard", "An Elemental Shard attuned with Silk. Buys a Poison pet at the Advanced Pet Shop.", ItemCategory::Special, 99);
         return t;
     }();

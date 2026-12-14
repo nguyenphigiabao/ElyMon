@@ -38,7 +38,10 @@ enum class StrikeLook : unsigned char { Slam, Gore, Charge, RootSpike, RootLine,
                                        Whirlpool, Geyser, Tsunami,
                                        // Inferno Highlands (src/systems/InfernoBosses.cpp)
                                        MoltenBite, CoalImpact, MagmaLane, LavaErupt, HeatWave, DragonClaw, FireBreath,
-                                       TailSweep, WingGust, Meteor, LavaFlood, SkyCrash };
+                                       TailSweep, WingGust, Meteor, LavaFlood, SkyCrash,
+                                       // Celestials (src/systems/CelestialBosses.cpp): crystal blows tinted by the biome
+                                       CrystalSlash, CrystalBurst, CrystalSpire, CrystalLane, CrystalRing, CrystalStar };
+inline bool IsCelestialLook(StrikeLook l) { return l >= StrikeLook::CrystalSlash && l <= StrikeLook::CrystalStar; }
 
 struct BossStrike {
     StrikeShape shape = StrikeShape::Circle;
@@ -75,7 +78,7 @@ struct BossStrike {
 };
 
 struct BossShot {
-    enum class Look : unsigned char { Log, Quill, Leaf, Snowball, Icicle, Shard, Web, SporePod, Spore, Ink, Venom, Spray, Coal, Meteor };
+    enum class Look : unsigned char { Log, Quill, Leaf, Snowball, Icicle, Shard, Web, SporePod, Spore, Ink, Venom, Spray, Coal, Meteor, Crystal };
     Look look = Look::Log;
     Vector2 from{0.0f, 0.0f}, to{0.0f, 0.0f};  // Log: an arc that lands on a strike
     Vector2 position{0.0f, 0.0f};
@@ -88,6 +91,8 @@ struct BossShot {
     float poison = 0.0f;      // poison stacks on a hit
     int frost = 0;            // frost stacks on a hit
     float burn = 0.0f;        // burn stacks on a hit
+    float stun = 0.0f;        // Celestial shards: seconds stunned (Solar)
+    float chill = 0.0f;       // Celestial shards: slow (Tidal)
     float spin = 0.0f;
     int boss = -1;
 };
@@ -192,6 +197,11 @@ struct Boss {
     int shieldPhase = 1;             // last phase that granted the enrage shield (Thorn Colossus)
     int leaps = 0;                   // Thorn Colossus Leaps this fight: one per phase at most (owner, 2026-12-05)
     bool shielded = false;           // the enrage shield is up (drawing, HUD, "ARMOR BROKEN!")
+    // Celestials (2026-12-13): rolled level, damage multiplier for it, the crystal it rose from (CelestialSystem index).
+    int level = 0;
+    float power = 1.0f;
+    int crystal = -1;
+    float heal = 0.0f;               // seconds left of the glow of a heal it received (drawing)
     BossPose pose;
 };
 
@@ -242,6 +252,11 @@ public:
     int OnDeath(const UnitSystem::Death& death, const Context& ctx);
     void OnPlayerDied(const Context& ctx);              // Sub Bosses go home and heal, the Main Boss sleeps again
     void OnShiftEnd(const Context& ctx);                // idle Sub Bosses move with their biome
+    // Celestials: a new one rising from crystal `crystal` (level rolled by the caller); returns the slot or -1.
+    int SpawnCelestial(int def, int level, int crystal, Vector2 at, Vector2 face, UnitSystem& units);
+    // A Celestial leaves the world (its biome shifted away): it dissolves into light, no reward.
+    void DissolveCelestial(int slot, const Context& ctx);
+    int CelestialCount() const;
     bool Engaged() const;                               // an encounter holds the biome rotation
 
     const std::vector<Boss>& Bosses() const { return bosses_; }

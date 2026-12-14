@@ -2,6 +2,7 @@
 // Run with: ctest --preset debug   (or execute elymon_tests directly)
 
 #include <algorithm>
+#include <map>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
@@ -42,6 +43,7 @@
 #include "systems/BeastAudio.h"
 #include "systems/MythicAudio.h"
 #include "systems/MythicVfx.h"
+#include "systems/CelestialVfx.h"
 #include "systems/BossAudio.h"
 #include "systems/WildlifeAudio.h"
 #include "world/World.h"
@@ -2606,14 +2608,14 @@ void TestTerrain() {
     std::printf("[Phase 4A terrain]\n");
     GameConfig cfg;
     Check(LoadGameConfig(Paths::Data("balance.json"), cfg), "balance.json loads with the terrain block");
-    Check(cfg.world.width == 40800.0f && cfg.world.height == 40800.0f, "world is 40800 x 40800 (Phase 4H: twice as wide and tall as 20400^2)");
+    Check(cfg.world.width == 61200.0f && cfg.world.height == 61200.0f, "world is 61200 x 61200 (2026-12-13: 1.5 times as wide and tall as 40800^2)");
     World a;
     World b;
     a.Generate(cfg.world);
     b.Generate(cfg.world);
     const Terrain& t = a.GetTerrain();
-    Check(t.Valid() && t.Columns() == 1276 && t.Rows() == 1276, "terrain grid covers the map (1276 x 1276 samples)");
-    Check(std::fabs(t.AreaScale() - 8.03f) < 0.05f, "map area is eight times the 14400^2 world (four times 20400^2)");
+    Check(t.Valid() && t.Columns() == 1914 && t.Rows() == 1914, "terrain grid covers the map (1914 x 1914 samples)");
+    Check(std::fabs(t.AreaScale() - 18.06f) < 0.05f, "map area is 18 times the 14400^2 world (2.25 times 40800^2)");
     Check(std::fabs(cfg.world.terrain.verdantRadius - 3700.0f * t.MapScale()) < 30.0f, "the Verdant Forest grows with the map (same share of it)");
     Check(t.WaterGrid() == b.GetTerrain().WaterGrid() && t.EdgeGrid() == b.GetTerrain().EdgeGrid() &&
               t.PathGrid() == b.GetTerrain().PathGrid() && t.FreeGrid() == b.GetTerrain().FreeGrid(),
@@ -3175,7 +3177,8 @@ void TestWildlife(PetDatabase& db) {
     // --- Spawning: nests in their biome's region, away from the camp, never in water ---
     const int alive = wl.AliveCount(session.Units());
     // Phase 4H: four times the land, the same density (about 2 000 animals, most of them asleep far away).
-    Check(alive >= 1500 && alive <= 2800, "a new run fills the nests of all six biomes (" + std::to_string(alive) + " animals)");
+    // 2026-12-13: the map is 1.5 times as wide and tall (2.25 times the land), the same density: about 6 000 animals.
+    Check(alive >= 3400 && alive <= 6400, "a new run fills the nests of all six biomes (" + std::to_string(alive) + " animals)");
     bool inBiome = true, campClear = true, wolvesFar = true, dry = true;
     for (const WildlifeSystem::Nest& n : wl.Nests()) {
         const WildSpecies* s = wl.Species(n.species);
@@ -4334,7 +4337,7 @@ void TestWorldExpansion(const PetDatabase& db) {
     auto inside = [&](Vector2 p, float pad) {
         return p.x > bounds.x + pad && p.y > bounds.y + pad && p.x < bounds.x + bounds.width - pad && p.y < bounds.y + bounds.height - pad;
     };
-    Check(bounds.width == 40800.0f && bounds.height == 40800.0f, "the world is 40 800 x 40 800");
+    Check(bounds.width == 61200.0f && bounds.height == 61200.0f, "the world is 61 200 x 61 200");
     Check(Distance(camp, {bounds.width * 0.5f, bounds.height * 0.5f}) < 1.0f, "the camp stays at the centre of the map");
 
     // Six regions, each with its biome, landmark and boss clearing, spread over the whole map.
@@ -4422,12 +4425,12 @@ void TestWorldExpansion(const PetDatabase& db) {
     session.DevTeleport(Add(dry, {150.0f, 0.0f}), world);
     const Vector2 playerAt = session.GetPlayer().Position();
     json data = session.CaptureSave(world);
-    Check(data["world"].contains("width") && data["world"]["width"].get<float>() == 40800.0f, "new saves record the map size");
+    Check(data["world"].contains("width") && data["world"]["width"].get<float>() == 61200.0f, "new saves record the map size");
 
     json legacy = data;
     legacy["world"].erase("width");
     legacy["world"].erase("height");
-    const float old = 20400.0f, shift = (40800.0f - old) * 0.5f;
+    const float old = 20400.0f, shift = (61200.0f - old) * 0.5f;
     legacy["player"]["x"] = playerAt.x - shift;
     legacy["player"]["y"] = playerAt.y - shift;
     for (json& b : legacy["buildings"]) {
@@ -5004,6 +5007,194 @@ void TestCoastBosses(const PetDatabase& db) {
     session.DevDamageBoss(md.id, 1.0e7f, false);
     Check(items.Count(ItemId::BossCore) == 1 && items.Count(ItemId::ElementalShard) == sd.shards + md.shards &&
               items.gold == before + md.gold && bosses.Defeats(main) == 1, "the Kraken pays its core, gold and shards exactly once");
+}
+
+// Celestial Crystal System (2026-12-13): data, scatter, one roll per crystal and cycle, cleanup on a Biome Shift,
+// Save/Load, one reward per kill.
+void TestCelestialCrystals(const PetDatabase& db) {
+    std::printf("[Celestial Crystal System]\n");
+    BossDatabase defs;
+    Check(defs.Load(Paths::Data("bosses.json")) && defs.Append(Paths::Data("celestials.json")) && defs.Errors().empty(),
+          "celestials.json appends cleanly to the boss table");
+    int celestials = 0;
+    bool bands = true, elites = true, builds = true;
+    for (const BossDef& d : defs.Bosses()) {
+        if (d.tier != BossTier::Celestial) continue;
+        ++celestials;
+        const int lo[3] = {15, 25, 35}, hi[3] = {20, 30, 45};
+        const int elo[3] = {300, 800, 2000}, ehi[3] = {500, 1200, 3000};
+        const int t = d.crystalTier;
+        bands = bands && t >= 0 && t <= 2 && d.levelMin >= lo[t] && d.levelMax <= hi[t] && d.levelMin <= d.levelMax &&
+                d.expMin == elo[t] && d.expMax == ehi[t];
+        elites = elites && d.Elite() == (t == 2);
+        builds = builds && d.build == (t == 0 ? 's' : 'h');
+    }
+    Check(celestials == 18, "18 Celestials: six biomes x Small / Large / Ancient");
+    Check(bands, "levels 15-20 / 25-30 / 35+, EXP 300-500 / 800-1200 / 2000-3000");
+    Check(elites && builds, "only Ancient Celestials are Elites; Small ones slender, Large and Ancient massive");
+
+    GameConfig cfg;
+    LoadGameConfig(Paths::Data("balance.json"), cfg);
+    World world;
+    world.Generate(cfg.world);
+    GameSession session;
+    session.SetBosses(&defs);
+    session.LoadCelestials(Paths::Data("celestials.json"));
+    session.Init(cfg, EquipmentConfig::Defaults(), &db, world, nullptr);
+    session.StartNewRun(world, "red_fox");
+    const CelestialSystem& cs = session.Celestials();
+    const CrystalRules& rules = cs.Rules();
+    Check(cs.Enabled() && std::fabs(rules.summonChance - 0.7f) < 0.001f, "crystals on, 70 % summon chance");
+
+    // The scatter: every biome, the biome of its region, away from the camp, clusters of 3-4, mostly Small, Ancient rare.
+    const auto& all = cs.Crystals();
+    std::array<int, 6> perBiome{};
+    std::array<int, 3> perTier{};
+    std::map<int, int> clusterSize;
+    bool biomeOk = true, campOk = true, landOk = true;
+    const BiomeAssignment& layout = world.GetTerrain().Assignment();
+    for (const Crystal& c : all) {
+        ++perBiome[static_cast<std::size_t>(c.biome)];
+        ++perTier[static_cast<std::size_t>(c.tier)];
+        if (c.cluster >= 0) ++clusterSize[c.cluster];
+        biomeOk = biomeOk && layout[static_cast<std::size_t>(c.region)] == c.biome;
+        campOk = campOk && Distance(c.position, world.SpawnPoint()) >= rules.campDistance;
+        landOk = landOk && world.GetTerrain().MoveFree(c.position) > 0.0f;
+    }
+    bool sizes = !clusterSize.empty();
+    for (const auto& [id, n] : clusterSize) sizes = sizes && n >= 3 && n <= 4;
+    Check(std::all_of(perBiome.begin(), perBiome.end(), [](int n) { return n >= 10; }), "crystals in all six biomes");
+    Check(biomeOk && campOk && landOk, "each crystal matches its region's biome, stays clear of the camp, stands on land");
+    Check(sizes, "clusters hold 3-4 crystals");
+    Check(perTier[0] > 2 * perTier[1] && perTier[2] >= 1 && perTier[2] * 8 < perTier[0], "mostly Small, some Large, Ancient rare");
+    std::printf("    crystals: %zu (small %d, large %d, ancient %d, clusters %zu)\n", all.size(), perTier[0], perTier[1], perTier[2],
+                clusterSize.size());
+    // Spacing between crystals of one region that are not in the same cluster.
+    bool spaced = true;
+    for (std::size_t i = 0; i < all.size(); ++i) {
+        for (std::size_t j = i + 1; j < all.size(); ++j) {
+            if (all[i].region != all[j].region || (all[i].cluster >= 0 && all[i].cluster == all[j].cluster)) continue;
+            spaced = spaced && Distance(all[i].position, all[j].position) >= rules.spacing * 0.99f;
+        }
+    }
+    Check(spaced, "single crystals and clusters keep their spacing");
+
+    // The roll: walking up makes it glow, then one roll. A failed roll stays failed for the whole cycle.
+    auto& player = session.GetPlayer();
+    session.DevClearWildlife();
+    const Vector2 camp = world.SpawnPoint();
+    auto run = [&](float seconds) {
+        for (int i = 0; i < static_cast<int>(seconds * 60.0f); ++i) {
+            player.Heal(1000.0f);
+            session.Update(1.0f / 60.0f, {}, world);
+            if (session.PlayerDead()) session.Respawn(world);
+        }
+    };
+    session.MutableCelestials().DevForceRoll(0);
+    session.DevTeleport({camp.x + 600.0f, camp.y}, world);
+    const int lose = session.DevPlaceCrystal({player.Position().x + 110.0f, player.Position().y}, Biome::FrozenTundra, 0);
+    run(0.2f);
+    const bool glowing = cs.Crystals()[static_cast<std::size_t>(lose)].state == Crystal::State::Charging;
+    run(1.0f);
+    const bool spent = cs.Crystals()[static_cast<std::size_t>(lose)].state == Crystal::State::Spent;
+    session.MutableCelestials().DevForceRoll(1);  // a second chance would now win: there must be none
+    session.DevTeleport({camp.x + 1400.0f, camp.y}, world);
+    run(0.3f);
+    session.DevTeleport({cs.Crystals()[static_cast<std::size_t>(lose)].position.x - 100.0f, camp.y}, world);
+    run(1.2f);
+    Check(glowing && spent && cs.Crystals()[static_cast<std::size_t>(lose)].state == Crystal::State::Spent &&
+              session.Bosses().CelestialCount() == 0,
+          "a crystal glows, rolls once; a failed roll is not rolled again this cycle");
+
+    // A winning roll wakes a Celestial of that crystal at a level in its band, out of the player's way.
+    session.DevTeleport({camp.x + 600.0f, camp.y + 900.0f}, world);
+    const int win = session.DevPlaceCrystal({player.Position().x + 110.0f, player.Position().y}, Biome::InfernoHighlands, 1);
+    run(1.0f);
+    const Crystal& wc = cs.Crystals()[static_cast<std::size_t>(win)];
+    const Boss* cel = wc.boss >= 0 ? &session.Bosses().Bosses()[static_cast<std::size_t>(wc.boss)] : nullptr;
+    const BossDef* cd = cel != nullptr ? session.Bosses().DefOf(*cel) : nullptr;
+    Check(wc.state == Crystal::State::Awakened && cd != nullptr && cd->id == "celestial_magma_large" && cel->level >= cd->levelMin &&
+              cel->level <= cd->levelMax && session.Bosses().CelestialCount() == 1,
+          "a winning roll wakes the crystal's own Celestial at a level in its band");
+    const Unit* cu = cel != nullptr ? session.Units().Get(cel->unit) : nullptr;
+    Check(cu != nullptr && Distance(cu->position, player.Position()) > cu->radius + player.Radius(), "it rises beside its crystal, not on the player");
+
+    // Save / Load: the crystals keep their state and the awake Celestial comes back at its level.
+    {
+        const nlohmann::json save = session.CaptureSave(world);
+        GameSession other;
+        other.SetBosses(&defs);
+        other.LoadCelestials(Paths::Data("celestials.json"));
+        other.Init(cfg, EquipmentConfig::Defaults(), &db, world, nullptr);
+        std::string err;
+        const bool restored = other.RestoreSave(save, world, &err);
+        const auto a = session.Celestials().Save(), b = other.Celestials().Save();
+        bool same = restored && a.size() == b.size();
+        for (std::size_t i = 0; same && i < a.size(); ++i) {
+            same = a[i].state == b[i].state && a[i].tier == b[i].tier && a[i].biome == b[i].biome &&
+                   Distance(a[i].position, b[i].position) < 0.5f && a[i].level == b[i].level;
+        }
+        Check(same, "Save/Load keeps every crystal and its state: " + err);
+        const Crystal& oc = other.Celestials().Crystals()[static_cast<std::size_t>(win)];
+        const Boss* ob = oc.boss >= 0 ? &other.Bosses().Bosses()[static_cast<std::size_t>(oc.boss)] : nullptr;
+        Check(other.Bosses().CelestialCount() == 1 && ob != nullptr && cel != nullptr && ob->level == cel->level &&
+                  other.Celestials().Crystals()[static_cast<std::size_t>(lose)].state == Crystal::State::Spent,
+              "after loading, the awake Celestial stands again at its level and the spent crystal stays spent");
+    }
+
+    // One reward per kill: EXP and gold once, nothing from hitting the remains.
+    run(celestialvfx::kRiseSeconds[1] + 0.2f);  // past its rise (it cannot be hurt while it climbs out)
+    const int unit = cel != nullptr ? cel->unit : -1;
+    const int gold0 = player.Items().gold, level0 = player.Level(), exp0 = player.Experience();
+    session.DevDamageWild(unit, 1.0e7f, true);
+    const int gold1 = player.Items().gold, level1 = player.Level(), exp1 = player.Experience();
+    session.DevDamageWild(unit, 1.0e7f, true);
+    run(2.5f);
+    session.DevDamageWild(unit, 1.0e7f, true);
+    Check(gold1 > gold0 && (level1 > level0 || exp1 > exp0), "killing a Celestial pays EXP and gold");
+    Check(player.Items().gold == gold1 && player.Level() == level1 && player.Experience() == exp1,
+          "no second reward from the same Celestial");
+    Check(cs.Crystals()[static_cast<std::size_t>(win)].state == Crystal::State::Defeated && session.Bosses().CelestialCount() == 0,
+          "its crystal is left broken");
+
+    // The roll is about 70 %: a run of fresh crystals.
+    session.MutableCelestials().DevForceRoll(-1);
+    int woke = 0, trials = 0;
+    for (int i = 0; i < 24; ++i) {
+        session.DevTeleport({camp.x - 700.0f, camp.y - 900.0f + 70.0f * static_cast<float>(i % 3)}, world);
+        const int k = session.DevPlaceCrystal({player.Position().x + 110.0f, player.Position().y}, static_cast<Biome>(i % 6), 0);
+        run(1.0f);
+        const Crystal& c = cs.Crystals()[static_cast<std::size_t>(k)];
+        ++trials;
+        if (c.state != Crystal::State::Awakened) continue;
+        ++woke;
+        const int id = c.bossUnit;
+        run(celestialvfx::kRiseSeconds[0] + 0.2f);
+        session.DevDamageWild(id, 1.0e7f, true);
+        run(1.8f);
+    }
+    std::printf("    rolls: %d of %d woke\n", woke, trials);
+    Check(woke >= 10 && woke <= 23, "about 70 % of rolls wake a Celestial");
+
+    // Biome Shift: the old cycle's crystals and idle Celestials go, a new scatter follows the new layout.
+    session.MutableCelestials().DevForceRoll(1);
+    session.DevTeleport({camp.x + 600.0f, camp.y - 900.0f}, world);
+    session.DevPlaceCrystal({player.Position().x + 110.0f, player.Position().y}, Biome::GoldenDunes, 0);
+    run(1.0f);
+    const int awakeBefore = session.Bosses().CelestialCount();
+    const auto before = cs.Save();
+    session.DevJumpRotation(world, session.RotationIndex() + 1);
+    const auto after = cs.Save();
+    bool fresh = !after.empty() && cs.Cycle() == session.RotationIndex();
+    bool matches = true, moved = after.size() != before.size();
+    for (const Crystal& c : cs.Crystals()) {
+        fresh = fresh && c.state == Crystal::State::Dormant;
+        matches = matches && world.GetTerrain().Assignment()[static_cast<std::size_t>(c.region)] == c.biome;
+    }
+    for (std::size_t i = 0; !moved && i < after.size(); ++i) moved = Distance(after[i].position, before[i].position) > 1.0f;
+    Check(awakeBefore == 1 && session.Bosses().CelestialCount() == 0, "a Biome Shift dissolves the idle Celestials");
+    Check(fresh && matches && moved, "a Biome Shift scatters a new set of dormant crystals for the new layout");
+    session.DevJumpRotation(world, 0);
 }
 
 void TestInfernoBosses(const PetDatabase& db) {
@@ -7031,6 +7222,7 @@ int main() {
     TestDunesBosses(db);
     TestCoastBosses(db);
     TestInfernoBosses(db);
+    TestCelestialCrystals(db);
     TestBossBuffs(db);
     std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;

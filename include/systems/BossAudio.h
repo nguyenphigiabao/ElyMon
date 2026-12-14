@@ -12,6 +12,8 @@ class AudioSystem;
 std::vector<SkillSoundRecipe> BossSoundRecipes();
 // Inferno Highlands (src/systems/InfernoAudio.cpp), appended to BossSoundRecipes().
 std::vector<SkillSoundRecipe> InfernoBossRecipes();
+// Celestial Crystal System (src/systems/CelestialAudio.cpp), appended too.
+std::vector<SkillSoundRecipe> CelestialRecipes();
 void RegisterBossSounds(AudioSystem& audio);
 
 }  // namespace elymon

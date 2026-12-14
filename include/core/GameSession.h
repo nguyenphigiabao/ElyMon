@@ -24,6 +24,7 @@
 #include "systems/SkillSystem.h"
 #include "systems/UnitSystem.h"
 #include "systems/BossSystem.h"
+#include "systems/CelestialSystem.h"
 #include "systems/WildlifeSystem.h"
 #include "world/CollisionSystem.h"
 
@@ -75,6 +76,23 @@ public:
     bool DevSpawnBoss(const std::string& id, World& world);
     void DevForceBossMove(const std::string& move) { bosses_.DevForceMove(move); }
     void DevDamageBoss(const std::string& id, float damage, bool weakPoints);
+    // Celestial Crystal System (2026-12-13): crystal rules from data/celestials.json (call after SetBosses, before
+    // Init / StartNewRun; the Celestial bosses come in the BossDatabase). src/core/BossActions.cpp.
+    bool LoadCelestials(const std::string& path) { celestials_.Init(&bosses_); return celestials_.Load(path); }
+    const CelestialSystem& Celestials() const { return celestials_; }
+    CelestialSystem& MutableCelestials() { return celestials_; }
+    // Screenshots / tests: a crystal of `biome` and `tier` at `at` (joins this cycle); returns its index.
+    int DevPlaceCrystal(Vector2 at, Biome biome, int tier, int cluster = -1) { return celestials_.DevPlace(at, biome, tier, cluster); }
+    // Celestial Test (--celestial-test): a crystal of `biome`/`tier` that always wakes, at `level` (0 = its band),
+    // just inside its reach; `prepare` = also the Boss Test kit (player Lv 50 + gear, pet Lv 40 with every skill).
+    void DevCelestialTest(Biome biome, int tier, int level, bool prepare, World& world);
+    // Celestial Test: the player back to Lv 50 with the sample gear (after a respawn).
+    void DevCelestialKit();
+    // Celestial Test: every Base Pet (Lv 40, every rank) owned, so all 30 Base and 18 Mythical forms can be equipped.
+    void DevOwnAllPets();
+    // Celestial Test: swap to any owned form at once (Base or Mythical, even the active species' other form):
+    // no swap cooldown, the new pet at full HP. The world (and the Celestials) stays as it is.
+    void DevSwapPet(const std::string& petId, World& world);
 
     // --- Phase 4B: Player Death & Respawn (PHASE_4_PLAN section 14.1) ---
     struct DeathReport {
@@ -236,7 +254,7 @@ public:
     PetSwapBlock CanEquipPet(const std::string& petId) const;
     std::string PetSwapMessage(PetSwapBlock block, const std::string& petId) const;
     // Swaps the active pet. Anything but None means nothing changed (no timer either).
-    PetSwapBlock EquipPet(const std::string& petId, World& world);
+    PetSwapBlock EquipPet(const std::string& petId, World& world, bool force = false);  // force: dev, skip the checks
     float PetSwitchCooldown() const { return switchCooldown_; }
     struct PetSwapVisual {  // the recalled pet fading out (drawing only)
         std::string petId;  // empty = nothing to draw
@@ -365,6 +383,7 @@ private:
     void HandleWildDeaths();
     void RewardKill(const UnitSystem::Death& death);
     void RewardBoss(const UnitSystem::Death& death, const BossDef& def);
+    void RewardCelestial(const UnitSystem::Death& death, const BossDef& def, int level);
     void GrantPetKillExp(const UnitSystem::Death& death, int killExp, int assistExp);
 public:
     bool SupportPet() const;  // Water / Earth pets: an assist earns the full kill EXP
@@ -452,6 +471,7 @@ private:
     PetController petController_;
     WildlifeSystem wildlife_;
     BossSystem bosses_;
+    CelestialSystem celestials_;
     Pet pet_;
     mutable std::vector<OwnedPetRecord> petCollection_;
     float switchCooldown_ = 0.0f;

@@ -245,7 +245,7 @@ void HUD::DrawBossBar(ui::Context& ctx, const GameSession& session, float topY) 
         ui::DrawTextCentered(*ctx.font, s, at, ctx.S(size), gfx::WithAlpha(color, alpha), gfx::WithAlpha(theme::kOutline, alpha), ctx.S(2.0f));
     };
     // Name, level and title over the bar.
-    text(d->name + "   Lv " + std::to_string(d->level), {cx, topY + ctx.S(12.0f)}, main ? 30.0f : 26.0f,
+    text(d->name + "   Lv " + std::to_string(b->level > 0 ? b->level : d->level), {cx, topY + ctx.S(12.0f)}, main ? 30.0f : 26.0f,
          main ? theme::kGold : Color{255, 226, 190, 255});
     text(d->title, {cx, topY + ctx.S(34.0f)}, 16.0f, theme::kTextMuted);
     const Rectangle bar{cx - w * 0.5f, y, w, h};

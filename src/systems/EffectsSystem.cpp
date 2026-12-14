@@ -186,6 +186,18 @@ const char* VfxSpriteName(VfxSprite sprite) {
         case VfxSprite::HydraSpirit: return "venom/hydra_spirit";
         case VfxSprite::BasiliskSpirit: return "venom/basilisk_spirit";
         case VfxSprite::ManticoreSpirit: return "venom/manticore_spirit";
+        case VfxSprite::CelestialShardVerdant: return "celestial/shard_verdant";
+        case VfxSprite::CelestialShardGlacial: return "celestial/shard_glacial";
+        case VfxSprite::CelestialShardShadow: return "celestial/shard_shadow";
+        case VfxSprite::CelestialShardSolar: return "celestial/shard_solar";
+        case VfxSprite::CelestialShardTidal: return "celestial/shard_tidal";
+        case VfxSprite::CelestialShardMagma: return "celestial/shard_magma";
+        case VfxSprite::CelestialSpireVerdant: return "celestial/spire_verdant";
+        case VfxSprite::CelestialSpireGlacial: return "celestial/spire_glacial";
+        case VfxSprite::CelestialSpireShadow: return "celestial/spire_shadow";
+        case VfxSprite::CelestialSpireSolar: return "celestial/spire_solar";
+        case VfxSprite::CelestialSpireTidal: return "celestial/spire_tidal";
+        case VfxSprite::CelestialSpireMagma: return "celestial/spire_magma";
     }
     return "none";
 }

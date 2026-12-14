@@ -136,7 +136,7 @@ PetSwapBlock PetCollectionScreen::EquipBlock(const GameSession& session, const s
     // Pet Test: the lab is rebuilt with the picked pet, whatever form the species record is in.
     if (session.HasPet() && session.ActivePet().Data()->id == petId) return PetSwapBlock::AlreadyActive;
     if (block == PetSwapBlock::AlreadyActive || block == PetSwapBlock::NotEvolved || block == PetSwapBlock::Cooldown ||
-        block == PetSwapBlock::Busy) {
+        block == PetSwapBlock::Busy || block == PetSwapBlock::KnockedOut) {  // test runs: a downed reserve pet too
         return PetSwapBlock::None;
     }
     return block;

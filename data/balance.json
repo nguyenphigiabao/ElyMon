@@ -36,8 +36,8 @@
     "staminaRecover": 25
   },
   "world": {
-    "width": 40800,
-    "height": 40800,
+    "width": 61200,
+    "height": 61200,
     "seed": 20261126,
     "spawnClearRadius": 420,
     "gridCellSize": 256,
@@ -93,7 +93,7 @@
     },
     "terrain": {
       "cellSize": 32,
-      "verdantRadius": 10460,
+      "verdantRadius": 15725,
       "edgeWobble": 0.14,
       "frontierBand": 560,
       "lakeCount": 3,

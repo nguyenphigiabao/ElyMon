@@ -44,6 +44,11 @@ int BossDatabase::IndexOf(const std::string& id) const {
 bool BossDatabase::Load(const std::string& path) {
     bosses_.clear();
     errors_.clear();
+    return Append(path);
+}
+
+bool BossDatabase::Append(const std::string& path) {
+    const std::size_t before = bosses_.size();
     std::ifstream file(path);
     if (!file) {
         errors_.push_back("Could not open " + path);
@@ -71,7 +76,15 @@ bool BossDatabase::Load(const std::string& path) {
             d.name = Str(n, "name", d.id);
             d.title = Str(n, "title");
             d.biome = ParseBiome(Str(n, "biome"));
-            d.tier = Str(n, "tier") == "main" ? BossTier::Main : BossTier::Sub;
+            const std::string tier = Str(n, "tier");
+            d.tier = tier == "main" ? BossTier::Main : tier == "celestial" ? BossTier::Celestial : BossTier::Sub;
+            const std::string crystal = Str(n, "crystal", "small");
+            d.crystalTier = crystal == "ancient" ? 2 : crystal == "large" ? 1 : 0;
+            d.build = Str(n, "build", "s") == "h" ? 'h' : 's';
+            d.levelMin = Int(n, "levelMin", Int(n, "level", d.level));
+            d.levelMax = Int(n, "levelMax", d.levelMin);
+            d.expMin = Int(n, "expMin", Int(n, "exp", d.exp));
+            d.expMax = Int(n, "expMax", d.expMin);
             d.level = Int(n, "level", d.level);
             d.hp = Num(n, "hp", d.hp);
             d.defense = Num(n, "defense", d.defense);
@@ -122,6 +135,7 @@ bool BossDatabase::Load(const std::string& path) {
             for (const json& x : n.at("moves")) {
                 BossMove m;
                 m.id = Str(x, "id");
+                m.kind = Str(x, "kind", m.id);
                 m.damage = Num(x, "damage", m.damage);
                 m.windup = Num(x, "windup", m.windup);
                 m.recover = Num(x, "recover", m.recover);
@@ -146,10 +160,10 @@ bool BossDatabase::Load(const std::string& path) {
         }
     } catch (const json::exception& e) {
         errors_.push_back(path + ": " + e.what());
-        bosses_.clear();
+        bosses_.resize(before);
         return false;
     }
-    return !bosses_.empty();
+    return bosses_.size() > before;
 }
 
 }  // namespace elymon

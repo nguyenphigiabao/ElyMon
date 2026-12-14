@@ -74,6 +74,9 @@ public:
     void SetPetVariant(const std::string& petId, const std::string& variant);
     std::string PetVariant(const std::string& petId) const;
     void PreviewUnit(const Unit& unit, float time);
+    // Celestial Crystal System gallery: a crystal (state 0 dormant, 1 glowing, 2 broken, 3 spent) and a Celestial body.
+    void PreviewCrystal(Biome biome, int tier, Vector2 at, int state, float time);
+    void PreviewCelestial(Biome biome, bool heavy, Vector2 at, float radius, float time, float walk);
     void PreviewShadow(Vector2 position, float radius, float alpha) { DrawShadow(position, radius, alpha); }
 
     // Phase 4A: ground shader for the generated terrain (call once after World::Generate).
@@ -206,6 +209,25 @@ private:
                  infernoMeteor_ = kInvalidSprite, infernoRock_ = kInvalidSprite, infernoCrack_ = kInvalidSprite;
     struct ScorpionSprites { SpriteHandle body, leg, claw, tail; } scorpion_{};
     struct ColossusSprites { SpriteHandle body, arm, foot, mask, cactus, core, shutter; } colossus_{};
+    // Celestial Crystal System (CelestialRenderer.cpp): biome crystals and crystal guardians.
+    void InitCelestialArt(const AssetManager& assets);
+    void DrawCrystals(const GameSession& session, float time);
+    void DrawCrystal(Biome biome, int tier, Vector2 at, int state, float k, float seed, float time);
+    void DrawCelestial(const Boss& boss, const BossDef& def, const Unit& unit, float time);
+    void DrawCelestialBody(Biome biome, bool heavy, Vector2 position, float facing, float radius, const BossPose& pose,
+                           float altitude, Color tint, float alpha, float time, bool fromGround = false);
+    // Torn ground where a crystal broke open (crater) or where its Celestial climbed out; `age` seconds since it
+    // woke, the cracks spread until `breach`, then the ground opens.
+    void DrawCrystalGround(const GameSession& session, float time);
+    void DrawTornGround(Vector2 at, float size, Biome biome, float age, float seed, float breach, bool crater);
+    Camera2D renderCamera_{};  // the camera of the current world pass (a Celestial rising is clipped at the ground)
+    bool haveCamera_ = false;
+    void DrawCelestialShot(const BossShot& shot, Biome biome, float time);
+    void DrawCelestialBar(const Boss& boss, const BossDef& def, const Unit& unit, const Font* font);
+    struct CelestialSprites { SpriteHandle body, head, arm, leg, crown, core; };
+    std::array<CelestialSprites, 12> celestial_{};    // biome * 2 + (massive ? 1 : 0)
+    std::array<SpriteHandle, 18> crystalArt_{};       // biome * 3 + tier
+    std::array<SpriteHandle, 6> crystalShard_{};
     SpriteHandle dunesAltar_ = kInvalidSprite, dunesWake_ = kInvalidSprite, dunesSlab_ = kInvalidSprite,
                  dunesShard_ = kInvalidSprite, dunesCrack_ = kInvalidSprite, dunesSpine_ = kInvalidSprite;
     struct BoarSprites {

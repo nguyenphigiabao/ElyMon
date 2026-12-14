@@ -93,7 +93,8 @@ void VfxAtlas::Build(const std::string& assetRoot) {
                              (s >= VfxSprite::TidalWave && s <= VfxSprite::HippocampusSpirit) ||
                              (s >= VfxSprite::StormCloud && s <= VfxSprite::PegasusSpirit) ||
                              (s >= VfxSprite::QuakeBoulder && s <= VfxSprite::QuakeCrystal && s != VfxSprite::RockShard) ||
-                             (s >= VfxSprite::ToxicCloud && s <= VfxSprite::GazeEye && s != VfxSprite::VenomDrop);
+                             (s >= VfxSprite::ToxicCloud && s <= VfxSprite::GazeEye && s != VfxSprite::VenomDrop) ||
+                             (s >= VfxSprite::CelestialSpireVerdant && s <= VfxSprite::CelestialSpireMagma);
             // The Thunder spirits are drawn the largest of all (wings spread over a whole storm): 512 px so they stay sharp.
             const bool huge = s == VfxSprite::ThunderbirdSpirit || s == VfxSprite::RaijuSpirit || s == VfxSprite::PegasusSpirit ||
                               s == VfxSprite::KrakenMaelstrom ||  // drawn across the whole Kraken's Wrath zone

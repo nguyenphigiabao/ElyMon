@@ -100,6 +100,8 @@ void GameSession::StartNewRun(World& world, const std::string& starterPetId, con
     ResetRotation(world);
     wildlife_.Reset(world, units_);  // Phase 4B: nests of the first layout, all full
     bosses_.Reset(nullptr);          // Phase 4G: the unit list above is already new
+    celestials_.Init(&bosses_);
+    celestials_.Generate(world, rotationIndex_);  // Celestial crystals of the first cycle
     // Exploration starts over: only the camp surroundings are known.
     exploreCols_ = static_cast<int>(std::ceil(world.Bounds().width / kExploreCell));
     exploreRows_ = static_cast<int>(std::ceil(world.Bounds().height / kExploreCell));
@@ -418,6 +420,7 @@ void GameSession::UpdateRotation(float dt, World& world) {
             // Phase 4B: animals of biomes that left a region go away safely, the new ones settle in.
             wildlife_.OnShiftEnd(world, units_, player_.Position());
             bosses_.OnShiftEnd(BossContext(&world));
+            celestials_.OnShiftEnd(world, rotationIndex_, BossContext(&world));  // a new scatter of crystals
         }
         return;
     }
@@ -470,6 +473,7 @@ void GameSession::DevJumpRotation(World& world, int index) {
     shiftTimer_ = config_.world.rotation.intervalSeconds;
     RebuildWildlife(world);
     bosses_.OnShiftEnd(BossContext(&world));
+    celestials_.OnShiftEnd(world, rotationIndex_, BossContext(&world));
 }
 
 void GameSession::SprintDust(float dt, const World& world) {
@@ -1274,7 +1278,14 @@ void GameSession::HandleWildDeaths() {
     for (const UnitSystem::Death& d : units_.TakeDeaths()) {
         if (d.kind != UnitKind::Wild) {
             const int boss = bosses_.OnDeath(d, BossContext(nullptr));
-            if (const BossDef* def = bosses_.Def(boss)) RewardBoss(d, *def);
+            const BossDef* def = bosses_.Def(boss);
+            if (def != nullptr && def->tier == BossTier::Celestial) {
+                // Once per Celestial: OnDeath answers only for a body not already dying, the crystal is spent.
+                const int level = celestials_.OnBossDeath(d.id);
+                RewardCelestial(d, *def, level > 0 ? level : def->levelMin);
+            } else if (def != nullptr) {
+                RewardBoss(d, *def);
+            }
             continue;
         }
         wildlife_.OnDeath(d, units_);

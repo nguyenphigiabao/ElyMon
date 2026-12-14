@@ -275,6 +275,16 @@ json GameSession::CaptureSave(const World& world) const {
         }
     }
 
+    // Celestial Crystal System (2026-12-13, optional key, still v5): this cycle's crystals and what became of them.
+    if (celestials_.Enabled()) {
+        json list = json::array();
+        for (const CelestialSystem::Saved& c : celestials_.Save()) {
+            list.push_back({{"x", c.position.x}, {"y", c.position.y}, {"biome", c.biome}, {"tier", c.tier}, {"cluster", c.cluster},
+                            {"region", c.region}, {"state", c.state}, {"summon", c.summon}, {"level", c.level}});
+        }
+        d["celestials"] = {{"cycle", celestials_.Cycle()}, {"crystals", std::move(list)}};
+    }
+
     json& p = d["player"];
     p["name"] = player_.Name();
     p["level"] = player_.Level();
@@ -368,6 +378,8 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
         bool summoned;
     };
     std::vector<SavedBoss> savedBosses;
+    std::vector<CelestialSystem::Saved> savedCrystals;
+    int crystalCycle = -1;
     std::uint32_t petShop = 0;
     std::vector<OwnedPetRecord> collection;
     bool hasCollection = false;
@@ -498,6 +510,27 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
                 const int defeats = Int(e, "defeats");
                 Require(defeats >= 0, "negative boss defeats");
                 savedBosses.push_back({def, std::clamp(Num(e, "respawn"), 0.0f, 36000.0f), defeats, Bool(e, "summoned")});
+            }
+        }
+
+        if (const auto cel = data.find("celestials"); cel != data.end() && celestials_.Enabled()) {
+            Require(cel->is_object(), "celestials have the wrong shape");
+            crystalCycle = Int(*cel, "cycle");
+            const json& list = Field(*cel, "crystals");
+            Require(list.is_array() && list.size() <= 4000, "crystals are not a list");
+            for (const json& e : list) {
+                CelestialSystem::Saved c;
+                c.position = {Num(e, "x") + moved.x, Num(e, "y") + moved.y};
+                c.biome = Int(e, "biome");
+                c.tier = Int(e, "tier");
+                c.cluster = Int(e, "cluster");
+                c.region = Int(e, "region");
+                c.state = Int(e, "state");
+                c.summon = Bool(e, "summon");
+                c.level = e.contains("level") ? Int(e, "level") : 0;
+                Require(c.biome >= 0 && c.biome < 6 && c.tier >= 0 && c.tier < 3 && c.state >= 0 && c.state <= 4, "bad crystal");
+                Require(std::isfinite(c.position.x) && std::isfinite(c.position.y), "bad crystal position");
+                savedCrystals.push_back(c);
             }
         }
 
@@ -633,6 +666,11 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
         const BossDef* def = bosses_.Def(b.def);
         if (b.summoned && !dead && def != nullptr) GiveItem(BossSystem::SummonItem(*def), 1, player_.Position(), false);
     }
+
+    // Crystals: the saved cycle comes back as it was (a Celestial that was awake stands again by its crystal);
+    // a save without them, or from another cycle, gets this cycle's fresh scatter.
+    if (crystalCycle == rotation) celestials_.Restore(rotation, savedCrystals, BossContext(&world));
+    else celestials_.Generate(world, rotation);
 
     deaths_ = deaths;
     dead_ = dead;

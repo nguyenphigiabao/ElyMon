@@ -177,8 +177,8 @@ Vector2 GameSession::FindPetSpot(float radius, const World& world) {
     return p;
 }
 
-PetSwapBlock GameSession::EquipPet(const std::string& petId, World& world) {
-    const PetSwapBlock block = CanEquipPet(petId);
+PetSwapBlock GameSession::EquipPet(const std::string& petId, World& world, bool force) {
+    const PetSwapBlock block = force ? PetSwapBlock::None : CanEquipPet(petId);
     if (block != PetSwapBlock::None) return block;  // a refused command changes nothing
 
     SyncActivePetToCollection();  // the old pet's progress, HP, cooldowns and KO timer
@@ -245,6 +245,27 @@ void GameSession::UpdateReservePets(float dt) {
         vfx::PetRecallTrail(effects_, petSwap_.element, Lerp(petSwap_.from, player_.Position(), t * t), dt, petSwap_.fxAccum);
         if (petSwap_.timer >= petSwap_.duration) petSwap_.petId.clear();
     }
+}
+
+void GameSession::DevOwnAllPets() {
+    if (petDb_ == nullptr) return;
+    for (const PetData& p : petDb_->Pets()) {
+        if (!p.IsMythicalForm()) DevOwnPet(p.id, 40, true);  // a Mythical form shares its Base Pet's record
+    }
+}
+
+void GameSession::DevSwapPet(const std::string& petId, World& world) {
+    const PetData* want = petDb_ != nullptr ? petDb_->Pet(petId) : nullptr;
+    if (want == nullptr || dead_ || (pet_.Valid() && pet_.Data()->id == petId)) return;
+    DevOwnPet(petDb_->SpeciesKey(petId), 40, true);
+    SyncActivePetToCollection();  // before the form changes: the old pet's state goes to its own record
+    OwnedPetRecord* record = FindRecord(petId);
+    if (record == nullptr) return;
+    record->evolution = want->IsMythicalForm() ? EvolutionStage::Mythical : EvolutionStage::Basic;
+    record->knockedOutFor = 0.0f;
+    if (EquipPet(petId, world, true) != PetSwapBlock::None) return;
+    switchCooldown_ = 0.0f;
+    pet_.Heal(pet_.MaxHp());
 }
 
 void GameSession::DevOwnPet(const std::string& petId, int level, bool allRanks) {

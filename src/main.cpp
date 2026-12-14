@@ -138,12 +138,19 @@ elymon::LaunchOptions ParseArgs(int argc, char** argv) {
             options.galleryGray = true;
         } else if (arg == "--gallery-pet" && hasValue) {
             options.galleryPet = std::atoi(argv[++i]);
+        } else if (arg == "--spawn-crystal" && hasValue) {
+            options.spawnCrystal = argv[++i];
+        } else if (arg == "--crystal-roll" && hasValue) {
+            const std::string v = argv[++i];
+            options.crystalRoll = v == "win" ? 1 : v == "lose" ? 0 : -1;
         } else if (arg == "--spawn-wild" && hasValue) {
             options.spawnWild = argv[++i];
         } else if (arg == "--sprint") {
             options.sprint = true;
         } else if (arg == "--spawn-boss" && hasValue) {
             options.spawnBoss = argv[++i];
+        } else if (arg == "--celestial-test" && hasValue) {
+            options.celestialTest = argv[++i];
         } else if (arg == "--boss-hit" && i + 2 < argc) {
             options.bossHitFrame = std::atoi(argv[++i]);
             options.bossHitDamage = static_cast<float>(std::atof(argv[++i]));

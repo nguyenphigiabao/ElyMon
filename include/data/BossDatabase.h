@@ -11,6 +11,7 @@ namespace elymon {
 // Phase 4G: biome bosses (data/bosses.json, docs/BOSS_DESIGN.md). Numbers are trial values for play-testing.
 struct BossMove {
     std::string id;
+    std::string kind;       // Celestials (data/celestials.json): the shape of the move (combo, lane, leap...); empty = id
     float damage = 0.0f;
     float windup = 0.8f;    // telegraph time
     float recover = 0.6f;   // open time after the move (counter window)
@@ -37,7 +38,8 @@ struct BossDrop {
     int count = 1;
 };
 
-enum class BossTier { Sub, Main };
+// Celestial (2026-12-13): a crystal guardian woken by a biome crystal (CelestialSystem); many can live at once.
+enum class BossTier { Sub, Main, Celestial };
 
 struct BossDef {
     std::string id;
@@ -84,6 +86,12 @@ struct BossDef {
     std::string nodeMessage = "Weak point broken!";
     std::string roarSound, hurtSound, dieSound;
     std::vector<BossMove> moves;
+    // Celestials: crystal tier (0 Small, 1 Large, 2 Ancient), body build ('s' slender, 'h' massive) and the level band.
+    int crystalTier = 0;
+    char build = 's';
+    int levelMin = 0, levelMax = 0;
+    int expMin = 0, expMax = 0;
+    bool Elite() const { return tier == BossTier::Celestial && crystalTier == 2; }
     const BossMove* Move(const std::string& moveId) const;
 };
 
@@ -99,6 +107,7 @@ struct BossRules {
 class BossDatabase {
 public:
     bool Load(const std::string& path);
+    bool Append(const std::string& path);  // more bosses from another file (data/celestials.json)
     const std::vector<BossDef>& Bosses() const { return bosses_; }
     int IndexOf(const std::string& id) const;
     const BossRules& Rules() const { return rules_; }

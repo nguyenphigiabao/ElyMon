@@ -98,6 +98,11 @@ enum class VfxSprite : std::uint8_t {
     // Mythical Pets, Venom (2026-12-13, assets/svg/vfx/venom, tools/gen_venom_vfx_svg.py)
     ToxicCloud, AcidPool, CorrodeMark, VenomSplash, VenomDrop, VenomGlob, VenomSpike, PlagueSpike,
     FangMark, VenomRake, SerpentHead, MantiStinger, GazeEye, HydraSpirit, BasiliskSpirit, ManticoreSpirit,
+    // Celestials (2026-12-13, assets/svg/vfx/celestial, tools/gen_celestial_svg.py): one per biome, in Biome order
+    CelestialShardVerdant, CelestialShardGlacial, CelestialShardShadow, CelestialShardSolar, CelestialShardTidal,
+    CelestialShardMagma,
+    CelestialSpireVerdant, CelestialSpireGlacial, CelestialSpireShadow, CelestialSpireSolar, CelestialSpireTidal,
+    CelestialSpireMagma,
     Count
 };
 const char* VfxSpriteName(VfxSprite sprite);

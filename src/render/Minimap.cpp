@@ -43,7 +43,7 @@ Minimap::Picture Minimap::Bake(const Terrain& t, Rectangle bounds, const Terrain
                                const std::vector<TreeDot>& trees) {
     Picture pic;
     if (!t.Valid()) return pic;
-    const float upp = 16.0f;
+    const float upp = std::max(16.0f, bounds.width / 2550.0f);  // the picture stays ~2550^2 as the map grows
     pic.width = static_cast<int>(bounds.width / upp);
     pic.height = static_cast<int>(bounds.height / upp);
     pic.pixels.assign(static_cast<std::size_t>(pic.width * pic.height), c.frontier);
@@ -141,7 +141,7 @@ void Minimap::Pump() {
 
 void Minimap::Init(const World& world, const TerrainConfig& c) {
     if (!world.GetTerrain().Valid() || !IsWindowReady()) return;
-    unitsPerPixel_ = 16.0f;
+    unitsPerPixel_ = std::max(16.0f, world.Bounds().width / 2550.0f);
     Upload(Bake(world.GetTerrain(), world.Bounds(), c, world.GetTerrain().Assignment(), TreesOf(world.Props())));
 }
 

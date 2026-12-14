@@ -127,8 +127,8 @@ void WildlifeSystem::BuildNests(const World& world, const BiomeAssignment& assig
     for (int r = 0; r < kRegionCount; ++r) {
         const Biome biome = assignment[static_cast<std::size_t>(r)];
         // perRegion counts nests in a reference-sized region: a bigger region (or map) gets more nests.
-        // Upper bound well above the 40 800^2 map (Phase 4H): density stays the same as the world grows.
-        const float scale = Clamp(t.RegionArea(r) / db_->Rules().referenceRegionArea, 0.5f, 12.0f);
+        // Upper bound well above the 61 200^2 map (2026-12-13, x1.5 per side): density stays the same as the world grows.
+        const float scale = Clamp(t.RegionArea(r) / db_->Rules().referenceRegionArea, 0.5f, 30.0f);
         for (std::size_t si = 0; si < species.size(); ++si) {
             const WildSpecies& s = species[si];
             if (!s.enabled || !s.LivesIn(biome)) continue;

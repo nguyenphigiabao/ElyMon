@@ -1319,6 +1319,7 @@ std::vector<SkillSoundRecipe> BossSoundRecipes() {
         {"item/armor_shatter", [](Rng& r, int) { return ArmorShatterSound(r); }, 1},
     };
     for (auto& r : InfernoBossRecipes()) list.push_back(std::move(r));
+    for (auto& r : CelestialRecipes()) list.push_back(std::move(r));
     return list;
 }
 

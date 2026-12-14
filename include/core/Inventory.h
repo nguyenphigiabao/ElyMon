@@ -27,6 +27,8 @@ enum class ItemId : std::uint8_t {
     InfernoHeart,      // calls the Infernal Dragon (dropped by Cindermaw)
     // Base Pet Expansion: attuned element shards, the element item an Advanced Pet Shop pet costs.
     FireShard, IceShard, WaterShard, EarthShard, LightningShard, PoisonShard,
+    // Celestial Crystal System (2026-12-13): dropped by the Celestials.
+    CelestialShard, ElementalCore, CrystalEssence,
     Count
 };
 constexpr int kItemCount = static_cast<int>(ItemId::Count);

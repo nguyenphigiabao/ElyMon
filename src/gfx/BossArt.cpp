@@ -84,6 +84,32 @@ void RegisterBossArt(AssetManager& assets, const std::string& assetRoot) {
     RegisterPart(assets, root + "svg/bosses/shadow/dusk_spore.svg", ItemSpriteId(ItemId::DuskSpore), 6.0f, 16.0f);
     RegisterPart(assets, root + "svg/bosses/coast/abyssal_conch.svg", ItemSpriteId(ItemId::AbyssalConch), 6.0f, 16.0f);
     RegisterPart(assets, root + "svg/bosses/inferno/inferno_heart.svg", ItemSpriteId(ItemId::InfernoHeart), 6.0f, 16.0f);
+    // Celestial Crystal System art (tools/gen_celestial_svg.py): 18 crystals, 12 bodies, 6 shards.
+    {
+        const char* biomes[6] = {"verdant", "glacial", "shadow", "solar", "tidal", "magma"};
+        const char* tiers[3] = {"small", "large", "ancient"};
+        const float crystalSs[3] = {6.0f, 4.0f, 3.0f};  // big crystals bake at a lower density (they are drawn ~1.1x)
+        for (const char* b : biomes) {
+            for (int t = 0; t < 3; ++t) {
+                const std::string name = std::string(b) + "_" + tiers[t];
+                RegisterPart(assets, root + "svg/celestial/crystals/" + name + ".svg", "celestial/crystal/" + name, crystalSs[t] * 1.6f,
+                             sprites::kPetArtRadius);
+            }
+            RegisterPart(assets, root + "svg/celestial/shards/" + std::string(b) + ".svg", std::string("celestial/shard/") + b, 6.0f,
+                         sprites::kPetArtRadius);
+            for (const char* build : {"_s", "_h"}) {
+                for (const char* part : {"body", "head", "arm", "leg", "crown", "core"}) {
+                    const std::string set = std::string(b) + build;
+                    RegisterPart(assets, root + "svg/celestial/" + set + "/" + part + ".svg", "celestial/" + set + "/" + part, 8.0f,
+                                 sprites::kPetArtRadius);
+                }
+            }
+        }
+    }
+    // Celestial drops (tools/gen_celestial_svg.py).
+    RegisterPart(assets, root + "svg/items/celestial_shard.svg", ItemSpriteId(ItemId::CelestialShard), 6.0f, 16.0f);
+    RegisterPart(assets, root + "svg/items/elemental_core.svg", ItemSpriteId(ItemId::ElementalCore), 6.0f, 16.0f);
+    RegisterPart(assets, root + "svg/items/crystal_essence.svg", ItemSpriteId(ItemId::CrystalEssence), 6.0f, 16.0f);
     // Equipment (tools/gen_gear_svg.py).
     RegisterPart(assets, root + "svg/items/duckfeed_boots.svg", ItemSpriteId(ItemId::DuckFeedBoots), 6.0f, 16.0f);
     RegisterPart(assets, root + "svg/items/pet_float.svg", ItemSpriteId(ItemId::PetFloat), 6.0f, 16.0f);

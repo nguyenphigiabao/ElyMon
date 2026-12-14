@@ -127,7 +127,8 @@ std::string BossBrain::Pick(BossSystem& s, Boss& b, std::initializer_list<const 
 
 void BossBrain::Think(BossSystem& s, Boss& b, int slot, float dt, const Ctx& ctx, Rep& report) {
     const BossDef& d = *s.DefOf(b);
-    if (d.id == "ancient_treant") Treant(s, b, slot, dt, ctx, report);
+    if (d.tier == BossTier::Celestial) Celestial(s, b, slot, dt, ctx, report);
+    else if (d.id == "ancient_treant") Treant(s, b, slot, dt, ctx, report);
     else if (d.id == "rimefang") Rimefang(s, b, slot, dt, ctx, report);
     else if (d.id == "frostwing_dragon") Frostwing(s, b, slot, dt, ctx, report);
     else if (d.id == "duskweaver") Duskweaver(s, b, slot, dt, ctx, report);
@@ -702,6 +703,10 @@ void BossBrain::Treant(BossSystem& s, Boss& b, int slot, float dt, const Ctx& ct
 // ---------------------------------------------------------------------------------------------
 void BossBrain::Pose(BossSystem& s, Boss& b, float dt, const Ctx& ctx) {
     const BossDef& d = *s.DefOf(b);
+    if (d.tier == BossTier::Celestial) {
+        CelestialPose(s, b, dt, ctx);
+        return;
+    }
     if (d.biome == Biome::FrozenTundra) {
         TundraPose(s, b, dt, ctx);
         return;
@@ -888,6 +893,10 @@ void BossBrain::Dying(BossSystem& s, Boss& b, float dt, const Ctx& ctx) {
     u->velocity = Scale(u->velocity, std::exp(-5.0f * dt));
     b.dropTimer += dt;
     const bool main = d.tier == BossTier::Main;
+    if (d.tier == BossTier::Celestial) {
+        CelestialDying(s, b, dt, ctx);
+        return;
+    }
     if (d.biome == Biome::InfernoHighlands) {
         InfernoDying(s, b, dt, ctx);
         return;

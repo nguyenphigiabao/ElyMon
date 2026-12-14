@@ -47,6 +47,7 @@ WildlifeDatabase LoadWildlife() {
 BossDatabase LoadBosses() {
     BossDatabase db;
     db.Load(Paths::Data("bosses.json"));
+    db.Append(Paths::Data("celestials.json"));  // the eighteen Celestials (Celestial Crystal System)
     for (const std::string& e : db.Errors()) TraceLog(LOG_WARNING, "ELYMON: %s", e.c_str());
     return db;
 }
@@ -117,6 +118,7 @@ Game::Game(GameConfig config, LaunchOptions options)
     world_.Generate(config_.world);
     session_.SetWildlife(&wildlifeDb_);
     session_.SetBosses(&bossDb_);
+    session_.LoadCelestials(Paths::Data("celestials.json"));
     session_.Init(config_, equipmentConfig_, &pets_, world_, &audio_);
     phase("world + session");
     worldRenderer_.Init(assets_, config_.world.greenForest);
@@ -155,7 +157,16 @@ Game::Game(GameConfig config, LaunchOptions options)
         starterSelect_.Reset();
         states_.Push(GameState::StarterSelect);
     }
-    if (BossTestPicksPet()) {
+    if (BossTestPicksPet() && !options_.celestialTest.empty()) {
+        static const char* kTier[3] = {"Small", "Large", "Ancient"};
+        static const char* kKind[6] = {"Verdant", "Glacial", "Shadow", "Solar", "Tidal", "Magma"};
+        const CelestialSpec s = ParseCelestialTest();
+        const std::string what = s.biome < 0 ? options_.celestialTest
+                                             : std::string(kKind[s.biome]) + " " + kTier[s.tier] +
+                                                   (s.level > 0 ? " Lv " + std::to_string(s.level) : "");
+        starterSelect_.SetHeading("Celestial Test: " + what,
+                                  "Pick a pet: you at Level 50 with sample gear, your pet at Level 40 with every skill. N = another crystal.");
+    } else if (BossTestPicksPet()) {
         const int def = bossDb_.IndexOf(options_.spawnBoss);
         const std::string name = def >= 0 ? bossDb_.Bosses()[static_cast<std::size_t>(def)].name : options_.spawnBoss;
         starterSelect_.SetHeading("Boss Test: " + name,
@@ -228,6 +239,44 @@ Game::Game(GameConfig config, LaunchOptions options)
             for (std::size_t i = 0; i < ids.size(); ++i) {
                 const float a = -0.9f + 1.8f * (ids.size() > 1 ? static_cast<float>(i) / static_cast<float>(ids.size() - 1) : 0.5f);
                 session_.DevSpawnWild(ids[i], {p.x + std::cos(a) * 300.0f, p.y + std::sin(a) * 300.0f});
+            }
+        }
+        if (options_.crystalRoll >= 0) session_.MutableCelestials().DevForceRoll(options_.crystalRoll);
+        if (!options_.spawnCrystal.empty()) {
+            // Dev: crystals in front of the player. "all" = the 18 kinds, biomes across, Small / Large / Ancient down.
+            static const char* kKeys[6] = {"verdant", "glacial", "shadow", "solar", "tidal", "magma"};
+            const Vector2 p = session_.GetPlayer().Position();
+            if (options_.spawnCrystal == "all") {
+                for (int t = 0; t < 3; ++t) {
+                    for (int b = 0; b < 6; ++b) {
+                        static const float kRowY[3] = {-420.0f, -130.0f, 440.0f};  // out of reach of the player standing in the middle
+                        session_.DevPlaceCrystal({p.x - 825.0f + 330.0f * static_cast<float>(b), p.y + kRowY[t]},
+                                                 static_cast<Biome>(b), t);
+                    }
+                }
+            } else {
+                std::vector<std::pair<int, int>> list;
+                std::string cur;
+                for (char c : options_.spawnCrystal + ",") {
+                    if (c != ',') {
+                        cur += c;
+                        continue;
+                    }
+                    const std::size_t colon = cur.find(':');
+                    const std::string key = cur.substr(0, colon);
+                    const int tier = colon == std::string::npos ? 0 : std::atoi(cur.substr(colon + 1).c_str());
+                    for (int b = 0; b < 6; ++b) {
+                        if (key == kKeys[b]) list.push_back({b, std::clamp(tier, 0, 2)});
+                    }
+                    cur.clear();
+                }
+                for (std::size_t i = 0; i < list.size(); ++i) {
+                    // Just inside its reach above the player: it starts glowing at once (awakening screenshots).
+                    const float a = -1.5708f + (static_cast<float>(i) - 0.5f * static_cast<float>(list.size() - 1)) * 0.9f;
+                    const float reach = session_.Celestials().Rules().activateRange[static_cast<std::size_t>(list[i].second)] - 30.0f;
+                    session_.DevPlaceCrystal({p.x + std::cos(a) * reach, p.y + std::sin(a) * reach}, static_cast<Biome>(list[i].first),
+                                             list[i].second);
+                }
             }
         }
         SetUpBossTest();
@@ -361,7 +410,7 @@ Game::Game(GameConfig config, LaunchOptions options)
     }
     if (options_.openCollection && states_.Current() == GameState::Playing) {
         session_.UpdateEvolution();  // a Lv 40 pet shows in its Mythical form (it would evolve on the first frame)
-        petCollection_.Reset(session_, labActive_);
+        petCollection_.Reset(session_, labActive_ || !options_.celestialTest.empty());
         if (!options_.swapPet.empty()) petCollection_.Select(options_.swapPet);
         states_.Push(GameState::Collection);
     }
@@ -788,6 +837,10 @@ void Game::Update(float dt) {
     }
     switch (states_.Current()) {
         case GameState::Playing:
+            if (!options_.celestialTest.empty() && !inventoryOpen_ && IsKeyPressed(KEY_N)) {
+                const CelestialSpec s = ParseCelestialTest();
+                if (s.biome >= 0) session_.DevCelestialTest(static_cast<Biome>(s.biome), s.tier, s.level, false, world_);
+            }
             if (!labActive_ && IsKeyPressed(KEY_B)) {
                 buildMode_ = buildMode_ == BuildMode::Closed ? BuildMode::Menu : BuildMode::Closed;
                 inventoryOpen_ = false;
@@ -839,7 +892,7 @@ void Game::Update(float dt) {
             }
             if (input_.IsPressed(Action::PetCollection)) {  // VFX Lab too: the Pet Test swaps pets here
                 session_.CancelAim();
-                petCollection_.Reset(session_, labActive_);
+                petCollection_.Reset(session_, labActive_ || !options_.celestialTest.empty());  // Celestial Test: every form
                 states_.Push(GameState::Collection);
                 break;
             }
@@ -982,6 +1035,9 @@ void Game::UpdateGameplay(float dt) {
         if (labActive_) {  // Pet Test: same path as Equip in the collection
             if (states_.Current() == GameState::Collection) states_.Pop();
             SetUpVfxLab(options_.swapPet);
+        } else if (!options_.celestialTest.empty()) {
+            if (states_.Current() == GameState::Collection) states_.Pop();
+            session_.DevSwapPet(options_.swapPet, world_);
         } else {
             session_.EquipPet(options_.swapPet, world_);
         }
@@ -1310,6 +1366,11 @@ void Game::ExecuteCommand() {
                 SetUpVfxLab(id);
                 break;
             }
+            if (!options_.celestialTest.empty()) {  // Celestial Test: any form at once, mid-fight
+                states_.Pop();
+                session_.DevSwapPet(id, world_);
+                break;
+            }
             const PetSwapBlock block = session_.EquipPet(id, world_);
             if (block == PetSwapBlock::None) {
                 states_.Pop();  // back to the world at once: the new pet is there
@@ -1340,6 +1401,7 @@ void Game::ExecuteCommand() {
             break;
         case Command::Respawn: {
             session_.Respawn(world_);
+            if (!options_.celestialTest.empty()) session_.DevCelestialKit();  // the test player stays Lv 50
             if (states_.Current() == GameState::Dead) states_.Pop();
             camera_.SnapTo(session_.GetPlayer().Position(), world_.Bounds(), GetScreenWidth(), GetScreenHeight());
             fade_ = 0.8f;
@@ -1366,9 +1428,40 @@ void Game::ExecuteCommand() {
 }
 
 // Boss Test (dev): --spawn-boss <id> alone opens the Starter Select; the chosen pet goes straight into the fight.
-bool Game::BossTestPicksPet() const { return !options_.spawnBoss.empty() && options_.quickstartPet.empty() && !options_.vfxLab; }
+bool Game::BossTestPicksPet() const {
+    return (!options_.spawnBoss.empty() || !options_.celestialTest.empty()) && options_.quickstartPet.empty() && !options_.vfxLab;
+}
+
+// --celestial-test verdant|glacial|shadow|solar|tidal|magma [:small|large|ancient|0-2 [:level]].
+Game::CelestialSpec Game::ParseCelestialTest() const {
+    static const char* kBiomes[6] = {"verdant", "glacial", "shadow", "solar", "tidal", "magma"};
+    static const char* kTiers[3] = {"small", "large", "ancient"};
+    CelestialSpec s;
+    std::string parts[3];
+    int n = 0;
+    for (char c : options_.celestialTest) {
+        if (c == ':') { if (++n > 2) break; continue; }
+        parts[n] += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    for (int b = 0; b < 6; ++b) s.biome = parts[0] == kBiomes[b] ? b : s.biome;
+    for (int t = 0; t < 3; ++t) s.tier = parts[1] == kTiers[t] || parts[1] == std::to_string(t) ? t : s.tier;
+    if (!parts[1].empty() && s.tier < 0) s.biome = -1;
+    if (s.tier < 0) s.tier = 0;
+    s.level = std::clamp(std::atoi(parts[2].c_str()), 0, 99);
+    return s;
+}
 
 void Game::SetUpBossTest() {
+    if (!options_.celestialTest.empty()) {
+        const CelestialSpec s = ParseCelestialTest();
+        if (s.biome < 0) {
+            TraceLog(LOG_WARNING, "CELESTIAL TEST: bad '%s' (biome[:small|large|ancient[:level]])", options_.celestialTest.c_str());
+            return;
+        }
+        session_.DevCelestialTest(static_cast<Biome>(s.biome), s.tier, s.level, true, world_);
+        camera_.SnapTo(session_.GetPlayer().Position(), world_.Bounds(), GetScreenWidth(), GetScreenHeight());
+        return;
+    }
     if (options_.spawnBoss.empty()) return;
     if (!options_.bossMove.empty()) session_.DevForceBossMove(options_.bossMove);
     if (session_.DevSpawnBoss(options_.spawnBoss, world_)) {
@@ -1401,7 +1494,7 @@ bool Game::SavingAllowed() const {
     if (labActive_ || galleryActive_) return false;
     if (!options_.saveDir.empty()) return true;  // test runs with their own folder
     // Dev / automatic runs are throw-away: they never overwrite the player's save.
-    const bool devRun = !options_.quickstartPet.empty() || !options_.spawnBoss.empty() || !options_.ownPets.empty() || !options_.swapPet.empty() ||
+    const bool devRun = !options_.quickstartPet.empty() || !options_.spawnBoss.empty() || !options_.celestialTest.empty() || !options_.ownPets.empty() || !options_.swapPet.empty() ||
                         options_.vfxLab || !options_.screenshotPath.empty() ||
                         options_.benchFrames > 0 || options_.benchSeconds > 0.0f;
     return !devRun;

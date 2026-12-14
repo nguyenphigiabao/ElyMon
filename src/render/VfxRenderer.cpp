@@ -61,6 +61,12 @@ float Pivot(VfxSprite s) {
         case VfxSprite::StrataPlate: return 0.9f;
         case VfxSprite::StoneWall: return 0.9f;
         case VfxSprite::PlagueSpike: return 0.94f;  // Mythical Venom
+        case VfxSprite::CelestialSpireVerdant:
+        case VfxSprite::CelestialSpireGlacial:
+        case VfxSprite::CelestialSpireShadow:
+        case VfxSprite::CelestialSpireSolar:
+        case VfxSprite::CelestialSpireTidal:
+        case VfxSprite::CelestialSpireMagma: return 0.89f;  // Celestials
         default: return 0.5f;
     }
 }

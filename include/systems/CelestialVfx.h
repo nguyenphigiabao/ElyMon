@@ -1,0 +1,42 @@
+#pragma once
+
+#include "raylib.h"
+#include "world/Biome.h"
+
+namespace elymon {
+
+class EffectsSystem;
+struct BossStrike;
+
+// Celestial Crystal System (2026-12-13): presentation of the crystals and their guardians, tinted by the biome.
+// 2026-12-14 (owner review): no crystal spires or crystal pieces rise any more. Blows show only the biome's elemental
+// power (leaves and vines, snow and frost, gloom, sunlight, water, fire and lava); a Celestial claws its way up out
+// of the ground (rumble, cracks, earth thrown up) and leaves torn ground behind. No generic rings or discs.
+namespace celestialvfx {
+
+struct Tint {
+    Color dark, mid, light, glow;
+};
+Tint Of(Biome biome);
+
+// Seconds a Celestial takes to rise out of the ground (Small, Large, Ancient), and the fraction of that spent
+// rumbling underground before it breaks the surface. Shared by BossSystem (Emerge), the brain and the renderer.
+constexpr float kRiseSeconds[3] = {1.8f, 2.3f, 2.8f};
+constexpr float kBreachAt = 0.35f;
+
+void Impact(EffectsSystem& fx, const BossStrike& strike, Biome biome, bool heavy);  // a Celestial blow lands
+void ShardBreak(EffectsSystem& fx, Vector2 at, Biome biome);                         // a thrown bolt bursts
+void Element(EffectsSystem& fx, Vector2 at, float radius, Biome biome, int count);   // leaves, snow, gloom, sun motes...
+void Charge(EffectsSystem& fx, Vector2 at, float radius, Biome biome);              // a crystal gathering light (call ~10/s)
+void Awaken(EffectsSystem& fx, Vector2 at, float radius, Biome biome);              // the crystal breaks open, its light pours out
+// The Celestial rising at `at` (call every frame of BossState::Emerge with the state time before and after the step).
+void Rising(EffectsSystem& fx, Vector2 at, float radius, Biome biome, float before, float now, float length);
+void Fizzle(EffectsSystem& fx, Vector2 at, float radius, Biome biome);              // the crystal dims: nothing woke
+void Dissolve(EffectsSystem& fx, Vector2 at, float radius, Biome biome);            // gone with its biome, no reward
+void Shatter(EffectsSystem& fx, Vector2 at, float radius, Biome biome, bool big);  // defeated
+void Heal(EffectsSystem& fx, Vector2 at, float radius, Biome biome);                // a blessing lands on a Celestial
+void Ward(EffectsSystem& fx, Vector2 at, float radius, Biome biome);                // its element closes round it as a shield
+void Blink(EffectsSystem& fx, Vector2 at, float radius, Biome biome);               // vanishes / reappears
+
+}  // namespace celestialvfx
+}  // namespace elymon

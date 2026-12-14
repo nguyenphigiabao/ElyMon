@@ -9,6 +9,7 @@
 #include "entities/Pet.h"
 #include "entities/Player.h"
 #include "systems/BossBrain.h"
+#include "systems/CelestialVfx.h"
 #include "systems/BossVfx.h"
 #include "systems/EffectsSystem.h"
 #include "world/CollisionSystem.h"
@@ -87,7 +88,9 @@ const Boss* BossSystem::ActiveBoss() const {
     for (const Boss& b : bosses_) {
         const BossDef* d = DefOf(b);
         if (d == nullptr || (!b.engaged && b.state != BossState::Dying)) continue;
-        if (best == nullptr || d->tier == BossTier::Main) best = &b;
+        if (d->tier == BossTier::Celestial && !d->Elite()) continue;  // ordinary Celestials carry their own bar
+        const BossDef* bd = best != nullptr ? DefOf(*best) : nullptr;
+        if (best == nullptr || d->tier == BossTier::Main || (bd->tier == BossTier::Celestial && d->tier == BossTier::Sub)) best = &b;
     }
     return best;
 }
@@ -104,7 +107,11 @@ int BossSystem::OwnerOf(int unit) const {
 }
 
 bool BossSystem::Engaged() const {
-    return std::any_of(bosses_.begin(), bosses_.end(), [](const Boss& b) { return b.engaged; });
+    // Ordinary Celestials never hold the biome rotation; an Ancient one in a fight does, like a Sub Boss.
+    return std::any_of(bosses_.begin(), bosses_.end(), [this](const Boss& b) {
+        const BossDef* d = DefOf(b);
+        return b.engaged && d != nullptr && (d->tier != BossTier::Celestial || d->Elite());
+    });
 }
 
 bool BossSystem::MainActive() const {
@@ -205,7 +212,9 @@ Vector2 BossSystem::NodeOffset(int node) {
 int BossSystem::Spawn(int def, Vector2 at, UnitSystem& units, bool engaged) {
     const BossDef* d = Def(def);
     if (d == nullptr) return -1;
-    if (Boss* old = Find(def)) Remove(*old, units);
+    if (d->tier != BossTier::Celestial) {
+        if (Boss* old = Find(def)) Remove(*old, units);
+    }
     Unit u;
     u.kind = UnitKind::Boss;
     u.species = def;
@@ -936,6 +945,17 @@ void BossSystem::FireStrike(BossStrike& s, const Context& ctx, Report& report) {
             fx.Sound("boss/sprout", s.position, 5, 1.0f);
             fx.Shake(0.45f);
             break;
+        case StrikeLook::CrystalSlash:
+        case StrikeLook::CrystalBurst:
+        case StrikeLook::CrystalSpire:
+        case StrikeLook::CrystalLane:
+        case StrikeLook::CrystalRing:
+        case StrikeLook::CrystalStar: {
+            const Boss* owner = s.boss >= 0 && s.boss < static_cast<int>(bosses_.size()) ? &bosses_[static_cast<std::size_t>(s.boss)] : nullptr;
+            const BossDef* od = owner != nullptr ? DefOf(*owner) : nullptr;
+            celestialvfx::Impact(fx, s, od != nullptr ? od->biome : Biome::VerdantForest, od != nullptr && od->build == 'h');
+            break;
+        }
         case StrikeLook::WebLine:
         case StrikeLook::Vein:
         case StrikeLook::Charge:
@@ -947,7 +967,17 @@ void BossSystem::FireStrike(BossStrike& s, const Context& ctx, Report& report) {
         const bool lava = s.look == StrikeLook::LavaErupt || s.look == StrikeLook::LavaFlood || s.look == StrikeLook::Meteor ||
                           s.look == StrikeLook::CoalImpact || s.look == StrikeLook::SkyCrash;
         const std::size_t before = patches_.size();
-        AddPatch(s.boss, s.position, s.patch, s.look == StrikeLook::InkSplash ? "ink_pool" : spores ? "cloud" : lava ? "lava" : nullptr);
+        const char* kind = s.look == StrikeLook::InkSplash ? "ink_pool" : spores ? "cloud" : lava ? "lava" : nullptr;
+        if (IsCelestialLook(s.look) && s.boss >= 0 && s.boss < static_cast<int>(bosses_.size())) {
+            // A Celestial leaves its biome's ground (its "patch" move): brambles / frost (default lookup), gloom, lava.
+            if (const BossDef* od = DefOf(bosses_[static_cast<std::size_t>(s.boss)]); od != nullptr) {
+                for (const BossMove& m : od->moves) {
+                    if (m.kind == "patch" && (m.id == "gloom" || m.id == "lava")) kind = m.id.c_str();
+                }
+            }
+        }
+        AddPatch(s.boss, s.position, s.patch, kind);
+        if (IsCelestialLook(s.look) && patches_.size() > before) patches_.back().damage *= bosses_[static_cast<std::size_t>(s.boss)].power;
         // Inferno: a circle strike may give its lava its own lifetime in `length` (a short trail, a long flood).
         if (lava && patches_.size() > before && s.length > 0.0f && s.shape == StrikeShape::Circle) patches_.back().life = s.length;
     }
@@ -1009,7 +1039,8 @@ void BossSystem::UpdateShots(float dt, const Context& ctx, Report& report) {
         const Vector2 from = Sub(s.position, Scale(Normalize(s.velocity), 60.0f));
         if (d != nullptr && Distance(s.position, ctx.player->Position()) < s.radius + ctx.player->Radius() * 0.75f) {
             const bool hit = HitPlayer(*d, from, s.damage, s.root > 0.0f ? 40.0f : 120.0f, s.root, ctx, report);
-            if (hit) Afflict(true, s.poison, 0.0f, s.frost, ctx, s.burn);
+            if (hit) Afflict(true, s.poison, s.stun, s.frost, ctx, s.burn);
+            if (hit && s.chill > 0.0f) ctx.player->Status().Apply(StatusType::Chill, 2.0f, s.chill);
             if (hit && s.look == BossShot::Look::Web) {
                 bossvfx::WebSnare(*ctx.effects, ctx.player->Position());
                 ctx.effects->Sound("boss/web_snare", ctx.player->Position(), 4, 1.0f, 0.05f);
@@ -1017,10 +1048,12 @@ void BossSystem::UpdateShots(float dt, const Context& ctx, Report& report) {
             gone = hit || gone;
         } else if (ctx.pet != nullptr && Distance(s.position, ctx.pet->position) < s.radius + ctx.pet->Radius() * 0.7f) {
             const bool hit = HitPet(from, s.damage, 80.0f, s.root, ctx);
-            if (hit) Afflict(false, s.poison, 0.0f, s.frost, ctx, s.burn);
+            if (hit) Afflict(false, s.poison, s.stun, s.frost, ctx, s.burn);
+            if (hit && s.chill > 0.0f && !ctx.pet->IsKnockedOut()) ctx.pet->status.Apply(StatusType::Chill, 2.0f, s.chill);
             gone = hit || gone;
         }
         if (gone && s.look == BossShot::Look::Spore) bossvfx::Spores(*ctx.effects, s.position, 24.0f, 5, kSporeGlow);
+        if (gone && s.look == BossShot::Look::Crystal) celestialvfx::ShardBreak(*ctx.effects, s.position, d != nullptr ? d->biome : Biome::VerdantForest);
         if (gone) s.age = s.life;
     }
     shots_.erase(std::remove_if(shots_.begin(), shots_.end(), [](const BossShot& s) { return s.age >= s.life; }), shots_.end());
@@ -1271,7 +1304,7 @@ int BossSystem::OnDeath(const UnitSystem::Death& death, const Context& ctx) {
         while (!b.minions.empty()) DropMinion(b, b.minions.size() - 1, *ctx.units, *ctx.effects, true);
         b.engaged = false;
         b.exposed = 0.0f;
-        SetState(b, BossState::Dying, d.tier == BossTier::Main ? 4.2f : 2.4f);
+        SetState(b, BossState::Dying, d.tier == BossTier::Main ? 4.2f : d.tier == BossTier::Celestial ? (d.Elite() ? 2.6f : 1.6f) : 2.4f);
         patches_.erase(std::remove_if(patches_.begin(), patches_.end(), [&](const BossPatch& p) { return p.boss == static_cast<int>(i); }),
                        patches_.end());
         respawn_[static_cast<std::size_t>(def)] = d.tier == BossTier::Sub ? db_->Rules().subRespawn : 0.0f;
@@ -1336,11 +1369,52 @@ void BossSystem::OnPlayerDied(const Context& ctx) {
     }
 }
 
+int BossSystem::SpawnCelestial(int def, int level, int crystal, Vector2 at, Vector2 face, UnitSystem& units) {
+    const BossDef* d = Def(def);
+    if (d == nullptr || d->tier != BossTier::Celestial) return -1;
+    const int slot = Spawn(def, at, units, true);
+    if (slot < 0) return -1;
+    Boss& b = bosses_[static_cast<std::size_t>(slot)];
+    // Numbers are given at the bottom of the level band: +5 % health and +4 % damage for each level above it.
+    const float above = static_cast<float>(std::max(0, level - d->levelMin));
+    b.level = level;
+    b.power = 1.0f + 0.04f * above;
+    b.crystal = crystal;
+    SetState(b, BossState::Emerge, celestialvfx::kRiseSeconds[d->Elite() ? 2 : d->build == 'h' ? 1 : 0]);  // it claws its way up
+    if (Unit* u = units.Get(b.unit)) {
+        u->hp = u->maxHp = d->hp * (1.0f + 0.05f * above);
+        u->defense = d->defense + above;
+        u->facing = std::atan2(face.y - at.y, face.x - at.x);
+        u->damageTaken = 0.0f;
+    }
+    return slot;
+}
+
+void BossSystem::DissolveCelestial(int slot, const Context& ctx) {
+    if (slot < 0 || slot >= static_cast<int>(bosses_.size())) return;
+    Boss& b = bosses_[static_cast<std::size_t>(slot)];
+    const BossDef* d = DefOf(b);
+    if (d == nullptr || d->tier != BossTier::Celestial) return;
+    if (const Unit* u = ctx.units->Get(b.unit)) celestialvfx::Dissolve(*ctx.effects, u->position, u->radius, d->biome);
+    patches_.erase(std::remove_if(patches_.begin(), patches_.end(), [&](const BossPatch& p) { return p.boss == slot; }), patches_.end());
+    shots_.erase(std::remove_if(shots_.begin(), shots_.end(), [&](const BossShot& s) { return s.boss == slot; }), shots_.end());
+    Remove(b, *ctx.units);
+}
+
+int BossSystem::CelestialCount() const {
+    int n = 0;
+    for (const Boss& b : bosses_) {
+        const BossDef* d = DefOf(b);
+        if (d != nullptr && d->tier == BossTier::Celestial) ++n;
+    }
+    return n;
+}
+
 void BossSystem::OnShiftEnd(const Context& ctx) {
     // Encounters hold the rotation, so only idle Sub Bosses can be caught by a shift: they follow their biome.
     for (Boss& b : bosses_) {
         const BossDef* d = DefOf(b);
-        if (d == nullptr || b.state == BossState::Dying) continue;
+        if (d == nullptr || b.state == BossState::Dying || d->tier == BossTier::Celestial) continue;  // CelestialSystem
         const Unit* u = ctx.units->Get(b.unit);
         if (u == nullptr || ctx.world->GetTerrain().BiomeWeight(u->position, d->biome) > 0.5f) continue;
         const int def = b.def;

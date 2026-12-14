@@ -138,6 +138,7 @@ void WorldRenderer::InitBossArt(const AssetManager& assets) {
     bossCloud_ = find("shadow", "spore_cloud");
     bossWeb_ = find("shadow", "web");
     InitInfernoArt(assets);
+    InitCelestialArt(assets);
 }
 
 // An ice spike bursting out of the ground (upright, never rotated). k = 0 hidden .. 1 fully out.
@@ -185,6 +186,7 @@ void WorldRenderer::DrawRootSpike(Vector2 at, float size, float k, float seed, f
 void WorldRenderer::DrawBossGround(const GameSession& session, const World& world, float time) {
     const BossSystem& bosses = session.Bosses();
     if (!bosses.Enabled()) return;
+    DrawCrystalGround(session, time);
     const Terrain& terrain = world.GetTerrain();
     // Shrines: where a Main Boss is called. They belong to their biome and fade with it.
     const auto& defs = bosses.Database()->Bosses();
@@ -518,10 +520,17 @@ void WorldRenderer::DrawBossStrike(const BossStrike& s, float time) {
 
 void WorldRenderer::DrawBosses(const GameSession& session, float time) {
     const BossSystem& bosses = session.Bosses();
+    DrawCrystals(session, time);
     for (const Boss& b : bosses.Bosses()) {
         const BossDef* d = bosses.DefOf(b);
         const Unit* u = session.Units().Get(b.unit);
         if (d == nullptr || u == nullptr) continue;
+        if (d->tier == BossTier::Celestial) {
+            if (view_.width > 0.0f && !CheckCollisionCircleRec(u->position, d->artRadius * 3.0f, view_)) continue;
+            DrawCelestial(b, *d, *u, time);
+            if (u->alive) DrawStatusVisuals(u->status, u->position, u->radius, time, u->iceChillVisual > 0.0f);
+            continue;
+        }
         if (d->biome == Biome::ShadowWoods) DrawShadowExtras(b, *d, session, time);
         if (d->biome == Biome::AzureCoast) DrawCoastExtras(b, *d, session, time);
         if (view_.width > 0.0f && !CheckCollisionCircleRec(u->position, d->artRadius * 3.0f, view_)) continue;
@@ -1740,6 +1749,13 @@ void WorldRenderer::DrawMyceliumKing(const Boss& b, const BossDef& d, const Unit
 void WorldRenderer::DrawBossShots(const GameSession& session, float time) {
     for (const BossShot& s : session.Bosses().Shots()) {
         if (s.age < 0.0f || !CheckCollisionCircleRec(s.position, 260.0f, view_)) continue;
+        if (s.look == BossShot::Look::Crystal) {
+            const Boss* owner = s.boss >= 0 && s.boss < static_cast<int>(session.Bosses().Bosses().size())
+                                    ? &session.Bosses().Bosses()[static_cast<std::size_t>(s.boss)] : nullptr;
+            const BossDef* od = owner != nullptr ? session.Bosses().DefOf(*owner) : nullptr;
+            DrawCelestialShot(s, od != nullptr ? od->biome : Biome::VerdantForest, time);
+            continue;
+        }
         if (s.look == BossShot::Look::Ink) {
             DrawCoastShot(s, time);
             continue;
@@ -1851,6 +1867,12 @@ void WorldRenderer::DrawBossBars(const GameSession& session, const Font* font) {
     for (const Boss& b : session.Bosses().Bosses()) {
         const BossDef* d = session.Bosses().DefOf(b);
         if (d == nullptr || b.state == BossState::Dying || b.state == BossState::Emerge) continue;
+        if (d->tier == BossTier::Celestial) {  // a small bar with its level over each Celestial (the Elite has the HUD bar)
+            if (const Unit* cu = session.Units().Get(b.unit); cu != nullptr && CheckCollisionCircleRec(cu->position, 400.0f, view_)) {
+                DrawCelestialBar(b, *d, *cu, font);
+            }
+            continue;
+        }
         for (int id : b.nodes) {
             const Unit* n = session.Units().Get(id);
             if (n == nullptr || !n->alive) continue;

@@ -42,6 +42,7 @@ void GameSession::UpdateBosses(float dt, World& world) {
         if (d == nullptr) continue;
         switch (e.kind) {
             case BossSystem::Event::Kind::Engaged:
+                if (d->tier == BossTier::Celestial) break;  // the crystal's own message says it woke
                 notifications_.Push(d->tier == BossTier::Main ? "The " + d->name + " awakens!" : d->name + " has noticed you!",
                                     kBossWarn, 4.0f);
                 break;
@@ -55,9 +56,23 @@ void GameSession::UpdateBosses(float dt, World& world) {
                 if (!d->exposedMessage.empty()) notifications_.Push(d->exposedMessage, kBossGreen, 4.0f);
                 break;
             case BossSystem::Event::Kind::Withdrew:
-                notifications_.Push(d->tier == BossTier::Main ? "The " + d->name + " sleeps again." : d->name + " went back to its lair.",
+                notifications_.Push(d->tier == BossTier::Main ? "The " + d->name + " sleeps again."
+                                    : d->tier == BossTier::Celestial ? d->name + " went back to its crystal."
+                                                                     : d->name + " went back to its lair.",
                                     Color{220, 226, 206, 255}, 4.0f);
                 break;
+        }
+    }
+    // Celestial crystals: the player near one makes it glow; the roll decides if a guardian wakes.
+    if (celestials_.Enabled()) {
+        for (const CelestialSystem::Event& e : celestials_.Update(dt, BossContext(&world))) {
+            const BossDef* d = bosses_.Def(e.def);
+            if (e.kind == CelestialSystem::Event::Kind::Awakened && d != nullptr) {
+                notifications_.Push(d->name + " (Lv " + std::to_string(e.level) + ") awakens from the crystal!",
+                                    d->Elite() ? kBossWarn : Color{200, 230, 255, 255}, 4.0f);
+            } else if (e.kind == CelestialSystem::Event::Kind::Fizzled) {
+                notifications_.Push("The crystal's light fades. Nothing stirs.", Color{200, 206, 220, 255}, 2.5f);
+            }
         }
     }
 }
@@ -114,6 +129,37 @@ void GameSession::RewardBoss(const UnitSystem::Death& death, const BossDef& def)
     notifications_.Push(def.name + " defeated!", kBossGold, 5.0f);
 }
 
+// Celestial Crystal System: EXP by the rolled level inside the tier's band (Small 300-500, Large 800-1200,
+// Ancient 2000-3000), gold, and the crystal drops of the tier.
+void GameSession::RewardCelestial(const UnitSystem::Death& death, const BossDef& def, int level) {
+    const Vector2 p = death.position;
+    float y = p.y - 90.0f;
+    auto line = [&](const std::string& text, Color color, float size) {
+        effects_.Text({p.x, y}, text, color, size, 2.6f);
+        y -= size + 6.0f;
+    };
+    Inventory& items = player_.Items();
+    const int gold = def.gold + def.gold * std::max(0, level - def.levelMin) / 10;
+    items.gold += gold;
+    line("+" + std::to_string(gold) + " Gold", kBossGold, 26.0f);
+    PlaySfx("ui/coin", p, SoundPriority::Ui, 0.8f);
+    const CrystalRules& rules = celestials_.Rules();
+    for (const CrystalDrop& drop : rules.drops[static_cast<std::size_t>(std::clamp(def.crystalTier, 0, 2))]) {
+        if (std::uniform_real_distribution<float>(0.0f, 1.0f)(rng_) >= drop.chance) continue;
+        const int n = std::uniform_int_distribution<int>(drop.min, std::max(drop.min, drop.max))(rng_);
+        if (n <= 0) continue;
+        GiveItem(drop.item, n, p, false);
+        line("+" + std::to_string(n) + " " + GetItemInfo(drop.item).name, Color{200, 232, 255, 255}, 22.0f);
+    }
+    const int exp = CelestialSystem::ExpFor(def, level);
+    line("+" + std::to_string(exp) + " EXP", Color{150, 220, 255, 255}, 24.0f);
+    const int previousTier = CurrentTier();
+    const int gained = player_.AddExperience(exp);
+    if (gained > 0) OnLevelsGained(gained, previousTier);
+    GrantPetKillExp(death, exp, exp * 6 / 10);
+    notifications_.Push(def.name + " shattered!", kBossGold, 4.0f);
+}
+
 bool GameSession::DevSpawnBoss(const std::string& id, World& world) {
     if (!bosses_.Enabled()) return false;
     const int def = bosses_.Database()->IndexOf(id);
@@ -149,6 +195,27 @@ bool GameSession::DevSpawnBoss(const std::string& id, World& world) {
     at = player_.Position();
     at.x += 460.0f;
     return bosses_.Spawn(def, at, units_, true) >= 0;
+}
+
+void GameSession::DevCelestialTest(Biome biome, int tier, int level, bool prepare, World& world) {
+    if (prepare) {
+        DevCelestialKit();
+        DevPrepareLab(std::min(40, config_.pets.maxLevel), player_.Position(), world);
+        DevOwnAllPets();
+        notifications_.Push("Celestial Test: N = another crystal, P = swap to any pet (all 48)", kBossWarn, 7.0f);
+    }
+    celestials_.DevForceRoll(1);
+    celestials_.DevForceLevel(level);
+    tier = std::clamp(tier, 0, 2);
+    const Vector2 p = player_.Position();
+    const float reach = celestials_.Rules().activateRange[static_cast<std::size_t>(tier)] - 30.0f;
+    DevPlaceCrystal({p.x, p.y - reach}, biome, tier);
+}
+
+void GameSession::DevCelestialKit() {
+    DevSampleItems();
+    player_.SetLevel(50);  // clamped to the level cap
+    player_.Heal(player_.MaxHp());
 }
 
 void GameSession::DevWaterGear() {

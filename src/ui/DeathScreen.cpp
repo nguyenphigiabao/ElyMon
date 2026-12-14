@@ -38,8 +38,9 @@ DeathScreen::Action DeathScreen::Draw(ui::Context& ctx, const InputManager& inpu
     const float titleY = H * 0.5f - ctx.S(300.0f) - ctx.S(18.0f) * (1.0f - in);
     ui::DrawTextCentered(*ctx.titleFont, "YOU DIED", {W * 0.5f, titleY}, ctx.S(104.0f),
                          gfx::WithAlpha(kDeathRed, in), gfx::WithAlpha(ui::theme::kOutline, in), ctx.S(4.0f));
+    const bool vowel = !d.killer.empty() && std::string("AEIOU").find(d.killer[0]) != std::string::npos;  // "an Ancient ..."
     const std::string cause = d.killer == "the deep" ? "Drowned in the deep sea"
-                           : "Defeated by " + std::string(d.killer == "the wild" ? "the wild" : "a " + d.killer);
+                           : "Defeated by " + std::string(d.killer == "the wild" ? "the wild" : (vowel ? "an " : "a ") + d.killer);
     ui::DrawTextCentered(*ctx.font, cause,
                          {W * 0.5f, titleY + ctx.S(76.0f)}, ctx.S(26.0f), gfx::WithAlpha(ui::theme::kTextMuted, in),
                          gfx::WithAlpha(ui::theme::kOutline, in), ctx.S(2.0f));

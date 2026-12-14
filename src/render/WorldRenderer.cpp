@@ -231,7 +231,9 @@ void WorldRenderer::Render(const World& world, const CameraController& camera, c
         return node == nullptr ? 1.0f : std::max(0.05f, EaseOutBack(Clamp(node->regrow, 0.0f, 1.0f)));
     };
 
-    BeginMode2D(camera.RenderCamera());  // shaken view for drawing only
+    renderCamera_ = camera.RenderCamera();
+    haveCamera_ = true;
+    BeginMode2D(renderCamera_);  // shaken view for drawing only
 
     // 1. Ground: terrain shader (Phase 4A) or the old flat colour if shaders are unavailable.
     const Rectangle bounds = world.Bounds();
