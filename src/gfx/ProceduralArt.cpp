@@ -278,6 +278,8 @@ void PaintGroundLeaf(const BakeCanvas& c, int variant, Color color) {
     }
 }
 
+void PaintPlayerHead(const BakeCanvas& c);
+
 void PaintPlayerBody(const BakeCanvas& c) {
     // Top-down explorer facing +X: round head, swept hair with a fringe, sprout, big eyes,
     // and a travel backpack with a rolled leaf-green blanket that breaks the round silhouette.
@@ -311,6 +313,14 @@ void PaintPlayerBody(const BakeCanvas& c) {
         DrawCircleV(c.P(-R * 0.90f, R * y), c.S(2.6f), Color{236, 196, 92, 255});
     }
 
+    PaintPlayerHead(c);
+}
+
+// The head alone (ears, face, hair, sprout): drawn over a chestplate, whose back piece replaces the backpack.
+void PaintPlayerHead(const BakeCanvas& c) {
+    const float R = sprites::kPlayerBodyRadius;
+    const float line = 4.5f;
+    const Color ink = palette::kInk;
     // Ears, then the head with a soft rim shade.
     for (float s : {-1.0f, 1.0f}) FillCircleOutlined(c.P(R * 0.02f, s * R * 0.96f), c.S(R * 0.17f), c.S(line * 0.8f), palette::kSkin, ink);
     const Vector2 center = c.P(0.0f, 0.0f);
@@ -801,6 +811,7 @@ void RegisterProceduralArt(AssetManager& assets, const GreenForestConfig& forest
 
     assets.Register(Painted(sprites::kTreeTrunk, sprites::kTrunkRadius, 12.0f, 3.0f, PaintTrunk));
     assets.Register(Painted(sprites::kPlayerBody, sprites::kPlayerBodyRadius, 22.0f, 4.0f, PaintPlayerBody));
+    assets.Register(Painted(sprites::kPlayerHead, sprites::kPlayerBodyRadius, 22.0f, 4.0f, PaintPlayerHead));
     assets.Register(Painted(sprites::kPlayerHandLeft, sprites::kHandRadius, 6.0f, 4.0f, PaintHand));
     assets.Register(Painted(sprites::kPlayerHandRight, sprites::kHandRadius, 6.0f, 4.0f, PaintHand));
 

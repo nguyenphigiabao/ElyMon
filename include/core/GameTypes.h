@@ -17,7 +17,7 @@ inline int ToolIndex(ToolKind kind) { return static_cast<int>(kind); }
 
 // What the player holds (decided by the selected hotbar slot, Phase 4C-1). The first four are the tools;
 // an empty slot or a material is Hands.
-enum class HeldItem : std::uint8_t { Sword = 0, Axe = 1, Pickaxe = 2, Hands = 3, Apple = 4, Feeder = 5, Bow = 6, Food = 7, Count = 8 };
+enum class HeldItem : std::uint8_t { Sword = 0, Axe = 1, Pickaxe = 2, Hands = 3, Apple = 4, Feeder = 5, Bow = 6, Food = 7, Weapon = 8, Count = 9 };  // Weapon: the Shop weapons (core/Weapons.h)
 constexpr int kHotbarSlotCount = 9;  // keys 1-9 = inventory slots 0-8
 
 inline bool IsTool(HeldItem item) { return static_cast<int>(item) < kToolCount; }
@@ -83,6 +83,13 @@ inline HeldItem HeldOf(ItemId id) {
         case ItemId::DesertEgg:
         case ItemId::CactusFruit:
         case ItemId::Meat: return HeldItem::Food;
+        case ItemId::HeavyCrossbow:
+        case ItemId::ArcaneStaff:
+        case ItemId::CrystalLauncher:
+        case ItemId::Greatsword:
+        case ItemId::DualDaggers:
+        case ItemId::Warhammer:
+        case ItemId::Spear: return HeldItem::Weapon;
         default: return HeldItem::Hands;
     }
 }

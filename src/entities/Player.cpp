@@ -21,6 +21,7 @@ void Player::Reset(const PlayerConfig& config, const ProgressionConfig& progress
     moveSpeed_ = config.moveSpeed;
     acceleration_ = config.acceleration;
     baseMaxHp_ = config.baseMaxHp;
+    gearArmor_ = gearHp_ = elementalResist_ = 0.0f;
 
     level_ = std::clamp(config.startLevel, 1, progression_.maxLevel);
     experience_ = 0;
@@ -78,8 +79,8 @@ void Player::Update(float dt, Vector2 moveInput, Vector2 aimWorld, bool sprint) 
     const float speedRatio = moveSpeed_ > 0.0f ? speed / moveSpeed_ : 0.0f;
     const StatusTick tick = status_.Update(dt);
     if (tick.ready && tick.heal > 0.0f) hp_ = std::min(MaxHp(), hp_ + tick.heal);  // tick.heal already carries the Decay cut
-    if (tick.ready && tick.damage > 0.0f && hp_ > 0.0f) {  // boss poison: ignores Defense and shields, can kill
-        const float dealt = std::min(hp_, tick.damage);
+    if (tick.ready && tick.damage > 0.0f && hp_ > 0.0f) {  // boss poison/burn: ignores Defense and shields, can kill
+        const float dealt = std::min(hp_, tick.damage * (1.0f - elementalResist_));
         hp_ -= dealt;
         if (hp_ < 0.5f) hp_ = 0.0f;
         dotReport_ += dealt;
@@ -101,7 +102,14 @@ void Player::Update(float dt, Vector2 moveInput, Vector2 aimWorld, bool sprint) 
 // Progression
 // ---------------------------------------------------------------------------
 float Player::MaxHp() const {
-    return baseMaxHp_ + progression_.hpPerLevel * static_cast<float>(level_ - 1);
+    return baseMaxHp_ + progression_.hpPerLevel * static_cast<float>(level_ - 1) + gearHp_;
+}
+
+void Player::SetGearStats(float armor, float maxHp, float elementalResist) {
+    gearArmor_ = std::max(0.0f, armor);
+    gearHp_ = std::max(0.0f, maxHp);
+    elementalResist_ = Clamp(elementalResist, 0.0f, 0.9f);
+    if (hp_ > MaxHp()) hp_ = MaxHp();
 }
 
 float Player::AttackBonus() const {
@@ -109,7 +117,7 @@ float Player::AttackBonus() const {
 }
 
 float Player::Defense() const {
-    const float base = progression_.baseDefense + progression_.defensePerLevel * static_cast<float>(level_ - 1);
+    const float base = progression_.baseDefense + progression_.defensePerLevel * static_cast<float>(level_ - 1) + gearArmor_;
     return (base + status_.DefenseBonus()) * status_.DefenseMultiplier();
 }
 
@@ -120,9 +128,10 @@ float Player::Heal(float amount) {
     return hp_ - before;
 }
 
-float Player::TakeDamage(float rawDamage, bool lethal) {
+float Player::TakeDamage(float rawDamage, bool lethal, bool elemental) {
     if (rawDamage <= 0.0f || hp_ <= 0.0f) return 0.0f;
-    const float reduced = rawDamage * 100.0f / (100.0f + std::max(0.0f, Defense()));
+    const float taken = std::max(kMinDamageTaken, 100.0f / (100.0f + std::max(0.0f, Defense())));
+    const float reduced = rawDamage * taken * (elemental ? 1.0f - elementalResist_ : 1.0f);
     const float afterShield = status_.AbsorbDamage(reduced);
     const float before = hp_;
     hp_ = std::max(lethal ? 0.0f : std::min(1.0f, hp_), hp_ - afterShield);

@@ -2,6 +2,8 @@
 #include "render/BuildingArt.h"
 
 #include "gfx/ItemArt.h"
+#include "gfx/ArmorArt.h"
+#include "gfx/WeaponArt.h"
 
 #include <algorithm>
 #include <cmath>
@@ -126,6 +128,15 @@ void WorldRenderer::Init(const AssetManager& assets, const GreenForestConfig& fo
     playerBody_ = assets.Find(sprites::kPlayerBody);
     playerHandLeft_ = assets.Find(sprites::kPlayerHandLeft);
     playerHandRight_ = assets.Find(sprites::kPlayerHandRight);
+    playerHead_ = assets.Find(sprites::kPlayerHead);
+    for (int i = 1; i <= kArmorSetCount; ++i) {
+        const ArmorSet set = static_cast<ArmorSet>(i);
+        auto find = [&](const char* part) {
+            const std::string id = sprites::ArmorLayer(set, part);
+            return assets.Has(id) ? assets.Find(id) : kInvalidSprite;
+        };
+        armor_[static_cast<std::size_t>(i)] = {find("helmet"), find("torso"), find("tassets"), find("cape"), find("boot"), find("hand")};
+    }
 
     for (int k = 0; k < static_cast<int>(PropKind::Count); ++k) {
         const PropKind kind = static_cast<PropKind>(k);
@@ -150,6 +161,13 @@ void WorldRenderer::Init(const AssetManager& assets, const GreenForestConfig& fo
     fangHeld_ = assets.Find("serpent_fang_held");
     cleaverHeld_ = assets.Has("execution_cleaver_held") ? assets.Find("execution_cleaver_held") : kInvalidSprite;
     petFloat_ = assets.Find(ItemSpriteId(ItemId::PetFloat));
+    for (int w = 1; w <= kWeaponCount; ++w) {
+        const std::string id = sprites::WeaponHeld(static_cast<WeaponKind>(w));
+        weaponHeld_[static_cast<std::size_t>(w)] = assets.Has(id) ? assets.Find(id) : kInvalidSprite;
+    }
+    weaponBolt_ = assets.Has(sprites::kWeaponBolt) ? assets.Find(sprites::kWeaponBolt) : kInvalidSprite;
+    crystalShell_ = assets.Has(sprites::kCrystalShell) ? assets.Find(sprites::kCrystalShell) : kInvalidSprite;
+    weaponShard_ = assets.Has(sprites::kCrystalShard) ? assets.Find(sprites::kCrystalShard) : kInvalidSprite;
     InitCombatArt(assets);
 }
 
@@ -325,7 +343,8 @@ void WorldRenderer::Render(const World& world, const CameraController& camera, c
         }
         view_ = view;
         DrawBossGround(*scene.session, world, time);  // Phase 4G: shrine, arena, telegraphs under every body
-        DrawUnits(*scene.session, time);
+        DrawUnits(*scene.session, world, time);
+        DrawNpcs(*scene.session, time, false);
         DrawWaterGear(world, *scene.session, time);
         if (scene.session->HasPet() && scene.session->ActivePet().IsKnockedOut()) DrawActivePet(*scene.session, time);  // faint
         if (scene.session->HasPet() && !scene.session->ActivePet().IsKnockedOut()) {
@@ -342,6 +361,7 @@ void WorldRenderer::Render(const World& world, const CameraController& camera, c
                           scene.session != nullptr && scene.session->Bosses().FrostStacks(true) > 0,
                           scene.session != nullptr ? PlayerBuffElement(*scene.session) : Element::Neutral);
     }
+    if (scene.session != nullptr) DrawNpcs(*scene.session, time, true);
     if (scene.session != nullptr) DrawProjectiles(*scene.session, time);
     if (scene.session != nullptr) DrawBossShots(*scene.session, time);
     if (scene.effects != nullptr) {
@@ -392,6 +412,7 @@ void WorldRenderer::Render(const World& world, const CameraController& camera, c
     if (scene.session != nullptr) DrawIgnitedProps(*scene.session, world);
     if (scene.effects != nullptr) DrawVfx(*scene.effects, VfxLayer::Top);
     if (scene.session != nullptr) DrawOverheadBars(*scene.session, scene.font, time);
+    if (scene.session != nullptr) DrawNpcOverheads(*scene.session, scene.font, time);
     if (scene.effects != nullptr && scene.font != nullptr) DrawFloatingTexts(*scene.effects, *scene.font);
 
     // 7. Debug: collision circles (F3)
@@ -908,6 +929,72 @@ void WorldRenderer::DrawPetBreath(const GameSession& session, float time) {
     }
 }
 
+// Living light of the crystal sets: Elemental's core pulses on the back plate; Celestial glows beneath the
+// explorer, its star core shines and crystal shards circle it (more of them with the full set).
+void WorldRenderer::DrawArmorGlow(const Player& player, float facing, float R, bool under) const {
+    const GearStats gear = GearStatsOf(player.Items().gear);
+    const ArmorSet chest = gear.look[static_cast<std::size_t>(GearSlot::Chestplate)];
+    const ArmorSet helm = gear.look[static_cast<std::size_t>(GearSlot::Helmet)];
+    const Vector2 pos = player.Position();
+    const float t = player.AnimTime();
+    auto at = [&](float x, float y) { return Add(pos, Rotate({x * R, y * R}, facing)); };
+    int celestialPieces = 0;
+    for (GearSlot s : kArmorSlots) celestialPieces += gear.look[static_cast<std::size_t>(s)] == ArmorSet::Celestial ? 1 : 0;
+    BeginBlendMode(BLEND_ADDITIVE);
+    if (under) {
+        if (celestialPieces > 0) {
+            const float pulse = 0.75f + 0.25f * std::sin(t * 2.2f);
+            const float rad = R * (1.5f + 0.25f * static_cast<float>(celestialPieces));
+            DrawCircleGradient(pos, rad,
+                               Color{120, 190, 255, static_cast<unsigned char>((30 + 14 * celestialPieces) * pulse)}, Color{120, 190, 255, 0});
+        }
+        EndBlendMode();
+        return;
+    }
+    if (chest == ArmorSet::Elemental) {
+        const float pulse = 0.6f + 0.4f * std::sin(t * 3.4f);
+        const Vector2 c = at(-0.78f, 0.0f);
+        DrawCircleGradient(c, R * (0.42f + 0.1f * pulse), Color{90, 220, 255, static_cast<unsigned char>(150 * pulse)},
+                           Color{90, 220, 255, 0});
+    }
+    if (helm == ArmorSet::Elemental) {
+        const Vector2 c = at(0.78f, 0.0f);
+        DrawCircleGradient(c, R * 0.34f, Color{90, 220, 255, 70}, Color{90, 220, 255, 0});
+    }
+    if (helm == ArmorSet::Celestial) {
+        for (float y : {-0.28f, 0.28f}) {
+            const Vector2 c = at(0.7f, y);
+            DrawCircleGradient(c, R * 0.22f, Color{150, 230, 255, 150}, Color{150, 230, 255, 0});
+        }
+    }
+    if (chest == ArmorSet::Celestial) {
+        const float pulse = 0.65f + 0.35f * std::sin(t * 2.6f);
+        const Vector2 c = at(-0.74f, 0.0f);
+        DrawCircleGradient(c, R * (0.55f + 0.15f * pulse), Color{255, 236, 170, static_cast<unsigned char>(170 * pulse)},
+                           Color{255, 236, 170, 0});
+    }
+    EndBlendMode();
+    if (celestialPieces > 0) {
+        // Crystal shards orbiting the champion (2 per Celestial piece, up to 8 with the full set).
+        const int shards = 2 * celestialPieces;
+        for (int i = 0; i < shards; ++i) {
+            const float a = t * 0.7f + kTau * static_cast<float>(i) / static_cast<float>(shards);
+            const float r = R * (1.75f + 0.12f * std::sin(t * 1.7f + static_cast<float>(i)));
+            const Vector2 c = Add(pos, {std::cos(a) * r, std::sin(a) * r * 0.92f - R * 0.1f * std::sin(t * 2.0f + static_cast<float>(i) * 1.3f)});
+            const float spin = t * 1.6f + static_cast<float>(i);
+            const Vector2 d = FromAngle(spin), n{-d.y, d.x};
+            const float L = R * (0.2f + 0.05f * static_cast<float>(i % 3)), W = L * 0.42f;
+            const Vector2 tip = Add(c, Scale(d, L)), tail = Sub(c, Scale(d, L * 0.7f)), s1 = Add(c, Scale(n, W)), s2 = Sub(c, Scale(n, W));
+            const Color lit = i % 2 ? Color{222, 196, 255, 235} : Color{206, 244, 255, 235};
+            const Color shade = i % 2 ? Color{124, 82, 214, 235} : Color{96, 160, 232, 235};
+            gfx::FillTriangle(Add(tip, Scale(d, 1.5f)), Add(s1, Scale(n, 1.5f)), Sub(tail, Scale(d, 1.5f)), Color{43, 29, 26, 200});
+            gfx::FillTriangle(Add(tip, Scale(d, 1.5f)), Sub(s2, Scale(n, 1.5f)), Sub(tail, Scale(d, 1.5f)), Color{43, 29, 26, 200});
+            gfx::FillTriangle(tip, s1, tail, lit);
+            gfx::FillTriangle(tip, tail, s2, shade);
+        }
+    }
+}
+
 void WorldRenderer::DrawPlayer(const Player& player, HeldItem item, int tier, const GameSession* session) {
     const ToolKind tool = ToolOf(item);
     const Vector2 pos = player.Position();
@@ -926,6 +1013,8 @@ void WorldRenderer::DrawPlayer(const Player& player, HeldItem item, int tier, co
 
     const bool holdingTool = IsTool(item) && tool != ToolKind::Hands;
     float toolAngle = kToolRestAngle;
+    WeaponPose weaponPose;
+    if (item == HeldItem::Weapon && session != nullptr) DrawWeaponCharge(*session);
     const float eat = session != nullptr ? session->EatAnim() : 0.0f;
     const float shoot = session != nullptr ? session->FeederAnim() : 0.0f;
     if (item == HeldItem::Apple) {
@@ -941,6 +1030,10 @@ void WorldRenderer::DrawPlayer(const Player& player, HeldItem item, int tier, co
     } else if (item == HeldItem::Food) {
         const float bite = std::sin(kPi * Clamp(eat, 0.0f, 1.0f));
         rightLocal = Lerp(rightLocal, Vector2{R * 0.95f, R * 0.12f}, bite);
+    } else if (item == HeldItem::Weapon && session != nullptr) {
+        weaponPose = PoseWeapon(*session, R, idle, walk);
+        leftLocal = weaponPose.left;
+        rightLocal = weaponPose.right;
     } else if (item == HeldItem::Feeder) {
         // Crossbow held forward with both hands; it kicks back when fired.
         const float kick = std::sin(kPi * Clamp(shoot, 0.0f, 1.0f)) * R * 0.18f;
@@ -988,7 +1081,38 @@ void WorldRenderer::DrawPlayer(const Player& player, HeldItem item, int tier, co
             DrawCircleV(heel, R * 0.13f, Color{246, 196, 69, 255});
         }
     }
-    DrawSprite(assets_->Get(playerBody_), {pos.x, pos.y - bodyBob}, R * breathe, facingDeg, WHITE);
+    // Player Equipment (2026-12-14): each worn piece is its own layer turning with the explorer. Pants (hip
+    // plates) and boots go under the body, the cape behind the torso; a chestplate replaces the backpack (head
+    // drawn alone over its torso); the helmet sits on the head; the chestplate's gauntlets replace the hands.
+    const GearStats gear = GearStatsOf(player.Items().gear);
+    auto look = [&](GearSlot slot) { return &armor_[static_cast<std::size_t>(gear.look[static_cast<std::size_t>(slot)])]; };
+    const ArmorSprites* helmet = look(GearSlot::Helmet);
+    const ArmorSprites* chest = look(GearSlot::Chestplate);
+    const ArmorSprites* pants = look(GearSlot::Pants);
+    const ArmorSprites* boots = look(GearSlot::Boots);
+    const Vector2 bodyAt{pos.x, pos.y - bodyBob};
+    const float sway = std::sin(player.WalkPhase()) * 3.0f * player.MoveBlend();
+    DrawArmorGlow(player, facing, R, true);
+    if (pants->tassets != kInvalidSprite) DrawSprite(assets_->Get(pants->tassets), bodyAt, R * breathe, facingDeg + sway, WHITE);
+    if (boots->boot != kInvalidSprite) {
+        const Sprite& boot = assets_->Get(boots->boot);
+        for (float side : {-1.0f, 1.0f}) {
+            const float step = std::sin(player.WalkPhase() + (side > 0.0f ? kPi : 0.0f)) * R * 0.22f * player.MoveBlend();
+            const Vector2 at = Add(pos, Rotate({R * 0.66f + step, side * R * 0.46f}, facing));
+            DrawSpriteEx(boot, at, sprites::kBootRadius * k, facingDeg, WHITE, 1.0f, 1.0f, side > 0.0f);
+        }
+    }
+    if (chest->cape != kInvalidSprite) {
+        const float capeSway = std::sin(player.WalkPhase() * 0.5f) * 5.0f * player.MoveBlend() + std::sin(t * 1.3f) * 1.2f;
+        DrawSprite(assets_->Get(chest->cape), bodyAt, R * breathe, facingDeg + capeSway, WHITE);
+    }
+    if (chest->torso != kInvalidSprite) {
+        DrawSprite(assets_->Get(chest->torso), bodyAt, R * breathe, facingDeg, WHITE);
+        DrawSprite(assets_->Get(playerHead_), bodyAt, R * breathe, facingDeg, WHITE);
+    } else {
+        DrawSprite(assets_->Get(playerBody_), bodyAt, R * breathe, facingDeg, WHITE);
+    }
+    if (helmet->helmet != kInvalidSprite) DrawSprite(assets_->Get(helmet->helmet), bodyAt, R * breathe, facingDeg, WHITE);
 
     if (holdingTool) {
         const std::size_t ti = static_cast<std::size_t>(ToolIndex(tool));
@@ -1021,6 +1145,7 @@ void WorldRenderer::DrawPlayer(const Player& player, HeldItem item, int tier, co
         DrawSprite(sprite, rightHand, sprite.baseRadius * k, (facing + toolAngle) * kRadToDeg, WHITE);
     }
 
+    if (item == HeldItem::Weapon && session != nullptr) DrawHeldWeapon(weaponPose, *session, pos, R, facing, k);
     if (item == HeldItem::Bow) {
         // Vector bow (wood limb, light string) in front of the explorer; an arrow is nocked while drawing.
         const float draw = session != nullptr ? session->BowDraw() : 0.0f;
@@ -1065,8 +1190,10 @@ void WorldRenderer::DrawPlayer(const Player& player, HeldItem item, int tier, co
         DrawSprite(bow, rightHand, bow.baseRadius * k * 1.15f, facingDeg, WHITE);
     }
     const float handRadius = R * (sprites::kHandRadius / sprites::kPlayerBodyRadius);
-    DrawSprite(assets_->Get(playerHandLeft_), leftHand, handRadius, facingDeg, WHITE);
-    DrawSprite(assets_->Get(playerHandRight_), rightHand, handRadius, facingDeg, WHITE);
+    const SpriteHandle gauntlet = chest->hand;
+    DrawSprite(assets_->Get(gauntlet != kInvalidSprite ? gauntlet : playerHandLeft_), leftHand, handRadius, facingDeg, WHITE);
+    DrawSprite(assets_->Get(gauntlet != kInvalidSprite ? gauntlet : playerHandRight_), rightHand, handRadius, facingDeg, WHITE);
+    DrawArmorGlow(player, facing, R, false);
     if (item == HeldItem::Food && session != nullptr) {
         const auto sprite = ItemSpriteId(session->GetPlayer().Items().Slot(session->SelectedSlot()).id);
         const float shrink = 1.0f - 0.5f * Clamp(eat, 0.0f, 1.0f);

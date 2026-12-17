@@ -29,6 +29,16 @@ enum class ItemId : std::uint8_t {
     FireShard, IceShard, WaterShard, EarthShard, LightningShard, PoisonShard,
     // Celestial Crystal System (2026-12-13): dropped by the Celestials.
     CelestialShard, ElementalCore, CrystalEssence,
+    // Player Equipment (2026-12-14): Guardian Emblem (Sub-Boss / rare Elite drop) and the 5 armour sets,
+    // each Helmet, Chestplate, Pants, Boots in that order (core/Armor.h).
+    GuardianEmblem,
+    LeatherHelmet, LeatherChestplate, LeatherPants, LeatherBoots,
+    KnightHelmet, KnightChestplate, KnightPants, KnightBoots,
+    GuardianHelmet, GuardianChestplate, GuardianPants, GuardianBoots,
+    ElementalHelmet, ElementalChestplate, ElementalPants, ElementalBoots,
+    CelestialHelmet, CelestialChestplate, CelestialPants, CelestialBoots,
+    // Weapon Expansion (2026-12-15): seven Shop weapons (core/Weapons.h).
+    HeavyCrossbow, ArcaneStaff, CrystalLauncher, Greatsword, DualDaggers, Warhammer, Spear,
     Count
 };
 constexpr int kItemCount = static_cast<int>(ItemId::Count);
@@ -36,9 +46,9 @@ constexpr int kItemCount = static_cast<int>(ItemId::Count);
 enum class ItemCategory : std::uint8_t { Tool, Weapon, Consumable, Resource, Material, Special, Equipment };
 const char* ItemCategoryName(ItemCategory category);
 
-// Equipment slots (Inventory screen tabs "Player Equipments" / "Pet Equipments"). Only Boots and the pet
-// Accessory have items so far; the other slots wait for armour and the like.
-enum class GearSlot : std::uint8_t { Helmet, Armor, Boots, Accessory, Count };
+// Equipment slots (Inventory screen tabs "Player Equipments" / "Pet Equipments"). Saves keep the gear by
+// slot index, so Pants came last (2026-12-14) and the old Armor slot is now the Chestplate.
+enum class GearSlot : std::uint8_t { Helmet, Chestplate, Boots, Accessory, Pants, Count };
 enum class PetGearSlot : std::uint8_t { Armor, Collar, Accessory, Count };
 constexpr int kGearSlots = static_cast<int>(GearSlot::Count);
 constexpr int kPetGearSlots = static_cast<int>(PetGearSlot::Count);

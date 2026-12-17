@@ -1,11 +1,14 @@
+#include "gfx/NpcArt.h"
 #include "render/Minimap.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 #include "core/GameSession.h"
 #include "core/MathUtils.h"
 #include "gfx/Shapes.h"
+#include "rlgl.h"
 #include "ui/UI.h"
 #include "world/World.h"
 
@@ -145,51 +148,328 @@ void Minimap::Init(const World& world, const TerrainConfig& c) {
     Upload(Bake(world.GetTerrain(), world.Bounds(), c, world.GetTerrain().Assignment(), TreesOf(world.Props())));
 }
 
+namespace {
+Color BossMapColor(Biome biome) {
+    switch (biome) {
+        case Biome::FrozenTundra: return {150, 228, 255, 255};
+        case Biome::ShadowWoods: return {200, 140, 255, 255};
+        case Biome::GoldenDunes: return {255, 196, 92, 255};
+        case Biome::AzureCoast: return {110, 236, 255, 255};
+        case Biome::InfernoHighlands: return {255, 140, 60, 255};
+        default: return {150, 255, 120, 255};
+    }
+}
+}  // namespace
+
+void Minimap::AddBosses(Markers& m, const World& world, const GameSession& session) {
+    for (int i = 0; i < kNpcCount; ++i) {  // NPCs & Quests: quest givers ride along with the boss markers
+        const NpcRecord& n = session.Quests().Npc(i);
+        const NpcDef& def = NpcTable()[static_cast<std::size_t>(i)];
+        if (n.placed && session.Discovered(def.biome))
+            m.npcs.push_back({n.position, static_cast<int>(session.NpcState(i)), NpcBiomeColor(def.biome), def.name});
+    }
+    if (!session.Bosses().Enabled()) return;
+    std::array<bool, 6> mainUp{};
+    for (const Boss& b : session.Bosses().Bosses()) {
+        const BossDef* d = session.Bosses().DefOf(b);
+        const Unit* u = session.Units().Get(b.unit);
+        if (d == nullptr || u == nullptr || !u->alive || !session.Discovered(d->biome)) continue;
+        const bool main = d->tier == BossTier::Main;
+        if (main) mainUp[static_cast<std::size_t>(d->biome)] = true;
+        m.bosses.push_back({u->position, BossMapColor(d->biome), main, main, d->name});
+    }
+    for (const BossDef& d : session.Bosses().Database()->Bosses()) {
+        Vector2 at;
+        if (d.tier == BossTier::Main && !mainUp[static_cast<std::size_t>(d.biome)] && session.Discovered(d.biome) &&
+            session.Bosses().Shrine(world, d.biome, at)) {
+            m.bosses.push_back({at, BossMapColor(d.biome), true, false,
+                                (d.shrineName == "shrine" ? std::string("Shrine") : d.shrineName) + " of the " + d.name});
+        }
+    }
+}
+
+Vector2 Minimap::ScreenToWorld(Rectangle area, Vector2 player, float span, Vector2 screen) const {
+    const float k = span / zoom_ / area.width;  // world units per screen pixel (square pixels on both axes)
+    return {player.x + offset_.x + (screen.x - (area.x + area.width * 0.5f)) * k,
+            player.y + offset_.y + (screen.y - (area.y + area.height * 0.5f)) * k};
+}
+
+Vector2 Minimap::WorldToScreen(Rectangle area, Vector2 player, float span, Vector2 world) const {
+    const float k = area.width * zoom_ / span;
+    return {area.x + area.width * 0.5f + (world.x - player.x - offset_.x) * k, area.y + area.height * 0.5f + (world.y - player.y - offset_.y) * k};
+}
+
+void Minimap::SetZoom(float zoom) {
+    zoom_ = targetZoom_ = Clamp(zoom, kMinZoom, kMaxZoom);
+    anchored_ = false;
+}
+
+void Minimap::UpdateView(Rectangle area, Vector2 player, float span, Vector2 mouse, float wheel, float dt) {
+    const bool over = CheckCollisionPointRec(mouse, area);
+    if (over && wheel != 0.0f) {
+        targetZoom_ = Clamp(targetZoom_ * std::pow(1.25f, wheel), kMinZoom, kMaxZoom);
+        anchor_ = mouse;
+        anchored_ = true;
+    }
+    if (zoom_ != targetZoom_) {
+        const Vector2 fixed = ScreenToWorld(area, player, span, anchor_);  // the world point under the cursor stays put
+        zoom_ += (targetZoom_ - zoom_) * std::min(1.0f, dt * 12.0f);
+        if (std::fabs(zoom_ - targetZoom_) < 0.002f) zoom_ = targetZoom_;
+        if (anchored_) {
+            const float k = span / zoom_ / area.width;
+            offset_ = {fixed.x - player.x - (anchor_.x - (area.x + area.width * 0.5f)) * k,
+                       fixed.y - player.y - (anchor_.y - (area.y + area.height * 0.5f)) * k};
+        }
+    } else {
+        anchored_ = false;
+    }
+    if (!over) offset_ = Scale(offset_, std::max(0.0f, 1.0f - dt * 2.5f));  // back to the player
+}
+
+namespace {
+
+// A little skull (Mini Boss / Boss markers, after the owner's reference sheet): bone-white or red cranium, dark
+// eye sockets, a nose notch and a jaw. `crown` adds golden horns for a Main Boss.
+void DrawSkull(Vector2 c, float s, Color bone, Color ink, bool crown) {
+    if (crown) {
+        const Color gold{255, 200, 70, 255};
+        for (float side : {-1.0f, 1.0f}) {  // curled horns
+            gfx::FillTriangle({c.x + side * s * 0.55f, c.y - s * 0.55f}, {c.x + side * s * 1.25f, c.y - s * 1.35f},
+                              {c.x + side * s * 0.95f, c.y - s * 0.25f}, ink);
+            gfx::FillTriangle({c.x + side * s * 0.6f, c.y - s * 0.5f}, {c.x + side * s * 1.1f, c.y - s * 1.15f},
+                              {c.x + side * s * 0.88f, c.y - s * 0.32f}, gold);
+        }
+    }
+    DrawCircleV({c.x, c.y - s * 0.12f}, s * 0.92f, ink);
+    DrawRectangleRounded({c.x - s * 0.62f, c.y + s * 0.2f, s * 1.24f, s * 0.78f}, 0.4f, 6, ink);
+    DrawCircleV({c.x, c.y - s * 0.12f}, s * 0.74f, bone);
+    DrawRectangleRounded({c.x - s * 0.46f, c.y + s * 0.24f, s * 0.92f, s * 0.58f}, 0.4f, 6, bone);
+    DrawCircleV({c.x - s * 0.3f, c.y - s * 0.08f}, s * 0.22f, ink);
+    DrawCircleV({c.x + s * 0.3f, c.y - s * 0.08f}, s * 0.22f, ink);
+    gfx::FillTriangle({c.x, c.y + s * 0.12f}, {c.x - s * 0.1f, c.y + s * 0.3f}, {c.x + s * 0.1f, c.y + s * 0.3f}, ink);
+    for (float x : {-0.22f, 0.0f, 0.22f}) DrawLineEx({c.x + s * x, c.y + s * 0.5f}, {c.x + s * x, c.y + s * 0.78f}, std::max(1.0f, s * 0.08f), ink);
+}
+
+// A Main Boss's altar while it sleeps: a small gold-capped stone block in the biome's colour.
+void DrawAltar(Vector2 p, float a, Color biome) {
+    DrawCircleV(p, a + 2.5f, ui::theme::kOutline);
+    DrawCircleV(p, a, gfx::Mix(biome, Color{255, 214, 120, 255}, 0.4f));
+    gfx::FillTriangle({p.x, p.y - a * 0.7f}, {p.x - a * 0.45f, p.y + a * 0.5f}, {p.x + a * 0.45f, p.y + a * 0.5f}, ui::theme::kOutline);
+}
+
+// The waypoint pin (head + point), bobbing gently.
+void DrawPin(Vector2 w, float k, float time) {
+    const Color wc{90, 230, 255, 255};
+    const float bob = 2.0f * k * std::sin(time * 5.0f);
+    const Vector2 head{w.x, w.y - 12.0f * k + bob};
+    DrawCircleV(w, 3.0f * k, ui::theme::kOutline);
+    gfx::FillTriangle({head.x - 5.5f * k, head.y + 2.0f * k}, {w.x, w.y + bob * 0.3f}, {head.x + 5.5f * k, head.y + 2.0f * k}, ui::theme::kOutline);
+    DrawCircleV(head, 7.0f * k, ui::theme::kOutline);
+    DrawCircleV(head, 5.2f * k, wc);
+    DrawCircleV(head, 2.0f * k, WHITE);
+}
+
+// The player: a blue arrow (as in the owner's reference) with a soft halo.
+void DrawPlayerArrow(Vector2 c, float facing, float a) {
+    const Vector2 f = FromAngle(facing);
+    const Vector2 side{-f.y, f.x};
+    DrawCircleV(c, a * 1.1f, Color{120, 200, 255, 50});
+    const Vector2 tip = Add(c, Scale(f, a));
+    const Vector2 l = Add(Sub(c, Scale(f, a * 0.6f)), Scale(side, a * 0.68f));
+    const Vector2 r = Sub(Sub(c, Scale(f, a * 0.6f)), Scale(side, a * 0.68f));
+    const Vector2 notch = Sub(c, Scale(f, a * 0.25f));
+    gfx::FillTriangle(Add(tip, Scale(f, a * 0.24f)), Add(l, Scale(Sub(l, c), 0.3f)), Add(r, Scale(Sub(r, c), 0.3f)), ui::theme::kOutline);
+    gfx::FillTriangle(tip, l, notch, Color{140, 210, 255, 255});
+    gfx::FillTriangle(tip, notch, r, Color{70, 140, 235, 255});
+}
+
+// The map picture inside a circle: a triangle fan with texture coordinates (no scissor can clip to a circle).
+void DrawTextureDisc(const Texture2D& tex, Rectangle src, Rectangle area) {
+    const Vector2 c{area.x + area.width * 0.5f, area.y + area.height * 0.5f};
+    const float r = area.width * 0.5f;
+    const float tw = static_cast<float>(tex.width), th = static_cast<float>(tex.height);
+    auto uv = [&](Vector2 p) {
+        return Vector2{(src.x + (p.x - area.x) / area.width * src.width) / tw, (src.y + (p.y - area.y) / area.height * src.height) / th};
+    };
+    constexpr int kSeg = 72;
+    rlSetTexture(tex.id);
+    rlBegin(RL_TRIANGLES);
+    rlColor4ub(255, 255, 255, 255);
+    for (int i = 0; i < kSeg; ++i) {
+        const float a0 = 2.0f * kPi * static_cast<float>(i) / kSeg, a1 = 2.0f * kPi * static_cast<float>(i + 1) / kSeg;
+        const Vector2 p0{c.x + std::cos(a0) * r, c.y + std::sin(a0) * r}, p1{c.x + std::cos(a1) * r, c.y + std::sin(a1) * r};
+        const Vector2 tc = uv(c), t0 = uv(p0), t1 = uv(p1);
+        // Counter-clockwise on screen (raylib's front face): centre, p1, p0.
+        rlTexCoord2f(tc.x, tc.y);
+        rlVertex2f(c.x, c.y);
+        rlTexCoord2f(t1.x, t1.y);
+        rlVertex2f(p1.x, p1.y);
+        rlTexCoord2f(t0.x, t0.y);
+        rlVertex2f(p0.x, p0.y);
+    }
+    rlEnd();
+    rlSetTexture(0);
+}
+
+}  // namespace
+
+Vector2 Minimap::ZoomButton(Rectangle area, int which, float* radius) {
+    const float r = area.width * 0.5f;
+    const Vector2 c{area.x + r, area.y + r};
+    const float a = which == 0 ? 0.42f : 0.82f;  // + above -, on the lower right of the rim
+    if (radius != nullptr) *radius = std::max(9.0f, r * 0.115f);
+    return {c.x + std::cos(a) * (r + 4.0f), c.y + std::sin(a) * (r + 4.0f)};
+}
+
+void Minimap::ZoomBy(float factor) {
+    targetZoom_ = Clamp(targetZoom_ * factor, kMinZoom, kMaxZoom);
+    anchored_ = false;
+}
+
 void Minimap::Draw(const ui::Context& ctx, Rectangle area, const Markers& m, float span) const {
     if (!Ready()) return;
-    ui::DrawPanel({area.x - ctx.S(6.0f), area.y - ctx.S(6.0f), area.width + ctx.S(12.0f), area.height + ctx.S(12.0f)},
-                  ctx.S(16.0f), ctx.S(2.0f));
-    const float spanY = span * area.height / area.width;
-    const Rectangle src{(m.player.x - span * 0.5f) / unitsPerPixel_, (m.player.y - spanY * 0.5f) / unitsPerPixel_,
-                        span / unitsPerPixel_, spanY / unitsPerPixel_};
-    BeginScissorMode(static_cast<int>(area.x), static_cast<int>(area.y), static_cast<int>(area.width),
-                     static_cast<int>(area.height));
-    DrawTexturePro(texture_, src, area, {0.0f, 0.0f}, 0.0f, WHITE);
-    auto toScreen = [&](Vector2 w) {
-        return Vector2{area.x + (w.x - (m.player.x - span * 0.5f)) / span * area.width,
-                       area.y + (w.y - (m.player.y - spanY * 0.5f)) / spanY * area.height};
-    };
+    const float r = area.width * 0.5f;
+    const Vector2 mc{area.x + r, area.y + r};
+    // Frame: shadow, dark stone rim, gold ring, compass ticks.
+    DrawCircleV({mc.x, mc.y + ctx.S(4.0f)}, r + ctx.S(11.0f), Color{0, 0, 0, 90});
+    DrawCircleV(mc, r + ctx.S(10.0f), Color{38, 32, 44, 255});
+    DrawRing(mc, r + ctx.S(4.0f), r + ctx.S(8.0f), 0.0f, 360.0f, 72, Color{214, 170, 84, 255});
+    DrawRing(mc, r + ctx.S(7.0f), r + ctx.S(8.0f), 0.0f, 360.0f, 72, Color{255, 226, 150, 255});
+    for (int i = 0; i < 36; ++i) {
+        const float a = 2.0f * kPi * static_cast<float>(i) / 36.0f;
+        const float len = (i % 9 == 0) ? ctx.S(7.0f) : ctx.S(3.5f);
+        const Vector2 d{std::cos(a), std::sin(a)};
+        DrawLineEx(Add(mc, Scale(d, r + ctx.S(1.0f))), Add(mc, Scale(d, r + ctx.S(1.0f) + len)), ctx.S(1.2f), Color{120, 96, 60, 255});
+    }
+
+    const float viewSpan = span / zoom_;
+    const Vector2 centre = Add(m.player, offset_);
+    const Rectangle src{(centre.x - viewSpan * 0.5f) / unitsPerPixel_, (centre.y - viewSpan * 0.5f) / unitsPerPixel_, viewSpan / unitsPerPixel_,
+                        viewSpan / unitsPerPixel_};
+    DrawTextureDisc(texture_, src, area);
+    // Soft inner shade round the edge so the map reads as a lens.
+    for (int i = 0; i < 6; ++i) {
+        const float t = static_cast<float>(i) / 6.0f;
+        DrawRing(mc, r - ctx.S(14.0f) * (1.0f - t), r, 0.0f, 360.0f, 72, Color{10, 14, 24, static_cast<unsigned char>(14 + i * 4)});
+    }
+    auto toScreen = [&](Vector2 w) { return WorldToScreen(area, m.player, span, w); };
+    auto inside = [&](Vector2 p, float margin) { return Length(Sub(p, mc)) <= r - margin; };
+
     // Camp: a small tent; Training Ground: a target ring.
     const Vector2 camp = toScreen(m.camp);
     const float s = ctx.S(7.0f);
-    gfx::FillTriangle({camp.x, camp.y - s * 1.1f}, {camp.x - s, camp.y + s * 0.7f}, {camp.x + s, camp.y + s * 0.7f}, ui::theme::kOutline);
-    gfx::FillTriangle({camp.x, camp.y - s * 0.7f}, {camp.x - s * 0.62f, camp.y + s * 0.45f}, {camp.x + s * 0.62f, camp.y + s * 0.45f},
-                      ui::theme::kGold);
+    if (inside(camp, s)) {
+        gfx::FillTriangle({camp.x, camp.y - s * 1.1f}, {camp.x - s, camp.y + s * 0.7f}, {camp.x + s, camp.y + s * 0.7f}, ui::theme::kOutline);
+        gfx::FillTriangle({camp.x, camp.y - s * 0.7f}, {camp.x - s * 0.62f, camp.y + s * 0.45f}, {camp.x + s * 0.62f, camp.y + s * 0.45f},
+                          ui::theme::kGold);
+    }
     if (m.hasTraining) {
         const Vector2 tg = toScreen(m.training);
-        DrawCircleV(tg, ctx.S(6.0f), ui::theme::kOutline);
-        DrawCircleV(tg, ctx.S(4.5f), Color{236, 72, 72, 255});
-        DrawCircleV(tg, ctx.S(2.2f), WHITE);
+        if (inside(tg, ctx.S(6.0f))) {
+            DrawCircleV(tg, ctx.S(6.0f), ui::theme::kOutline);
+            DrawCircleV(tg, ctx.S(4.5f), Color{236, 72, 72, 255});
+            DrawCircleV(tg, ctx.S(2.2f), WHITE);
+        }
+    }
+    // Bosses: a Main Boss that is up = a big red horned skull with a pulse; its shrine while it sleeps = a small gold
+    // altar; a roaming Sub-Boss (Mini Boss) = a small red skull.
+    for (const auto& b : m.bosses) {
+        const Vector2 p = toScreen(b.position);
+        if (!inside(p, ctx.S(6.0f))) continue;
+        if (b.main && b.awake) {
+            const float pulse = 0.5f + 0.5f * std::sin(ctx.time * 6.0f);
+            DrawCircleV(p, ctx.S(14.0f + 5.0f * pulse), gfx::WithAlpha(Color{255, 70, 60, 255}, 0.35f * (1.0f - pulse * 0.6f)));
+            DrawSkull(p, ctx.S(9.0f), Color{236, 64, 58, 255}, ui::theme::kOutline, true);
+        } else if (b.main) {
+            const float a = ctx.S(6.5f);
+            DrawCircleV(p, a + ctx.S(2.5f), ui::theme::kOutline);
+            DrawCircleV(p, a, gfx::Mix(b.color, Color{255, 214, 120, 255}, 0.4f));
+            gfx::FillTriangle({p.x, p.y - a * 0.7f}, {p.x - a * 0.45f, p.y + a * 0.5f}, {p.x + a * 0.45f, p.y + a * 0.5f}, ui::theme::kOutline);
+        } else {
+            DrawSkull(p, ctx.S(6.5f), Color{226, 70, 64, 255}, ui::theme::kOutline, false);
+        }
+    }
+    for (const auto& n : m.npcs) {  // NPCs & Quests: "!" / diamond / "?" like over their heads
+        const Vector2 p = toScreen(n.position);
+        if (!inside(p, ctx.S(6.0f))) continue;
+        const QuestState st = static_cast<QuestState>(n.state);
+        if (st == QuestState::Available || st == QuestState::Active || st == QuestState::Ready) {
+            DrawQuestMark(st, p, ctx.S(15.0f), ctx.time, ctx.font);
+        } else {
+            DrawCircleV(p, ctx.S(4.5f), ui::theme::kOutline);
+            DrawCircleV(p, ctx.S(3.2f), n.color);
+        }
     }
     if (m.hasPet) {
         const Vector2 pet = toScreen(m.pet);
-        DrawCircleV(pet, ctx.S(4.6f), ui::theme::kOutline);
-        DrawCircleV(pet, ctx.S(3.2f), Color{120, 230, 120, 255});
+        if (inside(pet, ctx.S(4.0f))) {
+            DrawCircleV(pet, ctx.S(4.6f), ui::theme::kOutline);
+            DrawCircleV(pet, ctx.S(3.2f), Color{120, 230, 120, 255});
+        }
     }
-    // Player: an arrow pointing where they face.
+    // Waypoint: a pin, or a chevron on the rim pointing at it; a dotted line from the player.
     const Vector2 c = toScreen(m.player);
-    const Vector2 f = FromAngle(m.playerFacing);
-    const Vector2 side{-f.y, f.x};
-    const float a = ctx.S(9.0f);
-    const Vector2 tip = Add(c, Scale(f, a));
-    const Vector2 l = Add(Sub(c, Scale(f, a * 0.6f)), Scale(side, a * 0.65f));
-    const Vector2 r = Sub(Sub(c, Scale(f, a * 0.6f)), Scale(side, a * 0.65f));
-    gfx::FillTriangle(Add(tip, Scale(f, ctx.S(2.0f))), Add(l, Scale(Sub(l, c), 0.25f)), Add(r, Scale(Sub(r, c), 0.25f)), ui::theme::kOutline);
-    gfx::FillTriangle(tip, l, r, Color{255, 236, 170, 255});
-    EndScissorMode();
-    // North marker.
-    ui::DrawTextCentered(*ctx.font, "N", {area.x + area.width * 0.5f, area.y + ctx.S(10.0f)}, ctx.S(15.0f), ui::theme::kText,
-                         ui::theme::kOutline, ctx.S(1.5f));
+    if (m.hasWaypoint) {
+        const Vector2 w = toScreen(m.waypoint);
+        const bool in = inside(w, ctx.S(10.0f));
+        const Vector2 d0 = Sub(w, mc);
+        const float dl = Length(d0);
+        const Vector2 pin = in ? w : Add(mc, Scale(d0, (r - ctx.S(10.0f)) / std::max(1.0f, dl)));
+        const Vector2 dir = Normalize(Sub(pin, c));
+        const float len = Length(Sub(pin, c));
+        for (float t = ctx.S(14.0f); t < len - ctx.S(8.0f); t += ctx.S(9.0f)) DrawCircleV(Add(c, Scale(dir, t)), ctx.S(1.6f), Color{120, 240, 255, 200});
+        const Color wc{90, 230, 255, 255};
+        if (in) {
+            const float bob = ctx.S(2.0f) * std::sin(ctx.time * 5.0f);
+            const Vector2 head{w.x, w.y - ctx.S(12.0f) + bob};
+            DrawCircleV(w, ctx.S(3.0f), ui::theme::kOutline);
+            gfx::FillTriangle({head.x - ctx.S(5.5f), head.y + ctx.S(2.0f)}, {w.x, w.y + bob * 0.3f}, {head.x + ctx.S(5.5f), head.y + ctx.S(2.0f)},
+                              ui::theme::kOutline);
+            DrawCircleV(head, ctx.S(7.0f), ui::theme::kOutline);
+            DrawCircleV(head, ctx.S(5.2f), wc);
+            DrawCircleV(head, ctx.S(2.0f), WHITE);
+        } else {
+            const Vector2 fw = Normalize(d0);
+            const Vector2 sd{-fw.y, fw.x};
+            const float k = ctx.S(8.0f);
+            gfx::FillTriangle(Add(pin, Scale(fw, k * 1.2f)), Add(pin, Scale(sd, k)), Sub(pin, Scale(sd, k)), ui::theme::kOutline);
+            gfx::FillTriangle(Add(pin, Scale(fw, k * 0.8f)), Add(pin, Scale(sd, k * 0.65f)), Sub(pin, Scale(sd, k * 0.65f)), wc);
+        }
+    }
+    // Player: a blue arrow pointing where they face (as in the reference), with a soft halo.
+    if (inside(c, 0.0f)) {
+        const Vector2 f = FromAngle(m.playerFacing);
+        const Vector2 side{-f.y, f.x};
+        const float a = ctx.S(10.0f);
+        DrawCircleV(c, ctx.S(11.0f), Color{120, 200, 255, 50});
+        const Vector2 tip = Add(c, Scale(f, a));
+        const Vector2 l = Add(Sub(c, Scale(f, a * 0.6f)), Scale(side, a * 0.68f));
+        const Vector2 rr = Sub(Sub(c, Scale(f, a * 0.6f)), Scale(side, a * 0.68f));
+        const Vector2 notch = Sub(c, Scale(f, a * 0.25f));
+        gfx::FillTriangle(Add(tip, Scale(f, ctx.S(2.4f))), Add(l, Scale(Sub(l, c), 0.3f)), Add(rr, Scale(Sub(rr, c), 0.3f)), ui::theme::kOutline);
+        gfx::FillTriangle(tip, l, notch, Color{140, 210, 255, 255});
+        gfx::FillTriangle(tip, notch, rr, Color{70, 140, 235, 255});
+    }
+    // North badge, zoom buttons, zoom level.
+    const Vector2 nb{mc.x, mc.y - r - ctx.S(6.0f)};
+    DrawCircleV(nb, ctx.S(10.0f), ui::theme::kOutline);
+    DrawCircleV(nb, ctx.S(8.5f), Color{176, 60, 50, 255});
+    ui::DrawTextCentered(*ctx.font, "N", nb, ctx.S(13.0f), WHITE, ui::theme::kOutline, ctx.S(1.2f));
+    for (int i = 0; i < 2; ++i) {
+        float br = 0.0f;
+        const Vector2 bc = ZoomButton(area, i, &br);
+        const bool hover = Length(Sub(ctx.mouse, bc)) <= br;
+        DrawCircleV(bc, br + ctx.S(2.0f), ui::theme::kOutline);
+        DrawCircleV(bc, br, hover ? Color{70, 62, 90, 255} : Color{44, 38, 58, 255});
+        DrawRing(bc, br - ctx.S(1.5f), br, 0.0f, 360.0f, 24, Color{214, 170, 84, 255});
+        const float h = br * 0.5f;
+        DrawLineEx({bc.x - h, bc.y}, {bc.x + h, bc.y}, ctx.S(2.4f), WHITE);
+        if (i == 0) DrawLineEx({bc.x, bc.y - h}, {bc.x, bc.y + h}, ctx.S(2.4f), WHITE);
+    }
+    if (std::fabs(zoom_ - 1.0f) > 0.01f || CheckCollisionPointRec(ctx.mouse, area)) {
+        const std::string z = TextFormat("x%.1f", zoom_);
+        ui::DrawTextOutlined(*ctx.font, z, {mc.x - r * 0.75f, mc.y + r * 0.62f}, ctx.S(14.0f), ui::theme::kText, ui::theme::kOutline, ctx.S(1.4f));
+    }
 }
 
 void Minimap::UpdateFog(const std::vector<std::uint8_t>& explored, int columns, int revision) {
@@ -216,14 +496,24 @@ void Minimap::UpdateFog(const std::vector<std::uint8_t>& explored, int columns, 
     fogRevision_ = revision;
 }
 
+Rectangle Minimap::WorldMapArea(const ui::Context& ctx) {
+    const float W = static_cast<float>(ctx.screenWidth);
+    const float H = static_cast<float>(ctx.screenHeight);
+    const float size = std::min(W - ctx.S(120.0f), H - ctx.S(182.0f));
+    return {(W - size) * 0.5f, ctx.S(96.0f), size, size};
+}
+
+Vector2 Minimap::WorldMapToWorld(const ui::Context& ctx, Rectangle bounds, Vector2 screen) {
+    const Rectangle area = WorldMapArea(ctx);
+    return {bounds.x + (screen.x - area.x) / area.width * bounds.width, bounds.y + (screen.y - area.y) / area.height * bounds.height};
+}
+
 bool Minimap::DrawWorldMap(ui::Context& ctx, const World& world, const GameSession& session, const Markers& m) const {
     if (!Ready()) return false;
     const float W = static_cast<float>(ctx.screenWidth);
-    const float H = static_cast<float>(ctx.screenHeight);
     ui::DimScreen(ctx, 0.55f);
-    const float size = std::min(W - ctx.S(120.0f), H - ctx.S(170.0f));
-    const Rectangle area{(W - size) * 0.5f, ctx.S(96.0f), size, size};
-    ui::DrawPanel({area.x - ctx.S(14.0f), area.y - ctx.S(58.0f), area.width + ctx.S(28.0f), area.height + ctx.S(110.0f)},
+    const Rectangle area = WorldMapArea(ctx);
+    ui::DrawPanel({area.x - ctx.S(14.0f), area.y - ctx.S(58.0f), area.width + ctx.S(28.0f), area.height + ctx.S(122.0f)},
                   ctx.S(22.0f), ctx.S(2.5f));
     ui::DrawTextCentered(*ctx.titleFont, "World Map", {W * 0.5f, area.y - ctx.S(30.0f)}, ctx.S(34.0f), ui::theme::kGold,
                          ui::theme::kOutline, ctx.S(2.5f));
@@ -234,7 +524,10 @@ bool Minimap::DrawWorldMap(ui::Context& ctx, const World& world, const GameSessi
         DrawTexturePro(fog_, {0.0f, 0.0f, static_cast<float>(fog_.width), static_cast<float>(fog_.height)}, area, {0.0f, 0.0f}, 0.0f,
                        WHITE);
     }
-    DrawRectangleLinesEx(area, ctx.S(3.0f), ui::theme::kOutline);
+    // Gold frame like the minimap's.
+    DrawRectangleLinesEx({area.x - ctx.S(4.0f), area.y - ctx.S(4.0f), area.width + ctx.S(8.0f), area.height + ctx.S(8.0f)}, ctx.S(4.0f),
+                         Color{214, 170, 84, 255});
+    DrawRectangleLinesEx(area, ctx.S(2.0f), ui::theme::kOutline);
     auto toScreen = [&](Vector2 w) {
         return Vector2{area.x + (w.x - bounds.x) / bounds.width * area.width, area.y + (w.y - bounds.y) / bounds.height * area.height};
     };
@@ -247,60 +540,104 @@ bool Minimap::DrawWorldMap(ui::Context& ctx, const World& world, const GameSessi
         ui::DrawTextCentered(*ctx.font, known ? BiomeDisplayName(biome) : "???", at, ctx.S(known ? 20.0f : 24.0f),
                              known ? ui::theme::kText : ui::theme::kTextMuted, ui::theme::kOutline, ctx.S(2.0f));
     }
-    // Phase 4G: the shrine of a known biome's Main Boss, and its Sub Boss while one roams.
-    if (session.Bosses().Enabled()) {
-        auto mark = [&](Vector2 world_, Color color, const std::string& name) {
-            const Vector2 p = toScreen(world_);
-            const float d = ctx.S(8.0f);
-            DrawPoly(p, 4, d + ctx.S(3.0f), 0.0f, ui::theme::kOutline);
-            DrawPoly(p, 4, d, 0.0f, color);
-            ui::DrawTextCentered(*ctx.font, name, {p.x, p.y + ctx.S(20.0f)}, ctx.S(15.0f), color, ui::theme::kOutline, ctx.S(1.5f));
-        };
-        for (const BossDef& d : session.Bosses().Database()->Bosses()) {
-            Vector2 at;
-            if (d.tier == BossTier::Main && session.Discovered(d.biome) && session.Bosses().Shrine(world, d.biome, at)) {
-                mark(at, d.biome == Biome::FrozenTundra  ? Color{150, 228, 255, 255}
-                         : d.biome == Biome::ShadowWoods ? Color{200, 140, 255, 255}
-                         : d.biome == Biome::GoldenDunes ? Color{255, 196, 92, 255}
-                         : d.biome == Biome::AzureCoast  ? Color{110, 236, 255, 255}
-                         : d.biome == Biome::InfernoHighlands ? Color{255, 140, 60, 255}
-                                                         : Color{150, 255, 120, 255},
-                     (d.shrineName == "shrine" ? std::string("Shrine") : d.shrineName) + " of the " + d.name);
-            }
+    // Bosses (2026-12-15, same icons as the minimap): Boss up = red horned skull with a pulse, its altar while it
+    // sleeps = a small gold altar, Mini Boss roaming = a small red skull. Names under them.
+    for (const auto& b : m.bosses) {
+        const Vector2 p = toScreen(b.position);
+        Color label = Color{255, 214, 150, 255};
+        if (b.main && b.awake) {
+            const float pulse = 0.5f + 0.5f * std::sin(ctx.time * 6.0f);
+            DrawCircleV(p, ctx.S(18.0f + 6.0f * pulse), gfx::WithAlpha(Color{255, 70, 60, 255}, 0.35f * (1.0f - pulse * 0.6f)));
+            DrawSkull(p, ctx.S(12.0f), Color{236, 64, 58, 255}, ui::theme::kOutline, true);
+            label = Color{255, 120, 110, 255};
+        } else if (b.main) {
+            DrawAltar(p, ctx.S(8.5f), b.color);
+            label = gfx::Mix(b.color, WHITE, 0.3f);
+        } else {
+            DrawSkull(p, ctx.S(8.5f), Color{226, 70, 64, 255}, ui::theme::kOutline, false);
+            label = Color{255, 140, 120, 255};
         }
-        for (const Boss& b : session.Bosses().Bosses()) {
-            const BossDef* d = session.Bosses().DefOf(b);
-            const Unit* u = session.Units().Get(b.unit);
-            if (d == nullptr || u == nullptr || !u->alive || !session.Discovered(d->biome)) continue;
-            if (d->tier == BossTier::Sub) mark(u->position, Color{255, 110, 92, 255}, d->name);
+        // The name only under the cursor (near the camp the icons crowd the biome names).
+        if (!b.name.empty() && Length(Sub(ctx.mouse, p)) <= ctx.S(16.0f)) {
+            ui::DrawTextCentered(*ctx.font, b.name, {p.x, p.y + ctx.S(24.0f)}, ctx.S(17.0f), label, ui::theme::kOutline, ctx.S(1.8f));
         }
     }
-    // Markers: camp, Training Ground, pet, player.
+    // Camp, pet.
     const Vector2 camp = toScreen(m.camp);
     const float s = ctx.S(9.0f);
     gfx::FillTriangle({camp.x, camp.y - s * 1.1f}, {camp.x - s, camp.y + s * 0.7f}, {camp.x + s, camp.y + s * 0.7f}, ui::theme::kOutline);
     gfx::FillTriangle({camp.x, camp.y - s * 0.7f}, {camp.x - s * 0.62f, camp.y + s * 0.45f}, {camp.x + s * 0.62f, camp.y + s * 0.45f},
                       ui::theme::kGold);
+    for (const auto& n : m.npcs) {  // NPCs: their quest mark, or a dot in the biome colour
+        const Vector2 p = toScreen(n.position);
+        const QuestState st = static_cast<QuestState>(n.state);
+        if (st == QuestState::Available || st == QuestState::Active || st == QuestState::Ready) {
+            DrawQuestMark(st, p, ctx.S(20.0f), ctx.time, ctx.font);
+        } else {
+            DrawCircleV(p, ctx.S(5.5f), ui::theme::kOutline);
+            DrawCircleV(p, ctx.S(4.0f), n.color);
+        }
+        if (Length(Sub(ctx.mouse, p)) <= ctx.S(14.0f))
+            ui::DrawTextCentered(*ctx.font, n.name, {p.x, p.y + ctx.S(22.0f)}, ctx.S(17.0f), gfx::Mix(n.color, WHITE, 0.35f), ui::theme::kOutline, ctx.S(1.8f));
+    }
     if (m.hasPet) {
         const Vector2 pet = toScreen(m.pet);
         DrawCircleV(pet, ctx.S(5.0f), ui::theme::kOutline);
         DrawCircleV(pet, ctx.S(3.5f), Color{120, 230, 120, 255});
     }
+    // Waypoint: a dotted route from the player, a pin and the distance.
     const Vector2 c = toScreen(m.player);
-    const Vector2 f = FromAngle(m.playerFacing);
-    const Vector2 side{-f.y, f.x};
-    const float a = ctx.S(12.0f) * (1.0f + 0.12f * std::sin(ctx.time * 4.0f));
-    const Vector2 tip = Add(c, Scale(f, a));
-    const Vector2 l = Add(Sub(c, Scale(f, a * 0.6f)), Scale(side, a * 0.65f));
-    const Vector2 r = Sub(Sub(c, Scale(f, a * 0.6f)), Scale(side, a * 0.65f));
-    gfx::FillTriangle(Add(tip, Scale(f, ctx.S(2.5f))), Add(l, Scale(Sub(l, c), 0.3f)), Add(r, Scale(Sub(r, c), 0.3f)), ui::theme::kOutline);
-    gfx::FillTriangle(tip, l, r, Color{255, 236, 170, 255});
-    // Footer: where the player is and how to close.
+    if (m.hasWaypoint) {
+        const Vector2 w = toScreen(m.waypoint);
+        const Vector2 dir = Normalize(Sub(w, c));
+        const float len = Length(Sub(w, c));
+        for (float d = ctx.S(14.0f); d < len - ctx.S(10.0f); d += ctx.S(10.0f)) DrawCircleV(Add(c, Scale(dir, d)), ctx.S(1.9f), Color{120, 240, 255, 220});
+        DrawPin(w, ctx.S(1.3f), ctx.time);
+        const int metres = static_cast<int>(std::lround(Length(Sub(m.waypoint, m.player)) / 50.0f));
+        ui::DrawTextCentered(*ctx.font, TextFormat("Waypoint  %d m", metres), {w.x, w.y - ctx.S(36.0f)}, ctx.S(15.0f),
+                             Color{170, 240, 255, 255}, ui::theme::kOutline, ctx.S(1.5f));
+    }
+    DrawPlayerArrow(c, m.playerFacing, ctx.S(12.0f) * (1.0f + 0.12f * std::sin(ctx.time * 4.0f)));
+    // Hover: a ghost pin where a click would put the waypoint.
+    if (CheckCollisionPointRec(ctx.mouse, area)) {
+        ctx.wantsHandCursor = true;
+        DrawCircleLinesV(ctx.mouse, ctx.S(9.0f), Color{170, 240, 255, 200});
+        DrawLineEx({ctx.mouse.x - ctx.S(14.0f), ctx.mouse.y}, {ctx.mouse.x - ctx.S(5.0f), ctx.mouse.y}, ctx.S(1.5f), Color{170, 240, 255, 200});
+        DrawLineEx({ctx.mouse.x + ctx.S(5.0f), ctx.mouse.y}, {ctx.mouse.x + ctx.S(14.0f), ctx.mouse.y}, ctx.S(1.5f), Color{170, 240, 255, 200});
+    }
+    // Legend (bottom left, over the map).
+    {
+        const float lx = area.x + ctx.S(12.0f), ly = area.y + area.height - ctx.S(172.0f);
+        DrawRectangleRounded({lx, ly, ctx.S(150.0f), ctx.S(160.0f)}, 0.15f, 8, Color{18, 20, 28, 200});
+        const float row = ctx.S(22.0f);
+        auto text = [&](int i, const char* what) {
+            ui::DrawTextOutlined(*ctx.font, what, {lx + ctx.S(38.0f), ly + ctx.S(8.0f) + row * static_cast<float>(i)}, ctx.S(15.0f),
+                                 ui::theme::kText, ui::theme::kOutline, ctx.S(1.2f));
+        };
+        auto at = [&](int i) { return Vector2{lx + ctx.S(20.0f), ly + ctx.S(17.0f) + row * static_cast<float>(i)}; };
+        DrawPlayerArrow(at(0), 0.0f, ctx.S(8.0f));
+        text(0, "Player");
+        DrawSkull(at(1), ctx.S(6.0f), Color{236, 64, 58, 255}, ui::theme::kOutline, true);
+        text(1, "Boss");
+        DrawSkull(at(2), ctx.S(6.0f), Color{226, 70, 64, 255}, ui::theme::kOutline, false);
+        text(2, "Mini Boss");
+        DrawAltar(at(3), ctx.S(6.0f), Color{255, 200, 90, 255});
+        text(3, "Boss Altar");
+        DrawPin({at(4).x, at(4).y + ctx.S(5.0f)}, ctx.S(0.85f), 0.0f);
+        text(4, "Waypoint");
+        const Vector2 tc = at(5);
+        gfx::FillTriangle({tc.x, tc.y - s * 0.9f}, {tc.x - s * 0.8f, tc.y + s * 0.6f}, {tc.x + s * 0.8f, tc.y + s * 0.6f}, ui::theme::kGold);
+        text(5, "Camp");
+        DrawQuestMark(QuestState::Available, at(6), ctx.S(15.0f), 0.0f, ctx.font);
+        text(6, "Quest NPC");
+    }
+    // Footer.
     const std::string here = std::string("You are in: ") + BiomeDisplayName(world.BiomeAt(m.player));
-    ui::DrawTextCentered(*ctx.font, here, {W * 0.5f, area.y + area.height + ctx.S(26.0f)}, ctx.S(20.0f), ui::theme::kText,
+    ui::DrawTextCentered(*ctx.font, here, {W * 0.5f, area.y + area.height + ctx.S(22.0f)}, ctx.S(20.0f), ui::theme::kText,
                          ui::theme::kOutline, ctx.S(1.8f));
-    ui::DrawTextCentered(*ctx.font, "M / Esc: close", {W * 0.5f, area.y + area.height + ctx.S(48.0f)}, ctx.S(16.0f),
-                         ui::theme::kTextMuted, ui::theme::kOutline, ctx.S(1.5f));
+    ui::DrawTextCentered(*ctx.font, "Left click: set a waypoint    Right click: clear it    Hover an icon: its name    M / Esc: close",
+                         {W * 0.5f, area.y + area.height + ctx.S(46.0f)}, ctx.S(16.0f), ui::theme::kTextMuted, ui::theme::kOutline,
+                         ctx.S(1.5f));
     return false;
 }
 

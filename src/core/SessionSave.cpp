@@ -284,6 +284,8 @@ json GameSession::CaptureSave(const World& world) const {
         }
         d["celestials"] = {{"cycle", celestials_.Cycle()}, {"crystals", std::move(list)}};
     }
+    if (hasWaypoint_) d["waypoint"] = {{"x", waypoint_.x}, {"y", waypoint_.y}};  // minimap waypoint (optional)
+    d["quests"] = quests_.Save();  // NPCs & Quests (2026-12-16, optional key; the shift hold follows from active quests)
 
     json& p = d["player"];
     p["name"] = player_.Name();
@@ -380,6 +382,8 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
     std::vector<SavedBoss> savedBosses;
     std::vector<CelestialSystem::Saved> savedCrystals;
     int crystalCycle = -1;
+    QuestBook savedQuests;
+    bool hasQuests = false;
     std::uint32_t petShop = 0;
     std::vector<OwnedPetRecord> collection;
     bool hasCollection = false;
@@ -534,6 +538,12 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
             }
         }
 
+        if (const auto qs = data.find("quests"); qs != data.end()) {  // NPCs & Quests (2026-12-16)
+            std::string why;
+            Require(savedQuests.Load(*qs, &why), why);
+            hasQuests = true;
+        }
+
         const json& bs = Field(data, "buildings");
         Require(bs.is_array(), "buildings are not a list");
         std::set<int> ids;
@@ -617,6 +627,7 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
     petGear_ = savedPetGear;
     selectedSlot_ = selected;
     RefreshHeld();  // tools in the inventory are the equipment
+    SyncGear();     // armour Max HP first, so the saved HP above the base Max HP is kept
     player_.RestoreProgress(level, experience, hp, dead);
     if (!InBounds(world, position)) position = world.SpawnPoint();
     collision_.ResolveCircle(world, position, player_.Radius(), 8, CollisionSystem::Mode::Walker);
@@ -672,11 +683,39 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
     if (crystalCycle == rotation) celestials_.Restore(rotation, savedCrystals, BossContext(&world));
     else celestials_.Generate(world, rotation);
 
+    // NPCs & Quests: progress as saved. NPCs keep their spot; one without a quest whose spot is no longer valid
+    // (another map size, a building, a Sub-Boss lair) gets a new one, and so does one without a spot at all.
+    if (hasQuests) {
+        quests_ = savedQuests;
+        std::vector<Vector2> spots;
+        for (int i = 0; i < kNpcCount; ++i) {
+            NpcRecord& n = quests_.MutableNpc(i);
+            n.position = Add(n.position, moved);
+            if (n.active) n.target = Add(n.target, moved);
+            if (n.placed) spots.push_back(n.position);
+        }
+        bosses_.SetLairAvoid(spots, kNpcSubBossClear);  // lairs as they were when the save was made
+        for (int i = 0; i < kNpcCount; ++i) {
+            NpcRecord& n = quests_.MutableNpc(i);
+            if (n.placed && !n.active && !NpcSpotOk(world, NpcTable()[static_cast<std::size_t>(i)].biome, n.position, true)) n.placed = false;
+            if (n.placed && n.active && !InBounds(world, n.position)) n.placed = false;
+        }
+        PlaceNpcs(world, NpcPlace::Missing);
+    }
+    for (int i = 0; i < kNpcCount; ++i) npcSeen_[static_cast<std::size_t>(i)] = NpcState(i);
+
     deaths_ = deaths;
     dead_ = dead;
     death_ = dead ? report : DeathReport{};
     notifications_.Clear();
     SyncGear();  // after the pet is rebuilt: the boots and the float apply at once
+    hasWaypoint_ = false;
+    if (const auto wp = data.find("waypoint"); wp != data.end() && wp->is_object() && wp->contains("x") && wp->contains("y") &&
+                                                (*wp)["x"].is_number() && (*wp)["y"].is_number()) {
+        const Rectangle b = world.Bounds();
+        const float x = (*wp)["x"].get<float>(), y = (*wp)["y"].get<float>();
+        if (std::isfinite(x) && std::isfinite(y)) SetWaypoint({std::clamp(x, b.x, b.x + b.width), std::clamp(y, b.y, b.y + b.height)});
+    }
     return true;
 }
 

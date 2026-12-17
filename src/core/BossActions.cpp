@@ -103,6 +103,7 @@ bool GameSession::OfferSummonItem(World& world) {
 }
 
 void GameSession::RewardBoss(const UnitSystem::Death& death, const BossDef& def) {
+    QuestKill(def.id);
     const Vector2 p = death.position;
     float y = p.y - 90.0f;
     auto line = [&](const std::string& text, Color color, float size) {
@@ -121,6 +122,7 @@ void GameSession::RewardBoss(const UnitSystem::Death& death, const BossDef& def)
     give(ItemId::BossCore, def.bossCores, kBossGreen);
     give(ItemId::ElementalShard, def.shards, Color{170, 220, 255, 255});
     for (const BossDrop& drop : def.drops) give(drop.item, drop.count, Color{236, 214, 176, 255});
+    if (def.tier == BossTier::Sub) give(ItemId::GuardianEmblem, 1, Color{255, 214, 120, 255});  // always (Guardian Chestplate)
     line("+" + std::to_string(def.exp) + " EXP", Color{150, 220, 255, 255}, 24.0f);
     const int previousTier = CurrentTier();
     const int gained = player_.AddExperience(def.exp);
@@ -215,6 +217,21 @@ void GameSession::DevCelestialTest(Biome biome, int tier, int level, bool prepar
 void GameSession::DevCelestialKit() {
     DevSampleItems();
     player_.SetLevel(50);  // clamped to the level cap
+    // Owner 2026-12-15: the hotbar holds the seven Shop weapons (melee then ranged) and Meat only - no tools,
+    // no bow, no apples. The armour is put on by the caller (Game::WearTestArmor).
+    Inventory& inv = player_.Items();
+    const int gold = inv.gold;
+    inv = Inventory{};
+    inv.gold = gold;
+    const WeaponKind order[] = {WeaponKind::Greatsword, WeaponKind::DualDaggers, WeaponKind::Warhammer, WeaponKind::Spear,
+                                WeaponKind::HeavyCrossbow, WeaponKind::ArcaneStaff, WeaponKind::CrystalLauncher};
+    int slot = 0;
+    for (WeaponKind w : order) inv.Slot(slot++) = ItemStack{WeaponItem(w), 1};
+    inv.Slot(slot) = ItemStack{ItemId::Meat, GetItemInfo(ItemId::Meat).stack};
+    ResetWeapons();
+    SelectSlot(0);
+    RefreshHeld();
+    SyncGear();
     player_.Heal(player_.MaxHp());
 }
 

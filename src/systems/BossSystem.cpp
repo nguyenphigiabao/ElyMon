@@ -197,6 +197,7 @@ bool BossSystem::Lair(const World& world, int def, Vector2& out) const {
         if (world.HasTrainingGround() && Distance(p, world.TrainingCenter()) < 1200.0f) continue;
         if (t.HasBossSite(region) && Distance(p, t.BossSite(region)) < 1300.0f * relax) continue;
         if (Distance(p, t.RegionLandmark(region)) < 800.0f * relax) continue;
+        if (std::any_of(lairAvoid_.begin(), lairAvoid_.end(), [&](Vector2 n) { return Distance(p, n) < lairAvoidRadius_; })) continue;
         out = p;
         return true;
     }
@@ -509,7 +510,7 @@ bool BossSystem::HitPlayer(const BossDef& def, Vector2 from, float damage, float
     if (ctx.playerProtected || player.IsDead() || damage <= 0.0f) return false;
     EffectsSystem& fx = *ctx.effects;
     const float shieldBefore = player.Status().ShieldAmount();
-    const float taken = player.TakeDamage(damage, true);
+    const float taken = player.TakeDamage(damage, true, true);  // boss and Celestial blows are elemental
     const float absorbed = shieldBefore - player.Status().ShieldAmount();
     const Vector2 p{player.Position().x, player.Position().y - 44.0f};
     if (absorbed > 0.5f) fx.Text(p, "-" + std::to_string(static_cast<int>(absorbed + 0.5f)) + " Shield", StatusColor(StatusType::Shield), 18.0f, 0.8f);

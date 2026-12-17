@@ -407,6 +407,10 @@ void WildlifeSystem::UpdateAnimal(Unit& u, const WildSpecies& s, float dt, const
     u.attackCooldown = std::max(0.0f, u.attackCooldown - dt);
     u.stateTimer -= dt;
     if (u.wildState != WildState::Leaving) u.fade = std::min(1.0f, u.fade + dt / kSpawnFade);
+    // Lakes and rivers: swum at 20 % speed like the player; flyers pass over at full speed (2026-12-17).
+    const float swim = s.flies ? 0.0f : ctx.world->GetTerrain().SwimDepth(u.position);
+    u.swimming = swim >= 0.5f;
+    u.footSpeed = Lerp(1.0f, Terrain::kSwimSpeed, swim);
 
     if (u.wildState == WildState::Leaving) {
         // Walks away from the player and fades; a soft puff when it is gone.
@@ -475,7 +479,7 @@ void WildlifeSystem::UpdateAnimal(Unit& u, const WildSpecies& s, float dt, const
     // Charging: a straight dash that hits once.
     if (u.dash > 0.0f) {
         u.dash -= dt;
-        const float speed = s.runSpeed * (s.attack == WildAttack::Pounce ? 3.2f : 2.6f);
+        const float speed = s.runSpeed * (s.attack == WildAttack::Pounce ? 3.2f : 2.6f) * u.footSpeed;
         u.velocity = Scale(u.dashDir, speed);
         u.position = Add(u.position, Scale(u.velocity, dt));
         u.facing = std::atan2(u.dashDir.y, u.dashDir.x);
@@ -503,7 +507,8 @@ void WildlifeSystem::UpdateAnimal(Unit& u, const WildSpecies& s, float dt, const
                 HitTarget(u, s, 2, s.damage, ctx, report);
             }
         }
-        if (ctx.world->GetTerrain().MoveFree(Add(u.position, Scale(u.dashDir, u.radius + 10.0f))) < 0.0f) u.dash = 0.0f;
+        const Vector2 ahead = Add(u.position, Scale(u.dashDir, u.radius + 10.0f));
+        if (ctx.world->GetTerrain().WalkerFree(ahead) < 0.0f || ctx.world->GetTerrain().DeepSea(ahead)) u.dash = 0.0f;
         if (u.dash <= 0.0f) {
             u.dash = 0.0f;
             u.attackCooldown = s.attackInterval;
@@ -799,23 +804,25 @@ void WildlifeSystem::Move(Unit& u, const WildSpecies& s, Vector2 desired, float 
     (void)s;
     const Terrain& t = ctx.world->GetTerrain();
     const float base = std::atan2(desired.y, desired.x);
-    // Steering: try the wanted direction and a fan around it; keep away from water, lava, the border
-    // and (aggressive animals) the camp.
+    // Steering: try the wanted direction and a fan around it; keep away from lava, the border, the deep sea
+    // (nobody heads out where there is no air; lakes and rivers are swum, 2026-12-17) and (aggressive
+    // animals) the camp.
     static constexpr float kOffsets[7] = {0.0f, 0.45f, -0.45f, 0.95f, -0.95f, 1.6f, -1.6f};
     float best = -1e9f;
     Vector2 dir = desired;
     for (float off : kOffsets) {
         const Vector2 d = FromAngle(base + off);
         const Vector2 probe = Add(u.position, Scale(d, u.radius + 46.0f));
-        const float free = t.MoveFree(probe);
+        const float free = t.WalkerFree(probe);
         float score = std::cos(off) * 1.2f + Clamp((free - u.radius) / 60.0f, -3.0f, 0.4f);
+        if (t.DeepSea(probe)) score -= 3.0f;
         if (avoidCamp && Distance(probe, camp_) < db_->Rules().campSafeRadius) score -= 3.0f;
         if (score > best) {
             best = score;
             dir = d;
         }
     }
-    const Vector2 want = Scale(dir, speed * u.status.MoveMultiplier());
+    const Vector2 want = Scale(dir, speed * u.status.MoveMultiplier() * u.footSpeed);
     u.velocity = Lerp(u.velocity, want, ExpSmoothing(8.0f, dt));
     u.position = Add(u.position, Scale(u.velocity, dt));
     if (LengthSq(u.velocity) > 25.0f) {

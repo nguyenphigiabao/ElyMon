@@ -1,4 +1,5 @@
 #include "render/GalleryScene.h"
+#include "core/Armor.h"
 
 #include "data/WildlifeDatabase.h"
 #include "gfx/ItemArt.h"
@@ -29,7 +30,7 @@ namespace {
 const char* kPageNames[GalleryScene::kPageCount] = {"Characters & Pets", "Environment", "Items & Icons",
                                                     "Pet Close-ups", "Red Fox Design Variants", "Skill Icons",
                                                     "Biomes (Phase 4A)", "Wildlife (Phase 4B)", "Base Pets (30)",
-                                                    "Celestial Crystals (18)", "Celestials"};
+                                                    "Celestial Crystals (18)", "Celestials", "Player Armor (5 sets)"};
 const char* kExpressionNames[] = {"Auto", "Open", "Blink", "Happy", "Focus"};
 
 constexpr float kZoomSteps[] = {1.0f, 2.0f, 3.0f};
@@ -43,8 +44,10 @@ struct PlayerPose {
     bool walking = false;
     bool swinging = false;
     float swingTimer = 0.0f;
+    Vector2 aim{200.0f, 30.0f};
 };
 std::vector<PlayerPose> gPoses;
+std::vector<PlayerPose> gArmorPoses;  // page 12: rows idle / walking / sword swing, columns none + the five sets
 
 }  // namespace
 
@@ -115,6 +118,24 @@ void GalleryScene::Init(const AssetManager& assets, const PetDatabase& pets, con
         gPoses.push_back(punch);
     }
 
+    gArmorPoses.clear();
+    for (int row = 0; row < 3; ++row) {
+        for (int set = 0; set <= kArmorSetCount; ++set) {
+            PlayerPose pose;
+            pose.player.Reset(config.player, config.progression, {0.0f, 0.0f});
+            for (GearSlot slot : kArmorSlots) {
+                pose.player.Items().gear[static_cast<std::size_t>(slot)] = ArmorItem(static_cast<ArmorSet>(set), slot);
+            }
+            pose.walking = row == 1;
+            pose.swinging = row == 2;
+            pose.item = row == 2 ? HeldItem::Sword : HeldItem::Hands;
+            pose.tier = 2;
+            pose.aim = row == 0 ? Vector2{200.0f, 30.0f} : row == 1 ? Vector2{30.0f, 200.0f} : Vector2{-200.0f, -120.0f};
+            pose.position = {-475.0f + static_cast<float>(set) * 190.0f, -200.0f + static_cast<float>(row) * 210.0f};
+            gArmorPoses.push_back(pose);
+        }
+    }
+
     const UnitKind kinds[3] = {UnitKind::TrainingDummy, UnitKind::SparringDummy, UnitKind::MovingTarget};
     for (int i = 0; i < 3; ++i) {
         units_[i] = Unit{};
@@ -161,6 +182,15 @@ GalleryScene::Action GalleryScene::Update(float dt, const InputManager& input) {
     simTime_ += dt;
 
     // Animate the throw-away characters exactly like the game would.
+    for (PlayerPose& pose : gArmorPoses) {
+        pose.player.SetPosition({0.0f, 0.0f});
+        pose.player.Update(dt, pose.walking ? Normalize(pose.aim) : Vector2{0.0f, 0.0f}, pose.aim);
+        pose.swingTimer -= dt;
+        if (pose.swinging && pose.swingTimer <= 0.0f && !pose.player.IsSwinging()) {
+            pose.player.StartSwing(0.5f, 0.3f);
+            pose.swingTimer = 1.1f;
+        }
+    }
     for (PlayerPose& pose : gPoses) {
         pose.player.SetPosition({0.0f, 0.0f});
         const Vector2 move = pose.walking ? Vector2{1.0f, 0.0f} : Vector2{0.0f, 0.0f};
@@ -404,6 +434,21 @@ void GalleryScene::DrawBiomes(WorldRenderer& renderer, float time) {
         preview(it.kind, it.style, it.variant, pos, it.radius, it.collider);
         Label(it.name, {pos.x, pos.y + 64.0f}, 14.0f);
     }
+}
+
+void GalleryScene::DrawArmor(WorldRenderer& renderer, float time) {
+    for (std::size_t i = 0; i < gArmorPoses.size(); ++i) {
+        PlayerPose& pose = gArmorPoses[i];
+        pose.player.SetPosition(pose.position);
+        renderer.PreviewPlayer(pose.player, pose.item, pose.tier, time);
+        if (i <= static_cast<std::size_t>(kArmorSetCount)) {
+            const ArmorSet set = static_cast<ArmorSet>(i);
+            Label(set == ArmorSet::None ? "No armour" : ArmorSetName(set), {pose.position.x, pose.position.y - 96.0f}, 17.0f);
+        }
+    }
+    Label("Idle", {-610.0f, -200.0f}, 20.0f);
+    Label("Walk", {-610.0f, 10.0f}, 20.0f);
+    Label("Sword", {-610.0f, 220.0f}, 20.0f);
 }
 
 void GalleryScene::DrawCharacters(WorldRenderer& renderer, float time) {
@@ -755,6 +800,7 @@ void GalleryScene::Draw(ui::Context& ctx, WorldRenderer& renderer, float time, f
         case 8: DrawBasePets(renderer, time); break;
         case 9: DrawCrystals(renderer, time); break;
         case 10: DrawCelestials(renderer, time); break;
+        case 11: DrawArmor(renderer, time); break;
         case 3: {
             for (std::size_t i = 0; i < pets_.size(); ++i) {
                 Pet& pet = pets_[i];

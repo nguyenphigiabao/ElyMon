@@ -15,6 +15,8 @@
 #include <vector>
 
 #include "core/Config.h"
+#include "core/Armor.h"
+#include "render/Minimap.h"
 #include "core/Economy.h"
 #include <limits>
 #include "core/GameSession.h"
@@ -47,6 +49,7 @@
 #include "systems/BossAudio.h"
 #include "systems/WildlifeAudio.h"
 #include "world/World.h"
+#include "core/Quests.h"
 
 namespace {
 
@@ -2288,7 +2291,7 @@ void TestVenomMechanics(const PetDatabase& db) {
     LoadEquipmentConfig(Paths::Data("equipment.json"), eq);
     World world;
     world.Generate(cfg.world);
-    bool petrified = false, venomPoison = false;
+    bool petrified = false, venomPoison = false, festered = false;
     int zoneStyle = -1;
     auto lab = [&](const std::string& petId, SkillSlot slot, float seconds, std::vector<std::string>& sounds, float& worstHp) {
         GameSession session;
@@ -2307,7 +2310,7 @@ void TestVenomMechanics(const PetDatabase& db) {
         const int id = dummy->id;
         session.DevCast(slot, dummy->position);
         worstHp = 1.0f;
-        petrified = venomPoison = false;
+        petrified = venomPoison = festered = false;
         zoneStyle = -1;
         for (float t = 0.0f; t < seconds; t += kStep) {
             Tap(session, world, in);
@@ -2317,6 +2320,8 @@ void TestVenomMechanics(const PetDatabase& db) {
                 petrified = petrified || u.status.Has(StatusType::Petrify);
                 const StatusEffect* p = u.status.Find(StatusType::Poison);
                 venomPoison = venomPoison || (p != nullptr && p->strength2 > 0.5f);
+                const StatusEffect* d = u.status.Find(StatusType::Decay);
+                festered = festered || (d != nullptr && d->strength >= 0.45f);
             }
             for (const GroundZone& z : session.Combat().Zones()) {
                 if (z.element == Element::Venom && z.remaining > 0.0f) zoneStyle = std::max(zoneStyle, static_cast<int>(z.style));
@@ -2358,6 +2363,25 @@ void TestVenomMechanics(const PetDatabase& db) {
         lab("basilisk", SkillSlot::Q, 3.0f, s, hp);
         Check(petrified && count(s, "venom/gaze") >= 1, "Petrifying Gaze holds the target still for a moment");
     }
+    // Owner 2026-12-16: the Venom pets hit far too hard; their damage is cut and one skill each festers the
+    // wound (healing reduction, Decay): Hydra Q, Basilisk F, Manticore Q. Poison stacks capped at 5 (R 6).
+    for (const auto& [petId, slot] : {std::pair<const char*, SkillSlot>{"hydra", SkillSlot::Q}, {"manticore", SkillSlot::Q}}) {
+        std::vector<std::string> s;
+        float hp = 1.0f;
+        lab(petId, slot, 1.5f, s, hp);
+        Check(festered && hp < 1.0f, std::string(petId) + ": its venom festers the wound (healing reduction)");
+    }
+    {
+        int worstStacks = 0;
+        for (const char* petId : {"hydra", "basilisk", "manticore"}) {
+            const PetData* pd = db.Pet(petId);
+            for (const std::string& id : {pd->passive, pd->skills[0], pd->skills[1], pd->skills[2], pd->skills[3]}) {
+                const SkillData* sd = db.Skill(id);
+                if (sd != nullptr && sd->Has("maxStacks")) worstStacks = std::max(worstStacks, static_cast<int>(sd->Get("maxStacks", 4)));
+            }
+        }
+        Check(worstStacks > 0 && worstStacks <= 6, "Venom poison stacks capped at 6 (" + std::to_string(worstStacks) + ")");
+    }
     // Systems directly: the barrage of heads and the venom pool.
     auto setup = [&](const char* petId, UnitSystem& units, Pet& pet) {
         units.SpawnTrainingGround(world, cfg.world.training);
@@ -2385,6 +2409,21 @@ void TestVenomMechanics(const PetDatabase& db) {
         int hurt = 0;
         for (int i = 0; i < n; ++i) hurt += units.Units()[static_cast<std::size_t>(i)].hp < 100000.0f ? 1 : 0;
         Check(n >= 3 && hurt >= 3, "Serpent Barrage: the heads strike every enemy around the Hydra (" + std::to_string(hurt) + " hit)");
+    }
+    {  // Corrosive Tail: the Basilisk's festering splash (healing reduction)
+        UnitSystem units;
+        EffectsSystem fx;
+        CombatSystem combat;
+        SkillSystem skills;
+        skills.Init(&db, &cfg.pets);
+        Pet pet;
+        setup("basilisk", units, pet);
+        Unit* u = units.Get(units.Units()[0].id);
+        u->position = u->home = Add(pet.position, {120.0f, 0.0f});
+        u->hp = u->maxHp = 100000.0f;
+        skills.Cast(pet, SkillSlot::F, u->position, player, units, combat, fx);
+        const StatusEffect* d = units.Get(units.Units()[0].id)->status.Find(StatusType::Decay);
+        Check(d != nullptr && d->strength >= 0.45f, "basilisk: Corrosive Tail festers the wound (healing reduction)");
     }
     {  // Venom poison: every tick answers with a wave of corrosion, heavier as the stacks pile up
         UnitSystem units;
@@ -3367,6 +3406,79 @@ void TestWildlife(PetDatabase& db) {
         Check(found && onto > 120.0f && closest < 220.0f, "a wolf follows the player onto the ice (closest " + std::to_string(static_cast<int>(closest)) + ", " + std::to_string(static_cast<int>(onto)) + " onto the ice, start " + std::to_string(static_cast<int>(Distance(shore, at))) + ")");
     }
 
+    // Swimming (owner 2026-12-17): every wild animal swims lakes and rivers at the player's 20 % swim speed;
+    // the Golden Eagle and the Peregrine Falcon fly over water at full speed. Lava still blocks.
+    {
+        Check(Terrain::kSwimSpeed == GameSession::kSwimSpeed, "wild animals swim at the player's swim speed (20 %)");
+        Check(wdb.Find("golden_eagle")->flies && wdb.Find("peregrine")->flies && !wdb.Find("tiger")->flies &&
+                  !wdb.Find("snow_owl")->flies,
+              "only the Golden Eagle and the Peregrine Falcon fly over water");
+        Vector2 lake{};
+        bool found = false;
+        for (const Terrain::Lake& l : t.Lakes()) {
+            if (!found && l.radius > 260.0f && t.LiquidAt(l.center) == Terrain::Liquid::Water && t.SwimDepth(l.center) >= 1.0f &&
+                !t.DeepSea(l.center)) {
+                lake = l.center;
+                found = true;
+            }
+        }
+        Check(found, "an open lake to swim in");
+        // Each animal starts on the shore, is provoked, and follows the player out into the middle of the lake.
+        auto chase = [&](const char* species, float seconds, float& maxSwimSpeed, float& maxOverWater, bool& anySwim, bool& flewDry,
+                         float& closest, float& start) {
+            session.DevClearWildlife();
+            session.Respawn(world);
+            session.DevTeleport(lake, world);
+            session.GetPlayer().Heal(1000.0f);
+            const Vector2 at = session.GetPlayer().Position();
+            Vector2 shore = at;
+            for (float d = 0.0f; d < 1500.0f && t.Water(shore) > -40.0f; d += 20.0f) shore = {at.x + d, at.y};
+            const int id = session.DevSpawnWild(species, shore);
+            session.DevDamageWild(id, 1.0f, true);
+            start = closest = Distance(shore, at);
+            float swimFor = 0.0f, sinceDash = 1.0f;
+            for (float time = 0.0f; time < seconds; time += kStep) {
+                Run(session, world, idle, kStep);
+                session.GetPlayer().Heal(1000.0f);
+                const Unit* u = session.Units().Get(id);
+                if (u == nullptr || !u->alive) break;
+                closest = std::min(closest, Distance(u->position, session.GetPlayer().Position()));
+                anySwim = anySwim || u->swimming;
+                swimFor = u->swimming ? swimFor + kStep : 0.0f;
+                sinceDash = u->dash > 0.0f ? 0.0f : sinceDash + kStep;  // a pounce lunges (also slowed in water)
+                if (swimFor > 0.6f && sinceDash > 0.3f) maxSwimSpeed = std::max(maxSwimSpeed, Length(u->velocity));
+                if (t.SwimDepth(u->position) >= 1.0f) {
+                    maxOverWater = std::max(maxOverWater, Length(u->velocity));
+                    flewDry = flewDry && !u->swimming && u->footSpeed == 1.0f;
+                }
+            }
+        };
+        float tigerSwim = 0.0f, tigerOver = 0.0f, tigerClosest = 0.0f, tigerStart = 0.0f;
+        bool tigerSwam = false, tigerDry = true;
+        chase("tiger", 10.0f, tigerSwim, tigerOver, tigerSwam, tigerDry, tigerClosest, tigerStart);
+        const float tigerRun = wdb.Find("tiger")->runSpeed;
+        Check(found && tigerSwam && tigerClosest < tigerStart - 150.0f,
+              "a tiger swims out after the player instead of stopping at the shore (closest " + std::to_string(static_cast<int>(tigerClosest)) +
+                  ", start " + std::to_string(static_cast<int>(tigerStart)) + ")");
+        Check(tigerSwim > 0.0f && tigerSwim < tigerRun * 0.3f,
+              "...and swims slowly (" + std::to_string(static_cast<int>(tigerSwim)) + " / run " + std::to_string(static_cast<int>(tigerRun)) + ")");
+        float falconSwim = 0.0f, falconOver = 0.0f, falconClosest = 0.0f, falconStart = 0.0f;
+        bool falconSwam = false, falconDry = true;
+        chase("peregrine", 6.0f, falconSwim, falconOver, falconSwam, falconDry, falconClosest, falconStart);
+        const float falconRun = wdb.Find("peregrine")->runSpeed;
+        Check(found && !falconSwam && falconDry && falconOver > falconRun * 0.6f,
+              "a Peregrine Falcon flies over the lake at full speed, never swimming (" + std::to_string(static_cast<int>(falconOver)) + " / run " +
+                  std::to_string(static_cast<int>(falconRun)) + ")");
+        // Lava: a wild animal standing in it is pushed out (same rule as the player).
+        bool lavaBlocks = false;
+        for (const Terrain::Lake& l : t.Lakes()) {
+            if (lavaBlocks || t.LiquidAt(l.center) != Terrain::Liquid::Lava) continue;
+            Vector2 q = l.center;
+            lavaBlocks = CollisionSystem::PushOutOfTerrain(world, q, 30.0f, CollisionSystem::Mode::Walker);
+        }
+        Check(lavaBlocks, "lava still blocks wild animals");
+    }
+
     // --- Rewards: kill EXP 100 % or assist 60 %, never both; Gold; player EXP ---
     session.DevClearWildlife();
     session.DevTeleport(spot, world);
@@ -3625,7 +3737,7 @@ void TestInventory(PetDatabase& db) {
     Check(meatSlot >= 0 && player.Hp() > hp0 + 20.0f && player.Items().Count(ItemId::Meat) == 1, "eating Meat heals and uses one");
 
     const auto offers = LoadShopOffers(Paths::Data("economy.json"));
-    Check(offers.size() == 29, "shop loads the six attuned element shards,  supplies, taming foods, water gear, the Serpent Fang, the Execution Cleaver and sell-only materials");
+    Check(offers.size() == 56, "shop loads the 7 weapons, the 20 armour pieces, the six attuned element shards, supplies, taming foods, water gear, the Serpent Fang, the Execution Cleaver and sell-only materials");
     for (auto food : {ItemId::Berries, ItemId::Fish, ItemId::FrostBerry, ItemId::GlowGrub, ItemId::DesertEgg, ItemId::CactusFruit})
         Check(std::any_of(offers.begin(), offers.end(), [food](const ShopOffer& o) {
             return o.item == food && o.buyGold > 0;
@@ -4125,7 +4237,7 @@ void TestBosses(const PetDatabase& db) {
     if (boar < 0 || treant < 0) return;
     const BossDef& bd = bdb.Bosses()[static_cast<std::size_t>(boar)];
     const BossDef& td = bdb.Bosses()[static_cast<std::size_t>(treant)];
-    Check(bd.tier == BossTier::Sub && bd.level == 20 && td.tier == BossTier::Main && td.level == 40, "tiers and recommended levels");
+    Check(bd.tier == BossTier::Sub && bd.level == 30 && td.tier == BossTier::Main && td.level == 45, "tiers and recommended levels");
     Check(bd.moves.size() >= 4 && td.moves.size() >= 6 && td.nodes == 3, "move lists and weak points");
     bool windups = true;
     for (const BossDef* d : {&bd, &td})
@@ -4207,7 +4319,7 @@ void TestBosses(const PetDatabase& db) {
     session.DevTeleport(Add(u->position, {430.0f, 0.0f}), world);
     session.GetPlayer().SetLevel(50);
     Run(session, world, {}, 0.3f);
-    session.DevDamageBoss("brambleback", 4600.0f, false);
+    session.DevDamageBoss("brambleback", bd.hp * 0.77f, false);
     Run(session, world, {}, 0.3f);
     Check(find(boar)->enraged, "below 40 % it is enraged");
     const int gold = session.GetPlayer().Items().gold;
@@ -4477,8 +4589,8 @@ void TestTundraBosses(const PetDatabase& db) {
     const BossDef& wd = bdb.Bosses()[static_cast<std::size_t>(wolf)];
     const BossDef& dd = bdb.Bosses()[static_cast<std::size_t>(dragon)];
     const BossDef& td = bdb.Bosses()[static_cast<std::size_t>(treant)];
-    Check(wd.biome == Biome::FrozenTundra && dd.biome == Biome::FrozenTundra && wd.tier == BossTier::Sub && wd.level == 20 &&
-              dd.tier == BossTier::Main && dd.level == 40,
+    Check(wd.biome == Biome::FrozenTundra && dd.biome == Biome::FrozenTundra && wd.tier == BossTier::Sub && wd.level == 30 &&
+              dd.tier == BossTier::Main && dd.level == 45,
           "Tundra tiers and recommended levels");
     Check(BossSystem::SummonItem(dd) == ItemId::RimeCrystal && BossSystem::SummonItem(td) == ItemId::Heartseed &&
               BossSystem::SummonItem(wd) == ItemId::None,
@@ -4820,8 +4932,8 @@ void TestCoastBosses(const PetDatabase& db) {
     if (sub < 0 || main < 0) return;
     const BossDef& sd = defs.Bosses()[static_cast<std::size_t>(sub)];
     const BossDef& md = defs.Bosses()[static_cast<std::size_t>(main)];
-    Check(sd.biome == Biome::AzureCoast && md.biome == sd.biome && sd.tier == BossTier::Sub && sd.level == 20 &&
-              md.tier == BossTier::Main && md.level == 40 && md.artRadius > 1.6f * sd.artRadius,
+    Check(sd.biome == Biome::AzureCoast && md.biome == sd.biome && sd.tier == BossTier::Sub && sd.level == 30 &&
+              md.tier == BossTier::Main && md.level == 45 && md.artRadius > 1.6f * sd.artRadius,
           "Coast tiers, levels, and a giant Kraken");
     Check(BossSystem::SummonItem(md) == ItemId::AbyssalConch && GetItemInfo(ItemId::AbyssalConch).name == std::string("Abyssal Conch") &&
               std::any_of(sd.drops.begin(), sd.drops.end(), [](const BossDrop& d) { return d.item == ItemId::AbyssalConch; }),
@@ -5206,8 +5318,8 @@ void TestInfernoBosses(const PetDatabase& db) {
     if (sub < 0 || main < 0) return;
     const BossDef& sd = defs.Bosses()[static_cast<std::size_t>(sub)];
     const BossDef& md = defs.Bosses()[static_cast<std::size_t>(main)];
-    Check(sd.biome == Biome::InfernoHighlands && md.biome == sd.biome && sd.tier == BossTier::Sub && sd.level == 20 &&
-              md.tier == BossTier::Main && md.level == 40 && md.artRadius > 1.6f * sd.artRadius && sd.artRadius > 120.0f,
+    Check(sd.biome == Biome::InfernoHighlands && md.biome == sd.biome && sd.tier == BossTier::Sub && sd.level == 30 &&
+              md.tier == BossTier::Main && md.level == 45 && md.artRadius > 1.6f * sd.artRadius && sd.artRadius > 120.0f,
           "Inferno tiers, levels, a huge salamander and a far bigger dragon");
     Check(BossSystem::SummonItem(md) == ItemId::InfernoHeart && GetItemInfo(ItemId::InfernoHeart).name == std::string("Inferno Heart") &&
               md.summonLevel == 40 && std::any_of(sd.drops.begin(), sd.drops.end(), [](const BossDrop& d) { return d.item == ItemId::InfernoHeart; }),
@@ -5467,8 +5579,8 @@ void TestShadowBosses(const PetDatabase& db) {
     if (dusk < 0 || king < 0) return;
     const BossDef& wd = bdb.Bosses()[static_cast<std::size_t>(dusk)];
     const BossDef& kd = bdb.Bosses()[static_cast<std::size_t>(king)];
-    Check(wd.biome == Biome::ShadowWoods && kd.biome == Biome::ShadowWoods && wd.tier == BossTier::Sub && wd.level == 20 &&
-              kd.tier == BossTier::Main && kd.level == 40 && kd.artRadius > wd.artRadius * 1.4f,
+    Check(wd.biome == Biome::ShadowWoods && kd.biome == Biome::ShadowWoods && wd.tier == BossTier::Sub && wd.level == 30 &&
+              kd.tier == BossTier::Main && kd.level == 45 && kd.artRadius > wd.artRadius * 1.4f,
           "Shadow tiers, levels, and the King is far bigger");
     Check(BossSystem::SummonItem(kd) == ItemId::DuskSpore && GetItemInfo(ItemId::DuskSpore).name == std::string("Dusk Spore") &&
               std::any_of(wd.drops.begin(), wd.drops.end(), [](const BossDrop& d) { return d.item == ItemId::DuskSpore; }),
@@ -6339,6 +6451,376 @@ void TestBossBuffs(const PetDatabase& db) {
           "Reefbreaker Spouts: a line of water spouts bursts through the player");
 }
 
+// Player Equipment (2026-12-14): armour stats, set bonuses, save/load, the Player Equipments shop, Guardian Emblem, minimap view.
+void TestPlayerArmor(const PetDatabase& db) {
+    using namespace elymon::math;
+    std::printf("[player armour, equipment shop, minimap]\n");
+    BossDatabase defs;
+    defs.Load(Paths::Data("bosses.json"));
+    GameConfig cfg;
+    LoadGameConfig(Paths::Data("balance.json"), cfg);
+    World world;
+    world.Generate(cfg.world);
+    auto fresh = [&](GameSession& s) {
+        s.SetBosses(&defs);
+        s.Init(cfg, EquipmentConfig::Defaults(), &db, world, nullptr);
+        s.StartNewRun(world, "red_fox");
+    };
+    // --- Table ---
+    const int wantArmor[5][4] = {{3, 3, 2, 2}, {5, 6, 4, 4}, {7, 8, 6, 6}, {8, 10, 7, 7}, {10, 12, 9, 9}};  // helmet, chest, pants, boots
+    const int wantHp[5][4] = {{10, 25, 15, 10}, {25, 40, 25, 20}, {30, 55, 35, 30}, {35, 65, 40, 35}, {45, 80, 50, 45}};
+    const GearSlot order[4] = {GearSlot::Helmet, GearSlot::Chestplate, GearSlot::Pants, GearSlot::Boots};
+    bool table = true;
+    for (int set = 0; set < 5; ++set)
+        for (int k = 0; k < 4; ++k) {
+            const ItemId id = ArmorItem(static_cast<ArmorSet>(set + 1), order[k]);
+            const ArmorPiece a = ArmorPieceOf(id);
+            table = table && a.armor == wantArmor[set][k] && a.hp == wantHp[set][k] && GetItemInfo(id).gearSlot == static_cast<int>(order[k]) &&
+                    GetItemInfo(id).category == ItemCategory::Equipment && GetItemInfo(id).stack == 1;
+        }
+    Check(table, "20 armour pieces: Armor / Max HP of the brief, each on its own slot, stack 1");
+    Check(ArmorSetLevel(ArmorSet::Leather) == 1 && ArmorSetLevel(ArmorSet::Knight) == 17 && ArmorSetLevel(ArmorSet::Guardian) == 25 &&
+              ArmorSetLevel(ArmorSet::Elemental) == 32 && ArmorSetLevel(ArmorSet::Celestial) == 40,
+          "set levels 1 / 17 / 25 / 32 / 40");
+
+    // --- Stats: worn pieces add up once, mixed sets work, HP never heals on equip ---
+    {
+        GameSession s;
+        fresh(s);
+        Player& p = s.GetPlayer();
+        Inventory& inv = p.Items();
+        s.Update(0.016f, {}, world);
+        const float baseHp = p.MaxHp(), baseDef = p.Defense();
+        inv.Add(ItemId::KnightChestplate, 1);
+        inv.Add(ItemId::LeatherBoots, 1);
+        auto slotOf = [&](ItemId id) {
+            for (int i = 0; i < Inventory::kSlots; ++i)
+                if (inv.Slot(i).id == id) return i;
+            return -1;
+        };
+        const float hpBefore = p.Hp();
+        Check(s.EquipFromSlot(slotOf(ItemId::KnightChestplate)) && s.EquipFromSlot(slotOf(ItemId::LeatherBoots)), "armour equips from the bag");
+        for (int i = 0; i < 10; ++i) s.Update(0.016f, {}, world);
+        Check(std::fabs(p.MaxHp() - (baseHp + 40.0f + 10.0f)) < 0.01f && std::fabs(p.Defense() - (baseDef + 6.0f + 2.0f)) < 0.01f,
+              "Knight Chestplate + Leather Boots: +50 Max HP, +8 Armor, counted once over many frames");
+        Check(p.Hp() <= hpBefore + 0.5f, "equipping armour does not heal");
+        Check(s.Gear().fullSet == ArmorSet::None, "a mixed outfit is no full set");
+        Check(s.UnequipGear(false, static_cast<int>(GearSlot::Chestplate)), "the chestplate comes off");
+        s.Update(0.016f, {}, world);
+        Check(std::fabs(p.MaxHp() - (baseHp + 10.0f)) < 0.01f && p.Hp() <= p.MaxHp(), "taking it off removes its HP and clamps HP");
+    }
+    // --- Damage: armour reduces damage with diminishing returns and a 60 % cap ---
+    {
+        GameSession s;
+        fresh(s);
+        Player& p = s.GetPlayer();
+        p.SetLevel(40);
+        s.Update(0.016f, {}, world);
+        p.Heal(p.MaxHp());
+        float hp0 = p.Hp();
+        p.TakeDamage(100.0f, true);
+        const float bare = hp0 - p.Hp();
+        s.DevWearArmor(ArmorSet::Knight);
+        s.Update(0.016f, {}, world);
+        p.Heal(p.MaxHp());
+        hp0 = p.Hp();
+        p.TakeDamage(100.0f, true);
+        const float knight = hp0 - p.Hp();
+        Check(knight < bare - 0.5f && knight >= 40.0f - 0.01f, "Knight armour takes less damage than none, never below 40 %");
+        s.DevWearArmor(ArmorSet::Elemental);
+        s.Update(0.016f, {}, world);
+        p.Heal(p.MaxHp());
+        hp0 = p.Hp();
+        p.TakeDamage(100.0f, true, false);
+        const float plain = hp0 - p.Hp();
+        p.Heal(p.MaxHp());
+        hp0 = p.Hp();
+        p.TakeDamage(100.0f, true, true);
+        const float elemental = hp0 - p.Hp();
+        Check(s.Gear().fullSet == ArmorSet::Elemental && std::fabs(elemental - plain * 0.92f) < 0.05f,
+              "full Elemental set: elemental hits do 8 % less");
+    }
+    // --- Celestial Ward: below 30 % HP, one shield, 60 s cooldown ---
+    {
+        GameSession s;
+        fresh(s);
+        Player& p = s.GetPlayer();
+        p.SetLevel(40);
+        s.DevWearArmor(ArmorSet::Celestial);
+        s.Update(0.016f, {}, world);
+        s.Update(0.016f, {}, world);
+        Check(p.Status().ShieldAmount() <= 0.0f, "Celestial Ward: no shield at full HP");
+        while (p.Hp() >= p.MaxHp() * 0.3f) p.TakeDamage(p.MaxHp() * 0.2f, false);
+        s.Update(0.016f, {}, world);
+        const float shield = p.Status().ShieldAmount();
+        Check(shield > p.MaxHp() * 0.2f && s.CelestialWardCooldown() > 59.0f, "below 30 % HP a crystal ward appears, then 60 s cooldown");
+        p.Status().Clear();
+        s.Update(0.016f, {}, world);
+        Check(p.Status().ShieldAmount() <= 0.0f, "Celestial Ward: not again while cooling down");
+    }
+    // --- Save / load keep worn armour and its HP ---
+    {
+        GameSession s;
+        fresh(s);
+        s.GetPlayer().SetLevel(30);
+        s.DevWearArmor(ArmorSet::Guardian);
+        s.Update(0.016f, {}, world);
+        const float maxHp = s.GetPlayer().MaxHp(), hp = s.GetPlayer().Hp();
+        const auto saved = s.CaptureSave(world);
+        GameSession o;
+        o.SetBosses(&defs);
+        o.Init(cfg, EquipmentConfig::Defaults(), &db, world, nullptr);
+        std::string error;
+        const bool ok = o.RestoreSave(saved, world, &error);
+        Check(ok && o.GetPlayer().Items().Worn(GearSlot::Pants) == ItemId::GuardianPants && o.Gear().fullSet == ArmorSet::Guardian &&
+                  std::fabs(o.GetPlayer().MaxHp() - maxHp) < 0.01f && std::fabs(o.GetPlayer().Hp() - hp) < 0.5f,
+              "save / load: the Royal Guardian set stays worn with its Max HP and HP " + error);
+    }
+    // --- Shop: Player Equipments offers ---
+    {
+        const auto offers = LoadShopOffers(Paths::Data("economy.json"));
+        auto offer = [&](ItemId id) -> const ShopOffer* {
+            for (const ShopOffer& o : offers)
+                if (o.item == id) return &o;
+            return nullptr;
+        };
+        int armour = 0, dupes = 0;
+        for (const ShopOffer& o : offers) {
+            armour += o.group == "armor" ? 1 : 0;
+            int same = 0;
+            for (const ShopOffer& q : offers) same += q.item == o.item ? 1 : 0;
+            dupes += same > 1 ? 1 : 0;
+        }
+        Check(armour == 20 && dupes == 0, "20 armour offers, no item listed twice");
+        const ShopOffer* lb = offer(ItemId::LeatherBoots);
+        const ShopOffer* gc = offer(ItemId::GuardianChestplate);
+        const ShopOffer* cc = offer(ItemId::CelestialChestplate);
+        const ShopOffer* ec = offer(ItemId::ElementalChestplate);
+        Check(lb && lb->buyGold == 0 && lb->costItem == ItemId::Feather && lb->costCount == 15 && gc && gc->buyGold == 300 &&
+                  gc->costItem == ItemId::GuardianEmblem && gc->costCount == 1 && ec && ec->buyGold == 350 && ec->costItem == ItemId::ElementalShard &&
+                  ec->costCount == 5 && cc && cc->buyGold == 800 && cc->level == 40,
+              "prices: Leather Boots 15 Feathers, Guardian Chest 300 + Emblem, Elemental Chest 350 + 5 shards, Celestial Chest 800 Lv 40");
+        Check(offer(ItemId::SerpentFang)->group == "weapon" && offer(ItemId::ExecutionCleaver)->group == "weapon" &&
+                  offer(ItemId::DuckFeedBoots)->group == "petgear" && offer(ItemId::PetFloat)->group == "petgear",
+              "existing gear sits in the Weapons / Pet Equipment groups (same offers, not copies)");
+        if (gc != nullptr) {
+            Inventory inv;
+            inv.gold = 1000;
+            inv.Add(ItemId::GuardianEmblem, 1);
+            Check(Trade(inv, *gc, TradeSide::Buy, 20) == TradeResult::LevelTooLow && inv.gold == 1000, "Lv 20 cannot buy Royal Guardian");
+            Check(Trade(inv, *gc, TradeSide::Buy, 25) == TradeResult::Success && inv.gold == 700 && inv.Count(ItemId::GuardianEmblem) == 0 &&
+                      inv.Count(ItemId::GuardianChestplate) == 1 && inv.Worn(GearSlot::Chestplate) == ItemId::None,
+                  "Lv 25 buys it once: 300 Gold + the Emblem, it goes to the bag, not worn");
+            inv.Add(ItemId::GuardianEmblem, 1);
+            Check(Trade(inv, *gc, TradeSide::Buy, 25) == TradeResult::AlreadyOwned && inv.gold == 700, "owned gear is not sold twice");
+        }
+    }
+    // --- Guardian Emblem: every Sub-Boss drops one ---
+    {
+        GameSession s;
+        fresh(s);
+        const int before = s.GetPlayer().Items().Count(ItemId::GuardianEmblem);
+        Check(s.DevSpawnBoss("brambleback", world), "a Sub-Boss spawns");
+        for (const Boss& b : s.Bosses().Bosses()) s.DevDamageBoss("brambleback", 1e7f, false), (void)b;
+        for (int i = 0; i < 30; ++i) s.Update(0.016f, {}, world);
+        Check(s.GetPlayer().Items().Count(ItemId::GuardianEmblem) == before + 1, "the Sub-Boss always drops a Guardian Emblem");
+    }
+    // --- Minimap view: clicks map to the same world point at any zoom; the wheel zooms about the cursor ---
+    {
+        Minimap mm;
+        const Rectangle area{1000.0f, 200.0f, 200.0f, 200.0f};
+        const Vector2 player{30000.0f, 30000.0f};
+        bool exact = true;
+        for (float z : {0.5f, 1.0f, 2.5f, 4.0f}) {
+            mm.SetZoom(z);
+            const Vector2 w = mm.ScreenToWorld(area, player, 3200.0f, {1050.0f, 380.0f});
+            const Vector2 back = mm.WorldToScreen(area, player, 3200.0f, w);
+            exact = exact && std::fabs(back.x - 1050.0f) < 0.01f && std::fabs(back.y - 380.0f) < 0.01f;
+        }
+        mm.SetZoom(1.0f);
+        Check(exact && Distance(mm.ScreenToWorld(area, player, 3200.0f, {1100.0f, 300.0f}), player) < 0.01f,
+              "minimap: screen <-> world round trip at every zoom; the centre is the player");
+        const Vector2 cursor{1160.0f, 240.0f};
+        const Vector2 under = mm.ScreenToWorld(area, player, 3200.0f, cursor);
+        mm.UpdateView(area, player, 3200.0f, cursor, 3.0f, 0.016f);
+        for (int i = 0; i < 120; ++i) mm.UpdateView(area, player, 3200.0f, cursor, 0.0f, 0.016f);
+        Check(mm.Zoom() > 1.9f && mm.Zoom() <= Minimap::kMaxZoom && Distance(mm.ScreenToWorld(area, player, 3200.0f, cursor), under) < 1.0f,
+              "minimap: the wheel zooms in about the cursor (the point under it stays put)");
+        for (int i = 0; i < 20; ++i) mm.UpdateView(area, player, 3200.0f, cursor, 5.0f, 0.016f);
+        Check(mm.Zoom() <= Minimap::kMaxZoom + 1e-4f, "minimap zoom is capped");
+    }
+}
+
+// Weapon Expansion (2026-12-15): the seven Shop weapons - data, shop, melee shapes, projectiles, charged attacks;
+// plus the minimap waypoint in the save.
+void TestWeapons(const PetDatabase& db) {
+    using namespace elymon::math;
+    std::printf("[weapons: 7 Shop weapons, charged attacks, waypoint save]\n");
+    WildlifeDatabase wdb;
+    wdb.Load(Paths::Data("wildlife.json"));
+    GameConfig cfg;
+    LoadGameConfig(Paths::Data("balance.json"), cfg);
+    World world;
+    world.Generate(cfg.world);
+    const Vector2 spot = WildTestSpot(world);
+
+    // --- Data and shop ---
+    bool data = true;
+    for (int w = 1; w <= kWeaponCount; ++w) {
+        const WeaponDef& d = GetWeaponDef(static_cast<WeaponKind>(w));
+        data = data && d.item != ItemId::None && WeaponKindOf(d.item) == d.kind && HeldOf(d.item) == HeldItem::Weapon &&
+               GetItemInfo(d.item).category == ItemCategory::Weapon && GetItemInfo(d.item).stack == 1 && d.damage > 0.0f &&
+               d.interval > 0.0f && d.chargeTime > 0.0f && *d.charged != '\0';
+    }
+    Check(data, "7 weapons: own item, held as a weapon, stack 1, damage / pace / charged attack set");
+    const auto offers = LoadShopOffers(Paths::Data("economy.json"));
+    int weapons = 0;
+    const ShopOffer* gs = nullptr;
+    for (const ShopOffer& o : offers) {
+        if (IsNewWeapon(o.item)) {
+            weapons += o.buyGold == kWeaponPrice && o.group == "weapon" && o.costItem == ItemId::None ? 1 : 0;
+            if (o.item == ItemId::Greatsword) gs = &o;
+        }
+    }
+    Check(weapons == 7, "Shop: all 7 in the Weapons group at 900 Gold, no materials");
+    if (gs != nullptr) {
+        Inventory inv;
+        inv.gold = 899;
+        Check(Trade(inv, *gs, TradeSide::Buy) == TradeResult::InsufficientGold && !inv.Has(ItemId::Greatsword), "899 Gold is not enough");
+        inv.gold = 1000;
+        Check(Trade(inv, *gs, TradeSide::Buy) == TradeResult::Success && inv.gold == 100 && inv.Count(ItemId::Greatsword) == 1,
+              "900 Gold buys the Greatsword into the bag");
+        Check(Trade(inv, *gs, TradeSide::Buy) == TradeResult::AlreadyOwned && inv.gold == 100, "a weapon is not sold twice");
+    }
+
+    auto fresh = [&](GameSession& s, WeaponKind w) {
+        s.SetWildlife(&wdb);
+        s.Init(cfg, EquipmentConfig::Defaults(), &db, world, nullptr);
+        s.StartNewRun(world, "red_fox");
+        s.DevClearWildlife();
+        s.DevTeleport(spot, world);
+        s.DevGiveWeapon(w, true);
+    };
+    auto hurt = [&](const GameSession& s, int id) {
+        const Unit* u = s.Units().Get(id);
+        return u == nullptr || !u->alive || u->hp < u->maxHp - 0.5f;
+    };
+    // One attack aimed at `at`: press, release, then let strikes / shots play out.
+    auto attack = [&](GameSession& s, Vector2 at, float after) {
+        GameSession::FrameInput in;
+        in.aimWorld = at;
+        in.usePressed = in.useHeld = true;
+        s.Update(kStep, in, world);
+        in.usePressed = in.useHeld = false;
+        s.Update(kStep, in, world);
+        GameSession::FrameInput idle;
+        idle.aimWorld = at;
+        Run(s, world, idle, after);
+    };
+    auto charged = [&](GameSession& s, Vector2 at, float after) {
+        GameSession::FrameInput in;
+        in.aimWorld = at;
+        in.usePressed = in.useHeld = true;
+        s.Update(kStep, in, world);
+        in.usePressed = false;
+        Run(s, world, in, 2.6f);  // keep LMB held: the charge fills, the weapon recovers
+        Check(s.Weapon().charge >= 1.0f, std::string(GetWeaponDef(s.Weapon().weapon).name) + ": holding LMB fills the charge");
+        in.useHeld = false;
+        s.Update(kStep, in, world);
+        GameSession::FrameInput idle;
+        idle.aimWorld = at;
+        Run(s, world, idle, after);
+    };
+
+    {  // Greatsword: a wide arc in front, nothing behind.
+        GameSession s;
+        fresh(s, WeaponKind::Greatsword);
+        Check(s.HeldWeapon() == WeaponKind::Greatsword && s.Equipment().SelectedItem() == HeldItem::Weapon, "the weapon is in hand");
+        const Vector2 P = s.GetPlayer().Position();
+        const int front = s.DevSpawnWild("deer", {P.x + 100.0f, P.y});
+        const int side = s.DevSpawnWild("deer", {P.x + 70.0f, P.y + 75.0f});
+        const int back = s.DevSpawnWild("deer", {P.x - 130.0f, P.y});
+        attack(s, {P.x + 400.0f, P.y}, 0.4f);
+        Check(hurt(s, front) && hurt(s, side) && !hurt(s, back), "Greatsword: one sweep hits everything in the arc in front, not behind");
+        charged(s, {P.x + 400.0f, P.y}, 0.8f);
+        Check(s.Weapon().charged, "Greatsword: release at full charge = Sword Wave");
+    }
+    {  // Spear: a long line, pierces.
+        GameSession s;
+        fresh(s, WeaponKind::Spear);
+        const Vector2 P = s.GetPlayer().Position();
+        const int near = s.DevSpawnWild("deer", {P.x + 110.0f, P.y});
+        const int far = s.DevSpawnWild("deer", {P.x + 205.0f, P.y});
+        const int off = s.DevSpawnWild("deer", {P.x + 150.0f, P.y + 120.0f});
+        attack(s, {P.x + 400.0f, P.y}, 0.3f);
+        Check(hurt(s, near) && hurt(s, far) && !hurt(s, off), "Spear: the thrust reaches far and pierces the line, nothing beside it");
+    }
+    {  // Heavy Crossbow: a bolt pierces three.
+        GameSession s;
+        fresh(s, WeaponKind::HeavyCrossbow);
+        const Vector2 P = s.GetPlayer().Position();
+        std::vector<int> line;
+        for (int i = 0; i < 4; ++i) line.push_back(s.DevSpawnWild("deer", {P.x + 180.0f + 90.0f * static_cast<float>(i), P.y}));
+        attack(s, {P.x + 600.0f, P.y}, 0.6f);
+        Check(hurt(s, line[0]) && hurt(s, line[1]) && hurt(s, line[2]) && !hurt(s, line[3]), "Heavy Crossbow: a bolt pierces 3 enemies, not a 4th");
+        Check(s.Weapon().cooldown > 0.0f || s.Weapon().interval >= 1.3f, "Heavy Crossbow: a long crank between shots");
+    }
+    {  // Arcane Staff: the orb bursts at the cursor and hurts the group.
+        GameSession s;
+        fresh(s, WeaponKind::ArcaneStaff);
+        const Vector2 P = s.GetPlayer().Position();
+        const int a = s.DevSpawnWild("deer", {P.x + 420.0f, P.y});
+        const int b = s.DevSpawnWild("deer", {P.x + 470.0f, P.y + 70.0f});
+        attack(s, {P.x + 440.0f, P.y + 20.0f}, 0.9f);
+        Check(hurt(s, a) && hurt(s, b), "Arcane Staff: the orb explodes and hurts everything around it");
+    }
+    {  // Crystal Launcher: shell + shards.
+        GameSession s;
+        fresh(s, WeaponKind::CrystalLauncher);
+        const Vector2 P = s.GetPlayer().Position();
+        const int a = s.DevSpawnWild("deer", {P.x + 400.0f, P.y});
+        attack(s, {P.x + 400.0f, P.y}, 0.2f);
+        bool shardsOut = false;
+        for (int i = 0; i < 90 && !shardsOut; ++i) {
+            GameSession::FrameInput idle;
+            s.Update(kStep, idle, world);
+            for (const auto& sh : s.WeaponShots()) shardsOut = shardsOut || sh.kind == GameSession::ShotKind::Shard;
+        }
+        Check(hurt(s, a) && shardsOut, "Crystal Launcher: the shell explodes and crystal shards fly out");
+    }
+    {  // Warhammer: Earthshatter all round, staggers an animal once.
+        GameSession s;
+        fresh(s, WeaponKind::Warhammer);
+        const Vector2 P = s.GetPlayer().Position();
+        const int behind = s.DevSpawnWild("wild_boar", {P.x - 190.0f, P.y});
+        charged(s, {P.x + 300.0f, P.y}, 0.7f);
+        const Unit* u = s.Units().Get(behind);
+        Check(hurt(s, behind) && u != nullptr && (!u->alive || u->status.Has(StatusType::Shock)),
+              "Warhammer: Earthshatter hits all round (even behind) and staggers the animal");
+    }
+    {  // Dual Daggers: the Shadow Dash carries the player forward.
+        GameSession s;
+        fresh(s, WeaponKind::DualDaggers);
+        const Vector2 P = s.GetPlayer().Position();
+        charged(s, {P.x + 500.0f, P.y}, 0.5f);
+        Check(Distance(s.GetPlayer().Position(), P) > 150.0f, "Dual Daggers: Shadow Dash dashes forward");
+    }
+    {  // Waypoint: kept in the save.
+        GameSession s;
+        fresh(s, WeaponKind::Spear);
+        const Vector2 wp = Add(s.GetPlayer().Position(), {2400.0f, -900.0f});
+        s.SetWaypoint(wp);
+        const auto saved = s.CaptureSave(world);
+        GameSession o;
+        o.SetWildlife(&wdb);
+        o.Init(cfg, EquipmentConfig::Defaults(), &db, world, nullptr);
+        std::string error;
+        Check(o.RestoreSave(saved, world, &error) && o.HasWaypoint() && Distance(o.Waypoint(), wp) < 0.5f &&
+                  o.GetPlayer().Items().Has(ItemId::Spear),
+              "save / load: the waypoint and the bought weapon come back " + error);
+    }
+}
+
 void TestTaming(const PetDatabase& db) {
     std::printf("\n== Taming & Elemental Bond (Phase 4E) ==\n");
     GameConfig cfg;
@@ -7150,6 +7632,155 @@ int DumpMythicSounds(const std::string& dir) {
     return 0;
 }
 
+// NPCs & Quests (2026-12-16): Biome Shift freeze / resume, several quests, no double reward, valid NPC spots
+// (their biome, standable, far from Sub-Bosses and arenas), save / load.
+void TestNpcQuests(const PetDatabase& db) {
+    using namespace elymon::math;
+    std::printf("[NPCs & Quests]\n");
+    BossDatabase defs;
+    defs.Load(Paths::Data("bosses.json"));
+    defs.Append(Paths::Data("celestials.json"));
+    WildlifeDatabase wdb;
+    wdb.Load(Paths::Data("wildlife.json"));
+    GameConfig cfg;
+    LoadGameConfig(Paths::Data("balance.json"), cfg);
+    World world;
+    world.Generate(cfg.world);
+    auto make = [&](GameSession& s) {
+        s.SetWildlife(&wdb);
+        s.SetBosses(&defs);
+        s.LoadCelestials(Paths::Data("celestials.json"));
+        s.Init(cfg, EquipmentConfig::Defaults(), &db, world, nullptr);
+    };
+    auto run = [&](GameSession& s, float seconds) {
+        GameSession::FrameInput in;
+        for (float t = 0.0f; t < seconds; t += kStep) s.Update(kStep, in, world);
+    };
+    const int ranger = NpcIndex("forest_ranger"), herbalist = NpcIndex("herbalist");
+    Check(NpcTable().size() == static_cast<std::size_t>(kNpcCount) && ranger >= 0 && herbalist >= 0, "12 NPCs in the table");
+    bool pairs = true, distinct = true;
+    for (int b = 0; b < 6; ++b) {
+        std::vector<int> mine;
+        for (int i = 0; i < kNpcCount; ++i)
+            if (static_cast<int>(NpcTable()[static_cast<std::size_t>(i)].biome) == b) mine.push_back(i);
+        pairs = pairs && mine.size() == 2;
+        if (mine.size() == 2) {
+            for (const QuestDef& a : NpcTable()[static_cast<std::size_t>(mine[0])].quests)
+                for (const QuestDef& c : NpcTable()[static_cast<std::size_t>(mine[1])].quests) distinct = distinct && a.type != c.type;
+        }
+    }
+    Check(pairs, "two NPCs in every biome");
+    Check(distinct, "the two NPCs of a biome never give the same kind of quest");
+
+    // Every NPC on a valid spot: its biome, dry walkable land, far from Sub-Boss lairs / arenas, apart from the others.
+    auto spotsValid = [&](const GameSession& s, std::string& why) {
+        const Terrain& t = world.GetTerrain();
+        for (int i = 0; i < kNpcCount; ++i) {
+            const NpcRecord& n = s.Quests().Npc(i);
+            const NpcDef& def = NpcTable()[static_cast<std::size_t>(i)];
+            if (!n.placed) { why = def.id + " not placed"; return false; }
+            if (world.BiomeAt(n.position) != def.biome) { why = def.id + " outside its biome"; return false; }
+            if (t.Water(n.position) > -40.0f || t.MoveFree(n.position) < 40.0f) { why = def.id + " not standable"; return false; }
+            for (int r = 0; r < kRegionCount; ++r)
+                if (t.HasBossSite(r) && Distance(n.position, t.BossSite(r)) < GameSession::kNpcArenaClear) { why = def.id + " in an arena"; return false; }
+            if (t.HasSeaLair() && Distance(n.position, t.SeaLair()) < GameSession::kNpcArenaClear) { why = def.id + " at the sea lair"; return false; }
+            for (int d = 0; d < static_cast<int>(defs.Bosses().size()); ++d) {
+                Vector2 lair;
+                if (defs.Bosses()[static_cast<std::size_t>(d)].tier == BossTier::Sub && s.Bosses().Lair(world, d, lair) &&
+                    Distance(lair, n.position) < GameSession::kNpcSubBossClear) { why = def.id + " near a Sub-Boss lair"; return false; }
+            }
+            for (int j = i + 1; j < kNpcCount; ++j)
+                if (s.Quests().Npc(j).placed && Distance(n.position, s.Quests().Npc(j).position) < 200.0f) { why = def.id + " overlaps"; return false; }
+            if (!s.NpcSpotOk(world, def.biome, n.position, true)) { why = def.id + " fails NpcSpotOk"; return false; }
+        }
+        return true;
+    };
+    GameSession s;
+    make(s);
+    s.StartNewRun(world, "red_fox");
+    std::string why;
+    Check(spotsValid(s, why), "new run: 12 NPCs on valid spots " + why);
+    for (int k = 1; k <= 3; ++k) {
+        s.DevJumpRotation(world, k);
+        why.clear();
+        Check(spotsValid(s, why), "layout " + std::to_string(k) + ": NPCs follow their biome, valid spots " + why);
+    }
+    s.DevJumpRotation(world, 0);
+
+    // Freeze / resume.
+    const float t0 = s.SecondsToShift();
+    run(s, 1.0f);
+    const float t1 = s.SecondsToShift();
+    Check(t1 < t0 - 0.9f, "no quest: the shift timer runs");
+    const int gold0 = s.GetPlayer().Items().gold;
+    Check(s.AcceptQuest(ranger, world) && s.RotationHeld() && s.Quests().ActiveCount() == 1, "accepting a quest holds the shift");
+    run(s, 3.0f);
+    Check(std::fabs(s.SecondsToShift() - t1) < 0.001f, "held: the timer keeps its remaining time (no countdown, no reset)");
+    const Vector2 rangerAt = s.Quests().Npc(ranger).position;
+    s.PlaceNpcs(world);
+    Check(Distance(s.Quests().Npc(ranger).position, rangerAt) < 0.01f, "an NPC with an accepted quest keeps its spot");
+    Check(!s.TurnInQuest(ranger) && s.GetPlayer().Items().gold == gold0, "not done yet: no turn-in, no reward");
+    const QuestDef* wolves = s.Quests().Current(ranger);
+    for (int i = 0; wolves != nullptr && i < wolves->count; ++i) s.MutableQuests().OnKill(wolves->targets.front());
+    Check(s.NpcState(ranger) == QuestState::Ready && s.RotationHeld(), "objective done, not turned in: still held, NPC shows ?");
+    run(s, 2.0f);
+    Check(std::fabs(s.SecondsToShift() - t1) < 0.001f, "done but not reported: the timer still waits");
+
+    // A second quest at the same time.
+    Check(s.AcceptQuest(herbalist, world) && s.Quests().ActiveCount() == 2, "two quests at once");
+    Check(s.TurnInQuest(ranger) && s.GetPlayer().Items().gold > gold0, "turn-in pays");
+    const int gold1 = s.GetPlayer().Items().gold;
+    Check(!s.TurnInQuest(ranger) && s.GetPlayer().Items().gold == gold1 && s.Quests().Npc(ranger).step == 1, "a quest never pays twice");
+    Check(s.RotationHeld(), "one quest still active: still held");
+    run(s, 1.0f);
+    Check(std::fabs(s.SecondsToShift() - t1) < 0.001f, "still held with one quest left");
+
+    // Gathering: the items are handed over.
+    const QuestDef* herbs = s.Quests().Current(herbalist);
+    s.GetPlayer().Items().Add(herbs->item, herbs->count + 2);
+    Check(s.NpcState(herbalist) == QuestState::Ready, "Gathering: ready once the bag holds them");
+
+    // Save / load while held.
+    const auto saved = s.CaptureSave(world);
+    GameSession o;
+    make(o);
+    std::string error;
+    const bool loaded = o.RestoreSave(saved, world, &error);
+    bool same = loaded;
+    for (int i = 0; loaded && i < kNpcCount; ++i) {
+        const NpcRecord& a = s.Quests().Npc(i), &b = o.Quests().Npc(i);
+        same = same && a.step == b.step && a.active == b.active && a.progress == b.progress && Distance(a.position, b.position) < 0.5f;
+    }
+    Check(same, "save / load: NPC spots, steps and progress come back " + error);
+    Check(loaded && o.NpcState(herbalist) == QuestState::Ready && o.RotationHeld() && std::fabs(o.SecondsToShift() - t1) < 0.01f,
+          "save / load: the ready quest, the hold and the remaining time come back");
+    run(o, 1.0f);
+    Check(std::fabs(o.SecondsToShift() - t1) < 0.01f, "after load: still held");
+    const int bagBefore = o.GetPlayer().Items().Count(herbs->item);
+    Check(o.TurnInQuest(herbalist) && o.GetPlayer().Items().Count(herbs->item) == bagBefore - herbs->count, "Gathering turn-in takes the items");
+    Check(!o.TurnInQuest(herbalist) && !o.RotationHeld(), "nothing left: no second reward, the hold is released");
+    run(o, 1.0f);
+    Check(o.SecondsToShift() < t1 - 0.9f && o.SecondsToShift() > t1 - 1.1f, "released: the timer resumes from where it stopped");
+    // A save after the turn-in does not pay again.
+    const auto after = o.CaptureSave(world);
+    GameSession p;
+    make(p);
+    Check(p.RestoreSave(after, world, &error) && p.Quests().Npc(herbalist).step == 1 && !p.TurnInQuest(herbalist), "a loaded save never pays a quest again");
+
+    // Abandon releases the hold; no reward.
+    o.GetPlayer().SetLevel(20);  // the Ranger's second quest needs Lv 18
+    const int gold2 = o.GetPlayer().Items().gold;
+    Check(o.AcceptQuest(ranger, world) && o.AbandonQuest(ranger) && !o.RotationHeld() && o.GetPlayer().Items().gold == gold2 &&
+              o.Quests().Npc(ranger).step == 1,
+          "abandon: no reward, the hold is released, the quest can be taken again");
+    // No new quest while the land is shifting; NPCs follow their biome once the shift ends.
+    o.DevForceShift(world);
+    Check(!o.AcceptQuest(ranger, world), "no quest is accepted while the world shifts");
+    for (int i = 0; i < 2000 && o.RotationPhase() == GameSession::ShiftPhase::Shifting; ++i) run(o, kStep);
+    why.clear();
+    Check(o.RotationPhase() != GameSession::ShiftPhase::Shifting && spotsValid(o, why), "after a real shift: every NPC re-placed in its biome " + why);
+}
+
 int main() {
     std::setvbuf(stdout, nullptr, _IONBF, 0);  // a hang shows where it stopped
     if (const char* dir = std::getenv("ELYMON_DUMP_SOUNDS"); dir != nullptr && *dir != '\0') return DumpMythicSounds(dir);
@@ -7224,6 +7855,9 @@ int main() {
     TestInfernoBosses(db);
     TestCelestialCrystals(db);
     TestBossBuffs(db);
+    TestPlayerArmor(db);
+    TestWeapons(db);
+    TestNpcQuests(db);
     std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

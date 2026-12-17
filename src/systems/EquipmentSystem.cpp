@@ -42,7 +42,7 @@ void EquipmentSystem::SyncOwnership(const Inventory& inventory) {
 
 bool EquipmentSystem::OwnsItem(HeldItem item) const {
     if (item == HeldItem::Apple || item == HeldItem::Feeder || item == HeldItem::Hands || item == HeldItem::Bow ||
-        item == HeldItem::Food) {
+        item == HeldItem::Food || item == HeldItem::Weapon) {
         return true;
     }
     if (item == HeldItem::Count) return false;

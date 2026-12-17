@@ -37,6 +37,10 @@ const char* GameSession::PlacementIssue(const World& world, BuildingKind kind, V
     }
     for (const auto& u : units_.Units())
         if (u.alive && Distance(p, u.position) < s.radius + u.radius) return "Space occupied";
+    for (int i = 0; i < kNpcCount; ++i) {  // NPCs keep their spot clear
+        const NpcRecord& n = quests_.Npc(i);
+        if (n.placed && Distance(p, n.position) < s.radius + kNpcRadius + 40.0f) return "Space occupied";
+    }
     return nullptr;
 }
 

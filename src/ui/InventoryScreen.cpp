@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <string>
 
+#include "core/Armor.h"
 #include "core/GameSession.h"
 #include "core/InputManager.h"
 #include "core/MathUtils.h"
@@ -63,13 +64,14 @@ Rectangle InventoryScreen::BagRect(const ui::Context& ctx, int slot) {
 Rectangle InventoryScreen::GearRect(const ui::Context& ctx, int gearSlot, bool pet) {
     const Rectangle p = PanelRect(ctx);
     const float s = ctx.S(64.0f);
-    const float left = p.x + ctx.S(34.0f), top = p.y + ctx.S(126.0f);
-    // Player: helmet over armour over boots, accessory beside the armour. Pet: armour, collar above it, accessory beside.
+    const float left = p.x + ctx.S(34.0f), top = p.y + ctx.S(112.0f);
+    // Player: helmet, chestplate, pants, boots down the left, accessory beside the chestplate (GearSlot order:
+    // Helmet, Chestplate, Boots, Accessory, Pants). Pet: armour, collar above it, accessory beside.
     // Two columns, kept left of the bag (which starts about 260 px into the panel).
-    static constexpr float kPlayer[kGearSlots][2] = {{0.0f, 0.0f}, {0.0f, 1.0f}, {0.0f, 2.0f}, {1.0f, 1.0f}};
+    static constexpr float kPlayer[kGearSlots][2] = {{0.0f, 0.0f}, {0.0f, 1.0f}, {0.0f, 3.0f}, {1.0f, 1.0f}, {0.0f, 2.0f}};
     static constexpr float kPet[kPetGearSlots][2] = {{0.0f, 1.0f}, {0.0f, 0.0f}, {1.0f, 1.0f}};
     const float* o = pet ? kPet[std::clamp(gearSlot, 0, kPetGearSlots - 1)] : kPlayer[std::clamp(gearSlot, 0, kGearSlots - 1)];
-    return {left + o[0] * (s + ctx.S(36.0f)), top + o[1] * (s + ctx.S(36.0f)), s, s};
+    return {left + o[0] * (s + ctx.S(36.0f)), top + o[1] * (s + ctx.S(24.0f)), s, s};
 }
 
 InventoryScreen::Request InventoryScreen::DrawGear(ui::Context& ctx, const GameSession& session, bool pet) {
@@ -87,7 +89,7 @@ InventoryScreen::Request InventoryScreen::DrawGear(ui::Context& ctx, const GameS
 
     // Silhouette behind the slots: a soft round body (player) or paw print (pet).
     {
-        const Rectangle mid = GearRect(ctx, pet ? static_cast<int>(PetGearSlot::Armor) : static_cast<int>(GearSlot::Armor), pet);
+        const Rectangle mid = GearRect(ctx, pet ? static_cast<int>(PetGearSlot::Armor) : static_cast<int>(GearSlot::Chestplate), pet);
         const Rectangle side = GearRect(ctx, pet ? static_cast<int>(PetGearSlot::Accessory) : static_cast<int>(GearSlot::Accessory), pet);
         const Vector2 c{(mid.x + side.x + side.width) * 0.5f, mid.y + mid.height * 0.5f};
         const float rad = ctx.S(pet ? 92.0f : 104.0f);
@@ -120,16 +122,34 @@ InventoryScreen::Request InventoryScreen::DrawGear(ui::Context& ctx, const GameS
                                  Color{110, 114, 126, 255}, theme::kOutline, ctx.S(1.0f));
         }
     }
-    // What the worn items do.
+    // What the worn items do (player: armour totals and set bonus first).
     {
         std::string effect;
         if (!pet && inv.Worn(GearSlot::Boots) == ItemId::DuckFeedBoots) effect = "Walks on water at full speed.";
         if (pet && session.PetWorn(PetGearSlot::Accessory) == ItemId::PetFloat) effect = "Swims on water.";
         if (pet && !hasPet) effect = "No pet yet.";
-        const Rectangle last = GearRect(ctx, static_cast<int>(GearSlot::Boots), false);  // same line on both tabs
-        ui::DrawTextOutlined(*ctx.font, effect.empty() ? "Nothing worn yet." : effect,
-                             {panel.x + ctx.S(30.0f), last.y + last.height + ctx.S(44.0f)}, ctx.S(18.0f),
-                             effect.empty() ? theme::kTextMuted : theme::kGood, theme::kOutline, ctx.S(1.2f));
+        const Rectangle last = GearRect(ctx, static_cast<int>(GearSlot::Boots), false);
+        float y = last.y + last.height + ctx.S(30.0f);
+        const float x = panel.x + ctx.S(30.0f);
+        if (!pet) {
+            const GearStats& g = session.Gear();
+            const std::string totals = g.armor > 0 ? "Armor +" + std::to_string(g.armor) + "   Max HP +" + std::to_string(g.hp) +
+                                                         "   (Defense " + std::to_string(static_cast<int>(session.GetPlayer().Defense())) + ")"
+                                                   : std::string("No armour worn: buy sets in the Shop (Player Equipments).");
+            ui::DrawTextOutlined(*ctx.font, totals, {x, y}, ctx.S(18.0f), g.armor > 0 ? theme::kGoldLight : theme::kTextMuted, theme::kOutline,
+                                 ctx.S(1.2f));
+            y += ctx.S(22.0f);
+            if (g.fullSet != ArmorSet::None) {
+                const std::string bonus = ArmorSetBonusText(g.fullSet);
+                ui::DrawTextOutlined(*ctx.font, std::string(ArmorSetName(g.fullSet)) + (bonus.empty() ? " (full set)" : "  " + bonus), {x, y},
+                                     ctx.S(15.0f), theme::kGood, theme::kOutline, ctx.S(1.2f));
+                y += ctx.S(20.0f);
+            }
+        }
+        if (!effect.empty() || pet) {
+            ui::DrawTextOutlined(*ctx.font, effect.empty() ? "Nothing worn yet." : effect, {x, y}, ctx.S(pet ? 18.0f : 15.0f),
+                                 effect.empty() ? theme::kTextMuted : theme::kGood, theme::kOutline, ctx.S(1.2f));
+        }
     }
 
     // The bag: every slot, equipment for this tab bright, the rest dimmed.
@@ -162,7 +182,8 @@ InventoryScreen::Request InventoryScreen::DrawGear(ui::Context& ctx, const GameS
             ctx.tooltip = GetItemInfo(worn).name + " - " + GetItemInfo(worn).description + "  (click: take off)";
             if (ctx.mousePressed) request = {Request::Kind::Unequip, hoveredGear, pet ? 1 : 0};
         } else if (worn == ItemId::None && drag_ < 0) {
-            ctx.tooltip = "Empty slot. More gear will come later.";
+            ctx.tooltip = !pet && hoveredGear != static_cast<int>(GearSlot::Accessory) ? "Empty slot. Armour is sold in the Shop (Player Equipments)."
+                                                                                       : "Empty slot. More gear will come later.";
         }
     }
     if (hovered >= 0 && !inv.Slot(hovered).Empty()) {

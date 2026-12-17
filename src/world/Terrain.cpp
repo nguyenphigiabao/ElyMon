@@ -1059,6 +1059,15 @@ Vector2 Terrain::MoveGradient(Vector2 p) const {
     return LengthSq(g) > 1e-8f ? Normalize(g) : Vector2{0.0f, 0.0f};
 }
 
+float Terrain::SwimDepth(Vector2 p) const {
+    if (!Valid() || Water(p) <= 0.0f) return 0.0f;
+    const Liquid l = LiquidAt(p);
+    if (l == Liquid::Lava || l == Liquid::Ice) return 0.0f;
+    // Shallow edges, fords and sandbars stay walking ground (Free > 0); past the old wading line it is swimming,
+    // blended over a short ramp so the slowdown does not snap.
+    return Clamp(-Free(p) / 14.0f + 0.5f, 0.0f, 1.0f);
+}
+
 float Terrain::WalkerFree(Vector2 p) const {
     if (!Valid()) return 1e6f;
     const float edge = Sample(edge_, p);

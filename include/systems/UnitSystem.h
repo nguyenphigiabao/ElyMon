@@ -66,6 +66,8 @@ struct Unit {
     int region = 0;
     WildState wildState = WildState::Idle;
     Vector2 velocity{0.0f, 0.0f};
+    bool swimming = false;        // in water past the wading line (drawn half under water)
+    float footSpeed = 1.0f;       // 0.2 while swimming (Terrain::SwimDepth), 1 on land / for flyers
     Vector2 goal{0.0f, 0.0f};
     float territory = 400.0f;
     float stateTimer = 0.0f;

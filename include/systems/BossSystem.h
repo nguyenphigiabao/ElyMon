@@ -246,6 +246,8 @@ public:
 
     // Sub Boss lair in the region showing the biome (reproducible per region and number of defeats).
     bool Lair(const World& world, int def, Vector2& out) const;
+    // NPCs (2026-12-16): a lair never lands this close to where a quest giver stands.
+    void SetLairAvoid(std::vector<Vector2> points, float radius) { lairAvoid_ = std::move(points); lairAvoidRadius_ = radius; }
     int Spawn(int def, Vector2 at, UnitSystem& units, bool engaged = false);  // returns the boss slot
 
     // A boss unit died (UnitSystem::TakeDeaths). Returns the boss def, or -1 (a node, or not a boss).
@@ -321,6 +323,8 @@ private:
 
     const BossDatabase* db_ = nullptr;
     std::vector<Boss> bosses_;   // slots stay stable while a boss lives
+    std::vector<Vector2> lairAvoid_;
+    float lairAvoidRadius_ = 0.0f;
     std::vector<BossStrike> strikes_;
     std::vector<BossShot> shots_;
     std::vector<BossPatch> patches_;

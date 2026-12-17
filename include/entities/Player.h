@@ -52,9 +52,17 @@ public:
     bool IsFullHealth() const { return hp_ >= MaxHp() - 0.01f; }
     // Returns the HP actually restored (never above Max HP; Decay reduces healing).
     float Heal(float amount);
-    // Applies Defense and shields. Non-lethal damage (the sparring dummy) stops at 1 HP; lethal
-    // damage (wild animals, Phase 4B) can bring HP to 0, which GameSession turns into death.
-    float TakeDamage(float rawDamage, bool lethal = false);
+    // Applies Defense (level + armour, diminishing, capped: kMinDamageTaken) and shields. Non-lethal damage
+    // (the sparring dummy) stops at 1 HP; lethal damage (wild animals, Phase 4B) can bring HP to 0, which
+    // GameSession turns into death. `elemental` = a boss/Celestial attack (Elemental Armor resists it).
+    float TakeDamage(float rawDamage, bool lethal = false, bool elemental = false);
+    static constexpr float kMinDamageTaken = 0.4f;  // Defense never cuts more than 60 %
+    // Player Equipment (2026-12-14): what the worn armour adds, set every frame from the gear (never stored).
+    // Max HP going down clamps HP; going up never heals.
+    void SetGearStats(float armor, float maxHp, float elementalResist);
+    float GearArmor() const { return gearArmor_; }
+    float GearMaxHp() const { return gearHp_; }
+    float ElementalResist() const { return elementalResist_; }
     bool IsDead() const { return hp_ <= 0.0f; }
     void Revive();  // full HP, statuses cleared (respawn)
     // DuckFeed Boots: water is walkable ground (set by GameSession from the equipment slots).
@@ -108,6 +116,9 @@ private:
     float facing_ = 0.0f;
 
     float baseMaxHp_ = 100.0f;
+    float gearArmor_ = 0.0f;
+    float gearHp_ = 0.0f;
+    float elementalResist_ = 0.0f;
     int level_ = 1;
     int experience_ = 0;
     float hp_ = 100.0f;

@@ -209,3 +209,13 @@ Luật chung thêm **Bỏng (Burn)**: mỗi chiêu trong `bosses.json` có trư�
 - Thưởng: 680 Gold, 12 Elemental Shard, 1 Boss Core, 20 Ember, 6 Chitin.
 
 Code `src/systems/InfernoBosses.cpp`, `src/systems/InfernoVfx.cpp`, `src/systems/InfernoAudio.cpp`, `src/render/InfernoBossRenderer.cpp`; SVG `tools/gen_boss_inferno_svg.py`. Boss Test: `--spawn-boss cindermaw` hoặc `--spawn-boss infernal_dragon`, `--view arena5`, `--boss-move bite|coal_barrage|magma_charge|burning_ground|infernal_roar|claw|breath|wrath|meteors|dominion|cataclysm`. Mọi số là số thử, chờ chơi tay.
+
+## Cân bằng 2026-12-16 (chờ chơi thử)
+
+Theo yêu cầu chủ dự án (người chơi đang mạnh): boss chính Lv 40 → 45, sát thương mọi chiêu ×1,2, máu ×1,1; boss phụ Lv 20 → 30, sát thương ×1,25, máu ×1,3. Chiêu, nội tại, hiệu ứng nguyên tố, giáp, tốc độ, thời gian chuẩn bị không đổi. Cấp boss biome chỉ để hiển thị; người chơi vẫn cần Lv 40 để gọi boss chính.
+
+| Boss | Máu cũ → mới |
+|---|---|
+| Brambleback / Rimefang / Duskweaver / Sandscar / Reefbreaker / Cindermaw | 6000→7800 / 6400→8300 / 6200→8100 / 6800→8800 / 6600→8600 / 7000→9100 |
+| Treant / Frostwing / Mycelium King / Thorn Colossus / Kraken / Infernal Dragon | 24 000→26 400 / 26 000→28 600 / 25 000→27 500 / 27 000→29 700 / 28 000→30 800 / 30 000→33 000 |
+

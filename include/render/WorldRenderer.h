@@ -9,6 +9,7 @@
 #include "core/AssetManager.h"
 #include "core/Config.h"
 #include "core/GameTypes.h"
+#include "core/Weapons.h"
 #include "entities/Pet.h"
 #include "gfx/PetRig.h"
 #include "render/TerrainRenderer.h"
@@ -138,10 +139,13 @@ private:
     void DrawTrainingGround(const World& world, const Font* font);
     void DrawZones(const GameSession& session, float time);
     void DrawIndicators(const GameSession& session, float time);
-    void DrawUnits(const GameSession& session, float time);
+    void DrawUnits(const GameSession& session, const World& world, float time);
+    // NPCs & Quests (2026-12-16, render/NpcRenderer.cpp): quest givers behind (front = false) or in front of the player.
+    void DrawNpcs(const GameSession& session, float time, bool front);
+    void DrawNpcOverheads(const GameSession& session, const Font* font, float time);
     void DrawUnit(const Unit& unit, float time);
     // Phase 4B wild animals: the SVG rig of their species through a proxy Pet (one per unit slot).
-    void DrawWildUnit(const Unit& unit, const WildSpecies& species, float time);
+    void DrawWildUnit(const Unit& unit, const WildSpecies& species, const World& world, float time);
     void DrawWildTelegraph(const Unit& unit, const WildSpecies& species, float time);
     struct WildDraw {
         Pet proxy;
@@ -326,6 +330,39 @@ private:
     SpriteHandle playerBody_ = kInvalidSprite;
     SpriteHandle playerHandLeft_ = kInvalidSprite;
     SpriteHandle playerHandRight_ = kInvalidSprite;
+    // Player Equipment layers, by ArmorSet (index 0 = none).
+    SpriteHandle playerHead_ = kInvalidSprite;
+    struct ArmorSprites {
+        SpriteHandle helmet = kInvalidSprite, torso = kInvalidSprite, tassets = kInvalidSprite, cape = kInvalidSprite,
+                     boot = kInvalidSprite, hand = kInvalidSprite;
+    };
+    std::array<ArmorSprites, 6> armor_{};
+    void DrawArmorGlow(const Player& player, float facing, float R, bool under) const;
+    // Weapon Expansion (2026-12-15, render/WeaponRenderer.cpp): pose of the hands and the weapon (player-local
+    // space: +X forward, +Y the right side), drawn weapon + trails, charge ring, projectiles.
+    struct WeaponPose {
+        WeaponKind kind = WeaponKind::None;
+        Vector2 grip{0.0f, 0.0f};
+        float angle = 0.0f;   // weapon direction relative to facing
+        float angle2 = 0.0f;  // the second dagger (left hand)
+        Vector2 left{0.0f, 0.0f}, right{0.0f, 0.0f};
+        float scale = 1.0f;
+        bool dual = false;
+        bool trail = false;
+        float trailFrom = 0.0f, trailTo = 0.0f, trailFade = 1.0f;
+        bool rightFirst = true;
+        bool loaded = true;   // crossbow: a bolt sits in the groove
+        float crank = 0.0f;
+        float glow = 0.0f;    // staff crystal / launcher core
+    };
+    WeaponPose PoseWeapon(const GameSession& session, float R, float idle, float walk) const;
+    void DrawHeldWeapon(const WeaponPose& pose, const GameSession& session, Vector2 pos, float R, float facing, float k) const;
+    void DrawWeaponCharge(const GameSession& session) const;
+    void DrawWeaponShots(const GameSession& session, Rectangle near, bool cull) const;
+    std::array<SpriteHandle, kWeaponCount + 1> weaponHeld_{};
+    SpriteHandle weaponBolt_ = kInvalidSprite;
+    SpriteHandle crystalShell_ = kInvalidSprite;
+    SpriteHandle weaponShard_ = kInvalidSprite;
 
     SpriteHandle dummy_ = kInvalidSprite;
     SpriteHandle sparringDummy_ = kInvalidSprite;

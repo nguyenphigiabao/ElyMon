@@ -190,3 +190,24 @@ Chủ dự án giao biome và tính cách cho dạng hoang của 24 Base Pet. C�
   Komodo 640 HP / DEF 15 / 23 sát thương; Dart Frog 80 HP / 9; Eel cắn 15; Tarantula cắn 15. Thức ăn thuần: Armadillo `cactus_fruit` hoặc `glow_grub`,
   Reindeer `berries` hoặc `frost_berry`.
 - Toàn bản đồ 1573 tổ / 2639 con (cũ 1180 / 1991): thêm do Wild Dog, Scorpion, Komodo, Reindeer có tổ ở hai biome và bầy chó lớn hơn.
+
+## 12. Thú hoang bơi qua hồ và sông (2026-12-17)
+
+Chủ dự án chơi thử thấy Tiger đứng ở bờ hồ Verdant, không bơi theo người chơi và pet. Nguyên nhân: mọi loài thú hoang va chạm và lái hướng
+theo `Terrain::MoveFree` (nước sâu chặn, chỉ băng ở Tundra đi được). Yêu cầu: mọi loài đều bơi được, trừ Golden Eagle và Peregrine Falcon bay qua.
+
+- **Va chạm:** thú hoang dùng `CollisionSystem::Mode::Walker` như người chơi (`UnitSystem::Update`): chỉ dung nham và biên bản đồ chặn.
+  Lái hướng (`WildlifeSystem::Move`) và điểm dừng cú vồ/húc dùng `Terrain::WalkerFree`.
+- **Bơi:** `Terrain::SwimDepth` (0 trên đất, băng, dung nham và mép nước nông; lên 1 qua vạch lội) dùng chung với người chơi và pet
+  (`GameSession::FootingAt`). Thú đi `Lerp(1, 0,2, SwimDepth)` tốc độ (`Terrain::kSwimSpeed` = `GameSession::kSwimSpeed` = 0,2), kể cả cú vồ/húc trong nước;
+  `Unit::swimming` (SwimDepth ≥ 0,5), `Unit::footSpeed`. Khi vẽ: lớp nước + viền bọt như pet bơi (`WorldRenderer::DrawImmersion` trong `DrawWildUnit`).
+- **Bay:** `"flies": true` (`WildSpecies::flies`) ở `golden_eagle` và `peregrine`: qua nước đủ tốc độ, không hiệu ứng bơi; dung nham vẫn chặn.
+  Snow Owl và Bat vẫn bơi (chủ dự án chỉ nêu Eagle, Falcon); muốn cho bay thì thêm `"flies": true`.
+- **Biển sâu (bên triển khai chọn):** thú không nghẹt thở, nhưng không chủ động ra biển sâu: hướng nào có điểm dò rơi vào biển sâu bị trừ điểm (như trại an toàn),
+  cú vồ/húc dừng trước biển sâu. Bị hất ra đó thì bơi về.
+- **Giữ nguyên:** dung nham chặn, trại an toàn, leash, quay về tổ; chỗ đặt tổ và đích đi lang thang vẫn trên đất (`MoveFree`), nên thú chỉ xuống nước
+  khi đuổi, chạy trốn, về tổ hoặc đích nằm bên kia hồ. Boss, minion, Celestial không đổi.
+- **Chấp nhận (ghi lại):** thú bơi chậm nên người chơi đứng trên bờ đánh được; thú bị đánh chạy xuống hồ cũng dễ bị đuổi kịp.
+- Không có âm mới (không có tiếng té nước khi thú xuống nước; người chơi và pet vẫn có).
+- Test (`tests/test_main.cpp`, sau test sói trên băng): Tiger bị khiêu khích từ bờ bơi ra giữa hồ theo người chơi, tốc độ bơi < 30 % tốc độ chạy;
+  Peregrine Falcon qua hồ không bơi, tốc độ trên nước > 60 % tốc độ chạy; dung nham vẫn đẩy thú ra.

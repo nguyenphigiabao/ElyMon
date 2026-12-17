@@ -1,0 +1,22 @@
+#pragma once
+
+#include <string>
+
+#include "core/AssetManager.h"
+#include "core/Weapons.h"
+
+// Weapon Expansion art (2026-12-15, tools/gen_weapon_svg.py): the seven weapons' inventory/shop icons
+// ("items/<key>"), the sprite held in the hand (along +X, pivot on the grip, same scale as the Execution
+// Cleaver) and the projectiles (heavy bolt, crystal shell, crystal shard).
+namespace elymon {
+
+namespace sprites {
+std::string WeaponHeld(WeaponKind kind);  // "weapon/<key>_held"
+inline constexpr const char* kWeaponBolt = "weapon/bolt";
+inline constexpr const char* kCrystalShell = "weapon/crystal_shell";
+inline constexpr const char* kCrystalShard = "weapon/crystal_shard";
+}  // namespace sprites
+
+void RegisterWeaponArt(AssetManager& assets, const std::string& assetRoot);
+
+}  // namespace elymon

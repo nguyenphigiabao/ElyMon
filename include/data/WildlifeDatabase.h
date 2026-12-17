@@ -52,6 +52,9 @@ struct WildSpecies {
     }
     WildBehavior behavior = WildBehavior::Passive;
     bool elite = false;
+    // Every wild animal swims across lakes and rivers like the player (20 % speed, owner 2026-12-17); flyers
+    // (Golden Eagle, Peregrine Falcon) cross water at full speed and never swim.
+    bool flies = false;
     float hp = 100.0f;
     float defense = 0.0f;
     float damage = 0.0f;

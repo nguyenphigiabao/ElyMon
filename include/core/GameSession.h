@@ -8,9 +8,12 @@
 
 #include <nlohmann/json_fwd.hpp>
 
+#include "core/Armor.h"
+#include "core/Weapons.h"
 #include "core/Config.h"
 #include "core/Economy.h"
 #include "core/GameTypes.h"
+#include "core/Quests.h"
 #include "data/PetDatabase.h"
 #include "entities/Pet.h"
 #include "entities/Player.h"
@@ -94,6 +97,41 @@ public:
     // no swap cooldown, the new pet at full HP. The world (and the Celestials) stays as it is.
     void DevSwapPet(const std::string& petId, World& world);
 
+    // --- NPCs & Quests (2026-12-16, src/core/NpcActions.cpp, docs/NPC_QUEST_DESIGN.md) ---
+    static constexpr float kNpcTalkRange = 175.0f;   // player edge to the NPC: "E - Talk"
+    static constexpr float kNpcRadius = 34.0f;       // body footprint (drawing and spacing; NPCs never block anyone)
+    static constexpr float kNpcSubBossClear = 2400.0f;  // NPCs never stand this close to a Sub-Boss (lair, home, body)
+    static constexpr float kNpcArenaClear = 1900.0f;    // ... nor to a boss arena / the sea lair
+    const QuestBook& Quests() const { return quests_; }
+    QuestBook& MutableQuests() { return quests_; }   // tests
+    int NearbyNpc() const;                           // NPC within talk range (-1 = none)
+    QuestState NpcState(int npc) const { return quests_.State(npc, player_.Level(), player_.Items()); }
+    int QuestProgress(int npc) const { return quests_.Progress(npc, player_.Items()); }
+    bool CanAcceptQuests() const { return shiftPhase_ != ShiftPhase::Shifting; }  // the land holds still first
+    bool AcceptQuest(int npc, World& world);
+    bool TurnInQuest(int npc);
+    bool AbandonQuest(int npc);
+    bool RotationHeld() const { return quests_.HoldsShift() || bosses_.Engaged(); }
+    bool ShiftHeldByQuest() const { return quests_.HoldsShift(); }
+    // A fresh spot in the region the NPC's biome shows now. Free: every NPC without an accepted quest (shift end,
+    // new run); Missing: only NPCs that have no spot (a loaded save); All: everyone (dev jumps).
+    enum class NpcPlace { Free, Missing, All };
+    void PlaceNpcs(const World& world, NpcPlace which = NpcPlace::Free);
+    // Where an NPC of `biome` may stand (tests and placement): its biome, dry walkable land, room round it, away from
+    // Sub-Bosses, arenas, the camp, landmarks, buildings, props, dangerous nests and crystals.
+    bool NpcSpotOk(const World& world, Biome biome, Vector2 p, bool relaxed = false) const;
+    struct NpcVisual {
+        float wave = 0.0f;     // > 0: greeting hop when the player walks up
+        float cheer = 0.0f;    // > 0: reward jump
+        bool facingLeft = false;
+        bool near = false;     // the player is close (name plate)
+    };
+    const NpcVisual& NpcLook(int npc) const { return npcLook_[static_cast<std::size_t>(npc)]; }
+    void SetTalkingNpc(int npc) { talkingNpc_ = npc; }
+    int TalkingNpc() const { return talkingNpc_; }
+    void DevMeetNpc(int npc, World& world);  // dev / screenshots: the player beside that NPC
+    void DevQuestDemo(World& world);         // dev: Lv 20, three quests accepted, one ready to turn in
+
     // --- Phase 4B: Player Death & Respawn (PHASE_4_PLAN section 14.1) ---
     struct DeathReport {
         int level = 1;                    // what the player had when they died (all of it is lost)
@@ -162,14 +200,61 @@ public:
     bool UnequipGear(bool pet, int gearSlot);   // back into the inventory (false: no room)
     const std::array<ItemId, kPetGearSlots>& PetGear() const { return petGear_; }
     ItemId PetWorn(PetGearSlot slot) const { return petGear_[static_cast<std::size_t>(slot)]; }
-    void SyncGear();                            // DuckFeed Boots / Pet Float -> water walking
+    void SyncGear();                            // DuckFeed Boots / Pet Float -> water walking; armour -> Armor, Max HP
+    const GearStats& Gear() const { return gearStats_; }  // what the worn armour adds (recomputed every frame)
+    float CelestialWardCooldown() const { return wardCooldown_; }
+    void DevWearArmor(ArmorSet set);            // dev: the four pieces of a set straight onto the player
+    void DevShopSample();
+    void DevGiveWeapon(WeaponKind kind, bool select);  // dev: the weapon into the bag (and in hand)                       // dev: Lv 30, Gold, armour materials, Knight helmet + chest worn
     void DevWaterGear();                        // dev: wear the boots + float, carry the Serpent Fang
     bool HoldingSerpentFang() const;
     bool HoldingCleaver() const;
+    // Weapon Expansion (2026-12-15, src/core/WeaponActions.cpp): the Shop weapon in hand (None otherwise).
+    WeaponKind HeldWeapon() const;
+    // Minimap waypoint (world coordinates, kept in the save since 2026-12-15).
+    bool HasWaypoint() const { return hasWaypoint_; }
+    Vector2 Waypoint() const { return waypoint_; }
+    void SetWaypoint(Vector2 at) { waypoint_ = at; hasWaypoint_ = true; }
+    void ClearWaypoint() { hasWaypoint_ = false; }
+    struct WeaponAnim {
+        WeaponKind weapon = WeaponKind::None;
+        float time = 10.0f;      // seconds since the last attack started
+        float duration = 0.3f;   // how long that attack's motion lasts
+        bool charged = false;    // the last attack was the charged one
+        int combo = 0;           // attack counter (Dual Daggers alternate hands)
+        float charge = 0.0f;     // 0..1 while LMB is held after an attack
+        bool charging = false;
+        float cooldown = 0.0f;   // seconds until the next attack
+        float interval = 1.0f;
+        float dash = 0.0f;       // > 0 during Shadow Dash / Lunge
+        Vector2 aim{1.0f, 0.0f}; // direction of the last attack
+    };
+    const WeaponAnim& Weapon() const { return weaponAnim_; }
+    enum class ShotKind : std::uint8_t { Bolt, Orb, Shell, Shard, Wave, Field };
+    struct WeaponShot {
+        WeaponKind weapon = WeaponKind::None;
+        ShotKind kind = ShotKind::Bolt;
+        bool charged = false;
+        Vector2 position{0.0f, 0.0f};
+        Vector2 velocity{0.0f, 0.0f};
+        float range = 600.0f;
+        float travelled = 0.0f;
+        float damage = 0.0f;
+        float radius = 10.0f;      // collision radius (Wave: half width; Field: area)
+        int pierce = 1;
+        float age = 0.0f;
+        float life = 0.0f;         // Field: seconds left
+        float tick = 0.0f;
+        float trail = 0.0f;        // VFX emission accumulator
+        bool done = false;
+        std::vector<int> hit;      // units already hit (piercing shots / waves)
+    };
+    const std::vector<WeaponShot>& WeaponShots() const { return weaponShots_; }
     void CrushArmor(Unit& target, bool shieldBroke, Vector2 dir);  // one Armor Crush stack (+ shatter)
     // Execution Cleaver (owner, 2026-12-05; trial numbers): heavier and slower than a sword, crushes armour.
     static constexpr float kCleaverDamage = 180.0f;
     static constexpr float kCleaverSwings = 1.1f;     // swings per second (the sword: 2)
+    static constexpr float kEliteEmblemChance = 0.08f;     // Guardian Emblem from an Elite beast (trial number)
     static constexpr float kSerpentFangDamage = 110.0f;    // trial numbers (Phase 4G buff round)
     static constexpr float kSerpentFangDecay = 0.7f;       // healing cut on what it hits
     static constexpr float kSerpentFangDecaySeconds = 5.0f;
@@ -375,6 +460,15 @@ private:
     void PerformImpact(World& world);
     void RefreshHeld();
     void UpdateBow(float dt, const FrameInput& input);
+    // Weapon Expansion (src/core/WeaponActions.cpp)
+    void UpdateWeapon(float dt, const FrameInput& input, World& world);
+    void UpdateWeaponShots(float dt, World& world);
+    void WeaponAttack(const WeaponDef& w, bool charged, Vector2 aim, World& world);
+    void WeaponMelee(const WeaponDef& w, bool charged, Vector2 dir);
+    void WeaponExplode(const WeaponShot& s, Vector2 at);
+    bool WeaponHit(int unit, const WeaponDef& w, float damage, Vector2 from, Vector2 at, float stun, bool allowCrit = true);
+    std::vector<int> WeaponTargets(Vector2 center, float radius) const;  // alive, hittable, bosses not parts
+    float WeaponBonus(const WeaponDef& w, int hitsPerAttack) const;      // the player's Attack, per hit
     void UpdateArrows(float dt, World& world);
     void UpdateBags(float dt);
     void EatFood(ItemId food, int heal);
@@ -484,6 +578,31 @@ private:
     std::array<ItemId, kPetGearSlots> petGear_{};
     std::vector<LootBag> bags_;
     std::vector<ArrowShot> arrows_;
+    WeaponAnim weaponAnim_;
+    std::vector<WeaponShot> weaponShots_;
+    float weaponHold_ = 0.0f;       // seconds LMB has been held since the last attack
+    bool weaponHeld_ = false;       // LMB went down with a weapon in hand and is still held
+    float dashTime_ = 0.0f;
+    float dashSpeed_ = 0.0f;
+    Vector2 dashDir_{1.0f, 0.0f};
+    WeaponKind dashWeapon_ = WeaponKind::None;
+    std::vector<int> dashHit_;
+    float chargeAcc_ = 0.0f;        // VFX accumulator while charging
+    bool attackedThisPress_ = false;
+    bool chargedQueued_ = false;
+    bool hasWaypoint_ = false;
+    Vector2 waypoint_{0.0f, 0.0f};
+    float aimDistance_ = 600.0f;     // player -> cursor (staff / launcher shells burst there)     // released at full charge while still recovering
+    struct PendingStrike {
+        float delay;
+        WeaponKind weapon;
+        bool charged;
+        Vector2 dir;
+        bool wave;  // Greatsword charged: the Sword Wave leaves the blade
+    };
+    std::vector<PendingStrike> strikes_;
+    void ResetWeapons();
+    std::vector<std::pair<int, float>> stunGuard_;  // unit, seconds: weapon staggers never chain
     float bowDraw_ = 0.0f;
     float bowCooldown_ = 0.0f;
     bool wasDrawing_ = false;
@@ -491,6 +610,9 @@ private:
     DeathReport death_;
     int deaths_ = 0;
     float protection_ = 0.0f;
+    GearStats gearStats_;
+    float wardCooldown_ = 0.0f;  // Celestial Armor full set bonus
+    void UpdateCelestialWard(float dt);
     int lastKiller_ = -1;
     std::string bossKiller_;  // set when a boss landed the newest hit on the player
     float breath_ = kBreathMax;
@@ -538,6 +660,14 @@ private:
     float frozenShift_ = -1.0f;
     int rotationIndex_ = 0;
     bool rotationPaused_ = false;
+    // NPCs & Quests
+    QuestBook quests_;
+    std::array<NpcVisual, kNpcCount> npcLook_{};
+    std::array<QuestState, kNpcCount> npcSeen_{};  // last state seen (objective-complete banner once)
+    int talkingNpc_ = -1;
+    void UpdateNpcs(float dt, const World& world);
+    void QuestKill(const std::string& id) { quests_.OnKill(id); }
+    std::vector<ClearCircle> NpcKeepOut(const World& world, Biome biome) const;
     std::future<std::vector<WorldProp>> preparing_;
     std::vector<WorldProp> prepared_;
     bool preparedReady_ = false;

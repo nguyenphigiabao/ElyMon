@@ -431,7 +431,9 @@ void HUD::DrawResources(ui::Context& ctx, const GameSession& session, const HudI
     } else {
         const int s = std::max(0, static_cast<int>(std::ceil(session.SecondsToShift())));
         char buf[48];
-        std::snprintf(buf, sizeof(buf), "Next Biome Shift  %02d:%02d", s / 60, s % 60);
+        // NPC quests hold the timer (it keeps its remaining time, never resets).
+        std::snprintf(buf, sizeof(buf), session.ShiftHeldByQuest() ? "Biome Shift held (quest)  %02d:%02d" : "Next Biome Shift  %02d:%02d",
+                      s / 60, s % 60);
         text = buf;
     }
     const bool warn = phase == GameSession::ShiftPhase::Warning;
@@ -589,11 +591,19 @@ void HUD::DrawHotbar(ui::Context& ctx, const GameSession& session) {
         } else if (shown == ItemId::Bow) {
             cd = session.BowCooldown();
             cdTotal = items.bowCooldown;
+        } else if (IsNewWeapon(shown) && selected) {  // Weapon Expansion: reload / recovery
+            cd = session.Weapon().cooldown;
+            cdTotal = session.Weapon().interval * (session.Weapon().charged ? 1.3f : 1.0f);
         }
         if (cd > 0.0f && cdTotal > 0.0f) {
             const float k = Clamp(cd / cdTotal, 0.0f, 1.0f);
             DrawRectangleRounded({r.x, r.y + r.height * (1.0f - k), r.width, r.height * k}, ui::Roundness(r, radius), 12,
                                  Color{0, 0, 0, 120});
+        }
+        if (IsNewWeapon(shown) && selected && session.Weapon().charging) {  // charge of the special attack
+            const float c = session.Weapon().charge;
+            DrawRectangleRec({r.x + ctx.S(8.0f), r.y + r.height - ctx.S(9.0f), (r.width - ctx.S(16.0f)) * c, ctx.S(4.0f)},
+                             c >= 1.0f ? theme::kGold : Color{200, 230, 255, 230});
         }
         if (shown == ItemId::Bow && session.BowDraw() > 0.0f) {  // draw strength
             DrawRectangleRec({r.x + ctx.S(8.0f), r.y + r.height - ctx.S(9.0f), (r.width - ctx.S(16.0f)) * session.BowDraw(), ctx.S(4.0f)},
@@ -648,6 +658,10 @@ void HUD::DrawHotbar(ui::Context& ctx, const GameSession& session) {
             std::snprintf(text, sizeof(text), "Bow - hold LMB to draw, release to shoot (%d-%d damage). Arrows: %d",
                           static_cast<int>(items.bowMinDamage + player.AttackBonus()), static_cast<int>(items.bowMaxDamage + player.AttackBonus()),
                           inv.Count(ItemId::Arrow));
+            ctx.tooltip = text;
+        } else if (IsNewWeapon(shown)) {
+            const WeaponDef& w = WeaponOf(shown);
+            std::snprintf(text, sizeof(text), "%s - LMB: attack (%s). Hold LMB, release when charged: %s", w.name, w.role, w.charged);
             ctx.tooltip = text;
         } else if (shown == ItemId::Sword || shown == ItemId::Axe || shown == ItemId::Pickaxe) {
             const ToolKind kind = ToolOf(HeldOf(shown));

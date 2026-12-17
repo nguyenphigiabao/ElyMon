@@ -404,3 +404,6 @@ Chủ dự án: thân Hydra to béo, chưa ưng; muốn thân dài, thon như tr
 - **Storm Pegasus Q Storm Hooves:** chủ dự án thấy hiệu ứng qua loa. Thêm ba đợt bão lăn ra trong vùng quạt sau cú giậm (0,35 / 0,65 / 0,95 tầm, 2 / 3 / 4 điểm mỗi đợt): bóng mây giông phủ vùng, tia điện bò trên đất, bụi, tia lửa, sét từ trời giáng xen kẽ kèm mảnh tinh thể, rung nhẹ tăng dần. Chỉ là hình ảnh.
 - Kiểm chứng: Release/Debug 1866 checks/bản, 0 failures; ảnh `outputs/mythic/review1213b/`. FPS đo khi laptop chạy pin (Pegasus 366, đối chứng Hydra 322).
 
+### 18.3 Cân bằng 2026-12-16: Venom yếu đi, mỗi pet một chiêu giảm hồi máu
+
+Chủ dự án thấy hệ Venom sát thương quá to. Sát thương trực tiếp khoảng −25 %, độc mỗi tầng khoảng −40 %, tối đa 5 tầng (R 6; trước 8 / 10), vũng độc và cột/gai cũng giảm tương ứng. Giảm hồi máu 50 % (`healingReductionPct`, trạng thái `Decay`): Hydra Q Venom Bite (5 s), Basilisk F Corrosive Tail (4 s, trước 40 %), Manticore Q Venom Claw (5 s). Hình, âm, hitbox, hồi chiêu không đổi.

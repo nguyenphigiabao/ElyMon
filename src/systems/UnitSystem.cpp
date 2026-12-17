@@ -194,7 +194,9 @@ void UnitSystem::Update(float dt, World& world, CollisionSystem& collision, Play
             CollisionSystem::PushOutOfTerrain(world, u.position, u.aquatic ? u.radius * 0.5f : u.radius,
                                               u.aquatic ? CollisionSystem::Mode::Sea : CollisionSystem::Mode::Ground);
         } else if (u.kind != UnitKind::BossPart) {
-            collision.ResolveCircle(world, u.position, u.radius, 2);
+            // Wild animals swim lakes and rivers (2026-12-17): only lava and the border block them, like the player.
+            collision.ResolveCircle(world, u.position, u.radius, 2,
+                                    u.kind == UnitKind::Wild ? CollisionSystem::Mode::Walker : CollisionSystem::Mode::Ground);
         }
 
         // The sparring dummy taps the player so healing and shields can be tested.

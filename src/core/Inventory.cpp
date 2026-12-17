@@ -1,6 +1,9 @@
 #include "core/Inventory.h"
+#include "core/Armor.h"
+#include "core/Weapons.h"
 
 #include <algorithm>
+#include <cctype>
 #include <fstream>
 #include <vector>
 
@@ -94,6 +97,41 @@ std::array<ItemInfo, kItemCount>& Table() {
         set(ItemId::CrystalEssence, "crystal_essence", "Crystal Essence",
             "Starlight distilled from an Ancient Crystal. Only the Ancient Celestials leave it behind, and rarely.",
             ItemCategory::Special, 20);
+        set(ItemId::GuardianEmblem, "guardian_emblem", "Guardian Emblem",
+            "A royal seal carried by the biome guardians. Every Sub-Boss drops one; Elite beasts rarely. Needed for the Guardian Chestplate.",
+            ItemCategory::Special, 20);
+        // The five armour sets (core/Armor.h holds their numbers).
+        for (int s = 1; s <= kArmorSetCount; ++s) {
+            const ArmorSet as = static_cast<ArmorSet>(s);
+            for (GearSlot slot : kArmorSlots) {
+                const ItemId id = ArmorItem(as, slot);
+                const ArmorPiece p = ArmorPieceOf(id);
+                const std::string part = slot == GearSlot::Helmet ? "Helmet" : slot == GearSlot::Chestplate ? "Chestplate"
+                                         : slot == GearSlot::Pants ? "Pants" : "Boots";
+                std::string key = std::string(ArmorSetShort(as)) + "_" + part;
+                for (char& ch : key) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+                ItemInfo& i = t[static_cast<std::size_t>(id)];
+                i.key = key;
+                i.name = std::string(ArmorSetShort(as)) + " " + part;
+                i.description = std::string(ArmorSetName(as)) + ": Armor +" + std::to_string(p.armor) + ", Max HP +" +
+                                std::to_string(p.hp) + ". Wear it in the Player Equipments tab (Tab).";
+                i.category = ItemCategory::Equipment;
+                i.stack = 1;
+                i.gearSlot = static_cast<int>(slot);
+            }
+        }
+        // Weapon Expansion (2026-12-15): numbers and texts in core/Weapons.cpp.
+        for (int w = 1; w <= kWeaponCount; ++w) {
+            const WeaponDef& d = GetWeaponDef(static_cast<WeaponKind>(w));
+            std::string key = d.name;
+            for (char& ch : key) ch = ch == ' ' ? '_' : static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+            ItemInfo& i = t[static_cast<std::size_t>(d.item)];
+            i.key = key;
+            i.name = d.name;
+            i.description = d.description;
+            i.category = ItemCategory::Weapon;
+            i.stack = 1;
+        }
         set(ItemId::PoisonShard, "poison_shard", "Poison Shard", "An Elemental Shard attuned with Silk. Buys a Poison pet at the Advanced Pet Shop.", ItemCategory::Special, 99);
         return t;
     }();
@@ -131,7 +169,8 @@ const char* ItemCategoryName(ItemCategory category) {
 const char* GearSlotName(GearSlot slot) {
     switch (slot) {
         case GearSlot::Helmet: return "Helmet";
-        case GearSlot::Armor: return "Armor";
+        case GearSlot::Chestplate: return "Chestplate";
+        case GearSlot::Pants: return "Pants";
         case GearSlot::Boots: return "Boots";
         case GearSlot::Accessory: return "Accessory";
         case GearSlot::Count: break;

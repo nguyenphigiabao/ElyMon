@@ -11,10 +11,11 @@ const char* GameStateName(GameState state) {
         case GameState::Playing: return "Playing";
         case GameState::Paused: return "Paused";
         case GameState::Settings: return "Settings";
-        case GameState::Shop: return "Shop";
         case GameState::Crafting: return "Crafting";
         case GameState::Collection: return "Collection";
         case GameState::WorldMap: return "WorldMap";
+        case GameState::Dialogue: return "Dialogue";
+        case GameState::Journal: return "Journal";
         case GameState::Dead: return "Dead";
     }
     return "Unknown";

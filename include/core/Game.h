@@ -20,6 +20,7 @@
 #include "render/WorldRenderer.h"
 #include "systems/AmbientAudio.h"
 #include "systems/AudioSystem.h"
+#include "ui/QuestScreens.h"
 #include "ui/CraftingMenu.h"
 #include "ui/ShopMenu.h"
 #include "ui/DeathScreen.h"
@@ -93,6 +94,14 @@ struct LaunchOptions {
     bool openShop = false;
     TradeSide shopPreviewSide = TradeSide::Buy;
     int shopPetsElement = -1;      // --open-shop pets [element 0-5]: opens the Advanced Pet Shop tab
+    int shopEquipGroup = -1;       // --open-shop armor|weapons|petgear [set 0-4]: the Player Equipments tab
+    int shopArmorSet = 0;
+    int armorSet = 0;              // --armor leather|knight|guardian|elemental|celestial: wear a set (dev runs)
+    std::string weapon;            // --weapon <key>|all: the Shop weapon(s) in the bag, the first one in hand
+    bool shopSample = false;       // --shop-sample: Lv 30, Gold and materials, part of the Knight set worn
+    float minimapZoom = 0.0f;      // --minimap-zoom Z: start the minimap at that zoom (screenshots)
+    bool hasWaypoint = false;      // --waypoint X,Y: a waypoint at that world point (screenshots)
+    Vector2 waypoint{0.0f, 0.0f};
     std::uint32_t petShopUnlock = 0;  // --unlock-pet-shop all|mask: opens Advanced Pet Shop pages (dev)
     bool openCrafting = false;    // --open-crafting: with --quickstart, open the Crafting screen (screenshots)
     int giveSample = 0;
@@ -127,6 +136,12 @@ struct LaunchOptions {
     // --feed-meat-at N: at frame N the pet loses half its HP next to the player and 3 Meat are given;
     // G (feed Meat) is pressed at N + 40 (screenshots of the hint and the feeding).
     int feedMeatAt = -1;
+    // NPCs & Quests (2026-12-16): --meet-npc <id> (player beside that NPC), --npc-dialogue N (0 greeting, 1 quest
+    // details, 2 turn-in page), --open-journal, --quest-demo (Lv 20, three quests accepted, one ready to turn in).
+    std::string meetNpc;
+    int npcDialogue = -1;
+    bool openJournal = false;
+    bool questDemo = false;
     std::string viewSpot;         // --view NAME: with --quickstart, start at a terrain showcase spot
                                   // (spawn, lake, ford, river, grove, edge) or "X,Y"
     // Demo Save System. Dev runs (--quickstart, --vfx-lab, --shot, --bench-*) never touch the
@@ -152,7 +167,6 @@ private:
         StartRun,      // starter chosen
         OpenSettings,
         OpenCrafting,
-        OpenShop,
         TradeLot,
         BuyPet,        // Shop > Pets > Buy
         CloseOverlay,
@@ -234,6 +248,8 @@ private:
     CraftingMenu craftingMenu_;
     ShopMenu shopMenu_;
     PetCollectionScreen petCollection_;
+    DialogueScreen dialogue_;  // NPCs & Quests (2026-12-16)
+    JournalScreen journal_;
     std::vector<ShopOffer> shopOffers_;
     int pendingOffer_ = -1;
     DeathScreen deathScreen_;
@@ -245,6 +261,26 @@ private:
     void DrawBuildingUI(ui::Context& ctx);
     Vector2 BuildPoint() const;
     bool inventoryOpen_ = false;  // Phase 4C-1: an overlay that does not pause the world
+    // Player Equipment update (2026-12-14): the Shop is a non-pausing overlay too, opened from the HUD Shop button.
+    bool shopOpen_ = false;
+    // Celestial Test (2026-12-15): K cycles the player's armour (none, Leather ... Celestial), kept over respawns.
+    int testArmor_ = 0;
+    void WearTestArmor(bool announce);
+    ui::ButtonAnim shopButton_;
+    void OpenShopOverlay();
+    void OpenDialogue(int npc, int page = 0);
+    void CloseDialogue();
+    void DrawQuestUI(ui::Context& ctx);
+    Rectangle MinimapRect(const ui::Context& ctx) const;
+    Rectangle ShopButtonRect(const ui::Context& ctx) const;
+    void DrawShopButton(ui::Context& ctx);
+    // Minimap (2026-12-14): wheel zoom, click = waypoint (world point), right click clears it.
+    static constexpr float kMinimapSpan = 3200.0f;   // world units across the minimap at zoom 1
+    static constexpr float kWaypointReach = 180.0f;  // "Waypoint reached" within this distance
+    Minimap::Markers MapMarkers() const;
+    bool OverMinimap(const ui::Context& ctx, Vector2 mouse) const;
+    void UpdateMinimapInput(const ui::Context& ctx, Vector2 mouse, float dt);
+    void DrawWaypointGuide(ui::Context& ctx);
     StarterSelect starterSelect_;
     HUD hud_;
     GalleryScene gallery_;

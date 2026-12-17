@@ -10,24 +10,24 @@
   },
   "bosses": [
     {
-      "id": "brambleback", "name": "Brambleback", "title": "Thorn-Backed Boar", "biome": "VerdantForest", "tier": "sub", "level": 20,
-      "hp": 6000, "defense": 20, "speed": 175, "radius": 92, "artRadius": 108,
+      "id": "brambleback", "name": "Brambleback", "title": "Thorn-Backed Boar", "biome": "VerdantForest", "tier": "sub", "level": 30,
+      "hp": 7800, "defense": 20, "speed": 175, "radius": 92, "artRadius": 108,
       "detect": 560, "leash": 1500, "enrageAt": 0.4,
       "openText": "DAZED!", "exposedMessage": "",
       "roarSound": "boss/boar_roar", "hurtSound": "boss/boar_hurt", "dieSound": "boss/boar_die",
       "exp": 800, "petExp": 800, "gold": 150, "shards": 3, "bossCores": 0,
       "drops": [ {"item": "heartseed", "count": 1}, {"item": "hide", "count": 4}, {"item": "fang", "count": 2} ],
       "moves": [
-        {"id": "charge",  "damage": 72, "windup": 1.05, "recover": 0.85, "cooldown": 4.2, "range": 860, "width": 92, "speed": 900},
-        {"id": "gore",    "damage": 52, "windup": 0.62, "recover": 0.6,  "cooldown": 1.9, "range": 265, "spread": 120},
-        {"id": "thorns",  "damage": 42, "windup": 0.95, "recover": 0.8,  "cooldown": 7.5, "range": 620, "radius": 74, "count": 7},
-        {"id": "quills",  "damage": 34, "windup": 0.85, "recover": 0.9,  "cooldown": 9.0, "range": 560, "radius": 15, "count": 16, "speed": 430},
-        {"id": "bramble", "damage": 9,  "radius": 78, "duration": 7.0, "slow": 0.5}
+        {"id": "charge",  "damage": 90, "windup": 1.05, "recover": 0.85, "cooldown": 4.2, "range": 860, "width": 92, "speed": 900},
+        {"id": "gore",    "damage": 65, "windup": 0.62, "recover": 0.6,  "cooldown": 1.9, "range": 265, "spread": 120},
+        {"id": "thorns",  "damage": 52, "windup": 0.95, "recover": 0.8,  "cooldown": 7.5, "range": 620, "radius": 74, "count": 7},
+        {"id": "quills",  "damage": 42, "windup": 0.85, "recover": 0.9,  "cooldown": 9.0, "range": 560, "radius": 15, "count": 16, "speed": 430},
+        {"id": "bramble", "damage": 11,  "radius": 78, "duration": 7.0, "slow": 0.5}
       ]
     },
     {
-      "id": "ancient_treant", "name": "Ancient Treant", "title": "Guardian of the Verdant Forest", "biome": "VerdantForest", "tier": "main", "level": 40,
-      "hp": 24000, "defense": 35, "speed": 58, "radius": 138, "artRadius": 156,
+      "id": "ancient_treant", "name": "Ancient Treant", "title": "Guardian of the Verdant Forest", "biome": "VerdantForest", "tier": "main", "level": 45,
+      "hp": 26400, "defense": 35, "speed": 58, "radius": 138, "artRadius": 156,
       "detect": 1200, "leash": 780, "enrageAt": 0.33,
       "summon": "heartseed", "shrine": "shrine",
       "openText": "EXPOSED!", "exposedLabel": "HEART EXPOSED", "exposedMessage": "The heart is exposed! Strike now!",
@@ -37,34 +37,34 @@
       "drops": [ {"item": "wood", "count": 60} ],
       "nodes": 3, "nodeHp": 1500, "armor": 0.55, "exposedSeconds": 8.0, "exposedBonus": 1.5,
       "moves": [
-        {"id": "slam",    "damage": 105, "windup": 1.0,  "recover": 0.8, "cooldown": 2.4, "range": 560, "radius": 150, "bind": 1.0},
-        {"id": "sweep",   "damage": 82,  "windup": 1.05, "recover": 0.9, "cooldown": 5.0, "range": 440, "spread": 165, "bind": 0.8},
-        {"id": "roots",   "damage": 76,  "windup": 0.9,  "recover": 0.9, "cooldown": 6.0, "range": 900, "width": 62, "count": 3, "bind": 1.3},
-        {"id": "logs",    "damage": 88,  "windup": 0.9,  "recover": 0.9, "cooldown": 7.0, "range": 900, "radius": 118, "count": 3, "bind": 0.8},
-        {"id": "grasp",   "damage": 46,  "windup": 1.1,  "recover": 0.7, "cooldown": 9.0, "range": 900, "radius": 112, "root": 1.4},
-        {"id": "ring",    "damage": 84,  "windup": 1.2,  "recover": 1.1, "cooldown": 11.0, "range": 720, "width": 150, "count": 3, "bind": 1.1},
-        {"id": "fury",    "damage": 58,  "windup": 1.1,  "recover": 1.4, "cooldown": 13.0, "range": 780, "radius": 22, "count": 14, "speed": 340, "bind": 0.9}
+        {"id": "slam",    "damage": 126, "windup": 1.0,  "recover": 0.8, "cooldown": 2.4, "range": 560, "radius": 150, "bind": 1.0},
+        {"id": "sweep",   "damage": 98,  "windup": 1.05, "recover": 0.9, "cooldown": 5.0, "range": 440, "spread": 165, "bind": 0.8},
+        {"id": "roots",   "damage": 91,  "windup": 0.9,  "recover": 0.9, "cooldown": 6.0, "range": 900, "width": 62, "count": 3, "bind": 1.3},
+        {"id": "logs",    "damage": 106,  "windup": 0.9,  "recover": 0.9, "cooldown": 7.0, "range": 900, "radius": 118, "count": 3, "bind": 0.8},
+        {"id": "grasp",   "damage": 55,  "windup": 1.1,  "recover": 0.7, "cooldown": 9.0, "range": 900, "radius": 112, "root": 1.4},
+        {"id": "ring",    "damage": 101,  "windup": 1.2,  "recover": 1.1, "cooldown": 11.0, "range": 720, "width": 150, "count": 3, "bind": 1.1},
+        {"id": "fury",    "damage": 70,  "windup": 1.1,  "recover": 1.4, "cooldown": 13.0, "range": 780, "radius": 22, "count": 14, "speed": 340, "bind": 0.9}
       ]
     },
     {
-      "id": "rimefang", "name": "Rimefang", "title": "Frost Wolf of the Tundra", "biome": "FrozenTundra", "tier": "sub", "level": 20,
-      "hp": 6400, "defense": 20, "speed": 215, "radius": 82, "artRadius": 104,
+      "id": "rimefang", "name": "Rimefang", "title": "Frost Wolf of the Tundra", "biome": "FrozenTundra", "tier": "sub", "level": 30,
+      "hp": 8300, "defense": 20, "speed": 215, "radius": 82, "artRadius": 104,
       "detect": 600, "leash": 1500, "enrageAt": 0.4,
       "openText": "STUCK!", "exposedMessage": "", "airborneTaken": 0.2,
       "roarSound": "boss/wolf_howl", "hurtSound": "boss/wolf_hurt", "dieSound": "boss/wolf_die",
       "exp": 850, "petExp": 850, "gold": 160, "shards": 3, "bossCores": 0,
       "drops": [ {"item": "rime_crystal", "count": 1}, {"item": "hide", "count": 4}, {"item": "fang", "count": 3} ],
       "moves": [
-        {"id": "burrow",   "damage": 66, "windup": 0.8,  "recover": 0.6,  "cooldown": 6.5,  "range": 1100, "speed": 330, "duration": 2.6, "radius": 140, "slow": 0.4, "frost": 2},
-        {"id": "bite",     "damage": 50, "windup": 0.55, "recover": 0.55, "cooldown": 1.7,  "range": 245, "spread": 110, "frost": 1},
-        {"id": "snowball", "damage": 44, "windup": 0.85, "recover": 0.7,  "cooldown": 5.5,  "range": 820, "radius": 96, "count": 3, "slow": 0.4, "frost": 1},
-        {"id": "circle",   "damage": 56, "windup": 0.9,  "recover": 1.6,  "cooldown": 10.0, "range": 700, "radius": 330, "duration": 1.6, "speed": 820, "frost": 1},
-        {"id": "frost",    "damage": 6,  "radius": 74, "duration": 6.0, "slow": 0.45, "frost": 1}
+        {"id": "burrow",   "damage": 82, "windup": 0.8,  "recover": 0.6,  "cooldown": 6.5,  "range": 1100, "speed": 330, "duration": 2.6, "radius": 140, "slow": 0.4, "frost": 2},
+        {"id": "bite",     "damage": 62, "windup": 0.55, "recover": 0.55, "cooldown": 1.7,  "range": 245, "spread": 110, "frost": 1},
+        {"id": "snowball", "damage": 55, "windup": 0.85, "recover": 0.7,  "cooldown": 5.5,  "range": 820, "radius": 96, "count": 3, "slow": 0.4, "frost": 1},
+        {"id": "circle",   "damage": 70, "windup": 0.9,  "recover": 1.6,  "cooldown": 10.0, "range": 700, "radius": 330, "duration": 1.6, "speed": 820, "frost": 1},
+        {"id": "frost",    "damage": 8,  "radius": 74, "duration": 6.0, "slow": 0.45, "frost": 1}
       ]
     },
     {
-      "id": "frostwing_dragon", "name": "Frostwing Dragon", "title": "Crystal Wings of the Tundra", "biome": "FrozenTundra", "tier": "main", "level": 40,
-      "hp": 26000, "defense": 35, "speed": 95, "radius": 132, "artRadius": 160,
+      "id": "frostwing_dragon", "name": "Frostwing Dragon", "title": "Crystal Wings of the Tundra", "biome": "FrozenTundra", "tier": "main", "level": 45,
+      "hp": 28600, "defense": 35, "speed": 95, "radius": 132, "artRadius": 160,
       "detect": 1200, "leash": 780, "enrageAt": 0.33,
       "summon": "rime_crystal", "shrine": "Frost Altar",
       "openText": "GROUNDED!", "exposedLabel": "FROZEN HEART EXPOSED", "exposedMessage": "The dragon crashed! Its frozen heart is exposed!",
@@ -73,37 +73,37 @@
       "exp": 3200, "petExp": 3200, "gold": 550, "shards": 10, "bossCores": 1,
       "drops": [ {"item": "stone", "count": 60}, {"item": "chitin", "count": 6} ],
       "moves": [
-        {"id": "claw",    "damage": 92, "windup": 0.75, "recover": 0.7, "cooldown": 2.2,  "range": 330, "spread": 120, "frost": 1},
-        {"id": "tail",    "damage": 80, "windup": 0.9,  "recover": 0.8, "cooldown": 5.5,  "range": 410, "spread": 170, "frost": 1},
-        {"id": "breath",  "damage": 26, "windup": 1.1,  "recover": 1.5, "cooldown": 8.0,  "range": 620, "spread": 70, "count": 5, "slow": 0.45, "frost": 1},
-        {"id": "pillars", "damage": 78, "windup": 0.95, "recover": 0.9, "cooldown": 6.5,  "range": 900, "width": 64, "count": 1, "slow": 0.35, "frost": 1},
-        {"id": "dive",    "damage": 112, "windup": 1.0, "recover": 1.0, "cooldown": 11.0, "range": 1100, "width": 120, "radius": 210, "speed": 1500, "frost": 2},
-        {"id": "hail",    "damage": 64, "windup": 1.0,  "recover": 1.0, "cooldown": 12.0, "range": 1400, "radius": 92, "duration": 3.4, "frost": 1},
-        {"id": "nova",    "damage": 84, "windup": 1.2,  "recover": 1.2, "cooldown": 13.0, "range": 760, "width": 140, "count": 3, "slow": 0.4, "frost": 2},
-        {"id": "frost",   "damage": 7,  "radius": 90, "duration": 7.0, "slow": 0.45, "frost": 1}
+        {"id": "claw",    "damage": 110, "windup": 0.75, "recover": 0.7, "cooldown": 2.2,  "range": 330, "spread": 120, "frost": 1},
+        {"id": "tail",    "damage": 96, "windup": 0.9,  "recover": 0.8, "cooldown": 5.5,  "range": 410, "spread": 170, "frost": 1},
+        {"id": "breath",  "damage": 31, "windup": 1.1,  "recover": 1.5, "cooldown": 8.0,  "range": 620, "spread": 70, "count": 5, "slow": 0.45, "frost": 1},
+        {"id": "pillars", "damage": 94, "windup": 0.95, "recover": 0.9, "cooldown": 6.5,  "range": 900, "width": 64, "count": 1, "slow": 0.35, "frost": 1},
+        {"id": "dive",    "damage": 134, "windup": 1.0, "recover": 1.0, "cooldown": 11.0, "range": 1100, "width": 120, "radius": 210, "speed": 1500, "frost": 2},
+        {"id": "hail",    "damage": 77, "windup": 1.0,  "recover": 1.0, "cooldown": 12.0, "range": 1400, "radius": 92, "duration": 3.4, "frost": 1},
+        {"id": "nova",    "damage": 101, "windup": 1.2,  "recover": 1.2, "cooldown": 13.0, "range": 760, "width": 140, "count": 3, "slow": 0.4, "frost": 2},
+        {"id": "frost",   "damage": 8,  "radius": 90, "duration": 7.0, "slow": 0.45, "frost": 1}
       ]
     },
     {
-      "id": "duskweaver", "name": "Duskweaver", "title": "Shade Wolf of the Shadow Woods", "biome": "ShadowWoods", "tier": "sub", "level": 20,
-      "hp": 6200, "defense": 18, "speed": 205, "radius": 84, "artRadius": 106,
+      "id": "duskweaver", "name": "Duskweaver", "title": "Shade Wolf of the Shadow Woods", "biome": "ShadowWoods", "tier": "sub", "level": 30,
+      "hp": 8100, "defense": 18, "speed": 205, "radius": 84, "artRadius": 106,
       "detect": 600, "leash": 1500, "enrageAt": 0.4,
       "openText": "REVEALED!", "exposedMessage": "You found the real Duskweaver! Strike now!", "airborneTaken": 0.2,
       "roarSound": "boss/dusk_howl", "hurtSound": "boss/dusk_hurt", "dieSound": "boss/dusk_die",
       "exp": 900, "petExp": 900, "gold": 170, "shards": 3, "bossCores": 0,
       "drops": [ {"item": "dusk_spore", "count": 1}, {"item": "hide", "count": 3}, {"item": "silk", "count": 4} ],
       "moves": [
-        {"id": "rend",  "damage": 46, "windup": 0.55, "recover": 0.6,  "cooldown": 1.8,  "range": 260, "spread": 130},
-        {"id": "web",   "damage": 30, "windup": 0.75, "recover": 0.6,  "cooldown": 5.5,  "range": 820, "radius": 18, "count": 5, "speed": 620, "spread": 50, "root": 0.9, "poison": 1},
-        {"id": "step",  "damage": 62, "windup": 0.6,  "recover": 0.9,  "cooldown": 6.0,  "range": 1400, "radius": 150, "duration": 0.9, "poison": 2},
-        {"id": "split", "damage": 52, "windup": 0.7,  "recover": 0.5,  "cooldown": 13.0, "range": 900, "radius": 140, "count": 2, "duration": 2.2, "speed": 360, "poison": 1},
-        {"id": "gloom", "damage": 8,  "radius": 95, "duration": 12.0, "poison": 1},
-        {"id": "venom", "damage": 40, "windup": 0.7, "recover": 0.7, "cooldown": 7.0, "range": 760, "radius": 85, "count": 3, "poison": 2},
-        {"id": "cloud", "damage": 7, "radius": 80, "duration": 5.0, "slow": 0.2, "poison": 1}
+        {"id": "rend",  "damage": 58, "windup": 0.55, "recover": 0.6,  "cooldown": 1.8,  "range": 260, "spread": 130},
+        {"id": "web",   "damage": 38, "windup": 0.75, "recover": 0.6,  "cooldown": 5.5,  "range": 820, "radius": 18, "count": 5, "speed": 620, "spread": 50, "root": 0.9, "poison": 1},
+        {"id": "step",  "damage": 78, "windup": 0.6,  "recover": 0.9,  "cooldown": 6.0,  "range": 1400, "radius": 150, "duration": 0.9, "poison": 2},
+        {"id": "split", "damage": 65, "windup": 0.7,  "recover": 0.5,  "cooldown": 13.0, "range": 900, "radius": 140, "count": 2, "duration": 2.2, "speed": 360, "poison": 1},
+        {"id": "gloom", "damage": 10,  "radius": 95, "duration": 12.0, "poison": 1},
+        {"id": "venom", "damage": 50, "windup": 0.7, "recover": 0.7, "cooldown": 7.0, "range": 760, "radius": 85, "count": 3, "poison": 2},
+        {"id": "cloud", "damage": 9, "radius": 80, "duration": 5.0, "slow": 0.2, "poison": 1}
       ]
     },
     {
-      "id": "mycelium_king", "name": "Mycelium King", "title": "Sovereign of the Fungal Woods", "biome": "ShadowWoods", "tier": "main", "level": 40,
-      "hp": 25000, "defense": 32, "speed": 70, "radius": 140, "artRadius": 165,
+      "id": "mycelium_king", "name": "Mycelium King", "title": "Sovereign of the Fungal Woods", "biome": "ShadowWoods", "tier": "main", "level": 45,
+      "hp": 27500, "defense": 32, "speed": 70, "radius": 140, "artRadius": 165,
       "detect": 1200, "leash": 780, "enrageAt": 0.33,
       "summon": "dusk_spore", "shrine": "Fungal Ring",
       "openText": "WILTED!", "exposedLabel": "GILLS EXPOSED", "exposedMessage": "Every nest is gone! The King's gills are exposed!",
@@ -113,33 +113,33 @@
       "exp": 3400, "petExp": 3400, "gold": 600, "shards": 10, "bossCores": 1,
       "drops": [ {"item": "glow_grub", "count": 5}, {"item": "chitin", "count": 4} ],
       "moves": [
-        {"id": "lash",   "damage": 88, "windup": 0.8,  "recover": 0.7, "cooldown": 2.4,  "range": 360, "spread": 140, "poison": 1},
-        {"id": "spores", "damage": 60, "windup": 0.9,  "recover": 0.8, "cooldown": 6.5,  "range": 950, "radius": 110, "count": 3, "poison": 2},
-        {"id": "ring",   "damage": 80, "windup": 1.3,  "recover": 0.9, "cooldown": 10.0, "range": 900, "radius": 270, "poison": 1},
-        {"id": "shift",  "damage": 90, "windup": 0.8,  "recover": 0.8, "cooldown": 9.0,  "range": 2000, "radius": 210, "duration": 1.0, "poison": 1},
-        {"id": "swarm",  "damage": 48, "windup": 1.0,  "recover": 0.8, "cooldown": 14.0, "range": 1400, "radius": 120, "count": 3, "speed": 210, "duration": 6.0, "poison": 2},
-        {"id": "spiral", "damage": 34, "windup": 1.0,  "recover": 1.2, "cooldown": 12.0, "range": 900, "radius": 20, "count": 30, "speed": 300, "duration": 2.6, "poison": 1},
-        {"id": "cloud",  "damage": 10, "radius": 105, "duration": 6.0, "poison": 1},
-        {"id": "rot", "damage": 70, "windup": 1.1, "recover": 0.9, "cooldown": 9.0, "range": 760, "radius": 95, "width": 60, "count": 6, "poison": 2}
+        {"id": "lash",   "damage": 106, "windup": 0.8,  "recover": 0.7, "cooldown": 2.4,  "range": 360, "spread": 140, "poison": 1},
+        {"id": "spores", "damage": 72, "windup": 0.9,  "recover": 0.8, "cooldown": 6.5,  "range": 950, "radius": 110, "count": 3, "poison": 2},
+        {"id": "ring",   "damage": 96, "windup": 1.3,  "recover": 0.9, "cooldown": 10.0, "range": 900, "radius": 270, "poison": 1},
+        {"id": "shift",  "damage": 108, "windup": 0.8,  "recover": 0.8, "cooldown": 9.0,  "range": 2000, "radius": 210, "duration": 1.0, "poison": 1},
+        {"id": "swarm",  "damage": 58, "windup": 1.0,  "recover": 0.8, "cooldown": 14.0, "range": 1400, "radius": 120, "count": 3, "speed": 210, "duration": 6.0, "poison": 2},
+        {"id": "spiral", "damage": 41, "windup": 1.0,  "recover": 1.2, "cooldown": 12.0, "range": 900, "radius": 20, "count": 30, "speed": 300, "duration": 2.6, "poison": 1},
+        {"id": "cloud",  "damage": 12, "radius": 105, "duration": 6.0, "poison": 1},
+        {"id": "rot", "damage": 84, "windup": 1.1, "recover": 0.9, "cooldown": 9.0, "range": 760, "radius": 95, "width": 60, "count": 6, "poison": 2}
       ]
     },
     {
-      "id": "sandscar_scorpion", "name": "Sandscar Scorpion", "title": "Amber Stinger of the Dunes", "biome": "GoldenDunes", "tier": "sub", "level": 20,
-      "hp": 6800, "defense": 22, "speed": 172, "radius": 94, "artRadius": 116, "detect": 600, "leash": 1500, "enrageAt": 0.4,
+      "id": "sandscar_scorpion", "name": "Sandscar Scorpion", "title": "Amber Stinger of the Dunes", "biome": "GoldenDunes", "tier": "sub", "level": 30,
+      "hp": 8800, "defense": 22, "speed": 172, "radius": 94, "artRadius": 116, "detect": 600, "leash": 1500, "enrageAt": 0.4,
       "roarSound": "boss/sand_rattle", "hurtSound": "boss/plate_chip", "dieSound": "boss/shell_collapse",
       "exp": 920, "petExp": 920, "gold": 175, "shards": 3, "airborneTaken": 0.25,
       "drops": [{"item": "sunscar_relic", "count": 1}, {"item": "sub_boss_core", "count": 1}, {"item": "chitin", "count": 4}],
       "moves": [
-        {"id": "pincer", "damage": 50, "windup": 0.65, "recover": 0.65, "cooldown": 2.4, "range": 280, "spread": 110, "stun": 0.6},
-        {"id": "surge", "damage": 60, "windup": 0.9, "recover": 0.7, "cooldown": 5.8, "range": 720, "width": 74, "stun": 0.5},
-        {"id": "burrow", "damage": 70, "windup": 1.35, "recover": 1.1, "cooldown": 8.5, "range": 820, "radius": 145, "stun": 0.9},
-        {"id": "amber_pulse", "damage": 54, "windup": 1.0, "recover": 0.85, "cooldown": 6.4, "range": 460, "width": 150, "stun": 0.5},
-        {"id": "sting", "damage": 58, "windup": 0.65, "recover": 0.7, "cooldown": 5.5, "range": 520, "radius": 90, "count": 3, "stun": 0.9}
+        {"id": "pincer", "damage": 62, "windup": 0.65, "recover": 0.65, "cooldown": 2.4, "range": 280, "spread": 110, "stun": 0.6},
+        {"id": "surge", "damage": 75, "windup": 0.9, "recover": 0.7, "cooldown": 5.8, "range": 720, "width": 74, "stun": 0.5},
+        {"id": "burrow", "damage": 88, "windup": 1.35, "recover": 1.1, "cooldown": 8.5, "range": 820, "radius": 145, "stun": 0.9},
+        {"id": "amber_pulse", "damage": 68, "windup": 1.0, "recover": 0.85, "cooldown": 6.4, "range": 460, "width": 150, "stun": 0.5},
+        {"id": "sting", "damage": 72, "windup": 0.65, "recover": 0.7, "cooldown": 5.5, "range": 520, "radius": 90, "count": 3, "stun": 0.9}
       ]
     },
     {
-      "id": "thorn_colossus", "name": "Thorn Colossus", "title": "Warden of the Buried Sun", "biome": "GoldenDunes", "tier": "main", "level": 40,
-      "hp": 27000, "defense": 36, "speed": 95, "enrageShield": 0.12, "radius": 157, "artRadius": 202, "detect": 1200, "leash": 780, "enrageAt": 0.33,
+      "id": "thorn_colossus", "name": "Thorn Colossus", "title": "Warden of the Buried Sun", "biome": "GoldenDunes", "tier": "main", "level": 45,
+      "hp": 29700, "defense": 36, "speed": 95, "enrageShield": 0.12, "radius": 157, "artRadius": 202, "detect": 1200, "leash": 780, "enrageAt": 0.33,
       "summon": "sunscar_relic", "shrine": "Ancient Altar", "summonLevel": 40,
       "openText": "VENTING!", "exposedLabel": "SOLAR CORE EXPOSED", "exposedMessage": "The solar core is venting. Strike now!",
       "exposedSeconds": 3.2, "exposedBonus": 1.55,
@@ -147,35 +147,35 @@
       "exp": 3500, "petExp": 3500, "gold": 620, "shards": 10, "bossCores": 1,
       "drops": [{"item": "stone", "count": 60}, {"item": "cactus_fruit", "count": 6}],
       "moves": [
-        {"id": "quake", "damage": 98, "windup": 1.05, "recover": 0.85, "cooldown": 4.8, "range": 840, "radius": 112, "count": 4, "stun": 0.8},
-        {"id": "thorn_bloom", "damage": 80, "windup": 1.0, "recover": 0.9, "cooldown": 6.5, "range": 950, "radius": 104, "count": 5},
-        {"id": "sun_hammer", "damage": 110, "windup": 1.1, "recover": 1.2, "cooldown": 3.2, "range": 385, "spread": 120, "stun": 1.1},
-        {"id": "sandstorm", "damage": 68, "windup": 1.2, "recover": 1.4, "cooldown": 9, "range": 1020, "width": 72, "count": 3, "stun": 0.4},
-        {"id": "awakening", "damage": 90, "windup": 1.4, "recover": 1.4, "cooldown": 12, "range": 1000, "width": 130, "count": 3, "stun": 0.8},
-        {"id": "rush", "damage": 96, "windup": 1.0, "recover": 1.0, "cooldown": 7.5, "range": 900, "radius": 150, "width": 120, "speed": 760, "stun": 0.8},
-        {"id": "leap", "damage": 120, "windup": 1.5, "recover": 1.1, "cooldown": 20, "range": 1000, "radius": 230, "width": 110, "count": 2, "stun": 1.0}
+        {"id": "quake", "damage": 118, "windup": 1.05, "recover": 0.85, "cooldown": 4.8, "range": 840, "radius": 112, "count": 4, "stun": 0.8},
+        {"id": "thorn_bloom", "damage": 96, "windup": 1.0, "recover": 0.9, "cooldown": 6.5, "range": 950, "radius": 104, "count": 5},
+        {"id": "sun_hammer", "damage": 132, "windup": 1.1, "recover": 1.2, "cooldown": 3.2, "range": 385, "spread": 120, "stun": 1.1},
+        {"id": "sandstorm", "damage": 82, "windup": 1.2, "recover": 1.4, "cooldown": 9, "range": 1020, "width": 72, "count": 3, "stun": 0.4},
+        {"id": "awakening", "damage": 108, "windup": 1.4, "recover": 1.4, "cooldown": 12, "range": 1000, "width": 130, "count": 3, "stun": 0.8},
+        {"id": "rush", "damage": 115, "windup": 1.0, "recover": 1.0, "cooldown": 7.5, "range": 900, "radius": 150, "width": 120, "speed": 760, "stun": 0.8},
+        {"id": "leap", "damage": 144, "windup": 1.5, "recover": 1.1, "cooldown": 20, "range": 1000, "radius": 230, "width": 110, "count": 2, "stun": 1.0}
       ]
     },
     {
-      "id": "reefbreaker", "name": "Reefbreaker", "title": "Tide Ray of the Azure Coast", "biome": "AzureCoast", "tier": "sub", "level": 20,
+      "id": "reefbreaker", "name": "Reefbreaker", "title": "Tide Ray of the Azure Coast", "biome": "AzureCoast", "tier": "sub", "level": 30,
       "aquatic": true, "regen": 0.006,
-      "hp": 6600, "defense": 20, "speed": 190, "radius": 96, "artRadius": 128, "detect": 600, "leash": 1500, "enrageAt": 0.4,
+      "hp": 8600, "defense": 20, "speed": 190, "radius": 96, "artRadius": 128, "detect": 600, "leash": 1500, "enrageAt": 0.4,
       "openText": "DAZED!", "exposedMessage": "", "airborneTaken": 0.2,
       "roarSound": "boss/ray_cry", "hurtSound": "boss/ray_hurt", "dieSound": "boss/ray_die",
       "exp": 900, "petExp": 900, "gold": 170, "shards": 3, "bossCores": 0,
       "drops": [{"item": "abyssal_conch", "count": 1}, {"item": "sub_boss_core", "count": 1}, {"item": "shell", "count": 4}],
       "moves": [
-        {"id": "wing_slam", "damage": 54, "windup": 0.7,  "recover": 0.6, "cooldown": 2.3,  "range": 290, "spread": 150},
-        {"id": "wave",      "damage": 58, "windup": 0.85, "recover": 0.7, "cooldown": 6.0,  "range": 760, "width": 110, "spread": 110, "count": 4},
-        {"id": "undertow",  "damage": 72, "windup": 1.6,  "recover": 0.9, "cooldown": 10.0, "range": 520, "radius": 210, "speed": 150},
-        {"id": "breach",    "damage": 80, "windup": 1.2,  "recover": 0.5, "cooldown": 9.0,  "range": 900, "radius": 170, "duration": 2.2, "width": 90},
-        {"id": "spouts", "damage": 62, "windup": 0.8, "recover": 0.8, "cooldown": 8.0, "range": 800, "radius": 105, "count": 5}
+        {"id": "wing_slam", "damage": 68, "windup": 0.7,  "recover": 0.6, "cooldown": 2.3,  "range": 290, "spread": 150},
+        {"id": "wave",      "damage": 72, "windup": 0.85, "recover": 0.7, "cooldown": 6.0,  "range": 760, "width": 110, "spread": 110, "count": 4},
+        {"id": "undertow",  "damage": 90, "windup": 1.6,  "recover": 0.9, "cooldown": 10.0, "range": 520, "radius": 210, "speed": 150},
+        {"id": "breach",    "damage": 100, "windup": 1.2,  "recover": 0.5, "cooldown": 9.0,  "range": 900, "radius": 170, "duration": 2.2, "width": 90},
+        {"id": "spouts", "damage": 78, "windup": 0.8, "recover": 0.8, "cooldown": 8.0, "range": 800, "radius": 105, "count": 5}
       ]
     },
     {
-      "id": "abyssal_kraken", "name": "Abyssal Kraken", "title": "Terror of the Deep Tide", "biome": "AzureCoast", "tier": "main", "level": 40,
+      "id": "abyssal_kraken", "name": "Abyssal Kraken", "title": "Terror of the Deep Tide", "biome": "AzureCoast", "tier": "main", "level": 45,
       "aquatic": true, "regen": 0.0035,
-      "hp": 28000, "defense": 34, "speed": 0, "radius": 150, "artRadius": 210, "detect": 1200, "leash": 780, "enrageAt": 0.33,
+      "hp": 30800, "defense": 34, "speed": 0, "radius": 150, "artRadius": 210, "detect": 1200, "leash": 780, "enrageAt": 0.33,
       "summon": "abyssal_conch", "shrine": "Tidal Altar", "summonLevel": 40,
       "openText": "SURFACED!", "exposedLabel": "KRAKEN HEAD EXPOSED", "exposedMessage": "Three tentacles severed! The Kraken surfaces. Strike now!",
       "nodeLabel": "Tentacles", "nodeMessage": "Tentacle severed!",
@@ -184,34 +184,34 @@
       "exp": 3600, "petExp": 3600, "gold": 640, "shards": 10, "bossCores": 1,
       "drops": [{"item": "fish", "count": 8}, {"item": "shell", "count": 8}],
       "moves": [
-        {"id": "slam",      "damage": 92,  "windup": 1.0,  "recover": 0.4, "cooldown": 3.0,  "range": 1100, "width": 66, "radius": 440, "count": 2, "duration": 2.4},
-        {"id": "sweep",     "damage": 84,  "windup": 0.9,  "recover": 0.8, "cooldown": 5.0,  "range": 520, "spread": 170},
-        {"id": "ink",       "damage": 54,  "windup": 0.85, "recover": 0.6, "cooldown": 6.5,  "range": 1100, "radius": 105, "count": 3},
-        {"id": "whirlpool", "damage": 96,  "windup": 2.2,  "recover": 0.8, "cooldown": 11.0, "range": 1100, "radius": 330, "width": 130, "speed": 135},
-        {"id": "geysers",   "damage": 66,  "windup": 0.9,  "recover": 0.9, "cooldown": 9.0,  "range": 1100, "radius": 95, "count": 10},
-        {"id": "tsunami",   "damage": 104, "windup": 1.6,  "recover": 1.4, "cooldown": 14.0, "range": 1700, "width": 120},
-        {"id": "ink_pool",  "damage": 8,   "radius": 110, "duration": 6.0, "slow": 0.45}
+        {"id": "slam",      "damage": 110,  "windup": 1.0,  "recover": 0.4, "cooldown": 3.0,  "range": 1100, "width": 66, "radius": 440, "count": 2, "duration": 2.4},
+        {"id": "sweep",     "damage": 101,  "windup": 0.9,  "recover": 0.8, "cooldown": 5.0,  "range": 520, "spread": 170},
+        {"id": "ink",       "damage": 65,  "windup": 0.85, "recover": 0.6, "cooldown": 6.5,  "range": 1100, "radius": 105, "count": 3},
+        {"id": "whirlpool", "damage": 115,  "windup": 2.2,  "recover": 0.8, "cooldown": 11.0, "range": 1100, "radius": 330, "width": 130, "speed": 135},
+        {"id": "geysers",   "damage": 79,  "windup": 0.9,  "recover": 0.9, "cooldown": 9.0,  "range": 1100, "radius": 95, "count": 10},
+        {"id": "tsunami",   "damage": 125, "windup": 1.6,  "recover": 1.4, "cooldown": 14.0, "range": 1700, "width": 120},
+        {"id": "ink_pool",  "damage": 10,   "radius": 110, "duration": 6.0, "slow": 0.45}
       ]
     },
     {
-      "id": "cindermaw", "name": "Cindermaw", "title": "Magma Salamander of the Highlands", "biome": "InfernoHighlands", "tier": "sub", "level": 20,
-      "hp": 7000, "defense": 22, "speed": 185, "radius": 98, "artRadius": 134, "detect": 600, "leash": 1500, "enrageAt": 0.4,
+      "id": "cindermaw", "name": "Cindermaw", "title": "Magma Salamander of the Highlands", "biome": "InfernoHighlands", "tier": "sub", "level": 30,
+      "hp": 9100, "defense": 22, "speed": 185, "radius": 98, "artRadius": 134, "detect": 600, "leash": 1500, "enrageAt": 0.4,
       "openText": "OVERHEATED!", "exposedMessage": "", "airborneTaken": 0.2,
       "roarSound": "boss/cinder_roar", "hurtSound": "boss/cinder_hurt", "dieSound": "boss/cinder_die",
       "exp": 950, "petExp": 950, "gold": 180, "shards": 3, "bossCores": 0,
       "drops": [{"item": "inferno_heart", "count": 1}, {"item": "sub_boss_core", "count": 1}, {"item": "ember", "count": 6}],
       "moves": [
-        {"id": "bite",           "damage": 54, "windup": 0.65, "recover": 0.6, "cooldown": 2.2,  "range": 285, "spread": 120, "burn": 1},
-        {"id": "coal_barrage",   "damage": 44, "windup": 0.85, "recover": 0.7, "cooldown": 6.0,  "range": 820, "radius": 78, "count": 9, "burn": 1},
-        {"id": "magma_charge",   "damage": 72, "windup": 1.0,  "recover": 0.5, "cooldown": 8.0,  "range": 880, "width": 88, "speed": 960, "duration": 1.8, "burn": 1},
-        {"id": "burning_ground", "damage": 42, "windup": 1.1,  "recover": 0.8, "cooldown": 9.0,  "range": 760, "radius": 110, "count": 4, "burn": 1},
-        {"id": "infernal_roar",  "damage": 60, "windup": 1.0,  "recover": 0.9, "cooldown": 10.0, "range": 420, "radius": 230, "width": 190, "burn": 2},
-        {"id": "lava",           "damage": 8,  "radius": 96, "duration": 6.0, "slow": 0.2, "burn": 1}
+        {"id": "bite",           "damage": 68, "windup": 0.65, "recover": 0.6, "cooldown": 2.2,  "range": 285, "spread": 120, "burn": 1},
+        {"id": "coal_barrage",   "damage": 55, "windup": 0.85, "recover": 0.7, "cooldown": 6.0,  "range": 820, "radius": 78, "count": 9, "burn": 1},
+        {"id": "magma_charge",   "damage": 90, "windup": 1.0,  "recover": 0.5, "cooldown": 8.0,  "range": 880, "width": 88, "speed": 960, "duration": 1.8, "burn": 1},
+        {"id": "burning_ground", "damage": 52, "windup": 1.1,  "recover": 0.8, "cooldown": 9.0,  "range": 760, "radius": 110, "count": 4, "burn": 1},
+        {"id": "infernal_roar",  "damage": 75, "windup": 1.0,  "recover": 0.9, "cooldown": 10.0, "range": 420, "radius": 230, "width": 190, "burn": 2},
+        {"id": "lava",           "damage": 10,  "radius": 96, "duration": 6.0, "slow": 0.2, "burn": 1}
       ]
     },
     {
-      "id": "infernal_dragon", "name": "Infernal Dragon", "title": "Ancient Tyrant of the Inferno", "biome": "InfernoHighlands", "tier": "main", "level": 40,
-      "hp": 30000, "defense": 36, "speed": 80, "radius": 165, "artRadius": 220, "detect": 1200, "leash": 780, "enrageAt": 0.33,
+      "id": "infernal_dragon", "name": "Infernal Dragon", "title": "Ancient Tyrant of the Inferno", "biome": "InfernoHighlands", "tier": "main", "level": 45,
+      "hp": 33000, "defense": 36, "speed": 80, "radius": 165, "artRadius": 220, "detect": 1200, "leash": 780, "enrageAt": 0.33,
       "summon": "inferno_heart", "shrine": "Inferno Altar", "summonLevel": 40,
       "openText": "CORE EXPOSED!", "exposedLabel": "MAGMA CORE EXPOSED", "exposedMessage": "The magma core is exposed! Strike now!",
       "scaleArmor": 0.35, "exposedSeconds": 3.0, "exposedBonus": 1.6, "airborneTaken": 0.25,
@@ -219,13 +219,13 @@
       "exp": 3800, "petExp": 3800, "gold": 680, "shards": 12, "bossCores": 1,
       "drops": [{"item": "ember", "count": 20}, {"item": "chitin", "count": 6}],
       "moves": [
-        {"id": "claw",      "damage": 92,  "windup": 0.8, "recover": 0.7, "cooldown": 2.4,  "range": 390,  "spread": 130, "burn": 1},
-        {"id": "breath",    "damage": 20,  "windup": 1.2, "recover": 0.6, "cooldown": 9.0,  "range": 720,  "spread": 80, "count": 6, "burn": 1},
-        {"id": "wrath",     "damage": 112, "windup": 1.2, "recover": 0.6, "cooldown": 8.0,  "range": 480,  "spread": 210, "burn": 1},
-        {"id": "meteors",   "damage": 84,  "windup": 1.0, "recover": 0.8, "cooldown": 10.0, "range": 1400, "radius": 105, "count": 7, "burn": 2},
-        {"id": "dominion",  "damage": 66,  "windup": 1.8, "recover": 0.6, "cooldown": 15.0, "range": 1400, "radius": 150, "duration": 6.5, "burn": 2},
-        {"id": "cataclysm", "damage": 80,  "windup": 1.4, "recover": 0.6, "cooldown": 22.0, "range": 1400, "radius": 96, "count": 18, "duration": 3.6, "width": 240, "burn": 2},
-        {"id": "lava",      "damage": 8,   "radius": 110, "duration": 5.0, "slow": 0.25, "burn": 1}
+        {"id": "claw",      "damage": 110,  "windup": 0.8, "recover": 0.7, "cooldown": 2.4,  "range": 390,  "spread": 130, "burn": 1},
+        {"id": "breath",    "damage": 24,  "windup": 1.2, "recover": 0.6, "cooldown": 9.0,  "range": 720,  "spread": 80, "count": 6, "burn": 1},
+        {"id": "wrath",     "damage": 134, "windup": 1.2, "recover": 0.6, "cooldown": 8.0,  "range": 480,  "spread": 210, "burn": 1},
+        {"id": "meteors",   "damage": 101,  "windup": 1.0, "recover": 0.8, "cooldown": 10.0, "range": 1400, "radius": 105, "count": 7, "burn": 2},
+        {"id": "dominion",  "damage": 79,  "windup": 1.8, "recover": 0.6, "cooldown": 15.0, "range": 1400, "radius": 150, "duration": 6.5, "burn": 2},
+        {"id": "cataclysm", "damage": 96,  "windup": 1.4, "recover": 0.6, "cooldown": 22.0, "range": 1400, "radius": 96, "count": 18, "duration": 3.6, "width": 240, "burn": 2},
+        {"id": "lava",      "damage": 10,   "radius": 110, "duration": 5.0, "slow": 0.25, "burn": 1}
       ]
     }
   ]

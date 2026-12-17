@@ -4,6 +4,10 @@
 #include <algorithm>
 #include <cmath>
 
+#include <cstdio>
+
+#include "core/Armor.h"
+
 #include "core/GameSession.h"
 #include "core/MathUtils.h"
 #include "gfx/PetRig.h"
@@ -15,10 +19,34 @@ namespace elymon {
 
 void ShopMenu::Reset(TradeSide side) {
     side_ = side;
+    scroll_ = scrollTarget_ = 0.0f;
     petsTab_ = false;
+    equipTab_ = false;
     receipt_.clear();
     receiptBad_ = false;
     buttons_.clear();
+}
+
+void ShopMenu::OpenEquipment(int group, int set) {
+    equipTab_ = true;
+    petsTab_ = false;
+    side_ = TradeSide::Buy;
+    equipGroup_ = std::clamp(group, 0, 2);
+    scroll_ = scrollTarget_ = 0.0f;
+    armorSet_ = std::clamp(set, 0, kArmorSetCount - 1);
+    receipt_.clear();
+}
+
+void ShopMenu::Refuse(TradeResult result) {
+    receiptBad_ = true;
+    switch (result) {
+        case TradeResult::LevelTooLow: receipt_ = "Your level is too low for that piece."; break;
+        case TradeResult::AlreadyOwned: receipt_ = "You already own that piece."; break;
+        case TradeResult::InsufficientGold: receipt_ = "Not enough Gold."; break;
+        case TradeResult::InsufficientItems: receipt_ = "Not enough materials."; break;
+        case TradeResult::InsufficientSpace: receipt_ = "No room in the bag."; break;
+        default: receipt_ = "That trade did not go through."; break;
+    }
 }
 
 void ShopMenu::Confirm(const ShopOffer& offer) {
@@ -27,18 +55,28 @@ void ShopMenu::Confirm(const ShopOffer& offer) {
     receipt_ = std::string(buying ? "Bought " : "Sold ") + std::to_string(offer.quantity) + " " +
                GetItemInfo(offer.item).name + " for " + std::to_string(buying ? offer.buyGold : offer.sellGold) + " Gold" +
                (buying && offer.costItem != ItemId::None ? " + " + std::to_string(offer.costCount) + " " + GetItemInfo(offer.costItem).name : "") +
-               (buying && offer.costItem2 != ItemId::None ? " + " + std::to_string(offer.costCount2) + " " + GetItemInfo(offer.costItem2).name : "");
+               (buying && offer.costItem2 != ItemId::None ? " + " + std::to_string(offer.costCount2) + " " + GetItemInfo(offer.costItem2).name : "") +
+               (buying && offer.costItem3 != ItemId::None ? " + " + std::to_string(offer.costCount3) + " " + GetItemInfo(offer.costItem3).name : "");
+    if (buying && !offer.group.empty()) {
+        receipt_ = "Bought " + GetItemInfo(offer.item).name + ". It is in your bag: equip it from the Inventory (Tab).";
+    }
 }
 
 int ShopMenu::Draw(ui::Context& ctx, const Inventory& inventory, const std::vector<ShopOffer>& offers, const AssetManager& assets,
                    const GameSession* session) {
-    ui::DimScreen(ctx, 0.5f);
     if (session == nullptr) petsTab_ = false;
-    const float itemsHeight = 238.f + 80.f * ((offers.size() + 1) / 2);
-    const float maxHeight = petsTab_ ? 700.f : itemsHeight;
-    const float scale = std::min({ctx.scale, ctx.screenWidth / 1100.f, ctx.screenHeight / (maxHeight + 48.f)});
+    // One fixed panel, nearly the whole screen (owner 2026-12-14); the Buy / Sell list scrolls inside it.
+    constexpr float kPanelH = 700.f;
+    const float scale = std::min(ctx.screenWidth * 0.94f / 1050.f, ctx.screenHeight * 0.94f / kPanelH);
     const float left = (ctx.screenWidth - 1050 * scale) / 2;
-    const float top = (ctx.screenHeight - maxHeight * scale) / 2;
+    const float top = (ctx.screenHeight - kPanelH * scale) / 2;
+    // Buttons size their text with ctx.S(): draw them at the panel's scale, restore on the way out.
+    struct ScaleGuard {
+        ui::Context& c;
+        float saved;
+        ~ScaleGuard() { c.scale = saved; }
+    } guard{ctx, ctx.scale};
+    ctx.scale = scale;
     auto rect = [&](float x, float y, float w, float h) {
         return Rectangle{left + x * scale, top + y * scale, w * scale, h * scale};
     };
@@ -46,36 +84,74 @@ int ShopMenu::Draw(ui::Context& ctx, const Inventory& inventory, const std::vect
         ui::DrawTextOutlined(*ctx.font, text, {left + x * scale, top + y * scale}, size * scale,
                              color, ui::theme::kOutline, 1.5f * scale);
     };
-    const int rows = side_ == TradeSide::Buy ?
-        static_cast<int>(std::count_if(offers.begin(), offers.end(), [](const ShopOffer& o) { return o.buyGold > 0; }) + 1) / 2 :
-        static_cast<int>(offers.size() + 1) / 2;
-    const float footer = petsTab_ ? 640.f : 166.f + 80.f * std::max(1, rows);
+    if (session == nullptr) equipTab_ = false;
+    const float footer = 640.f;
     ui::DrawPanel(rect(0,0,1050,footer+60), 20*scale, 2*scale, ui::theme::kPanelSolid);
-    label(petsTab_ ? "Advanced Pet Shop" : "Shop", 32, 18, 45, ui::theme::kGold);
-    label(std::to_string(inventory.gold) + " Gold", petsTab_ ? 600.f : 565.f, 23, 31, ui::theme::kGoldLight);
-    if (ui::Button(ctx, rect(848,22,168,47), "Back", back_, false)) return kBack;
-    if (ui::Button(ctx, rect(32,82,145,47), "Buy", buyTab_, !petsTab_ && side_ == TradeSide::Buy)) { side_ = TradeSide::Buy; petsTab_ = false; }
-    if (ui::Button(ctx, rect(193,82,145,47), "Sell", sellTab_, !petsTab_ && side_ == TradeSide::Sell)) { side_ = TradeSide::Sell; petsTab_ = false; }
+    label(petsTab_ ? "Advanced Pet Shop" : equipTab_ ? "Player Equipments" : "Shop", 32, 18, 45, ui::theme::kGold);
+    label(std::to_string(inventory.gold) + " Gold", petsTab_ || equipTab_ ? 600.f : 565.f, 23, 31, ui::theme::kGoldLight);
+    if (ui::Button(ctx, rect(848,22,168,47), "Close", back_, false, true, "Close the Shop (Esc)")) return kBack;
+    const bool plain = !petsTab_ && !equipTab_;
+    if (ui::Button(ctx, rect(32,82,145,47), "Buy", buyTab_, plain && side_ == TradeSide::Buy)) { side_ = TradeSide::Buy; petsTab_ = equipTab_ = false; }
+    if (ui::Button(ctx, rect(193,82,145,47), "Sell", sellTab_, plain && side_ == TradeSide::Sell)) { side_ = TradeSide::Sell; petsTab_ = equipTab_ = false; }
     if (session != nullptr && ui::Button(ctx, rect(354,82,145,47), "Pets", petsTabButton_, petsTab_)) {
         if (!petsTab_) receipt_.clear();
         petsTab_ = true;
+        equipTab_ = false;
+    }
+    if (session != nullptr && ui::Button(ctx, rect(515,82,290,47), "Player Equipments", equipTabButton_, equipTab_, true,
+                                         "Armour sets, weapons and pet gear", 26)) {
+        if (!equipTab_) OpenEquipment(equipGroup_, armorSet_);
+    }
+    if (equipTab_) {
+        side_ = TradeSide::Buy;
+        const int pick = DrawEquipment(ctx, *session, offers, assets, left, top, scale);
+        label(receipt_, 32, footer+8, 22, receiptBad_ ? ui::theme::kBad : ui::theme::kGood);
+        return pick;
     }
     if (petsTab_) {
         const int pick = DrawPets(ctx, *session, assets, left, top, scale);
         label(receipt_, 32, footer+8, 24, receiptBad_ ? ui::theme::kBad : ui::theme::kGood);
         return pick;
     }
+    const int choice = DrawList(ctx, inventory, offers, assets, left, top, scale);
+    label(receipt_, 32, footer+8, 24, receiptBad_ ? ui::theme::kBad : ui::theme::kGood);
+    return choice;
+}
+
+int ShopMenu::DrawList(ui::Context& ctx, const Inventory& inventory, const std::vector<ShopOffer>& offers, const AssetManager& assets,
+                       float left, float top, float scale) {
+    auto rect = [&](float x, float y, float w, float h) { return Rectangle{left + x * scale, top + y * scale, w * scale, h * scale}; };
+    auto label = [&](const std::string& text, float x, float y, float size, Color color) {
+        ui::DrawTextOutlined(*ctx.font, text, {left + x * scale, top + y * scale}, size * scale, color, ui::theme::kOutline, 1.5f * scale);
+    };
+    // The Buy list leaves out what the Player Equipments tab sells (no item is listed twice).
+    auto listed = [&](const ShopOffer& o) { return side_ == TradeSide::Sell ? o.sellGold > 0 : o.Buyable() && o.group.empty(); };
     const bool buying = side_ == TradeSide::Buy;
     buttons_.resize(offers.size());
-    int visible = 0;
     int choice = -1;
     if (offers.empty()) label("Shop stock unavailable", 32, 160, 25, ui::theme::kWarn);
+
+    // Scrolling list between the tabs and the receipt line.
+    constexpr float kViewTop = 146.f, kViewBottom = 636.f, kRow = 80.f;
+    const int rows = static_cast<int>(std::count_if(offers.begin(), offers.end(), listed) + 1) / 2;
+    const float maxScroll = std::max(0.f, rows * kRow + 10.f - (kViewBottom - kViewTop));
+    const Rectangle view = rect(20, kViewTop, 1010, kViewBottom - kViewTop);
+    const bool overView = CheckCollisionPointRec(ctx.mouse, view);
+    if (overView) scrollTarget_ -= GetMouseWheelMove() * kRow * 1.5f;
+    scrollTarget_ = std::clamp(scrollTarget_, 0.f, maxScroll);
+    scroll_ += (scrollTarget_ - scroll_) * std::min(1.f, ctx.dt * 14.f);
+    if (std::fabs(scroll_ - scrollTarget_) < 0.5f) scroll_ = scrollTarget_;
+    const Vector2 realMouse = ctx.mouse;
+    if (!overView) ctx.mouse = {-10000.f, -10000.f};  // rows scrolled out of view cannot be clicked
+    BeginScissorMode(static_cast<int>(view.x), static_cast<int>(view.y), static_cast<int>(view.width), static_cast<int>(view.height));
+    int visible = 0;
     for (std::size_t i = 0; i < offers.size(); ++i) {
         const auto& offer = offers[i];
-        if (buying && offer.buyGold == 0) continue;
+        if (!listed(offer)) continue;
         const float x = 32.f + (visible % 2) * 501.f;
-        const float y = 151.f + (visible / 2) * 80.f;
+        const float y = kViewTop + 5.f + (visible / 2) * kRow - scroll_;
         ++visible;
+        if (y + 69.f < kViewTop || y > kViewBottom) continue;
         ui::DrawPanel(rect(x,y,483,69), 10*scale, scale);
         DrawItemIcon(assets, offer.item, 0, {left+(x+36)*scale, top+(y+34)*scale}, 66*scale, WHITE);
         const auto& info = GetItemInfo(offer.item);
@@ -101,7 +177,204 @@ int ShopMenu::Draw(ui::Context& ctx, const Inventory& inventory, const std::vect
         if (ui::Button(ctx, rect(x+331,y+10,138,48), price, buttons_[i], false,
                        result == TradeResult::Success, tip, 23)) choice = static_cast<int>(i);
     }
-    label(receipt_, 32, footer+8, 24, ui::theme::kGood);
+    EndScissorMode();
+    ctx.mouse = realMouse;
+    if (maxScroll > 0.f) {  // scrollbar on the right edge
+        const Rectangle track = rect(1036, kViewTop + 4, 6, kViewBottom - kViewTop - 8);
+        const float viewH = kViewBottom - kViewTop;
+        const float thumbH = track.height * viewH / (viewH + maxScroll);
+        const float thumbY = track.y + (track.height - thumbH) * (scroll_ / maxScroll);
+        DrawRectangleRounded(track, 1.f, 6, Color{255, 255, 255, 30});
+        DrawRectangleRounded({track.x, thumbY, track.width, thumbH}, 1.f, 6, ui::theme::kGoldLight);
+    }
+    return choice;
+}
+
+namespace {
+std::string GearStatLine(ItemId item) {
+    const ArmorPiece a = ArmorPieceOf(item);
+    if (a.set != ArmorSet::None) return "Armor +" + std::to_string(a.armor) + "    Max HP +" + std::to_string(a.hp);
+    if (IsNewWeapon(item)) {
+        // Weapon Expansion: damage and pace at a glance, then the charged attack.
+        const WeaponDef& w = WeaponOf(item);
+        const int dmg = static_cast<int>(w.ranged && w.aoeDamage > w.damage ? w.aoeDamage : w.damage);
+        char text[96];
+        std::snprintf(text, sizeof(text), "%s%d dmg  |  %.1f/s  |  Hold: %s", w.hits > 1 ? "2x " : "", dmg, 1.0f / w.interval, w.charged);
+        return text;
+    }
+    switch (item) {
+        case ItemId::SerpentFang:
+            return "Damage " + std::to_string(static_cast<int>(GameSession::kSerpentFangDamage)) + "  |  Decay: target heals " +
+                   std::to_string(static_cast<int>(GameSession::kSerpentFangDecay * 100.0f)) + "% less";
+        case ItemId::ExecutionCleaver:
+            return "Damage " + std::to_string(static_cast<int>(GameSession::kCleaverDamage)) + "  |  Armor Crush up to 60%";
+        case ItemId::DuckFeedBoots: return "Walk on water at full speed  |  Boots slot";
+        case ItemId::PetFloat: return "Your pet swims on water  |  Pet accessory";
+        default: return GetItemInfo(item).description;
+    }
+}
+}  // namespace
+
+int ShopMenu::DrawGearCard(ui::Context& ctx, const GameSession& session, const ShopOffer& offer, int index, const AssetManager& assets,
+                           float left, float top, float scale, float x, float y) {
+    auto P = [&](float px, float py) { return Vector2{left + px * scale, top + py * scale}; };
+    auto rect = [&](float rx, float ry, float w, float h) { return Rectangle{left + rx * scale, top + ry * scale, w * scale, h * scale}; };
+    auto label = [&](const std::string& text, float lx, float ly, float size, Color color) {
+        ui::DrawTextOutlined(*ctx.font, text, P(lx, ly), size * scale, color, ui::theme::kOutline, 1.5f * scale);
+    };
+    const Inventory& inv = session.GetPlayer().Items();
+    const ItemInfo& info = GetItemInfo(offer.item);
+    const bool worn = !info.petGear && info.gearSlot >= 0 && inv.gear[static_cast<std::size_t>(info.gearSlot)] == offer.item;
+    const bool petWorn = info.petGear && info.gearSlot >= 0 && session.PetGear()[static_cast<std::size_t>(info.gearSlot)] == offer.item;
+    const TradeResult result = CheckTrade(inv, offer, TradeSide::Buy, session.GetPlayer().Level());
+    const bool equipped = worn || petWorn;
+    const bool owned = result == TradeResult::AlreadyOwned || equipped;
+    const bool locked = result == TradeResult::LevelTooLow;
+
+    const Color fill = locked ? Color{18, 20, 24, 235} : equipped ? Color{40, 36, 20, 240} : Color{24, 28, 34, 240};
+    const Color border = equipped ? ui::theme::kGoldLight : owned ? Color{150, 200, 140, 255} : Color{90, 94, 104, 255};
+    ui::DrawPanel(rect(x, y, 483, 150), 14 * scale, 2 * scale, fill, border);
+    DrawCircleV(P(x + 56, y + 62), 44 * scale, Color{255, 255, 255, 18});
+    DrawItemIcon(assets, offer.item, 0, P(x + 56, y + 62), 92 * scale, locked ? Color{120, 120, 130, 255} : WHITE);
+    label(info.name, x + 112, y + 10, 24, locked ? ui::theme::kTextMuted : ui::theme::kText);
+    label(GearStatLine(offer.item), x + 112, y + 42, 18, locked ? ui::theme::kTextMuted : Color{150, 220, 255, 255});
+    if (offer.level > 0) {
+        label("Requires Lv " + std::to_string(offer.level), x + 112, y + 68, 17, locked ? ui::theme::kBad : ui::theme::kTextMuted);
+    }
+
+    // Cost: Gold, then each material as icon + have/need.
+    float cx = x + 14;
+    const float cy = y + 116;
+    if (offer.buyGold > 0) {
+        const std::string g = std::to_string(offer.buyGold) + " Gold";
+        const Color gc = owned ? ui::theme::kTextMuted : inv.gold >= offer.buyGold ? ui::theme::kGoldLight : ui::theme::kBad;
+        label(g, cx, cy - 2, 20, gc);
+        cx += ui::MeasureText(*ctx.font, g, 20 * scale).x / scale + 14;
+    }
+    const std::pair<ItemId, int> costs[3] = {{offer.costItem, offer.costCount}, {offer.costItem2, offer.costCount2}, {offer.costItem3, offer.costCount3}};
+    for (const auto& [item, need] : costs) {
+        if (item == ItemId::None || need <= 0) continue;
+        const int have = inv.Count(item);
+        DrawItemIcon(assets, item, 0, P(cx + 13, cy + 11), 28 * scale, WHITE);
+        const std::string t = std::to_string(std::min(have, 999)) + "/" + std::to_string(need);
+        label(t, cx + 30, cy - 1, 18, owned ? ui::theme::kTextMuted : have >= need ? ui::theme::kGood : ui::theme::kBad);
+        cx += 30 + ui::MeasureText(*ctx.font, t, 18 * scale).x / scale + 12;
+    }
+
+    std::string status = "Available";
+    Color statusColor = ui::theme::kGood;
+    if (equipped) { status = "Equipped"; statusColor = ui::theme::kGoldLight; }
+    else if (owned) { status = "Owned"; statusColor = Color{150, 220, 140, 255}; }
+    else if (locked) { status = "Locked"; statusColor = ui::theme::kBad; }
+    else if (result == TradeResult::InsufficientGold) { status = "Need Gold"; statusColor = ui::theme::kWarn; }
+    else if (result == TradeResult::InsufficientItems) { status = "Need materials"; statusColor = ui::theme::kWarn; }
+    else if (result == TradeResult::InsufficientSpace) { status = "Bag full"; statusColor = ui::theme::kWarn; }
+    const float sw = ui::MeasureText(*ctx.font, status, 18 * scale).x / scale;
+    label(status, x + 469 - sw, y + 68, 18, statusColor);
+
+    std::string& tip = gearTips_[static_cast<std::size_t>(index) % gearTips_.size()];
+    tip = info.description;
+    if (locked) tip = "Reach Lv " + std::to_string(offer.level) + " to buy it.";
+    if (owned) tip = equipped ? "You are wearing it." : "It is in your bag: equip it from the Inventory (Tab).";
+    const bool can = result == TradeResult::Success;
+    const char* text = equipped ? "Equipped" : owned ? "Owned" : locked ? "Locked" : "Buy";
+    if (ui::Button(ctx, rect(x + 333, y + 92, 136, 48), text, buttons_[static_cast<std::size_t>(index)], false, can, tip.c_str(), 24) && can) {
+        return index;
+    }
+    return -1;
+}
+
+int ShopMenu::DrawEquipment(ui::Context& ctx, const GameSession& session, const std::vector<ShopOffer>& offers, const AssetManager& assets,
+                            float left, float top, float scale) {
+    auto rect = [&](float rx, float ry, float w, float h) { return Rectangle{left + rx * scale, top + ry * scale, w * scale, h * scale}; };
+    auto label = [&](const std::string& text, float lx, float ly, float size, Color color) {
+        ui::DrawTextOutlined(*ctx.font, text, {left + lx * scale, top + ly * scale}, size * scale, color, ui::theme::kOutline, 1.5f * scale);
+    };
+    buttons_.resize(offers.size());
+    static const char* kGroups[3] = {"Armor", "Weapons", "Pet Equipment"};
+    static const char* kGroupKeys[3] = {"armor", "weapon", "petgear"};
+    for (int g = 0; g < 3; ++g) {
+        if (ui::Button(ctx, rect(32.f + g * 216.f, 144, 204, 46), kGroups[g], groupTabs_[static_cast<std::size_t>(g)], equipGroup_ == g, true, nullptr, 24)) {
+            if (equipGroup_ != g) {
+                receipt_.clear();
+                scroll_ = scrollTarget_ = 0.0f;
+            }
+            equipGroup_ = g;
+        }
+    }
+    int choice = -1;
+    if (equipGroup_ == 0) {
+        const int level = session.GetPlayer().Level();
+        for (int s = 0; s < kArmorSetCount; ++s) {
+            const ArmorSet set = static_cast<ArmorSet>(s + 1);
+            const bool open = level >= ArmorSetLevel(set);
+            const std::string tip = std::string(ArmorSetName(set)) + ": from Lv " + std::to_string(ArmorSetLevel(set)) +
+                                    (*ArmorSetBonusText(set) ? std::string(". ") + ArmorSetBonusText(set) : std::string("."));
+            setTips_[static_cast<std::size_t>(s)] = tip;
+            if (ui::Button(ctx, rect(32.f + s * 199.f, 204, 188, 44), ArmorSetShort(set), setTabs_[static_cast<std::size_t>(s)], armorSet_ == s, true,
+                           setTips_[static_cast<std::size_t>(s)].c_str(), 22)) {
+                if (armorSet_ != s) receipt_.clear();
+                armorSet_ = s;
+            }
+            if (!open) DrawCircleV({left + (32.f + s * 199.f + 172.f) * scale, top + 214.f * scale}, 5 * scale, ui::theme::kBad);
+        }
+        const ArmorSet set = static_cast<ArmorSet>(armorSet_ + 1);
+        std::string line = std::string(ArmorSetName(set)) + "  |  Lv " + std::to_string(ArmorSetLevel(set));
+        if (*ArmorSetBonusText(set)) line += "  |  " + std::string(ArmorSetBonusText(set));
+        const bool full = session.Gear().fullSet == set;
+        label(line, 32, 258, 20, full ? ui::theme::kGoldLight : Color{200, 210, 230, 255});
+        if (full) label("(active)", 900, 258, 20, ui::theme::kGoldLight);
+        int n = 0;
+        for (GearSlot slot : kArmorSlots) {
+            const ItemId item = ArmorItem(set, slot);
+            for (std::size_t i = 0; i < offers.size(); ++i) {
+                if (offers[i].item != item || offers[i].group != "armor") continue;
+                const int pick = DrawGearCard(ctx, session, offers[i], static_cast<int>(i), assets, left, top, scale, 32.f + (n % 2) * 501.f,
+                                              292.f + (n / 2) * 166.f);
+                if (pick >= 0) choice = pick;
+                ++n;
+                break;
+            }
+        }
+        return choice;
+    }
+    label(equipGroup_ == 1 ? "Weapons: LMB attacks, keep LMB held to charge the special attack and release it. Scroll for more."
+                           : "Gear for water: DuckFeed Boots use your Boots slot, the Pet Float your pet's accessory slot.",
+          32, 210, 19, Color{200, 210, 230, 255});
+    // Cards scroll with the mouse wheel (9 weapons do not fit in one page).
+    constexpr float kTop = 244.f, kBottom = 636.f, kRow = 166.f;
+    int total = 0;
+    for (const ShopOffer& o : offers) total += o.group == kGroupKeys[equipGroup_] ? 1 : 0;
+    const float maxScroll = std::max(0.f, ((total + 1) / 2) * kRow - (kBottom - kTop));
+    const Rectangle view = rect(20, kTop, 1010, kBottom - kTop);
+    const bool overView = CheckCollisionPointRec(ctx.mouse, view);
+    if (overView) scrollTarget_ -= GetMouseWheelMove() * kRow * 0.75f;
+    scrollTarget_ = std::clamp(scrollTarget_, 0.f, maxScroll);
+    scroll_ += (scrollTarget_ - scroll_) * std::min(1.f, ctx.dt * 14.f);
+    if (std::fabs(scroll_ - scrollTarget_) < 0.5f) scroll_ = scrollTarget_;
+    const Vector2 realMouse = ctx.mouse;
+    if (!overView) ctx.mouse = {-10000.f, -10000.f};
+    BeginScissorMode(static_cast<int>(view.x), static_cast<int>(view.y), static_cast<int>(view.width), static_cast<int>(view.height));
+    int n = 0;
+    for (std::size_t i = 0; i < offers.size(); ++i) {
+        if (offers[i].group != kGroupKeys[equipGroup_]) continue;
+        const float y = kTop + 6.f + (n / 2) * kRow - scroll_;
+        const float x = 32.f + (n % 2) * 501.f;
+        ++n;
+        if (y + 150.f < kTop || y > kBottom) continue;
+        const int pick = DrawGearCard(ctx, session, offers[i], static_cast<int>(i), assets, left, top, scale, x, y);
+        if (pick >= 0) choice = pick;
+    }
+    EndScissorMode();
+    ctx.mouse = realMouse;
+    if (maxScroll > 0.f) {
+        const Rectangle track = rect(1036, kTop + 4, 6, kBottom - kTop - 8);
+        const float viewH = kBottom - kTop;
+        const float thumbH = track.height * viewH / (viewH + maxScroll);
+        DrawRectangleRounded(track, 1.f, 6, Color{255, 255, 255, 30});
+        DrawRectangleRounded({track.x, track.y + (track.height - thumbH) * (scroll_ / maxScroll), track.width, thumbH}, 1.f, 6,
+                             ui::theme::kGoldLight);
+    }
     return choice;
 }
 

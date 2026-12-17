@@ -13,9 +13,13 @@
 #include "gfx/PetArt.h"
 #include "gfx/BossArt.h"
 #include "gfx/ItemArt.h"
+#include "gfx/ArmorArt.h"
+#include "gfx/NpcArt.h"
+#include "gfx/WeaponArt.h"
 #include "gfx/PetRig.h"
 #include "gfx/ProceduralArt.h"
 #include "gfx/Shapes.h"
+#include "render/SpriteDraw.h"
 #include "gfx/SkillIcons.h"
 #include "systems/SkillAudio.h"
 #include "systems/BossAudio.h"
@@ -98,11 +102,15 @@ Game::Game(GameConfig config, LaunchOptions options)
     RegisterPetArt(assets_, pets_);
     RegisterPetRigs(assets_, Paths::Assets());
     RegisterItemArt(assets_);  // Phase 4C-1 item icons + loot bag
+    RegisterArmorArt(assets_);  // Player Equipment: armour layers, icons, HUD Shop button
     RegisterBossArt(assets_, Paths::Assets());  // Phase 4G boss parts + Heartseed icon
+    RegisterWeaponArt(assets_, Paths::Assets());  // Weapon Expansion: 7 weapons, held sprites, projectiles
+    RegisterNpcArt(assets_, Paths::Assets());  // NPCs & Quests: 12 quest givers, four layers each
     phase("register sprites");
     assets_.LoadFonts();
     phase("fonts");
     assets_.LoadAllSprites();
+    BindNpcArt(assets_);
     phase("bake sprites");
     audio_.Init(Paths::Assets(), settings_.masterVolume);
     RegisterSkillSounds(audio_);
@@ -372,6 +380,16 @@ Game::Game(GameConfig config, LaunchOptions options)
         if (options_.openChest && (chestId_ = session_.NearbyChest(world_)) >= 0) buildMode_ = BuildMode::Chest;
         if (options_.openBuild) buildMode_ = BuildMode::Menu;
         if (options_.waterGear) session_.DevWaterGear();
+        if (options_.shopSample) session_.DevShopSample();
+        if (!options_.weapon.empty()) {
+            const char* keys[] = {"", "heavy_crossbow", "arcane_staff", "crystal_launcher", "greatsword", "dual_daggers", "warhammer", "spear"};
+            for (int w = kWeaponCount; w >= 1; --w) {
+                if (options_.weapon == "all" || options_.weapon == keys[w]) session_.DevGiveWeapon(static_cast<WeaponKind>(w), options_.weapon == keys[w] || w == 1);
+            }
+        }
+        if (options_.minimapZoom > 0.0f) minimap_.SetZoom(options_.minimapZoom);
+        if (options_.hasWaypoint) session_.SetWaypoint(options_.waypoint);
+        if (options_.armorSet > 0) session_.DevWearArmor(static_cast<ArmorSet>(options_.armorSet));
         if (options_.petShopUnlock != 0) session_.DevUnlockPetShop(options_.petShopUnlock);
         if (options_.openInventory) {
             inventoryOpen_ = true;
@@ -379,11 +397,13 @@ Game::Game(GameConfig config, LaunchOptions options)
             inventoryScreen_.SetTab(static_cast<InventoryScreen::Tab>(std::clamp(options_.inventoryTab, 0, 3)));
         }
         if (options_.openShop) {
+            OpenShopOverlay();
             shopMenu_.Reset(options_.shopPreviewSide);
             if (options_.shopPetsElement >= 0) shopMenu_.OpenPets(options_.shopPetsElement);
-            states_.Push(GameState::Paused);
-            states_.Push(GameState::Shop);
+            if (options_.shopEquipGroup >= 0) shopMenu_.OpenEquipment(options_.shopEquipGroup, options_.shopArmorSet);
         }
+        if (options_.questDemo) session_.DevQuestDemo(world_);
+        if (!options_.meetNpc.empty()) session_.DevMeetNpc(NpcIndex(options_.meetNpc), world_);
         if (options_.openMap) states_.Push(GameState::WorldMap);
         if (options_.openCrafting) {
             craftingMenu_.Reset();
@@ -837,14 +857,27 @@ void Game::Update(float dt) {
     }
     switch (states_.Current()) {
         case GameState::Playing:
-            if (!options_.celestialTest.empty() && !inventoryOpen_ && IsKeyPressed(KEY_N)) {
+            if (!options_.celestialTest.empty() && !inventoryOpen_ && !shopOpen_ && IsKeyPressed(KEY_N)) {
                 const CelestialSpec s = ParseCelestialTest();
                 if (s.biome >= 0) session_.DevCelestialTest(static_cast<Biome>(s.biome), s.tier, s.level, false, world_);
+            }
+            if (!options_.celestialTest.empty() && !inventoryOpen_ && !shopOpen_ && IsKeyPressed(KEY_K)) {
+                testArmor_ = (testArmor_ + 1) % (kArmorSetCount + 1);
+                WearTestArmor(true);
             }
             if (!labActive_ && IsKeyPressed(KEY_B)) {
                 buildMode_ = buildMode_ == BuildMode::Closed ? BuildMode::Menu : BuildMode::Closed;
                 inventoryOpen_ = false;
                 session_.CancelAim();
+            } else if (!labActive_ && !inventoryOpen_ && !shopOpen_ && buildMode_ == BuildMode::Closed &&
+                       (input_.IsPressed(Action::PetSkill2) || input_.IsPressed(Action::Interact)) && session_.NearbyNpc() >= 0) {
+                OpenDialogue(session_.NearbyNpc());  // E (or G) next to an NPC talks; the pet's E waits
+                break;
+            } else if (!labActive_ && !inventoryOpen_ && !shopOpen_ && buildMode_ == BuildMode::Closed && IsKeyPressed(KEY_J)) {
+                session_.CancelAim();
+                journal_.Reset();
+                states_.Push(GameState::Journal);
+                break;
             } else if (!labActive_ && !inventoryOpen_ && input_.IsPressed(Action::Interact)) {
                 if (buildMode_ == BuildMode::Chest) buildMode_ = BuildMode::Closed;
                 else if (buildMode_ == BuildMode::Closed && (chestId_ = session_.NearbyChest(world_)) >= 0) {
@@ -863,8 +896,15 @@ void Game::Update(float dt) {
                 if (cancel) buildMode_ = BuildMode::Closed;
                 break;
             }
+            if (input_.IsPressed(Action::Pause) && shopOpen_) {
+                shopOpen_ = false;  // Esc closes the Shop first; the next Esc pauses
+                HandleDevTools();
+                UpdateGameplay(dt);
+                break;
+            }
             if (input_.IsPressed(Action::Statistics) && !labActive_) {  // Tab: inventory (Phase 4C-1)
                 inventoryOpen_ = !inventoryOpen_;
+                shopOpen_ = false;
                 if (inventoryOpen_) inventoryScreen_.Reset();
                 session_.CancelAim();
             }
@@ -909,7 +949,6 @@ void Game::Update(float dt) {
         case GameState::Paused:
             if (input_.IsPressed(Action::Pause)) states_.Pop();
             break;
-        case GameState::Shop:
         case GameState::Settings:
             if (input_.IsPressed(Action::MenuBack)) states_.Pop();
             break;
@@ -922,6 +961,9 @@ void Game::Update(float dt) {
         case GameState::WorldMap:
             if (input_.IsPressed(Action::MenuBack) || input_.IsPressed(Action::WorldMap)) states_.Pop();
             break;
+        case GameState::Dialogue:
+        case GameState::Journal:
+            break;  // their panels read the keys (Esc closes; J closes the Journal)
         case GameState::Dead:
             break;  // only the Death Screen's buttons
         case GameState::MainMenu:
@@ -942,7 +984,10 @@ void Game::Update(float dt) {
 void Game::UpdateGameplay(float dt) {
     const ui::Context ctx = MakeUIContext(dt);
     const Vector2 mouse = input_.MouseScreen();
-    const bool overHud = HUD::IsOverHud(ctx, mouse, session_.HasPet()) ||
+    if (!labActive_) UpdateMinimapInput(ctx, mouse, dt);
+    // The open Shop takes every click (it is a modal panel over a running world); the HUD Shop button and the minimap too.
+    const bool overHud = HUD::IsOverHud(ctx, mouse, session_.HasPet()) || shopOpen_ ||
+                         (!labActive_ && (CheckCollisionPointRec(mouse, ShopButtonRect(ctx)) || OverMinimap(ctx, mouse))) ||
                          (inventoryOpen_ && (CheckCollisionPointRec(mouse, InventoryScreen::PanelRect(ctx)) || inventoryScreen_.Dragging()));
     const int hoveredSlot = HUD::HotbarSlotAt(ctx, mouse);
     const bool leftPressed = input_.IsPressed(Action::UseTool);
@@ -1019,6 +1064,10 @@ void Game::UpdateGameplay(float dt) {
         session_.DevDamageBoss(options_.spawnBoss, nodes ? 1.0e5f : options_.bossHitDamage, nodes);
     }
     if (options_.dieAtFrame >= 0 && frameIndex_ == options_.dieAtFrame) session_.DevKillPlayer(true);
+    if (frameIndex_ == 90 && states_.Current() == GameState::Playing) {  // NPC screenshots: once the camera is there
+        if (options_.npcDialogue >= 0 && session_.NearbyNpc() >= 0) OpenDialogue(session_.NearbyNpc(), options_.npcDialogue);
+        else if (options_.openJournal) states_.Push(GameState::Journal);
+    }
     if (options_.feedMeatAt >= 0 && session_.HasPet()) {  // dev: --feed-meat-at N
         Pet& pet = session_.ActivePet();
         const Player& player = session_.GetPlayer();
@@ -1046,6 +1095,7 @@ void Game::UpdateGameplay(float dt) {
         // Phase 4B: the world stops under the Death Screen (simulation and world sounds).
         session_.CancelAim();
         buildMode_ = BuildMode::Closed;
+        shopOpen_ = false;
         deathScreen_.Reset();
         states_.Push(GameState::Dead);
         SoundParams p;
@@ -1204,21 +1254,26 @@ void Game::Render(float dt) {
             }
         }
         if (!labActive_ && states_.Current() != GameState::Collection) {
-            // Under the resources panel, the FPS badge and the region badge (HUD right column).
-            const float W = static_cast<float>(GetScreenWidth());
-            const float top = ctx.S(18.0f + 210.0f + 10.0f) + (settings_.showFps ? ctx.S(44.0f) : 0.0f) + ctx.S(36.0f + 18.0f) +
-                              (session_.RotationEnabled() ? ctx.S(42.0f) : 0.0f);
             SyncMinimap();
-            const float size = ctx.S(178.0f);
-            Minimap::Markers m;
-            m.player = session_.GetPlayer().Position();
-            m.playerFacing = session_.GetPlayer().Facing();
-            m.hasPet = session_.HasPet() && !session_.ActivePet().IsKnockedOut();
-            if (m.hasPet) m.pet = session_.ActivePet().position;
-            m.camp = world_.SpawnPoint();
-            m.hasTraining = world_.HasTrainingGround();
-            m.training = world_.TrainingCenter();
-            minimap_.Draw(ctx, {W - ctx.S(24.0f) - size, top, size, size}, m, 3200.0f);
+            Minimap::Markers m = MapMarkers();
+            Minimap::AddBosses(m, world_, session_);
+            minimap_.Draw(ctx, MinimapRect(ctx), m, kMinimapSpan);
+            if (states_.Current() == GameState::Playing && !shopOpen_ && OverMinimap(ctx, ctx.mouse)) {
+                ctx.tooltip = "Scroll: zoom   Left click: set a waypoint   Right click: clear it";
+            }
+            if (states_.Current() == GameState::Playing) {
+                DrawShopButton(ctx);
+                DrawWaypointGuide(ctx);
+                const Rectangle mm = MinimapRect(ctx);
+                DrawQuestTracker(ctx, session_, {static_cast<float>(ctx.screenWidth) - ctx.S(18.0f), mm.y + mm.height + ctx.S(34.0f)});
+            }
+        }
+        if (shopOpen_ && states_.Current() == GameState::Playing) {
+            ui::DimScreen(ctx, 0.22f);  // light: the world keeps running behind the Shop
+            pendingOffer_ = shopMenu_.Draw(ctx, session_.GetPlayer().Items(), shopOffers_, assets_, &session_);
+            if (pendingOffer_ == ShopMenu::kBack) shopOpen_ = false;
+            if (pendingOffer_ == ShopMenu::kBuyPet) pending_ = Command::BuyPet;
+            if (pendingOffer_ >= 0) pending_ = Command::TradeLot;
         }
         if (labActive_ && states_.Current() != GameState::Collection) DrawVfxLabOverlay(ctx);
         else if (states_.Current() == GameState::Playing) DrawBuildingUI(ctx);
@@ -1243,7 +1298,6 @@ void Game::Render(float dt) {
         case GameState::Paused: {
             const PauseMenu::Action action = pauseMenu_.Draw(ctx, input_, SavingAllowed());
             if (action == PauseMenu::Action::Resume) pending_ = Command::CloseOverlay;
-            if (action == PauseMenu::Action::Shop) pending_ = Command::OpenShop;
             if (action == PauseMenu::Action::Crafting) pending_ = Command::OpenCrafting;
             if (action == PauseMenu::Action::Settings) pending_ = Command::OpenSettings;
             if (action == PauseMenu::Action::Save) pending_ = Command::SaveGame;
@@ -1262,12 +1316,6 @@ void Game::Render(float dt) {
             if (action == SettingsMenu::Action::ToggleFullscreen) pending_ = Command::ToggleFullscreen;
             break;
         }
-        case GameState::Shop:
-            pendingOffer_ = shopMenu_.Draw(ctx, session_.GetPlayer().Items(), shopOffers_, assets_, &session_);
-            if (pendingOffer_ == ShopMenu::kBack) pending_ = Command::CloseOverlay;
-            if (pendingOffer_ == ShopMenu::kBuyPet) pending_ = Command::BuyPet;
-            if (pendingOffer_ >= 0) pending_ = Command::TradeLot;
-            break;
         case GameState::Crafting: {
             const CraftingMenu::Result result = craftingMenu_.Draw(ctx, input_, session_);
             if (result.kind == CraftingMenu::Result::Kind::Close) pending_ = Command::CloseOverlay;
@@ -1285,18 +1333,32 @@ void Game::Render(float dt) {
             break;
         }
         case GameState::WorldMap: {
-            Minimap::Markers m;
-            m.player = session_.GetPlayer().Position();
-            m.playerFacing = session_.GetPlayer().Facing();
-            m.hasPet = session_.HasPet() && !session_.ActivePet().IsKnockedOut();
-            if (m.hasPet) m.pet = session_.ActivePet().position;
-            m.camp = world_.SpawnPoint();
-            m.hasTraining = world_.HasTrainingGround();
-            m.training = world_.TrainingCenter();
+            Minimap::Markers m = MapMarkers();
+            Minimap::AddBosses(m, world_, session_);
             minimap_.UpdateFog(session_.Explored(), session_.ExploredColumns(), session_.ExploredRevision());
             if (minimap_.DrawWorldMap(ctx, world_, session_, m)) pending_ = Command::CloseOverlay;
+            // 2026-12-15: left click on the World Map sets the waypoint (the HUD arrow then guides you), right click clears it.
+            if (CheckCollisionPointRec(ctx.mouse, Minimap::WorldMapArea(ctx))) {
+                const Rectangle b = world_.Bounds();
+                if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+                    const Vector2 w = Minimap::WorldMapToWorld(ctx, b, ctx.mouse);
+                    session_.SetWaypoint({Clamp(w.x, b.x, b.x + b.width), Clamp(w.y, b.y, b.y + b.height)});
+                    session_.Notifications().Push("Waypoint set", Color{120, 230, 255, 255}, 1.6f);
+                    SoundParams p;
+                    p.priority = SoundPriority::Ui;
+                    p.volume = 0.6f;
+                    audio_.Play("ui/click", p);
+                } else if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT) && session_.HasWaypoint()) {
+                    session_.ClearWaypoint();
+                    session_.Notifications().Push("Waypoint cleared", Color{200, 210, 230, 255}, 1.4f);
+                }
+            }
             break;
         }
+        case GameState::Dialogue:
+        case GameState::Journal:
+            DrawQuestUI(ctx);
+            break;
         case GameState::Dead: {
             const DeathScreen::Action action = deathScreen_.Draw(ctx, input_, session_, SavingAllowed());
             if (action == DeathScreen::Action::Respawn) pending_ = Command::Respawn;
@@ -1340,13 +1402,11 @@ void Game::ExecuteCommand() {
             settingsMenu_.Reset();
             states_.Push(GameState::Settings);
             break;
-        case Command::OpenShop:
-            shopMenu_.Reset();
-            states_.Push(GameState::Shop);
-            break;
         case Command::TradeLot: {
             const ShopOffer& offer = shopOffers_.at(static_cast<std::size_t>(pendingOffer_));
-            if (session_.TradeAtShop(offer, shopMenu_.Side()) == TradeResult::Success) shopMenu_.Confirm(offer);
+            const TradeResult result = session_.TradeAtShop(offer, shopMenu_.Side());
+            if (result == TradeResult::Success) shopMenu_.Confirm(offer);
+            else shopMenu_.Refuse(result);
             break;
         }
         case Command::BuyPet: {
@@ -1395,13 +1455,17 @@ void Game::ExecuteCommand() {
         case Command::ToMainMenu:
             session_.SilenceWorld();  // zones of the abandoned run must not keep sounding
             inventoryOpen_ = false;
+            shopOpen_ = false;
             states_.Reset(GameState::MainMenu);
             mainMenu_.ResetIntro();
             fade_ = 1.0f;
             break;
         case Command::Respawn: {
             session_.Respawn(world_);
-            if (!options_.celestialTest.empty()) session_.DevCelestialKit();  // the test player stays Lv 50
+            if (!options_.celestialTest.empty()) {
+                session_.DevCelestialKit();  // the test player stays Lv 50
+                WearTestArmor(false);        // and gets the armour back (player gear is lost on death)
+            }
             if (states_.Current() == GameState::Dead) states_.Pop();
             camera_.SnapTo(session_.GetPlayer().Position(), world_.Bounds(), GetScreenWidth(), GetScreenHeight());
             fade_ = 0.8f;
@@ -1416,6 +1480,7 @@ void Game::ExecuteCommand() {
             if (!SaveGameNow(true)) break;  // a failed save keeps the player in the run (message shown)
             session_.SilenceWorld();
             inventoryOpen_ = false;
+            shopOpen_ = false;
             buildMode_ = BuildMode::Closed;
             states_.Reset(GameState::MainMenu);
             mainMenu_.ResetIntro();
@@ -1451,6 +1516,18 @@ Game::CelestialSpec Game::ParseCelestialTest() const {
     return s;
 }
 
+void Game::WearTestArmor(bool announce) {
+    const ArmorSet set = static_cast<ArmorSet>(testArmor_);
+    session_.DevWearArmor(set);  // the four pieces (none: all four slots empty), full HP for a fair start
+    if (!announce) return;
+    const GearStats& g = session_.Gear();
+    const std::string text = testArmor_ == 0 ? std::string("Armour: none")
+                                             : std::string("Armour: ") + ArmorSetName(set) + "  (Armor +" + std::to_string(g.armor) +
+                                                   ", Max HP +" + std::to_string(g.hp) + ")";
+    session_.Notifications().Push(text, Color{150, 220, 255, 255}, 3.5f);
+    if (*ArmorSetBonusText(set)) session_.Notifications().Push(ArmorSetBonusText(set), Color{255, 220, 140, 255}, 3.5f);
+}
+
 void Game::SetUpBossTest() {
     if (!options_.celestialTest.empty()) {
         const CelestialSpec s = ParseCelestialTest();
@@ -1459,6 +1536,9 @@ void Game::SetUpBossTest() {
             return;
         }
         session_.DevCelestialTest(static_cast<Biome>(s.biome), s.tier, s.level, true, world_);
+        testArmor_ = std::clamp(options_.armorSet, 0, kArmorSetCount);
+        WearTestArmor(false);
+        session_.Notifications().Push("Keys 1-7: weapons (hold LMB to charge), 8: Meat.  K: next armour set", Color{150, 220, 255, 255}, 8.0f);
         camera_.SnapTo(session_.GetPlayer().Position(), world_.Bounds(), GetScreenWidth(), GetScreenHeight());
         return;
     }
@@ -1471,8 +1551,159 @@ void Game::SetUpBossTest() {
     }
 }
 
+bool Game::OverMinimap(const ui::Context& ctx, Vector2 mouse) const {
+    const Rectangle a = MinimapRect(ctx);
+    const Vector2 mc{a.x + a.width * 0.5f, a.y + a.height * 0.5f};
+    if (Length(Sub(mouse, mc)) <= a.width * 0.5f + ctx.S(10.0f)) return true;  // the disc and its rim
+    for (int i = 0; i < 2; ++i) {
+        float br = 0.0f;
+        if (Length(Sub(mouse, Minimap::ZoomButton(a, i, &br))) <= br + 3.0f) return true;
+    }
+    return false;
+}
+
+Minimap::Markers Game::MapMarkers() const {
+    Minimap::Markers m;
+    m.player = session_.GetPlayer().Position();
+    m.playerFacing = session_.GetPlayer().Facing();
+    m.hasPet = session_.HasPet() && !session_.ActivePet().IsKnockedOut();
+    if (m.hasPet) m.pet = session_.ActivePet().position;
+    m.camp = world_.SpawnPoint();
+    m.hasTraining = world_.HasTrainingGround();
+    m.training = world_.TrainingCenter();
+    m.hasWaypoint = session_.HasWaypoint();
+    m.waypoint = session_.Waypoint();
+    return m;
+}
+
+void Game::UpdateMinimapInput(const ui::Context& ctx, Vector2 mouse, float dt) {
+    const Rectangle area = MinimapRect(ctx);
+    const Vector2 player = session_.GetPlayer().Position();
+    // Round minimap (2026-12-15): the map is the disc; + / - buttons sit on its rim.
+    const Vector2 mc{area.x + area.width * 0.5f, area.y + area.height * 0.5f};
+    const bool over = !shopOpen_ && Length(Sub(mouse, mc)) <= area.width * 0.5f;
+    minimap_.UpdateView(area, player, kMinimapSpan, shopOpen_ ? Vector2{-1.0f, -1.0f} : mouse, over ? GetMouseWheelMove() : 0.0f, dt);
+    for (int i = 0; i < 2 && !shopOpen_; ++i) {
+        float br = 0.0f;
+        const Vector2 bc = Minimap::ZoomButton(area, i, &br);
+        if (Length(Sub(mouse, bc)) <= br + 2.0f && input_.IsPressed(Action::UseTool)) {
+            minimap_.ZoomBy(i == 0 ? 1.5f : 1.0f / 1.5f);
+            return;
+        }
+    }
+    if (over && input_.IsPressed(Action::UseTool)) {
+        const Rectangle b = world_.Bounds();
+        const Vector2 w = minimap_.ScreenToWorld(area, player, kMinimapSpan, mouse);
+        session_.SetWaypoint({Clamp(w.x, b.x, b.x + b.width), Clamp(w.y, b.y, b.y + b.height)});  // replaces the old one
+        session_.Notifications().Push("Waypoint set", Color{120, 230, 255, 255}, 1.6f);
+    } else if (over && session_.HasWaypoint() && input_.IsPressed(Action::CommandPet)) {
+        session_.ClearWaypoint();
+        session_.Notifications().Push("Waypoint cleared", Color{200, 210, 230, 255}, 1.4f);
+    }
+    if (session_.HasWaypoint() && Length(Sub(session_.Waypoint(), player)) < kWaypointReach) {
+        session_.ClearWaypoint();
+        session_.Notifications().Push("Waypoint reached", Color{120, 230, 255, 255}, 2.4f);
+        SoundParams p;
+        p.priority = SoundPriority::Ui;
+        p.volume = 0.7f;
+        audio_.Play("ui/discover", p);
+    }
+}
+
+void Game::DrawWaypointGuide(ui::Context& ctx) {
+    if (!session_.HasWaypoint()) return;
+    const Vector2 player = session_.GetPlayer().Position();
+    const float dist = Length(Sub(session_.Waypoint(), player));
+    const std::string label = TextFormat("%d m", static_cast<int>(std::lround(dist / 50.0f)));  // 50 world units = 1 m
+    const Color wc{90, 230, 255, 255};
+    const Vector2 sp = GetWorldToScreen2D(session_.Waypoint(), camera_.Camera());
+    const float W = static_cast<float>(ctx.screenWidth), H = static_cast<float>(ctx.screenHeight);
+    const float margin = ctx.S(60.0f);
+    if (sp.x > margin && sp.x < W - margin && sp.y > margin && sp.y < H - margin) {
+        // On screen: a beacon pin over the spot.
+        const float bob = ctx.S(4.0f) * std::sin(ctx.time * 4.0f);
+        const float pulse = 0.5f + 0.5f * std::sin(ctx.time * 3.0f);
+        DrawCircleLinesV(sp, ctx.S(18.0f + 10.0f * pulse), gfx::WithAlpha(wc, 0.7f * (1.0f - pulse)));
+        const Vector2 head{sp.x, sp.y - ctx.S(34.0f) + bob};
+        gfx::FillTriangle({head.x - ctx.S(11.0f), head.y + ctx.S(5.0f)}, {sp.x, sp.y + bob * 0.2f}, {head.x + ctx.S(11.0f), head.y + ctx.S(5.0f)},
+                          ui::theme::kOutline);
+        DrawCircleV(head, ctx.S(14.0f), ui::theme::kOutline);
+        DrawCircleV(head, ctx.S(11.0f), wc);
+        DrawCircleV(head, ctx.S(4.5f), WHITE);
+        ui::DrawTextCentered(*ctx.font, label, {head.x, head.y - ctx.S(28.0f)}, ctx.S(18.0f), WHITE, ui::theme::kOutline, ctx.S(1.8f));
+        return;
+    }
+    // Off screen: an arrow round the player pointing at it, with the distance.
+    const Vector2 pp = GetWorldToScreen2D(player, camera_.Camera());
+    const Vector2 dir = Normalize(Sub(session_.Waypoint(), player));
+    const Vector2 side{-dir.y, dir.x};
+    const Vector2 at = Add(pp, Scale(dir, ctx.S(110.0f)));
+    const float k = ctx.S(15.0f);
+    gfx::FillTriangle(Add(at, Scale(dir, k * 1.35f)), Add(Sub(at, Scale(dir, k * 0.5f)), Scale(side, k * 1.05f)),
+                      Sub(Sub(at, Scale(dir, k * 0.5f)), Scale(side, k * 1.05f)), ui::theme::kOutline);
+    gfx::FillTriangle(Add(at, Scale(dir, k)), Add(Sub(at, Scale(dir, k * 0.3f)), Scale(side, k * 0.75f)),
+                      Sub(Sub(at, Scale(dir, k * 0.3f)), Scale(side, k * 0.75f)), wc);
+    ui::DrawTextCentered(*ctx.font, label, Add(pp, Scale(dir, ctx.S(150.0f))), ctx.S(18.0f), WHITE, ui::theme::kOutline, ctx.S(1.8f));
+}
+
+void Game::OpenShopOverlay() {
+    shopOpen_ = true;
+    inventoryOpen_ = false;
+    buildMode_ = BuildMode::Closed;
+    session_.CancelAim();
+    shopMenu_.Reset();
+}
+
+Rectangle Game::MinimapRect(const ui::Context& ctx) const {
+    // Under the resources panel, the FPS badge and the region badge (HUD right column).
+    const float W = static_cast<float>(ctx.screenWidth);
+    const float top = ctx.S(18.0f + 210.0f + 10.0f) + (settings_.showFps ? ctx.S(44.0f) : 0.0f) + ctx.S(36.0f + 18.0f) +
+                      (session_.RotationEnabled() ? ctx.S(42.0f) : 0.0f);
+    const float size = ctx.S(178.0f);
+    return {W - ctx.S(24.0f) - size, top, size, size};
+}
+
+Rectangle Game::ShopButtonRect(const ui::Context& ctx) const {
+    const Rectangle m = MinimapRect(ctx);
+    const float s = ctx.S(66.0f);
+    return {m.x - s - ctx.S(12.0f), m.y, s, s};
+}
+
+void Game::DrawShopButton(ui::Context& ctx) {
+    const Rectangle r = ShopButtonRect(ctx);
+    const bool hovered = CheckCollisionPointRec(ctx.mouse, r);
+    ui::ButtonAnim& a = shopButton_;
+    a.hover += ((hovered || shopOpen_ ? 1.0f : 0.0f) - a.hover) * std::min(1.0f, ctx.dt * 10.0f);
+    a.press = std::max(0.0f, a.press - ctx.dt * 5.0f);
+    if (hovered) {
+        ctx.wantsHandCursor = true;
+        ctx.tooltip = "Shop: armour, weapons, pets (click)";
+    }
+    if (hovered && ctx.mousePressed) {
+        a.press = 1.0f;
+        if (shopOpen_) shopOpen_ = false;
+        else OpenShopOverlay();
+        SoundParams p;
+        p.priority = SoundPriority::Ui;
+        p.volume = 0.6f;
+        audio_.Play("ui/click", p);
+    }
+    const float grow = 1.0f + 0.07f * a.hover - 0.08f * a.press;
+    const Vector2 c{r.x + r.width * 0.5f, r.y + r.height * 0.5f};
+    const float h = r.width * 0.5f * grow;
+    const Rectangle body{c.x - h, c.y - h, h * 2.0f, h * 2.0f};
+    DrawRectangleRounded({body.x, body.y + ctx.S(4.0f), body.width, body.height}, 0.3f, 12, Color{0, 0, 0, 90});
+    DrawRectangleRounded(body, 0.3f, 12, gfx::Mix(ui::theme::kPanel, ui::theme::kPanelHover, a.hover));
+    ui::DrawRoundedBorder(body, ctx.S(14.0f), ctx.S(2.0f + a.hover), gfx::Mix(ui::theme::kBorder, ui::theme::kGold, a.hover));
+    const SpriteHandle sh = assets_.Find(sprites::kShopButton);
+    if (sh != kInvalidSprite) DrawSprite(assets_.Get(sh), {c.x, c.y - ctx.S(5.0f)}, h * 0.72f, 0.0f, WHITE);
+    ui::DrawTextCentered(*ctx.font, "Shop", {c.x, body.y + body.height - ctx.S(11.0f)}, ctx.S(17.0f) * grow,
+                         gfx::Mix(ui::theme::kText, ui::theme::kGoldLight, a.hover), ui::theme::kOutline, ctx.S(1.6f));
+}
+
 void Game::StartNewGame(const std::string& petId, const std::string& playerName) {
     inventoryOpen_ = false;
+    shopOpen_ = false;
     buildMode_ = BuildMode::Closed;
     // A fresh run starts at the Green Forest spawn with bare hands, a free Apple
     // Crossbow and the chosen starter pet at Level 1 (Phase 3).
@@ -1564,6 +1795,7 @@ void Game::ContinueGame() {
 
 void Game::EnterLoadedRun() {
     inventoryOpen_ = false;
+    shopOpen_ = false;
     buildMode_ = BuildMode::Closed;
     autosaveTimer_ = 0.0f;
     hintTimer_ = 0.0f;
@@ -1643,6 +1875,50 @@ void Game::DrawVfxLabOverlay(ui::Context& ctx) {
     };
     if (labPaused_) banner("PAUSED  -  press Backspace to resume");
     if (audio_.Muted()) banner("SOUND MUTED  -  press M to unmute");
+}
+
+// NPCs & Quests (2026-12-16): the dialogue and the Quest Journal hold the world still, like the World Map.
+void Game::OpenDialogue(int npc, int page) {
+    session_.CancelAim();
+    session_.SetTalkingNpc(npc);
+    dialogue_.Open(npc, page);
+    states_.Push(GameState::Dialogue);
+    SoundParams p;
+    p.priority = SoundPriority::Ui;
+    p.volume = 0.6f;
+    audio_.Play("ui/click", p);
+}
+
+void Game::CloseDialogue() {
+    session_.SetTalkingNpc(-1);
+    if (states_.Current() == GameState::Dialogue) states_.Pop();
+}
+
+void Game::DrawQuestUI(ui::Context& ctx) {
+    if (states_.Current() == GameState::Journal) {
+        const JournalScreen::Result r = journal_.Draw(ctx, input_, session_);
+        if (r.kind == JournalScreen::Result::Kind::Abandon) session_.AbandonQuest(r.npc);
+        if (r.kind == JournalScreen::Result::Kind::Close || IsKeyPressed(KEY_J)) states_.Pop();
+        return;
+    }
+    const int npc = dialogue_.Npc();
+    switch (dialogue_.Draw(ctx, input_, session_)) {
+        case DialogueScreen::Action::Close: CloseDialogue(); break;
+        case DialogueScreen::Action::Accept:
+            if (session_.AcceptQuest(npc, world_)) CloseDialogue();
+            break;
+        case DialogueScreen::Action::TurnIn: {
+            const QuestDef* q = session_.Quests().Current(npc);
+            const std::string thanks = q != nullptr ? q->thanks : std::string();
+            if (session_.TurnInQuest(npc)) dialogue_.AfterTurnIn(thanks);
+            break;
+        }
+        case DialogueScreen::Action::Abandon:
+            session_.AbandonQuest(npc);
+            CloseDialogue();
+            break;
+        case DialogueScreen::Action::None: break;
+    }
 }
 
 }  // namespace elymon

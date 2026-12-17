@@ -46,6 +46,7 @@ inline constexpr const char* kIconShard = "icons/elemental_shard";
 inline constexpr const char* kIconCore = "icons/boss_core";
 
 inline constexpr const char* kPlayerBody = "player/body";
+inline constexpr const char* kPlayerHead = "player/head";  // the head without the backpack (under a chestplate)
 inline constexpr const char* kPlayerHandLeft = "player/hand_left";
 inline constexpr const char* kPlayerHandRight = "player/hand_right";
 

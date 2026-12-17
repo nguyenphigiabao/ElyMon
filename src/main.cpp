@@ -160,6 +160,14 @@ elymon::LaunchOptions ParseArgs(int argc, char** argv) {
             options.bossMove = argv[++i];
         } else if (arg == "--die-at-frame" && hasValue) {
             options.dieAtFrame = std::atoi(argv[++i]);
+        } else if (arg == "--meet-npc" && hasValue) {
+            options.meetNpc = argv[++i];
+        } else if (arg == "--npc-dialogue" && hasValue) {
+            options.npcDialogue = std::atoi(argv[++i]);
+        } else if (arg == "--open-journal") {
+            options.openJournal = true;
+        } else if (arg == "--quest-demo") {
+            options.questDemo = true;
         } else if (arg == "--feed-meat-at" && hasValue) {
             options.feedMeatAt = std::atoi(argv[++i]);
         } else if (arg == "--hold-use" && i + 2 < argc) {
@@ -170,6 +178,11 @@ elymon::LaunchOptions ParseArgs(int argc, char** argv) {
             if (hasValue && std::string(argv[i+1]) == "sell") {
                 options.shopPreviewSide = elymon::TradeSide::Sell;
                 ++i;
+            } else if (hasValue && (std::string(argv[i+1]) == "armor" || std::string(argv[i+1]) == "weapons" ||
+                                    std::string(argv[i+1]) == "petgear")) {
+                const std::string g = argv[++i];
+                options.shopEquipGroup = g == "armor" ? 0 : g == "weapons" ? 1 : 2;
+                if (i + 1 < argc && argv[i+1][0] >= '0' && argv[i+1][0] <= '4' && argv[i+1][1] == 0) options.shopArmorSet = std::atoi(argv[++i]);
             } else if (hasValue && std::string(argv[i+1]) == "pets") {
                 options.shopPetsElement = 0;
                 ++i;
@@ -191,6 +204,25 @@ elymon::LaunchOptions ParseArgs(int argc, char** argv) {
             options.openInventory = true;
         } else if (arg == "--inventory-tab" && i + 1 < argc) {
             options.inventoryTab = std::atoi(argv[++i]);
+        } else if (arg == "--armor" && hasValue) {
+            const std::string v = argv[++i];
+            const char* names[] = {"leather", "knight", "guardian", "elemental", "celestial"};
+            for (int k = 0; k < 5; ++k) {
+                if (v == names[k]) options.armorSet = k + 1;
+            }
+        } else if (arg == "--minimap-zoom" && hasValue) {
+            options.minimapZoom = static_cast<float>(std::atof(argv[++i]));
+        } else if (arg == "--waypoint" && hasValue) {
+            const std::string v = argv[++i];
+            const auto comma = v.find(',');
+            if (comma != std::string::npos) {
+                options.hasWaypoint = true;
+                options.waypoint = {static_cast<float>(std::atof(v.substr(0, comma).c_str())), static_cast<float>(std::atof(v.substr(comma + 1).c_str()))};
+            }
+        } else if (arg == "--weapon" && hasValue) {
+            options.weapon = argv[++i];
+        } else if (arg == "--shop-sample") {
+            options.shopSample = true;
         } else if (arg == "--water-gear") {
             options.waterGear = true;
         } else if (arg == "--sample-items") {

@@ -20,16 +20,35 @@ public:
     TradeSide Side() const { return side_; }
     void Confirm(const ShopOffer& offer);
     // Base Pet Expansion: Advanced Pet Shop tab.
-    void OpenPets(int element = 0) { petsTab_ = true; element_ = element; receipt_.clear(); }
+    void OpenPets(int element = 0) { petsTab_ = true; equipTab_ = false; element_ = element; receipt_.clear(); }
+    // Player Equipments tab (2026-12-14): 0 Armor, 1 Weapons, 2 Pet Equipment; `set` 0-4 = Leather..Celestial.
+    void OpenEquipment(int group, int set = 0);
+    void Refuse(TradeResult result);  // a buy the session turned down: says why under the cards
     bool PetsTab() const { return petsTab_; }
     const std::string& PendingPet() const { return pendingPet_; }
     void ConfirmPet(const std::string& text, bool success) { receipt_ = text; receiptBad_ = !success; }
 
 private:
+    int DrawEquipment(ui::Context& ctx, const GameSession& session, const std::vector<ShopOffer>& offers, const AssetManager& assets,
+                      float left, float top, float scale);
+    int DrawGearCard(ui::Context& ctx, const GameSession& session, const ShopOffer& offer, int index, const AssetManager& assets,
+                     float left, float top, float scale, float x, float y);
     int DrawPets(ui::Context& ctx, const GameSession& session, const AssetManager& assets, float left, float top, float scale);
 
     TradeSide side_ = TradeSide::Buy;
+    int DrawList(ui::Context& ctx, const Inventory& inventory, const std::vector<ShopOffer>& offers, const AssetManager& assets,
+                 float left, float top, float scale);
+    float scroll_ = 0.0f;        // Buy / Sell list, design units (mouse wheel)
+    float scrollTarget_ = 0.0f;
     bool petsTab_ = false;
+    bool equipTab_ = false;
+    int equipGroup_ = 0;
+    int armorSet_ = 0;
+    ui::ButtonAnim equipTabButton_;
+    std::array<ui::ButtonAnim, 3> groupTabs_{};
+    std::array<ui::ButtonAnim, 5> setTabs_{};
+    std::array<std::string, 64> gearTips_;
+    std::array<std::string, 5> setTips_;
     int element_ = 0;
     std::vector<ui::ButtonAnim> buttons_;
     ui::ButtonAnim buyTab_, sellTab_, petsTabButton_, back_;

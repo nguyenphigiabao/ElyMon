@@ -260,7 +260,7 @@ void WorldRenderer::DrawIndicators(const GameSession& session, float time) {
     }
 }
 
-void WorldRenderer::DrawUnits(const GameSession& session, float time) {
+void WorldRenderer::DrawUnits(const GameSession& session, const World& world, float time) {
     const Rectangle near = {view_.x - 200.0f, view_.y - 200.0f, view_.width + 400.0f, view_.height + 400.0f};
     const bool cull = view_.width > 0.0f;
     // Phase 4C-1: loot bags lying on the ground (inventory was full). They bob and glint; fade in the last 10 s.
@@ -286,7 +286,7 @@ void WorldRenderer::DrawUnits(const GameSession& session, float time) {
         if (!u.alive) continue;
         if (u.kind == UnitKind::Wild) {
             if (u.dormant || (cull && !CheckCollisionPointRec(u.position, near))) continue;
-            if (const WildSpecies* s = session.Wildlife().SpeciesOf(u)) DrawWildUnit(u, *s, time);
+            if (const WildSpecies* s = session.Wildlife().SpeciesOf(u)) DrawWildUnit(u, *s, world, time);
             continue;
         }
         if (u.kind == UnitKind::Boss || u.kind == UnitKind::BossPart) continue;  // DrawBosses
@@ -308,6 +308,7 @@ void WorldRenderer::DrawUnits(const GameSession& session, float time) {
         gfx::FillTriangle(Sub(tail, Scale(n, 5.0f)), tail, Add(tail, Scale(d, 10.0f)), gfx::WithAlpha(Color{214, 72, 64, 255}, alpha));
         if (a.stuck < 0.0f) DrawLineEx(Sub(tail, Scale(d, 26.0f)), tail, 2.0f, Color{255, 250, 230, 70});  // speed streak
     }
+    DrawWeaponShots(session, near, cull);  // Weapon Expansion (2026-12-15)
     // Phase 4B-2: spit globs and web strands in flight.
     for (const WildlifeSystem::Shot& sh : session.Wildlife().Shots()) {
         const float a = std::atan2(sh.velocity.y, sh.velocity.x);
@@ -392,7 +393,7 @@ void WorldRenderer::DrawWildTelegraph(const Unit& u, const WildSpecies& s, float
     DrawRing(u.position, reach - 2.5f, reach, ang - 42.0f, ang + 42.0f, 20, gfx::WithAlpha(warn, 0.7f));
 }
 
-void WorldRenderer::DrawWildUnit(const Unit& u, const WildSpecies& s, float time) {
+void WorldRenderer::DrawWildUnit(const Unit& u, const WildSpecies& s, const World& world, float time) {
     if (u.id >= static_cast<int>(wild_.size())) wild_.resize(static_cast<std::size_t>(u.id) + 1);
     WildDraw& w = wild_[static_cast<std::size_t>(u.id)];
     if (w.generation != u.generation || w.data != &s.visual) {
@@ -436,6 +437,8 @@ void WorldRenderer::DrawWildUnit(const Unit& u, const WildSpecies& s, float time
         DrawRiggedPet(p, *any, time, w.anim, grow);
     }
     rigTint_ = WHITE;
+    // Swimming (2026-12-17): the same water veil and foam line as a swimming pet.
+    if (u.swimming) DrawImmersion(world, u.position, p.Radius() * palette::kPetVisualScale * grow, time, static_cast<float>(u.id) * 0.37f);
     if (u.hitFlash > 0.0f) FillCircleAlpha(u.position, u.radius * 1.05f, WHITE, 0.4f * u.hitFlash * fade);
     DrawStatusVisuals(u.status, u.position, u.radius, time, u.iceChillVisual > 0.0f);
 }

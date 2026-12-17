@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include "core/Config.h"
@@ -58,14 +59,51 @@ public:
         Vector2 camp{0.0f, 0.0f};
         Vector2 training{0.0f, 0.0f};
         bool hasTraining = false;
+        // 2026-12-14: bosses (Main = the shrine, or the boss itself while it is up; Sub = while one roams) and the waypoint.
+        struct BossMark {
+            Vector2 position;
+            Color color;
+            bool main;
+            bool awake;  // a Main Boss that is up (not just its shrine)
+            std::string name;  // shown on the World Map
+        };
+        std::vector<BossMark> bosses;
+        // NPCs & Quests (2026-12-16): quest givers of discovered biomes; state 0 Locked .. 4 Finished (QuestState).
+        struct NpcMark {
+            Vector2 position;
+            int state;
+            Color color;
+            std::string name;
+        };
+        std::vector<NpcMark> npcs;
+        bool hasWaypoint = false;
+        Vector2 waypoint{0.0f, 0.0f};
     };
-    // `area` in screen pixels; `span` = world units shown across the map.
+    // Bosses of discovered biomes, as the World Map shows them.
+    static void AddBosses(Markers& markers, const World& world, const GameSession& session);
+    // `area` in screen pixels; `span` = world units shown across the map at zoom 1.
     void Draw(const ui::Context& ctx, Rectangle area, const Markers& markers, float span) const;
+
+    // 2026-12-14: zoom (mouse wheel, centred on the cursor) and a view that drifts back to the player
+    // once the mouse leaves the map. Both conversions use the same view as Draw, at any zoom.
+    static constexpr float kMinZoom = 0.5f;
+    static constexpr float kMaxZoom = 4.0f;
+    void UpdateView(Rectangle area, Vector2 player, float span, Vector2 mouse, float wheel, float dt);
+    void SetZoom(float zoom);  // dev / tests: jump straight to a zoom
+    void ZoomBy(float factor);  // the + / - buttons (smooth, about the centre)
+    // The round minimap's + (which 0) and - (1) buttons on the rim: centre (and radius) in screen pixels.
+    static Vector2 ZoomButton(Rectangle area, int which, float* radius = nullptr);
+    float Zoom() const { return zoom_; }
+    Vector2 ScreenToWorld(Rectangle area, Vector2 player, float span, Vector2 screen) const;
+    Vector2 WorldToScreen(Rectangle area, Vector2 player, float span, Vector2 world) const;
 
     // Phase 4A-2 World Map (M): the whole world, unexplored land under fog, biome names and markers.
     // Returns true when the close button was clicked.
     void UpdateFog(const std::vector<std::uint8_t>& explored, int columns, int revision);
     bool DrawWorldMap(ui::Context& ctx, const World& world, const GameSession& session, const Markers& markers) const;
+    // The World Map's picture on screen, and a point on it in world coordinates (click -> waypoint, 2026-12-15).
+    static Rectangle WorldMapArea(const ui::Context& ctx);
+    static Vector2 WorldMapToWorld(const ui::Context& ctx, Rectangle bounds, Vector2 screen);
 
 private:
     Texture2D texture_{};
@@ -73,6 +111,11 @@ private:
     int fogRevision_ = -1;
     int fogColumns_ = 0;
     float unitsPerPixel_ = 16.0f;
+    float zoom_ = 1.0f;
+    float targetZoom_ = 1.0f;
+    Vector2 offset_{0.0f, 0.0f};  // view centre - player (world units)
+    Vector2 anchor_{0.0f, 0.0f};  // screen point the wheel zoomed about
+    bool anchored_ = false;
     Picture queued_;
     int queuedRow_ = 0;
 };

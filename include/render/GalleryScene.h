@@ -34,7 +34,7 @@ public:
     Action Update(float dt, const InputManager& input);
     void Draw(ui::Context& ctx, WorldRenderer& renderer, float time, float dt);
 
-    static constexpr int kPageCount = 11;
+    static constexpr int kPageCount = 12;
     // Phase 4B: the Wildlife page shows every species that has art (idle, running, close-up).
     void SetWildlife(const WildlifeDatabase* db);
     // Phase 4A: the Biomes page shows real terrain from the generated world.
@@ -52,6 +52,7 @@ private:
     void DrawBasePets(WorldRenderer& renderer, float time); // page 9: the 30 Base Pets by element
     void DrawCrystals(WorldRenderer& renderer, float time);   // page 10: the 18 Celestial crystals
     void DrawCelestials(WorldRenderer& renderer, float time); // page 11: crystal states + the 12 Celestial bodies
+    void DrawArmor(WorldRenderer& renderer, float time);      // page 12: the explorer in each armour set
     void Label(const std::string& text, Vector2 worldPos, float size = 18.0f);
 
     const AssetManager* assets_ = nullptr;

@@ -108,6 +108,10 @@ public:
     // The opaque deep-blue sea (the shader's last band, TerrainRenderer `wd - 340`): no air to breathe there.
     static constexpr float kSeaDeep = 340.0f;
     bool DeepSea(Vector2 p) const;
+    // 0 on ground, ice, lava and the shallow wading edge, ramping to 1 past the wading line (>= 0.5 = swimming).
+    // Swimmers move at Lerp(1, kSwimSpeed, SwimDepth): the player, the pet and wild animals (2026-12-17).
+    static constexpr float kSwimSpeed = 0.2f;
+    float SwimDepth(Vector2 p) const;
     Biome BiomeAt(Vector2 p) const;         // biome with the largest weight
     // What the water is here (visual meaning and ambient sound).
     enum class Liquid : std::uint8_t { Water, Ice, Swamp, Sea, Lava };

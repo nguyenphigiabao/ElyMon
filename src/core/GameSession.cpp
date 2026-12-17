@@ -11,6 +11,7 @@
 #include "systems/VfxLibrary.h"
 #include "systems/ElementVfx.h"
 #include "systems/MythicVfx.h"
+#include "systems/CelestialVfx.h"
 #include "gfx/Palette.h"
 #include "world/World.h"
 
@@ -66,12 +67,16 @@ void GameSession::StartNewRun(World& world, const std::string& starterPetId, con
     player_.Reset(playerConfig, config_.progression, world.SpawnPoint());
     equipment_.Reset();
     petGear_.fill(ItemId::None);
+    gearStats_ = {};
+    wardCooldown_ = 0.0f;
     MutableItemInfo(ItemId::Apple).stack = std::max(1, config_.items.appleMaxStack);
     GiveStarterItems();
     world.Buildings().clear();
     nextBuildingId_ = 1;
     bags_.clear();
     arrows_.clear();
+    ResetWeapons();
+    hasWaypoint_ = false;
     bowDraw_ = bowCooldown_ = 0.0f;
     wasDrawing_ = false;
     resources_.Reset(world);
@@ -102,6 +107,10 @@ void GameSession::StartNewRun(World& world, const std::string& starterPetId, con
     bosses_.Reset(nullptr);          // Phase 4G: the unit list above is already new
     celestials_.Init(&bosses_);
     celestials_.Generate(world, rotationIndex_);  // Celestial crystals of the first cycle
+    quests_.Reset();
+    npcSeen_ = {};
+    talkingNpc_ = -1;
+    PlaceNpcs(world);
     // Exploration starts over: only the camp surroundings are known.
     exploreCols_ = static_cast<int>(std::ceil(world.Bounds().width / kExploreCell));
     exploreRows_ = static_cast<int>(std::ceil(world.Bounds().height / kExploreCell));
@@ -373,6 +382,9 @@ std::vector<ClearCircle> GameSession::Occupied(const World& world) const {
     for (const Unit& u : units_.Units()) {
         if (u.alive) out.push_back({u.position, u.radius + 8.0f});
     }
+    for (int i = 0; i < kNpcCount; ++i) {
+        if (quests_.Npc(i).placed) out.push_back({quests_.Npc(i).position, kNpcRadius + 60.0f});
+    }
     return out;
 }
 
@@ -421,6 +433,7 @@ void GameSession::UpdateRotation(float dt, World& world) {
             wildlife_.OnShiftEnd(world, units_, player_.Position());
             bosses_.OnShiftEnd(BossContext(&world));
             celestials_.OnShiftEnd(world, rotationIndex_, BossContext(&world));  // a new scatter of crystals
+            PlaceNpcs(world);  // NPCs follow their biome to its new region (those with a quest stay put)
         }
         return;
     }
@@ -435,6 +448,7 @@ void GameSession::UpdateRotation(float dt, World& world) {
     }
     if (!rc.enabled || rotationPaused_) return;
     if (bosses_.Engaged()) return;  // Phase 4G: the land holds still while a boss fight lasts
+    if (quests_.HoldsShift()) return;  // NPC quests: the timer stops (not reset) until every quest is rewarded
     shiftTimer_ -= dt;
     if (shiftPhase_ == ShiftPhase::Calm && shiftTimer_ <= rc.warningSeconds) {
         shiftPhase_ = ShiftPhase::Warning;
@@ -474,6 +488,7 @@ void GameSession::DevJumpRotation(World& world, int index) {
     RebuildWildlife(world);
     bosses_.OnShiftEnd(BossContext(&world));
     celestials_.OnShiftEnd(world, rotationIndex_, BossContext(&world));
+    PlaceNpcs(world, NpcPlace::All);
 }
 
 void GameSession::SprintDust(float dt, const World& world) {
@@ -529,9 +544,7 @@ GameSession::Footing GameSession::FootingAt(const World& world, Vector2 p, bool 
         return f;
     }
     if (waterWalker) return f;
-    // Shallow edges, fords and sandbars stay walking ground (Free > 0); past the old wading line it is swimming,
-    // blended over a short ramp so the slowdown does not snap.
-    const float swim = Clamp(-t.Free(p) / 14.0f + 0.5f, 0.0f, 1.0f);
+    const float swim = t.SwimDepth(p);
     if (swim <= 0.0f) return f;
     f.swimming = swim >= 0.5f;
     f.speed = naturalSwimmer ? 1.0f : Lerp(1.0f, kSwimSpeed, swim);
@@ -714,6 +727,7 @@ void GameSession::Update(float dt, const FrameInput& rawInput, World& world) {
     if (input.selectItem >= 0 && input.selectItem < kHotbarSlotCount) SelectSlot(input.selectItem);
 
     SyncGear();
+    UpdateCelestialWard(dt);
     UpdateFooting(world);
     player_.Update(dt, input.move, input.aimWorld, input.sprint);
     if (const float dot = player_.TakeDotReport(); dot > 0.5f) {
@@ -727,6 +741,7 @@ void GameSession::Update(float dt, const FrameInput& rawInput, World& world) {
     player_.SetPosition(position);
     UpdateExploration(world);
     UpdateRotation(dt, world);
+    UpdateNpcs(dt, world);
 
     if (input.cancelBowDraw) {
         bowDraw_ = 0;
@@ -743,6 +758,8 @@ void GameSession::Update(float dt, const FrameInput& rawInput, World& world) {
     if (!HandleTaming(dt, input, world)) HandleItems(input);
     UpdateBow(dt, input);
     UpdateArrows(dt, world);
+    UpdateWeapon(dt, input, world);
+    UpdateWeaponShots(dt, world);
     UpdateBags(dt);
 
     if (pet_.Valid()) {
@@ -1296,6 +1313,7 @@ void GameSession::HandleWildDeaths() {
 void GameSession::RewardKill(const UnitSystem::Death& death) {
     const WildSpecies* s = wildlife_.Species(death.species);
     if (s == nullptr) return;
+    QuestKill(s->id);
     const Vector2 p = death.position;
     Inventory& items = player_.Items();
     PlaySfx("wild/die", p, SoundPriority::Impact, 0.8f, 0.0f, s->pitch);
@@ -1308,6 +1326,11 @@ void GameSession::RewardKill(const UnitSystem::Death& death) {
     if (s->shardChance > 0.0f && std::uniform_real_distribution<float>(0.0f, 1.0f)(rng_) < s->shardChance) {
         GiveItem(ItemId::ElementalShard, 1, p, false);
         effects_.Text({p.x, p.y - 58.0f}, "+1 Elemental Shard", Color{170, 220, 255, 255}, 22.0f, 1.6f);
+    }
+    // Player Equipment: Elite beasts rarely carry a Guardian Emblem (Sub-Bosses always do).
+    if (s->elite && std::uniform_real_distribution<float>(0.0f, 1.0f)(rng_) < kEliteEmblemChance) {
+        GiveItem(ItemId::GuardianEmblem, 1, p, false);
+        effects_.Text({p.x, p.y - 108.0f}, "+1 Guardian Emblem", Color{255, 214, 120, 255}, 22.0f, 1.8f);
     }
     // Phase 4C-1: animal drops (meat, hide, fangs, silk...).
     float dropY = p.y - 82.0f;
@@ -1384,6 +1407,7 @@ void GameSession::Die() {
     equipment_.Reset();
     GiveStarterItems();  // the Apple Crossbow is a starter item (kept, PHASE_4_PLAN 14.1)
     arrows_.clear();
+    ResetWeapons();
     bowDraw_ = 0.0f;
     aimingSlot_ = -1;
     appleCooldown_ = feederCooldown_ = 0.0f;
@@ -1488,7 +1512,7 @@ void GameSession::GiveStarterItems() {
 }
 
 TradeResult GameSession::TradeAtShop(const ShopOffer& offer, TradeSide side) {
-    const auto result = Trade(player_.Items(), offer, side);
+    const auto result = Trade(player_.Items(), offer, side, player_.Level());
     if (result == TradeResult::Success) RefreshHeld();
     return result;
 }
@@ -1607,6 +1631,45 @@ bool GameSession::HoldingSerpentFang() const {
 void GameSession::SyncGear() {
     player_.SetWaterWalker(player_.Items().Worn(GearSlot::Boots) == ItemId::DuckFeedBoots);
     if (pet_.Valid()) pet_.waterWalk = PetWorn(PetGearSlot::Accessory) == ItemId::PetFloat;
+    // Armour: recomputed from what is worn, never added on top of the player's stats.
+    gearStats_ = GearStatsOf(player_.Items().gear);
+    player_.SetGearStats(static_cast<float>(gearStats_.armor), static_cast<float>(gearStats_.hp),
+                         gearStats_.fullSet == ArmorSet::Elemental ? kElementalSetResist : 0.0f);
+}
+
+void GameSession::UpdateCelestialWard(float dt) {
+    wardCooldown_ = std::max(0.0f, wardCooldown_ - dt);
+    if (gearStats_.fullSet != ArmorSet::Celestial || wardCooldown_ > 0.0f || player_.IsDead()) return;
+    if (player_.Hp() >= player_.MaxHp() * kCelestialWardThreshold) return;
+    if (player_.Status().ShieldAmount() > 0.0f) return;  // one layer at a time: never stacks on another shield
+    const float amount = player_.MaxHp() * kCelestialWardShare;
+    player_.Status().Apply(StatusType::Shield, kCelestialWardSeconds, amount);
+    wardCooldown_ = kCelestialWardCooldown;
+    const Vector2 p = player_.Position();
+    celestialvfx::Ward(effects_, p, player_.Radius() * 1.6f, Biome::FrozenTundra);
+    effects_.Text({p.x, p.y - 64.0f}, "Celestial Ward +" + std::to_string(static_cast<int>(amount)), Color{200, 236, 255, 255}, 24.0f, 1.4f);
+    PlaySfx("celestial/ward", p, SoundPriority::Impact, 0.9f);
+}
+
+void GameSession::DevShopSample() {
+    player_.SetLevel(30);
+    Inventory& inv = player_.Items();
+    inv.gold += 2400;
+    inv.Add(ItemId::Feather, 40);
+    inv.Add(ItemId::ElementalShard, 6);
+    inv.Add(ItemId::GuardianEmblem, 1);
+    inv.Add(ItemId::CelestialShard, 9);
+    inv.gear[static_cast<std::size_t>(GearSlot::Helmet)] = ItemId::KnightHelmet;
+    inv.gear[static_cast<std::size_t>(GearSlot::Chestplate)] = ItemId::KnightChestplate;
+    inv.Add(ItemId::KnightPants, 1);
+    SyncGear();
+    player_.Heal(player_.MaxHp());
+}
+
+void GameSession::DevWearArmor(ArmorSet set) {
+    for (GearSlot slot : kArmorSlots) player_.Items().gear[static_cast<std::size_t>(slot)] = ArmorItem(set, slot);
+    SyncGear();
+    player_.Heal(player_.MaxHp());
 }
 
 bool GameSession::EquipFromSlot(int slot) {
