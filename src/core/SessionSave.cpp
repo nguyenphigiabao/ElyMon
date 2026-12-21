@@ -192,10 +192,16 @@ bool BuildingSiteOk(const World& world, const Building& b, const std::vector<Bui
     return true;
 }
 
-void SettleMovedBuildings(const World& world, std::vector<Building>& buildings) {
+bool BuildingWet(const World& world, const Building& b) {
+    const float r = world.BuildingSpecOf(b.kind).radius;
+    return world.GetTerrain().Water(b.position) > -r || world.GetTerrain().Free(b.position) < r;
+}
+
+// wetOnly: only buildings standing in water / blocked ground move (the save is from this map size).
+void SettleMovedBuildings(const World& world, std::vector<Building>& buildings, bool wetOnly = false) {
     std::vector<Building> placed;
     for (Building b : buildings) {
-        if (!BuildingSiteOk(world, b, placed)) {
+        if (wetOnly ? BuildingWet(world, b) : !BuildingSiteOk(world, b, placed)) {
             const Vector2 from = b.position;
             bool found = false;
             for (float ring = 40.0f; ring <= 2400.0f && !found; ring += 40.0f) {
@@ -285,6 +291,7 @@ json GameSession::CaptureSave(const World& world) const {
         d["celestials"] = {{"cycle", celestials_.Cycle()}, {"crystals", std::move(list)}};
     }
     if (hasWaypoint_) d["waypoint"] = {{"x", waypoint_.x}, {"y", waypoint_.y}};  // minimap waypoint (optional)
+    d["staff"] = {{"stacks", staffStacks_}, {"element", staffElement_}};  // Arcane Staff evolution / ElemenStaff (2026-12-21)
     d["quests"] = quests_.Save();  // NPCs & Quests (2026-12-16, optional key; the shift hold follows from active quests)
 
     json& p = d["player"];
@@ -633,7 +640,10 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
     collision_.ResolveCircle(world, position, player_.Radius(), 8, CollisionSystem::Mode::Walker);
     player_.SetPosition(position);
 
+    // A save from another map size, or one whose building now stands in water (terrain generation changed, e.g.
+    // the 2026-12-18 biome border fix): misplaced buildings move to the nearest valid spot.
     if (moved.x != 0.0f || moved.y != 0.0f) SettleMovedBuildings(world, buildings);
+    else SettleMovedBuildings(world, buildings, true);
     world.Buildings() = std::move(buildings);
     nextBuildingId_ = 1;
     for (const Building& b : world.Buildings()) nextBuildingId_ = std::max(nextBuildingId_, b.id + 1);
@@ -685,6 +695,7 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
 
     // NPCs & Quests: progress as saved. NPCs keep their spot; one without a quest whose spot is no longer valid
     // (another map size, a building, a Sub-Boss lair) gets a new one, and so does one without a spot at all.
+    // Aggressive nests do not count here: they settle in after a shift, so one may have grown near an NPC.
     if (hasQuests) {
         quests_ = savedQuests;
         std::vector<Vector2> spots;
@@ -697,7 +708,7 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
         bosses_.SetLairAvoid(spots, kNpcSubBossClear);  // lairs as they were when the save was made
         for (int i = 0; i < kNpcCount; ++i) {
             NpcRecord& n = quests_.MutableNpc(i);
-            if (n.placed && !n.active && !NpcSpotOk(world, NpcTable()[static_cast<std::size_t>(i)].biome, n.position, true)) n.placed = false;
+            if (n.placed && !n.active && !NpcSpotOk(world, NpcTable()[static_cast<std::size_t>(i)].biome, n.position, true, false)) n.placed = false;
             if (n.placed && n.active && !InBounds(world, n.position)) n.placed = false;
         }
         PlaceNpcs(world, NpcPlace::Missing);
@@ -715,6 +726,12 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
         const Rectangle b = world.Bounds();
         const float x = (*wp)["x"].get<float>(), y = (*wp)["y"].get<float>();
         if (std::isfinite(x) && std::isfinite(y)) SetWaypoint({std::clamp(x, b.x, b.x + b.width), std::clamp(y, b.y, b.y + b.height)});
+    }
+    staffStacks_ = 0;
+    staffElement_ = 0;
+    if (const auto st = data.find("staff"); st != data.end() && st->is_object()) {
+        if (st->contains("stacks") && (*st)["stacks"].is_number_integer()) staffStacks_ = std::clamp((*st)["stacks"].get<int>(), 0, kStaffEvolution);
+        if (st->contains("element") && (*st)["element"].is_number_integer()) staffElement_ = std::clamp((*st)["element"].get<int>(), 0, kStaffElements - 1);
     }
     return true;
 }

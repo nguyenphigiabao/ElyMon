@@ -242,7 +242,10 @@ float Pet::TakeDamage(float rawDamage) {
     const float afterShield = status.AbsorbDamage(reduced);
     const float before = hp_;
     hp_ = std::max(0.0f, hp_ - afterShield);
-    if (hp_ <= 0.0f) KnockOut(rules_.respawnSeconds);
+    if (hp_ <= 0.0f) {
+        fainted = true;
+        KnockOut(rules_.respawnSeconds);
+    }
     return before - hp_;
 }
 
@@ -250,7 +253,10 @@ float Pet::Suffocate(float amount) {
     if (amount <= 0.0f || IsKnockedOut()) return 0.0f;
     const float before = hp_;
     hp_ = std::max(0.0f, hp_ - amount);
-    if (hp_ <= 0.5f) KnockOut(rules_.respawnSeconds);
+    if (hp_ <= 0.5f) {
+        fainted = true;
+        KnockOut(rules_.respawnSeconds);
+    }
     return before - hp_;
 }
 

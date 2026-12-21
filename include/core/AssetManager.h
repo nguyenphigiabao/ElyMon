@@ -45,6 +45,11 @@ struct SpriteDefinition {
 
 enum class FontRole { UI = 0, Title = 1 };
 
+// Fully transparent texels of baked art hold RGB 0; mipmaps and bilinear filtering blend that
+// black into the edges (a dark fringe on light art when it is drawn small). This copies the
+// nearest visible colour into them. Alpha and every visible texel stay exactly the same.
+void BleedTransparentTexels(Image& image);
+
 // Owns every texture and font (RAII). Sprites are looked up by id; if a PNG with
 // the same id exists under assets/, it is used instead of the procedural art.
 class AssetManager {

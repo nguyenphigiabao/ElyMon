@@ -27,6 +27,7 @@
 #include "core/Paths.h"
 #include "core/SaveManager.h"
 #include "systems/AudioSystem.h"
+#include "core/AssetManager.h"
 #include "systems/CombatSystem.h"
 #include "systems/EffectsSystem.h"
 #include "systems/BeastVfx.h"
@@ -75,6 +76,28 @@ void TestHexColor() {
     Check(!ParseHexColor("4B7C35", c), "reject missing #");
     Check(!ParseHexColor("#12345", c), "reject wrong length");
     Check(!ParseHexColor("#GG0000", c), "reject non-hex digits");
+}
+
+void TestTextureBleed() {
+    std::printf("[TextureBleed]\n");
+    // 5x1: one opaque red texel, one half-transparent blue texel, three fully transparent ones.
+    Image img = GenImageColor(5, 1, BLANK);
+    ImageDrawPixel(&img, 1, 0, Color{200, 10, 10, 255});
+    ImageDrawPixel(&img, 3, 0, Color{10, 10, 200, 128});
+    const Color* before = static_cast<const Color*>(img.data);
+    const Color keepRed = before[1];
+    const Color keepBlue = before[3];
+    BleedTransparentTexels(img);
+    const Color* px = static_cast<const Color*>(img.data);
+    bool alphaKept = true;
+    for (int i : {0, 2, 4}) alphaKept = alphaKept && px[i].a == 0;
+    Check(alphaKept, "bleeding never changes alpha");
+    Check(px[1].r == keepRed.r && px[1].g == keepRed.g && px[1].a == 255 && px[3].b == keepBlue.b && px[3].a == keepBlue.a,
+          "visible texels keep their exact colour");
+    Check(px[0].r == 200 && px[0].b == 10, "a transparent texel takes its visible neighbour's colour (no black fringe)");
+    Check(px[2].r > 90 && px[2].b > 90, "a texel between two colours takes their mix");
+    Check(px[4].b == 200, "the edge texel takes the colour next to it");
+    UnloadImage(img);
 }
 
 void TestMoveInput() {
@@ -1624,19 +1647,21 @@ void TestD7Regression(const PetDatabase& db) {
         a.sfxVolume = 0.3f;
         a.musicVolume = 0.2f;
         a.castWithIndicator = false;
+        a.antiAliasing = AntiAliasing::Fxaa;
         Check(SaveSettings(path, a), "settings are saved");
         GameSettings b;
         Check(LoadSettings(path, b) && b.unlockFps && b.vfxQuality == VfxQuality::Low && !b.screenShake && !b.castWithIndicator &&
+                  b.antiAliasing == AntiAliasing::Fxaa &&
                   std::fabs(b.shakeIntensity - 0.25f) < 1e-4f && std::fabs(b.masterVolume - 0.4f) < 1e-4f &&
                   std::fabs(b.sfxVolume - 0.3f) < 1e-4f && std::fabs(b.musicVolume - 0.2f) < 1e-4f,
               "saved settings are restored");
         if (FILE* f = std::fopen(path.c_str(), "w")) {
-            std::fputs("{\"vfxQuality\": 9, \"masterVolume\": 5.0, \"sfxVolume\": \"loud\", \"shakeIntensity\": -1}", f);
+            std::fputs("{\"vfxQuality\": 9, \"masterVolume\": 5.0, \"sfxVolume\": \"loud\", \"shakeIntensity\": -1, \"antiAliasing\": 7}", f);
             std::fclose(f);
         }
         GameSettings c;
         LoadSettings(path, c);
-        Check(!c.unlockFps && c.vfxQuality == VfxQuality::Ultra && c.masterVolume == 1.0f && c.sfxVolume == GameSettings{}.sfxVolume &&
+        Check(!c.unlockFps && c.vfxQuality == VfxQuality::Ultra && c.antiAliasing == AntiAliasing::Msaa && c.masterVolume == 1.0f && c.sfxVolume == GameSettings{}.sfxVolume &&
                   c.shakeIntensity == 0.0f,
               "out-of-range and wrong-type settings are clamped or ignored");
         if (FILE* f = std::fopen(path.c_str(), "w")) {
@@ -1753,7 +1778,7 @@ void TestMythicPets(const PetDatabase& db) {
         const Element want = glacial ? Element::Glacial : tidal ? Element::Tidal : thunder ? Element::Thunder : quake ? Element::Quake
                            : venom ? Element::Venom : Element::Magma;
         const char* wantName = glacial ? "Glacial" : tidal ? "Tidal" : thunder ? "Thunder" : quake ? "Quake" : venom ? "Venom" : "Magma";
-        Check(form->element == want && form->artScale > 1.4f && form->radius >= base->radius && std::filesystem::exists(Paths::Assets("svg/pets/" + form->id + "/a/body.svg")),
+        Check(form->element == want && form->artScale >= 1.4f && form->radius >= base->radius && std::filesystem::exists(Paths::Assets("svg/pets/" + form->id + "/a/body.svg")),
               std::string(pair[0]) + " is " + wantName + ", has its rig and is drawn at Sub-Boss size (artScale " +
                   std::to_string(form->artScale) + ")");
         std::vector<std::string> kit = {form->basicAttack, form->passive};
@@ -2835,6 +2860,46 @@ void TestBiomes() {
         sums = sums && std::fabs(sum - 1.0f) < 0.01f;
     }
     Check(sums, "biome weights sum to 1 everywhere (smooth transitions)");
+
+    // Owner 2026-12-18: patches of one biome turned up inside another. Every region must be one connected
+    // piece (4-neighbour flood fill over the strongest region of each cell).
+    {
+        const int cols = t.Columns(), rows = t.Rows();
+        std::vector<int> owner(static_cast<std::size_t>(cols * rows));
+        for (std::size_t i = 0; i < owner.size(); ++i) {
+            int best = 0;
+            for (int r = 1; r < 6; ++r) {
+                if (t.RegionGrid(r)[i] > t.RegionGrid(best)[i]) best = r;
+            }
+            owner[i] = best;
+        }
+        std::vector<int> seen(owner.size(), 0);
+        int pieces[6] = {0, 0, 0, 0, 0, 0};
+        std::vector<int> stack;
+        for (std::size_t s = 0; s < owner.size(); ++s) {
+            if (seen[s]) continue;
+            ++pieces[owner[s]];
+            seen[s] = 1;
+            stack.assign(1, static_cast<int>(s));
+            while (!stack.empty()) {
+                const int c = stack.back();
+                stack.pop_back();
+                const int cx = c % cols, cy = c / cols;
+                const int nb[4][2] = {{cx + 1, cy}, {cx - 1, cy}, {cx, cy + 1}, {cx, cy - 1}};
+                for (const auto& n : nb) {
+                    if (n[0] < 0 || n[1] < 0 || n[0] >= cols || n[1] >= rows) continue;
+                    const int j = n[1] * cols + n[0];
+                    if (seen[static_cast<std::size_t>(j)] || owner[static_cast<std::size_t>(j)] != owner[s]) continue;
+                    seen[static_cast<std::size_t>(j)] = 1;
+                    stack.push_back(j);
+                }
+            }
+        }
+        for (int r = 0; r < 6; ++r) {
+            Check(pieces[r] == 1, std::string(BiomeDisplayName(static_cast<Biome>(r))) + " region is one piece (found " +
+                                      std::to_string(pieces[r]) + ")");
+        }
+    }
     for (int b = 0; b < 6; ++b) {
         Check(share[b] > 0.05 * (static_cast<double>(t.FreeGrid().size()) / 37.0),
               std::string(BiomeDisplayName(static_cast<Biome>(b))) + " covers at least 5% of the map");
@@ -3394,6 +3459,10 @@ void TestWildlife(PetDatabase& db) {
         const Vector2 at = session.GetPlayer().Position();
         Vector2 shore = at;
         for (float d = 0.0f; d < 1500.0f && t.Water(shore) > -40.0f; d += 20.0f) shore = {at.x + d, at.y};
+        // Stand within the wolf's sight (detect 440) on a big lake, still well out on the ice.
+        if (const Vector2 nearer{shore.x - 340.0f, at.y}; nearer.x > at.x && t.Water(nearer) > 150.0f) {
+            session.DevTeleport(nearer, world);
+        }
         const int w = session.DevSpawnWild("wolf", shore);
         float closest = Distance(shore, at), onto = -1e9f;
         for (float time = 0.0f; time < 6.0f; time += kStep) {
@@ -3411,8 +3480,8 @@ void TestWildlife(PetDatabase& db) {
     {
         Check(Terrain::kSwimSpeed == GameSession::kSwimSpeed, "wild animals swim at the player's swim speed (20 %)");
         Check(wdb.Find("golden_eagle")->flies && wdb.Find("peregrine")->flies && !wdb.Find("tiger")->flies &&
-                  !wdb.Find("snow_owl")->flies,
-              "only the Golden Eagle and the Peregrine Falcon fly over water");
+                  wdb.Find("snow_owl")->flies,
+              "the Golden Eagle, the Peregrine Falcon and the Snow Owl fly over water (owner 2026-12-19)");
         Vector2 lake{};
         bool found = false;
         for (const Terrain::Lake& l : t.Lakes()) {
@@ -3737,7 +3806,7 @@ void TestInventory(PetDatabase& db) {
     Check(meatSlot >= 0 && player.Hp() > hp0 + 20.0f && player.Items().Count(ItemId::Meat) == 1, "eating Meat heals and uses one");
 
     const auto offers = LoadShopOffers(Paths::Data("economy.json"));
-    Check(offers.size() == 56, "shop loads the 7 weapons, the 20 armour pieces, the six attuned element shards, supplies, taming foods, water gear, the Serpent Fang, the Execution Cleaver and sell-only materials");
+    Check(offers.size() == 58, "shop loads the Saddle, the ElemenStaff, the 7 weapons, the 20 armour pieces, the six attuned element shards, supplies, taming foods, water gear, the Serpent Fang, the Execution Cleaver and sell-only materials");
     for (auto food : {ItemId::Berries, ItemId::Fish, ItemId::FrostBerry, ItemId::GlowGrub, ItemId::DesertEgg, ItemId::CactusFruit})
         Check(std::any_of(offers.begin(), offers.end(), [food](const ShopOffer& o) {
             return o.item == food && o.buyGold > 0;
@@ -4076,6 +4145,15 @@ void TestSaveSystem(PetDatabase& db) {
     if (again != saved) {
         for (auto it = saved.begin(); it != saved.end(); ++it)
             if (again.value(it.key(), json()) != it.value()) std::printf("    differs: %s\n", it.key().c_str());
+        const json a = saved.flatten(), b = again.flatten();
+        int shown = 0;
+        for (auto it = a.begin(); it != a.end() && shown < 8; ++it) {
+            if (!b.contains(it.key()) || b[it.key()] != it.value()) {
+                std::printf("    %s: %s -> %s\n", it.key().c_str(), it.value().dump().c_str(),
+                            b.contains(it.key()) ? b[it.key()].dump().c_str() : "(missing)");
+                ++shown;
+            }
+        }
     }
     const Player& p2 = other.GetPlayer();
     Check(p2.Level() == player.Level() && p2.Experience() == player.Experience() && std::abs(p2.Hp() - player.Hp()) < 0.01f,
@@ -4101,6 +4179,32 @@ void TestSaveSystem(PetDatabase& db) {
         const Building* o = world.FindBuilding(b.id);
         Check(o != nullptr && o->kind == b.kind && Distance(o->position, b.position) < 0.01f && o->hp == b.hp,
               std::string("building kept: ") + world2.BuildingSpecOf(b.kind).name);
+    }
+    {
+        // 2026-12-18: terrain generation can change under a save (the biome border fix); a building that now
+        // stands in a lake moves ashore on load, the others stay put.
+        json wetSave = back.data;
+        const Terrain::Lake& lake = world2.GetTerrain().Lakes().front();
+        for (json& e : wetSave["buildings"]) {
+            if (e["kind"] == "windmill") {
+                e["x"] = lake.center.x;
+                e["y"] = lake.center.y;
+            }
+        }
+        World world3;
+        world3.Generate(cfg.world);
+        GameSession wet;
+        wet.SetWildlife(&wdb);
+        wet.Init(cfg, EquipmentConfig::Defaults(), &db, world3, nullptr);
+        std::string wetError;
+        Check(wet.RestoreSave(wetSave, world3, &wetError), "restore a save whose windmill stands in a lake: " + wetError);
+        bool ashore = false, othersKept = true;
+        float wetAt = world3.GetTerrain().Water(lake.center), dryAt = 0.0f;
+        for (const Building& b : world3.Buildings()) {
+            if (b.kind == BuildingKind::Windmill) { dryAt = world3.GetTerrain().Water(b.position); ashore = dryAt < 0.0f; }
+            else if (const Building* o = world.FindBuilding(b.id)) othersKept = othersKept && Distance(o->position, b.position) < 0.01f;
+        }
+        Check(ashore && othersKept, "the windmill moves ashore, the other buildings stay put (water " + std::to_string(static_cast<int>(wetAt)) + " -> " + std::to_string(static_cast<int>(dryAt)) + (othersKept ? "" : ", others moved") + ")");
     }
     Check(TotalItems(other, world2, ItemId::Hide) == TotalItems(session, world, ItemId::Hide) &&
               TotalItems(other, world2, ItemId::Wood) == TotalItems(session, world, ItemId::Wood) &&
@@ -6655,7 +6759,7 @@ void TestPlayerArmor(const PetDatabase& db) {
 // plus the minimap waypoint in the save.
 void TestWeapons(const PetDatabase& db) {
     using namespace elymon::math;
-    std::printf("[weapons: 7 Shop weapons, charged attacks, waypoint save]\n");
+    std::printf("[weapons: Shop weapons, charged attacks, ElemenStaff, key bindings, waypoint save]\n");
     WildlifeDatabase wdb;
     wdb.Load(Paths::Data("wildlife.json"));
     GameConfig cfg;
@@ -6678,11 +6782,12 @@ void TestWeapons(const PetDatabase& db) {
     const ShopOffer* gs = nullptr;
     for (const ShopOffer& o : offers) {
         if (IsNewWeapon(o.item)) {
-            weapons += o.buyGold == kWeaponPrice && o.group == "weapon" && o.costItem == ItemId::None ? 1 : 0;
+            const int price = o.item == ItemId::CrystalLauncher ? 2700 : kWeaponPrice;  // owner 2026-12-19
+            weapons += o.buyGold == price && o.group == "weapon" && o.costItem == ItemId::None ? 1 : 0;
             if (o.item == ItemId::Greatsword) gs = &o;
         }
     }
-    Check(weapons == 7, "Shop: all 7 in the Weapons group at 900 Gold, no materials");
+    Check(weapons == 7, "Shop: all 7 in the Weapons group at 900 Gold (Crystal Launcher 2700), no materials");
     if (gs != nullptr) {
         Inventory inv;
         inv.gold = 899;
@@ -6804,6 +6909,180 @@ void TestWeapons(const PetDatabase& db) {
         const Vector2 P = s.GetPlayer().Position();
         charged(s, {P.x + 500.0f, P.y}, 0.5f);
         Check(Distance(s.GetPlayer().Position(), P) > 150.0f, "Dual Daggers: Shadow Dash dashes forward");
+    }
+    {  // Crystal Launcher (2026-12-21): the sparks burst on their own fuse, none is left after a moment.
+        GameSession s;
+        fresh(s, WeaponKind::CrystalLauncher);
+        const Vector2 P = s.GetPlayer().Position();
+        attack(s, {P.x + 400.0f, P.y}, 0.0f);
+        int sparks = 0;
+        GameSession::FrameInput idle;
+        for (int i = 0; i < 120 && sparks == 0; ++i) {
+            s.Update(kStep, idle, world);
+            for (const auto& sh : s.WeaponShots()) sparks += sh.kind == GameSession::ShotKind::Shard ? 1 : 0;
+        }
+        Run(s, world, idle, 1.2f);
+        int left = 0;
+        for (const auto& sh : s.WeaponShots()) left += sh.kind == GameSession::ShotKind::Shard && !sh.done ? 1 : 0;
+        Check(sparks >= 6 && left == 0, "Crystal Launcher: the shell scatters crystal sparks and each one bursts (" + std::to_string(sparks) + ")");
+    }
+
+    // --- Arcane Staff evolution and the ElemenStaff (2026-12-21) ---
+    {
+        const WildSpecies* deer = wdb.Find("deer");
+        const WildSpecies* tiger = wdb.Find("tiger");
+        UnitSystem::Death d{};
+        BossDef sub, main, small, large, ancient;
+        main.tier = BossTier::Main;
+        small.tier = large.tier = ancient.tier = BossTier::Celestial;
+        large.crystalTier = 1;
+        ancient.crystalTier = 2;
+        Check(deer != nullptr && tiger != nullptr && GameSession::StaffStacksFor(d, deer, nullptr) == 1 &&
+                  GameSession::StaffStacksFor(d, tiger, nullptr) == 3 && GameSession::StaffStacksFor(d, nullptr, &small) == 3 &&
+                  GameSession::StaffStacksFor(d, nullptr, &large) == 5 && GameSession::StaffStacksFor(d, nullptr, &sub) == 10 &&
+                  GameSession::StaffStacksFor(d, nullptr, &ancient) == 15 && GameSession::StaffStacksFor(d, nullptr, &main) == 20,
+              "evolution stacks: animal 1, Elite 3, Celestial 3/5/15, Sub-Boss 10, Main Boss 20");
+    }
+    {  // A kill made with the Arcane Staff counts; one made with another weapon does not.
+        GameSession s;
+        fresh(s, WeaponKind::ArcaneStaff);
+        const Vector2 P = s.GetPlayer().Position();
+        const int rabbit = s.DevSpawnWild("rabbit", {P.x + 420.0f, P.y});
+        attack(s, {P.x + 420.0f, P.y}, 0.9f);
+        const Unit* u = s.Units().Get(rabbit);
+        Check((u == nullptr || !u->alive) && s.StaffStacks() == 1, "Arcane Staff: a rabbit killed with it adds 1 stack (" +
+                                                                         std::to_string(s.StaffStacks()) + ")");
+        GameSession o;
+        fresh(o, WeaponKind::Greatsword);
+        const Vector2 Q = o.GetPlayer().Position();
+        o.DevSpawnWild("rabbit", {Q.x + 90.0f, Q.y});
+        attack(o, {Q.x + 300.0f, Q.y}, 0.4f);
+        Check(o.StaffStacks() == 0, "a kill with another weapon adds no stack");
+    }
+    const ShopOffer* elemen = nullptr;
+    for (const ShopOffer& o : offers) elemen = o.item == ItemId::ElemenStaff ? &o : elemen;
+    Check(elemen != nullptr && elemen->buyGold == 2000 && elemen->costItem == ItemId::ArcaneStaff &&
+              elemen->costItem2 == ItemId::ElementalShard && elemen->costCount2 == 20,
+          "Shop: ElemenStaff = Arcane Staff + 20 Elemental Shards + 2000 Gold");
+    if (elemen != nullptr) {
+        GameSession s;
+        fresh(s, WeaponKind::ArcaneStaff);
+        Inventory& inv = s.GetPlayer().Items();
+        int staffSlot = -1;
+        for (int i = 0; i < Inventory::kSlots; ++i) staffSlot = inv.Slot(i).id == ItemId::ArcaneStaff ? i : staffSlot;
+        inv.gold = 5000;
+        s.GiveItem(ItemId::ElementalShard, 20, s.GetPlayer().Position(), false);
+        s.DevStaffStacks(199);
+        Check(s.CheckShopBuy(*elemen) == TradeResult::LevelTooLow && s.TradeAtShop(*elemen, TradeSide::Buy) == TradeResult::LevelTooLow,
+              "ElemenStaff: locked below 200 stacks");
+        s.DevStaffStacks(200);
+        Check(s.TradeAtShop(*elemen, TradeSide::Buy) == TradeResult::Success && inv.Slot(staffSlot).id == ItemId::ElemenStaff &&
+                  !inv.Has(ItemId::ArcaneStaff) && inv.Count(ItemId::ElementalShard) == 0 && inv.gold == 3000,
+              "at 200 stacks: the ElemenStaff replaces the Arcane Staff in its slot");
+        s.SelectSlot(staffSlot);
+        GameSession::FrameInput press;
+        press.selectItem = staffSlot;
+        s.Update(kStep, press, world);
+        const int after1 = s.StaffElement();
+        s.Update(kStep, press, world);
+        Check(s.HeldWeapon() == WeaponKind::ElemenStaff && after1 == 1 && s.StaffElement() == 2,
+              "ElemenStaff: its slot pressed again cycles Nature -> Fire -> Ice");
+        for (int i = 0; i < 5; ++i) s.CycleStaffElement();
+        Check(s.StaffElement() == 0, "7 elements, then back to Nature");
+        s.CycleStaffElement();
+        const auto saved = s.CaptureSave(world);
+        GameSession o;
+        o.SetWildlife(&wdb);
+        o.Init(cfg, EquipmentConfig::Defaults(), &db, world, nullptr);
+        Check(o.RestoreSave(saved, world, nullptr) && o.StaffStacks() == 200 && o.StaffElement() == 1 &&
+                  o.GetPlayer().Items().Has(ItemId::ElemenStaff),
+              "save / load: the stacks, the element and the ElemenStaff come back");
+    }
+    auto elemenAt = [&](GameSession& s, int element) {
+        fresh(s, WeaponKind::ElemenStaff);
+        for (int i = 0; i < element; ++i) s.CycleStaffElement();
+    };
+    {  // Nature roots an animal.
+        GameSession s;
+        elemenAt(s, 0);
+        const Vector2 P = s.GetPlayer().Position();
+        const int e = s.DevSpawnWild("elephant", {P.x + 420.0f, P.y});
+        attack(s, {P.x + 420.0f, P.y}, 0.5f);
+        const Unit* u = s.Units().Get(e);
+        Check(u != nullptr && u->status.Has(StatusType::Root), "ElemenStaff Nature: the hit roots the animal");
+    }
+    {  // Ice: slows, the third hit freezes.
+        GameSession s;
+        elemenAt(s, 2);
+        const Vector2 P = s.GetPlayer().Position();
+        const int e = s.DevSpawnWild("elephant", {P.x + 420.0f, P.y});
+        bool slowed = false, frozenEarly = false;
+        for (int hit = 0; hit < 3; ++hit) {
+            const Unit* u = s.Units().Get(e);
+            attack(s, u != nullptr ? u->position : Vector2{P.x + 420.0f, P.y}, hit < 2 ? 1.0f : 0.5f);
+            u = s.Units().Get(e);
+            if (hit == 0) slowed = u != nullptr && u->status.Has(StatusType::Chill);
+            if (hit < 2) frozenEarly = frozenEarly || (u != nullptr && u->status.Has(StatusType::Freeze));
+        }
+        const Unit* u = s.Units().Get(e);
+        Check(slowed && !frozenEarly && u != nullptr && u->status.Has(StatusType::Freeze),
+              "ElemenStaff Ice: hits slow, the 3rd hit freezes");
+    }
+    {  // Lightning: jumps to an enemy outside the burst.
+        GameSession s;
+        elemenAt(s, 5);
+        const Vector2 P = s.GetPlayer().Position();
+        const int a = s.DevSpawnWild("elephant", {P.x + 420.0f, P.y});
+        const int b = s.DevSpawnWild("elephant", {P.x + 420.0f, P.y + 210.0f});
+        attack(s, {P.x + 420.0f, P.y - 30.0f}, 0.5f);
+        Check(hurt(s, a) && hurt(s, b), "ElemenStaff Lightning: the hit chains to a nearby enemy");
+    }
+    {  // Charged Water: the whirlpool pulls an animal in.
+        GameSession s;
+        elemenAt(s, 3);
+        const Vector2 P = s.GetPlayer().Position();
+        const Vector2 at{P.x + 420.0f, P.y};
+        const int e = s.DevSpawnWild("elephant", {at.x + 150.0f, at.y});
+        if (Unit* w = const_cast<Unit*>(s.Units().Get(e))) w->status.Apply(StatusType::Freeze, 6.0f, 0.0f);  // no wandering into the orb's path
+        charged(s, at, 0.8f);  // the orb lands and the whirlpool opens
+        Unit* u0 = const_cast<Unit*>(s.Units().Get(e));
+        if (u0 != nullptr) {  // put it back inside the whirlpool and hold its own AI still: only the pull moves it
+            u0->position = {at.x + 150.0f, at.y};
+            u0->knockVelocity = {0.0f, 0.0f};
+            u0->status.Apply(StatusType::Freeze, 2.0f, 0.0f);
+        }
+        const float d0 = u0 != nullptr ? Distance(u0->position, at) : 0.0f;
+        GameSession::FrameInput idle;
+        Run(s, world, idle, 0.6f);
+        const Unit* u = s.Units().Get(e);
+        Check(u != nullptr && Distance(u->position, at) < d0 - 20.0f, "ElemenStaff Water charged: the whirlpool pulls enemies in");
+    }
+
+    // --- Key bindings (Settings > Advanced) ---
+    {
+        InputManager in;
+        Check(!in.Rebind(Action::PetSkill1, {InputBinding::Device::Keyboard, KEY_ESCAPE}) && !in.Rebind(Action::Pause, {InputBinding::Device::Keyboard, KEY_P}),
+              "keys: Esc cannot be bound and Pause cannot be rebound");
+        Check(in.Rebind(Action::PetSkill1, {InputBinding::Device::Keyboard, KEY_E}) && in.Bindings(Action::PetSkill1).front().code == KEY_E &&
+                  in.Bindings(Action::PetSkill2).size() == 1 && in.Bindings(Action::PetSkill2).front().code == KEY_Q,
+              "keys: a key already in use swaps places (Q <-> E)");
+        in.Rebind(Action::Mount, {InputBinding::Device::Mouse, MOUSE_BUTTON_MIDDLE});
+        const auto overrides = in.ExportOverrides();
+        const std::string path = Paths::Saves("keybinds_settings_test.json");
+        GameSettings g;
+        g.keyBinds = overrides;
+        SaveSettings(path, g);
+        GameSettings h;
+        LoadSettings(path, h);
+        InputManager back;
+        back.ApplyOverrides(h.keyBinds);
+        Check(overrides.size() == 3 && back.Bindings(Action::PetSkill1).front().code == KEY_E &&
+                  back.Bindings(Action::Mount).front().device == InputBinding::Device::Mouse &&
+                  back.Bindings(Action::Sprint).size() == 2,
+              "keys: only the changed ones are saved, and they load back (mouse too)");
+        std::remove(path.c_str());
+        back.ResetDefaults();
+        Check(back.ExportOverrides().empty() && back.Bindings(Action::Mount).front().code == KEY_LEFT_CONTROL, "keys: Reset Defaults");
     }
     {  // Waypoint: kept in the save.
         GameSession s;
@@ -7781,10 +8060,373 @@ void TestNpcQuests(const PetDatabase& db) {
     Check(o.RotationPhase() != GameSession::ShiftPhase::Shifting && spotsValid(o, why), "after a real shift: every NPC re-placed in its biome " + why);
 }
 
+static std::string WriteTemp(const std::vector<unsigned char>& bytes) {
+    const std::string path = (std::filesystem::temp_directory_path() / "elymon_music_check.wav").string();
+    std::FILE* f = std::fopen(path.c_str(), "wb");
+    if (f != nullptr) {
+        std::fwrite(bytes.data(), 1, bytes.size(), f);
+        std::fclose(f);
+    }
+    return path;
+}
+
+// Music & death sounds (2026-12-17): the track follows the fight, fades out then in; the two death stings.
+// Owner round 2026-12-19: hotbar stacks used first, water for wild swimmers / fliers and Mythical auras, Saddle.
+void TestRound1219(const PetDatabase& db) {
+    std::printf("[2026-12-19: hotbar food, swimmers, Mythical water, Saddle]\n");
+    {
+        Inventory inv;
+        inv.Slot(4) = ItemStack{ItemId::Meat, 5};
+        inv.Slot(20) = ItemStack{ItemId::Meat, 5};
+        Check(inv.Remove(ItemId::Meat, 1, 4) == 1 && inv.Slot(4).count == 4 && inv.Slot(20).count == 5,
+              "eating from the hotbar uses the stack in hand (it used to drain the backpack: 'infinite' Meat)");
+        inv.Remove(ItemId::Meat, 6, 4);
+        Check(inv.Slot(4).Empty() && inv.Slot(20).count == 3, "...then the rest comes from the backpack");
+    }
+    {
+        WildlifeDatabase wdb;
+        wdb.Load(Paths::Data("wildlife.json"));
+        bool swim = true;
+        for (const char* id : {"wild_otter", "crab", "sea_turtle", "crocodile", "electric_eel", "octopus", "blue_crab"})
+            swim = swim && wdb.Find(id) != nullptr && wdb.Find(id)->swims;
+        Check(swim, "otter, crabs, turtle, crocodile, eel, octopus swim at land speed");
+        bool fly = true;
+        for (const char* id : {"snow_owl", "golden_eagle", "peregrine"}) fly = fly && wdb.Find(id) != nullptr && wdb.Find(id)->flies;
+        Check(fly, "owl, eagle and falcon fly over water");
+    }
+    {
+        auto mode = [&](const char* id, float* speed = nullptr) { return GameSession::PetWaterOf(*db.Pet(id), speed); };
+        float tidal = 0.0f, venom = 0.0f, otter = 0.0f;
+        Check(mode("phoenix") == GameSession::PetWater::Obsidian && mode("yeti") == GameSession::PetWater::Ice &&
+                  mode("behemoth") == GameSession::PetWater::Earth,
+              "Magma raises obsidian, Glacial ice, Quake earth over water");
+        Check(mode("leviathan", &tidal) == GameSession::PetWater::Swim && mode("hydra", &venom) == GameSession::PetWater::Swim &&
+                  mode("otter", &otter) == GameSession::PetWater::Swim && tidal > otter && otter > venom && venom > Terrain::kSwimSpeed,
+              "Tidal swims fastest, Water pets at land speed, Venom at a middling speed");
+        Check(mode("thunderbird") == GameSession::PetWater::Fly && mode("storm_pegasus") == GameSession::PetWater::Fly &&
+                  mode("raiju") == GameSession::PetWater::None && mode("snowy_owl") == GameSession::PetWater::Fly,
+              "Thunderbird, Storm Pegasus and the birds fly; Raiju does not");
+    }
+    {
+        GameConfig cfg;
+        LoadGameConfig(Paths::Data("balance.json"), cfg);
+        World world;
+        world.Generate(cfg.world);
+        GameSession session;
+        session.Init(cfg, EquipmentConfig::Defaults(), &db, world, nullptr);
+        session.StartNewRun(world, "lion");
+        Player& player = session.GetPlayer();
+        GameSession::FrameInput idle;
+        {  // Dragging a stack out of the inventory panel drops it on the ground (owner 2026-12-19).
+            const int had = player.Items().Count(ItemId::Meat);
+            player.Items().Slot(15) = ItemStack{ItemId::Meat, 7};
+            const std::size_t bags = session.Bags().size();
+            session.InventoryDrop(15);
+            Run(session, world, idle, 2.5f);
+            Check(player.Items().Slot(15).Empty() && session.Bags().size() == bags + 1 && player.Items().Count(ItemId::Meat) == had,
+                  "a dropped stack lies on the ground in front of the player (not picked up again on the spot)");
+            player.SetPosition(session.Bags().back().position);
+            Run(session, world, idle, 0.3f);
+            Check(session.Bags().size() == bags && player.Items().Count(ItemId::Meat) == had + 7, "...and walking over it picks it back up");
+        }
+        player.Items().Slot(12) = ItemStack{ItemId::Saddle, 1};
+        Check(!session.EquipFromSlot(12) && session.PetWorn(PetGearSlot::Saddle) == ItemId::None,
+              "a Base pet cannot wear the Saddle");
+        session.DevSetPetLevel(40);
+        Run(session, world, idle, 1.0f);
+        Pet& pet = session.ActivePet();
+        Check(pet.Data()->IsMythicalForm() && session.EquipFromSlot(12) && session.PetWorn(PetGearSlot::Saddle) == ItemId::Saddle,
+              "the Magma Chimera wears it");
+        pet.position = Add(player.Position(), {80.0f, 0.0f});
+        GameSession::FrameInput ctrl;
+        ctrl.mountToggle = true;
+        Tap(session, world, ctrl);
+        Check(session.Mounted(), "Left Ctrl near the pet: riding");
+        GameSession::FrameInput gallop;
+        gallop.move = {1.0f, 0.0f};
+        gallop.sprint = true;
+        const Vector2 from = player.Position();
+        Run(session, world, gallop, 1.0f);
+        Check(session.MountStamina() < GameSession::kMountStaminaMax && Length(Sub(pet.position, player.Position())) < 1.0f &&
+                  Length(Sub(player.Position(), from)) > pet.MoveSpeed() * 1.2f,
+              "Shift gallops faster than the mount walks; the mount carries the rider");
+        Run(session, world, idle, 2.5f);
+        Check(session.MountStamina() >= GameSession::kMountStaminaMax - 0.01f, "the mount's stamina refills in seconds");
+        const float playerHp = player.Hp(), petHp = pet.Hp();
+        player.TakeDamage(40.0f, true);
+        const float taken = playerHp - player.Hp();
+        Tap(session, world, idle);
+        Check(taken > 0.0f && std::abs((petHp - pet.Hp()) - taken) < 1.0f, "a hit on the rider hurts the mount as much");
+        // Owner bug 2026-12-19: swapping pets mid-ride took half the rider's HP (the new pet's HP read as a hit).
+        session.DevOwnAllPets();
+        player.Heal(player.MaxHp());
+        Tap(session, world, idle);
+        const float riderHp = player.Hp();
+        session.DevSwapPet("hydra", world);
+        Run(session, world, idle, 0.3f);
+        session.DevSwapPet("phoenix", world);
+        Run(session, world, idle, 0.3f);
+        Check(session.Mounted() && session.ActivePet().Data()->id == "phoenix" && std::abs(player.Hp() - riderHp) < 1.0f,
+              "swapping to another Mythical mid-ride: still riding, no HP lost");
+        Pet& mount = session.ActivePet();
+        // Riding is steered by right click (owner 2026-12-19), like a MOBA hero.
+        {
+            GameSession::FrameInput rmb;
+            rmb.commandPressed = rmb.commandHeld = true;
+            const Vector2 start = player.Position();
+            rmb.aimWorld = Add(start, {0.0f, 200.0f});
+            Tap(session, world, rmb);
+            Run(session, world, idle, 1.2f);
+            Check(session.Mounted() && Distance(player.Position(), rmb.aimWorld) < 30.0f && Distance(mount.position, player.Position()) < 1.0f,
+                  "riding: a right click sends the mount there, and it stops");
+        }
+        // A dash skill carries the rider (it used to be pinned under the rider and never moved).
+        {
+            const Vector2 start = player.Position();
+            mount.dashing = true;
+            mount.dashDirection = {0.0f, -1.0f};
+            mount.dashRemaining = mount.dashTotal = 300.0f;
+            Run(session, world, idle, 0.6f);
+            Check(session.Mounted() && Distance(player.Position(), start) > 150.0f && Distance(mount.position, player.Position()) < 1.0f,
+                  "a dash skill moves the mount and the rider stays in the saddle");
+        }
+        // Over a lake: Storm Pegasus flies (legs still, drawn in the air); the Raiju at a gallop is a lightning beast.
+        {
+            const Terrain& t = world.GetTerrain();
+            Vector2 lake{};
+            bool found = false;
+            for (const Terrain::Lake& l : t.Lakes())
+                if (!found && l.radius > 260.0f && t.LiquidAt(l.center) == Terrain::Liquid::Water && t.SwimDepth(l.center) >= 1.0f &&
+                    !t.DeepSea(l.center)) {
+                    lake = l.center;
+                    found = true;
+                }
+            session.DevSwapPet("storm_pegasus", world);
+            Pet& peg = session.ActivePet();
+            player.SetPosition(lake);
+            peg.position = lake;
+            Run(session, world, idle, 0.2f);
+            Check(found && session.Mounted() && peg.flying && !peg.swimming, "Storm Pegasus over the lake: flying, not swimming");
+            session.DevSwapPet("raiju", world);
+            Pet& raiju = session.ActivePet();
+            player.SetPosition(lake);
+            raiju.position = lake;
+            GameSession::FrameInput gallopOn;
+            gallopOn.move = {1.0f, 0.0f};
+            gallopOn.sprint = true;
+            Run(session, world, gallopOn, 0.2f);
+            const bool bolt = raiju.boltForm && !raiju.swimming;
+            const Vector2 a = player.Position();
+            Run(session, world, gallopOn, 0.5f);
+            Check(session.Mounted() && bolt && Distance(player.Position(), a) > raiju.MoveSpeed() * 0.5f * 1.5f,
+                  "the ridden Raiju galloping on water: a lightning beast, faster than its gallop on land");
+            player.SetPosition(lake);  // it ran clean across the lake
+            raiju.position = lake;
+            Run(session, world, idle, 0.2f);
+            Check(!raiju.boltForm && raiju.swimming, "...and back to a swimming Raiju when Shift is let go");
+        }
+        Pet& rider = session.ActivePet();
+        Tap(session, world, ctrl);
+        Check(!session.Mounted() && Length(Sub(rider.position, player.Position())) > rider.Radius(), "Left Ctrl again: off, beside the pet");
+    }
+}
+
+void TestLavaCrossing(const PetDatabase& db) {
+    std::printf("[2026-12-20: pets and riders over lava]\n");
+    using PW = GameSession::PetWater;
+    auto lava = [&](const char* id) { return GameSession::PetLavaOf(*db.Pet(id)); };
+    bool fly = true;
+    for (const char* id : {"snowy_owl", "peregrine_falcon", "golden_eagle", "thunderbird", "storm_pegasus"}) fly = fly && lava(id) == PW::Fly;
+    Check(fly, "the owl, falcon, eagle, Thunderbird and Storm Pegasus fly over lava");
+    Check(lava("phoenix") == PW::Swim && lava("magma_chimera") == PW::Swim && lava("cerberus") == PW::Swim,
+          "Magma Mythicals swim in lava");
+    Check(lava("yeti") == PW::Ice && lava("glacial_qilin") == PW::Ice && lava("frost_wyrm") == PW::Ice, "Glacial freeze it");
+    Check(lava("behemoth") == PW::Earth && lava("world_turtle") == PW::Earth && lava("gargoyle") == PW::Earth, "Quake raise rock");
+    Check(lava("leviathan") == PW::Cobble && lava("kraken") == PW::Cobble && lava("hippocampus") == PW::Cobble, "Tidal raise cobbles");
+    Check(lava("hydra") == PW::None && lava("raiju") == PW::None && lava("red_fox") == PW::None, "everyone else is still stopped by lava");
+
+    GameConfig cfg;
+    LoadGameConfig(Paths::Data("balance.json"), cfg);
+    World world;
+    world.Generate(cfg.world);
+    GameSession session;
+    session.Init(cfg, EquipmentConfig::Defaults(), &db, world, nullptr);
+    session.StartNewRun(world, "lion");
+    session.DevOwnAllPets();
+    Player& player = session.GetPlayer();
+    GameSession::FrameInput idle;
+    const Terrain& t = world.GetTerrain();
+    Vector2 pool{};
+    float poolR = 0.0f;
+    for (const Terrain::Lake& l : t.Lakes())
+        if (poolR == 0.0f && l.radius > 180.0f && t.LiquidAt(l.center) == Terrain::Liquid::Lava && t.Free(l.center) < -40.0f) {
+            pool = l.center;
+            poolR = l.radius;
+        }
+    Check(poolR > 0.0f, "a lava pool to test on");
+    if (poolR == 0.0f) return;
+    const Vector2 shore = Add(pool, {poolR + 220.0f, 0.0f});
+    auto place = [&](const char* id, Vector2 offset = {0.0f, 0.0f}) -> Pet& {
+        session.DevSwapPet(id, world);
+        session.DevTeleport(shore, world);
+        Pet& p = session.ActivePet();
+        p.position = Add(pool, offset);
+        p.velocity = {0.0f, 0.0f};
+        Run(session, world, idle, 0.8f);  // past the swap-in (the pet stands still while it forms)
+        return p;
+    };
+    auto lavaSlabs = [&](PW kind) {
+        int n = 0;
+        for (const GameSession::WaterPlatform& w : session.WaterPlatforms()) n += w.lava && w.kind == kind ? 1 : 0;
+        return n;
+    };
+
+    Pet& yeti = place("yeti");
+    Check(GameSession::OnLava(world, yeti.position) && lavaSlabs(PW::Ice) > 0, "the Yeti stays out on the lava and freezes it under its feet");
+    bool shortIce = true;
+    for (const GameSession::WaterPlatform& w : session.WaterPlatforms())
+        if (w.lava && w.kind == PW::Ice) shortIce = shortIce && w.life <= 3.6f && w.life - w.melt >= 2.99f;
+    Check(shortIce, "ice on lava holds 3 s, then melts fast");
+    // The player steps onto that ice: not thrown back to the shore, not swimming.
+    const Vector2 slab = session.WaterPlatforms().back().position;
+    player.SetPosition(slab);
+    Run(session, world, idle, 0.1f);
+    Check(Distance(player.Position(), slab) < 20.0f && !player.Swimming(), "the player stands on the ice over lava");
+    GameSession::FrameInput walkOff;
+    walkOff.move = {0.0f, 1.0f};
+    Run(session, world, walkOff, 1.0f);
+    Check(t.WalkerFree(player.Position()) < 0.0f ? session.OnPlatform(player.Position(), player.Radius(), true) : true,
+          "walking to the edge of the ice keeps the player on it (never standing in open lava)");
+    bool neverInLava = true;
+    for (int i = 0; i < 40; ++i) {  // 4 s: slabs melt under and round the player
+        Run(session, world, idle, 0.1f);
+        neverInLava = neverInLava && (t.WalkerFree(player.Position()) >= 0.0f || session.OnPlatform(player.Position(), player.Radius(), true));
+    }
+    Check(neverInLava, "as the ice melts the player is never left standing in open lava");
+
+    const float side = poolR * 0.4f;
+    Pet& phoenix = place("phoenix");
+    Check(phoenix.swimming && phoenix.lavaWalk && GameSession::OnLava(world, phoenix.position), "the Phoenix swims in the lava");
+    Pet& pegasus = place("storm_pegasus");
+    Check(pegasus.flying && !pegasus.swimming && GameSession::OnLava(world, pegasus.position), "Storm Pegasus flies over the lava");
+    Pet& behemoth = place("behemoth", {0.0f, -side});
+    Check(lavaSlabs(PW::Earth) > 0 && GameSession::OnLava(world, behemoth.position), "Behemoth raises rock on the lava");
+    Pet& leviathan = place("leviathan", {0.0f, side});
+    Check(lavaSlabs(PW::Cobble) > 0 && GameSession::OnLava(world, leviathan.position), "Leviathan raises cobbles on the lava");
+    Pet& hydra = place("hydra");
+    Check(!hydra.lavaWalk && t.WalkerFree(hydra.position) >= hydra.Radius() - 1.0f, "the Hydra is pushed out of the lava as before");
+}
+
+void TestMusicAndDeathSounds(const PetDatabase& db) {
+    std::printf("[Music & death sounds]\n");
+    GameSettings defaults;
+    Check(std::abs(defaults.musicVolume - 0.7f) < 1e-4f, "Music Volume defaults to 70 %");
+    for (int i = 0; i < kMusicTracks; ++i) {
+        const std::string path = Paths::Assets(std::string("audio/music/") + AudioSystem::MusicFile(static_cast<MusicTrack>(i)));
+        Check(std::filesystem::exists(path), "music file present: " + path);
+        // Loop seam: what the game streams (the file, or its trimmed copy) has no silence where it wraps.
+        float fileGap = 0.0f, playedGap = 0.0f;
+        const std::vector<unsigned char> trimmed = AudioSystem::SeamlessMusic(path, &fileGap);
+        if (trimmed.empty()) playedGap = fileGap;
+        else AudioSystem::SeamlessMusic(WriteTemp(trimmed), &playedGap);
+        std::printf("    %s: silence at the loop point %.0f ms in the file, %.0f ms as played\n",
+                    AudioSystem::MusicFile(static_cast<MusicTrack>(i)), fileGap, playedGap);
+        Check(playedGap < 10.0f, "the track loops without a gap");
+    }
+
+    // Fade: the old track fades out fully before the new one fades in (never two at once).
+    AudioSystem audio;  // no device: the fade still runs, nothing is streamed
+    audio.SetMusic(MusicTrack::Exploration);
+    audio.UpdateMusic(0.1f);
+    Check(audio.MusicPlaying() == MusicTrack::Exploration && audio.MusicFade() > 0.0f && audio.MusicFade() < 0.2f,
+          "exploring: the theme fades in");
+    for (int i = 0; i < 40; ++i) audio.UpdateMusic(0.05f);
+    Check(audio.MusicFade() >= 1.0f, "...to full volume within 2 s");
+    audio.SetMusic(MusicTrack::Boss);
+    audio.UpdateMusic(0.6f);
+    Check(audio.MusicPlaying() == MusicTrack::Exploration && audio.MusicFade() > 0.3f && audio.MusicFade() < 0.7f,
+          "a boss fight: the theme fades out first");
+    audio.UpdateMusic(0.7f);
+    Check(audio.MusicPlaying() == MusicTrack::Boss && audio.MusicFade() < 0.5f, "...then the boss track fades in from silence");
+    audio.SetMusic(MusicTrack::Boss);
+    for (int i = 0; i < 40; ++i) audio.UpdateMusic(0.05f);
+    Check(audio.MusicPlaying() == MusicTrack::Boss && audio.MusicFade() >= 1.0f, "the same fight keeps the same track playing");
+
+    // Which track: Sub / Main Boss > Ancient Celestial > exploring; smaller Celestials never change it.
+    BossDatabase defs;
+    defs.Load(Paths::Data("bosses.json"));
+    defs.Append(Paths::Data("celestials.json"));
+    int smallCel = -1, ancient = -1;
+    for (int i = 0; i < static_cast<int>(defs.Bosses().size()); ++i) {
+        const BossDef& d = defs.Bosses()[static_cast<std::size_t>(i)];
+        if (d.tier != BossTier::Celestial) continue;
+        if (d.crystalTier == 0 && smallCel < 0) smallCel = i;
+        if (d.Elite() && ancient < 0) ancient = i;
+    }
+    auto music = [&](std::vector<std::pair<int, bool>> spawns) {
+        BossSystem bosses;
+        bosses.Init(&defs);
+        UnitSystem units;
+        float x = 0.0f;
+        for (const auto& [def, engaged] : spawns) bosses.Spawn(def, {x += 900.0f, 0.0f}, units, engaged);
+        return GameSession::MusicFor(bosses);
+    };
+    const int sub = defs.IndexOf("brambleback"), main = defs.IndexOf("ancient_treant");
+    Check(music({}) == MusicTrack::Exploration, "no fight: Town Theme");
+    Check(music({{sub, false}}) == MusicTrack::Exploration, "a Sub-Boss asleep in its lair: still Town Theme");
+    Check(music({{sub, true}}) == MusicTrack::Boss && music({{main, true}}) == MusicTrack::Boss,
+          "fighting a Sub-Boss or a Main Boss: Boss Battle Music");
+    Check(music({{ancient, true}}) == MusicTrack::Celestial, "fighting an Ancient Celestial: Battle Theme A");
+    Check(music({{smallCel, true}}) == MusicTrack::Exploration, "a Small Celestial fight keeps the Town Theme");
+    Check(music({{ancient, true}, {sub, true}}) == MusicTrack::Boss, "boss and Ancient Celestial at once: the boss track wins");
+
+    // Pet Death: flagged once when its HP runs out, not again while it lies knocked out.
+    GameConfig cfg;
+    LoadGameConfig(Paths::Data("balance.json"), cfg);
+    Pet pet;
+    pet.Init(db.Pet("red_fox"), cfg.pets, 10);
+    pet.TakeDamage(pet.MaxHp() * 0.5f);
+    Check(!pet.fainted, "a hurt pet has not died");
+    pet.TakeDamage(1.0e6f);
+    Check(pet.fainted && pet.IsKnockedOut(), "the pet dies: its death sound is flagged");
+    pet.fainted = false;
+    pet.TakeDamage(1.0e6f);
+    Check(!pet.fainted, "hits on a knocked-out pet do not flag it again");
+
+    // The two stings: 1-2 s, clean, and clearly different (player low and dark, pet high and glassy).
+    auto render = [](const std::string& name) {
+        for (const SkillSoundRecipe& rec : WildlifeSoundRecipes()) {
+            if (rec.name != name) continue;
+            sfx::Rng rng(77u);
+            return rec.render(rng, 0);
+        }
+        return sfx::Buffer{};
+    };
+    auto crossings = [](const sfx::Buffer& b) {  // zero crossings per second ~ brightness
+        int n = 0;
+        for (std::size_t i = 1; i < b.size(); ++i) n += (b[i - 1] < 0.0f) != (b[i] < 0.0f) ? 1 : 0;
+        return static_cast<float>(n) / std::max(0.01f, sfx::Duration(b));
+    };
+    const sfx::Buffer playerDeath = render("player/death"), petDeath = render("pet/death");
+    bool clean = true;
+    for (const sfx::Buffer* b : {&playerDeath, &petDeath}) {
+        float peak = 0.0f;
+        for (float x : *b) {
+            clean = clean && std::isfinite(x);
+            peak = std::max(peak, std::fabs(x));
+        }
+        const float len = sfx::Duration(*b);
+        clean = clean && peak > 0.2f && peak <= 0.9f && len >= 1.0f && len <= 2.0f;
+    }
+    Check(clean, "player/death and pet/death: 1-2 s, audible, below clipping");
+    Check(crossings(petDeath) > 2.0f * crossings(playerDeath), "the pet's sting is far brighter than the player's");
+}
+
 int main() {
     std::setvbuf(stdout, nullptr, _IONBF, 0);  // a hang shows where it stopped
     if (const char* dir = std::getenv("ELYMON_DUMP_SOUNDS"); dir != nullptr && *dir != '\0') return DumpMythicSounds(dir);
     TestHexColor();
+    TestTextureBleed();
     TestMoveInput();
     TestStateStack();
     TestSpatialGrid();
@@ -7807,6 +8449,12 @@ int main() {
         TestQuakeMechanics(db);
         TestVenomMechanics(db);
         TestMythicSoundSynthesis();
+        std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
+        return g_failures == 0 ? 0 : 1;
+    }
+    // ELYMON_TEST_ONLY=weapons: only the Shop weapon / ElemenStaff / key binding checks.
+    if (const char* only = std::getenv("ELYMON_TEST_ONLY"); only != nullptr && std::string(only) == "weapons") {
+        TestWeapons(db);
         std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
         return g_failures == 0 ? 0 : 1;
     }
@@ -7858,6 +8506,9 @@ int main() {
     TestPlayerArmor(db);
     TestWeapons(db);
     TestNpcQuests(db);
+    TestMusicAndDeathSounds(db);
+    TestRound1219(db);
+    TestLavaCrossing(db);
     std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

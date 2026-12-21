@@ -1345,4 +1345,21 @@ void ThunderAuraTick(EffectsSystem& fx, const std::string& petId, Vector2 at, fl
     if (moving > 0.3f && fx.RandomUnit() < 0.4f) Motes(fx, Sub(at, Scale(fwd, radius * 0.6f)), radius * 0.4f, 1);
 }
 
+void RaijuBoltTick(EffectsSystem& fx, Vector2 at, float radius, float facing, float dt, float& accumulator) {
+    accumulator += dt;
+    if (accumulator < 0.02f) return;
+    accumulator = 0.0f;
+    const Vector2 fwd = FromAngle(facing);
+    const Vector2 side{-fwd.y, fwd.x};
+    // the channel it leaves behind on the water, a fork now and then
+    Branch(fx, Sub(at, Scale(fwd, radius * 2.6f)), Sub(at, Scale(fwd, radius * 0.6f)), 6.0f, 0.18f, fx.RandomUnit() < 0.4f ? 1 : 0, kGold, kGoldHi, 0.22f);
+    Light(fx, at, radius * 1.4f, kGold, 0.1f, 0.45f, VfxLayer::Under);
+    Sparks(fx, Sub(at, Scale(fwd, radius * 0.5f)), 3, 220.0f, kGold, facing + kPi, 1.2f);  // spray off the water
+    if (fx.RandomUnit() < 0.3f) {
+        const float sg = fx.RandomUnit() < 0.5f ? -1.0f : 1.0f;
+        Branch(fx, Add(at, Scale(side, sg * radius * 0.4f)), Add(Sub(at, Scale(fwd, radius * 1.2f)), Scale(side, sg * radius * 1.1f)), 2.0f, 0.12f, 0, kGold, kWhite);
+    }
+    if (fx.RandomUnit() < 0.08f) fx.Sound("thunder/static", at, 1, 0.3f, 0.3f);
+}
+
 }  // namespace elymon::vfx

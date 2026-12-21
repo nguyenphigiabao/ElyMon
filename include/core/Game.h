@@ -17,6 +17,7 @@
 #include "data/WildlifeDatabase.h"
 #include "render/GalleryScene.h"
 #include "render/Minimap.h"
+#include "render/WorldAntiAliasing.h"
 #include "render/WorldRenderer.h"
 #include "systems/AmbientAudio.h"
 #include "systems/AudioSystem.h"
@@ -67,11 +68,16 @@ struct LaunchOptions {
     int labSpeed = 0;            // --lab-speed 0/1/2 = 1x/0.5x/0.25x
     bool fixedStep = false;      // --fixed-step: every frame advances 1/60 s (exact timing for --shot captures)
     int labQuality = -1;         // --lab-quality 0..3, temporary override
+    int antiAliasing = -1;       // --aa off|fxaa|msaa: temporary override (screenshot comparisons)
     bool labClean = false;       // --lab-clean hides range guides
     bool labProfile = false;     // --lab-profile logs frame-time statistics after warmup
     // Benchmark (D7). Development tools only: they never change gameplay or rendering.
     int benchFrames = 0;         // --bench-frames N: quit after N frames (also turns the profile on)
     bool benchUncapped = false;  // --bench-uncapped: no VSync / FPS cap, to see the real frame cost
+    Vector2 walkDir{0.0f, 0.0f};  // --walk-dir X,Y: the player walks that way by itself (screenshots)
+    bool rideTest = false;        // --ride-test: Ride Test kit (Test Ride.cmd)
+    bool staffTest = false;       // --staff-test: Staff Test kit (Test Staff.cmd)
+    int mountAtFrame = -1;        // --mount-at N: put the Saddle on the (Mythical) pet and ride at frame N
     bool benchWalk = false;      // --bench-walk: the player walks a loop by itself (normal gameplay)
     int labCycle = 0;            // --lab-cycle N: VFX Lab switches to the next pet every N frames
     int labPauseAt = -1;         // --lab-pause-at N: VFX Lab pauses at frame N (screenshots of the PAUSED banner)
@@ -84,6 +90,7 @@ struct LaunchOptions {
     std::string benchOut;        // --bench-out file: append the summary (and a memory timeline)
     std::string benchLabel;      // --bench-label text: name of the scenario in that file
     bool openSettings = false;    // --open-settings: start on the Settings screen (screenshots)
+    bool openKeyBindings = false; // --open-settings keys: on its Key Bindings page
     bool openMap = false;         // --open-map: with --quickstart, open the World Map (screenshots)
     bool openInventory = false;   // --open-inventory: with --quickstart, open the inventory (screenshots)
     int inventoryTab = 0;         // --inventory-tab N: 0 Items, 1 Player Equipments, 2 Pet Equipments, 3 Statistics
@@ -98,6 +105,8 @@ struct LaunchOptions {
     int shopArmorSet = 0;
     int armorSet = 0;              // --armor leather|knight|guardian|elemental|celestial: wear a set (dev runs)
     std::string weapon;            // --weapon <key>|all: the Shop weapon(s) in the bag, the first one in hand
+    int staffElement = -1;         // --staff-element N: the ElemenStaff's element (0 Nature .. 6 Poison)
+    int staffStacks = -1;          // --staff-stacks N: Arcane Staff evolution stacks
     bool shopSample = false;       // --shop-sample: Lv 30, Gold and materials, part of the Knight set worn
     float minimapZoom = 0.0f;      // --minimap-zoom Z: start the minimap at that zoom (screenshots)
     bool hasWaypoint = false;      // --waypoint X,Y: a waypoint at that world point (screenshots)
@@ -235,6 +244,7 @@ private:
     float autosaveTimer_ = 0.0f;
     CameraController camera_;
     CameraController menuCamera_;
+    WorldAntiAliasing worldAa_;  // after window_: its GPU objects are freed before the window closes
     WorldRenderer worldRenderer_;
     Minimap minimap_;  // Phase 4A: minimap + World Map picture
     std::future<Minimap::Picture> mapJob_;  // next biome layout's picture (worker thread)
@@ -291,6 +301,10 @@ private:
     ToolKind pendingTool_ = ToolKind::Sword;
     ItemId pendingItem_ = ItemId::None;
     float time_ = 0.0f;
+    float feedPromptSince_ = -1.0f;  // when the "G Feed Meat" banner became due; it shows for kFeedPromptSeconds
+    bool mountTapArmed_ = false;  // Left Ctrl pressed with no other key since: its release gets on / off the mount
+    bool journalOpenedThisFrame_ = false;  // the J that opened the Journal must not close it in the same frame
+    static constexpr float kFeedPromptSeconds = 5.0f;
     float fade_ = 1.0f;
     float hintTimer_ = 0.0f;
     float lastFrameMs_ = 0.0f;

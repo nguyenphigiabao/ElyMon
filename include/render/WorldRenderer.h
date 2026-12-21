@@ -60,8 +60,11 @@ class WorldRenderer {
 public:
     void Init(const AssetManager& assets, const GreenForestConfig& forest);
 
-    void Render(const World& world, const CameraController& camera, const RenderScene& scene, float time, float dt,
-                bool debug);
+    void Render(const World& world, const CameraController& camera, const RenderScene& scene, float time, float dt);
+    // After Render (and after world anti-aliasing): health bars, NPC labels, floating texts, the F3
+    // debug shapes, then the screen-space atmosphere. Kept apart so FXAA never softens text.
+    void RenderOverlays(const World& world, const CameraController& camera, const RenderScene& scene, float time,
+                        bool debug);
 
     const WorldRenderStats& Stats() const { return stats_; }
 
@@ -95,6 +98,8 @@ private:
     void DrawPlayer(const Player& player, HeldItem item, int tier, const GameSession* session);
     // DuckFeed Boots / Pet Float on open water: ripples under the walker, the float ring round the pet.
     void DrawWaterGear(const World& world, const GameSession& session, float time);
+    void DrawSaddle(const GameSession& session, float time);  // on a Mythical pet wearing it (2026-12-19)
+    void DrawWaterPlatforms(const GameSession& session, float time);  // obsidian / ice / earth under Mythicals on water
     // Swimming (2026-12-05): water over the swimmer's body, a foam line at the waterline, the pet's air bubbles.
     void DrawImmersion(const World& world, Vector2 at, float radius, float time, float seed);
     void DrawPetBreath(const GameSession& session, float time);
@@ -298,6 +303,7 @@ private:
     void DrawThunderZone(const GroundZone& zone, float fade, float time);
     void DrawThunderProjectile(const Projectile& projectile, float time);
     void DrawRaijuFlash(const Pet& pet, float radius, float time);  // the Raiju as a bolt (Flashstep)
+    void DrawRaijuBolt(const Pet& pet, float radius, float time);   // ridden over water at a gallop: a lightning beast
     // QUAKE batch (QuakeRenderer.cpp). Eye tone: 0 Behemoth earth-gold, 1 World Turtle amber-teal, 2 Gargoyle orange.
     void DrawQuakeAura(const Pet& pet, Vector2 ground, float radius, float time, float windup, float coil);
     void QuakeEyeGlow(Vector2 at, float size, float strength, float time, int tone);
@@ -320,6 +326,7 @@ private:
     std::array<std::array<SpriteHandle, kTierCount>, 3> toolSprites_{};
     SpriteHandle fangHeld_ = kInvalidSprite;  // Serpent Fang in the hand
     SpriteHandle cleaverHeld_ = kInvalidSprite;  // Execution Cleaver in the hand
+    SpriteHandle saddle_ = kInvalidSprite;
     SpriteHandle petFloat_ = kInvalidSprite;  // the float ring round a swimming pet
     SpriteHandle shadow_ = kInvalidSprite;
     SpriteHandle softGlow_ = kInvalidSprite;
@@ -360,6 +367,7 @@ private:
     void DrawWeaponCharge(const GameSession& session) const;
     void DrawWeaponShots(const GameSession& session, Rectangle near, bool cull) const;
     std::array<SpriteHandle, kWeaponCount + 1> weaponHeld_{};
+    std::array<SpriteHandle, kStaffElements> elemenHeld_{};  // ElemenStaff in hand, one per element
     SpriteHandle weaponBolt_ = kInvalidSprite;
     SpriteHandle crystalShell_ = kInvalidSprite;
     SpriteHandle weaponShard_ = kInvalidSprite;
@@ -378,6 +386,7 @@ private:
     std::unordered_map<std::string, PetSprites> petSprites_;
     std::unordered_map<std::string, std::string> petVariants_;
     PetAnimState sessionPetAnim_;
+    float sessionPetLift_ = 0.0f;  // how high the player's pet flies (screen up): the saddle and rider rise with it
 
     // Phase 4A ambient life (visual only, own RNG): leaves drifting down from canopies and
     // butterflies over the meadows. Spawned around the camera, never stored in the world.

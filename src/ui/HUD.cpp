@@ -18,6 +18,7 @@
 #include "gfx/SkillIcons.h"
 #include "ui/ItemIcon.h"
 #include "ui/SkillSlot.h"
+#include "systems/WeaponVfx.h"
 
 namespace elymon {
 
@@ -359,13 +360,17 @@ void HUD::DrawPlayerPanel(ui::Context& ctx, const GameSession& session) {
 
     // Stamina: a thin bar under HP. Amber when winded (no sprint until it refills a little).
     const Rectangle st{hp.x + ctx.S(2.0f), hp.y + hp.height + ctx.S(7.0f), hp.width - ctx.S(4.0f), ctx.S(9.0f)};
-    const float sr = player.MaxStamina() > 0.0f ? Clamp(player.Stamina() / player.MaxStamina(), 0.0f, 1.0f) : 0.0f;
+    // Riding (Saddle): the bar shows the mount's gallop stamina, in sky blue.
+    const bool riding = session.Mounted();
+    const float sr = riding ? session.MountStamina() / GameSession::kMountStaminaMax
+                            : (player.MaxStamina() > 0.0f ? Clamp(player.Stamina() / player.MaxStamina(), 0.0f, 1.0f) : 0.0f);
     const float rr = st.height * 0.5f;
     DrawRectangleRounded({st.x - ctx.S(2.0f), st.y - ctx.S(2.0f), st.width + ctx.S(4.0f), st.height + ctx.S(4.0f)}, 1.0f, 8, theme::kOutline);
     DrawRectangleRounded(st, 1.0f, 8, Color{38, 44, 36, 255});
     if (sr > 0.0f) {
-        const float pulse = player.IsWinded() ? 0.75f + 0.25f * std::sin(static_cast<float>(GetTime()) * 9.0f) : 1.0f;
-        const Color fill = player.IsWinded() ? Color{232, 138, 52, 255} : Color{246, 206, 72, 255};
+        const bool winded = !riding && player.IsWinded();
+        const float pulse = winded ? 0.75f + 0.25f * std::sin(static_cast<float>(GetTime()) * 9.0f) : 1.0f;
+        const Color fill = riding ? Color{110, 210, 255, 255} : winded ? Color{232, 138, 52, 255} : Color{246, 206, 72, 255};
         const Rectangle f{st.x, st.y, std::max(st.height, st.width * sr), st.height};
         DrawRectangleRounded(f, 1.0f, 8, gfx::WithAlpha(fill, pulse));
         DrawRectangleRounded({f.x + rr * 0.5f, f.y + ctx.S(1.5f), std::max(0.0f, f.width - rr), st.height * 0.32f}, 1.0f, 6,
@@ -631,10 +636,18 @@ void HUD::DrawHotbar(ui::Context& ctx, const GameSession& session) {
             ui::DrawTextOutlined(*ctx.font, text, {r.x + r.width - m.x - ctx.S(6.0f), r.y + ctx.S(5.0f)}, ctx.S(15.0f),
                                  inv.Has(ItemId::Arrow) ? Color{236, 214, 176, 255} : theme::kBad, theme::kOutline, ctx.S(1.5f));
         }
-        const char* label = shown != ItemId::None ? ItemShortName(shown) : (selected ? "Hands" : "");
+        std::string label = shown != ItemId::None ? ItemShortName(shown) : (selected ? "Hands" : "");
+        Color labelColor = selected ? theme::kGold : theme::kTextMuted;
+        // 2026-12-21: the staff's evolution count / the ElemenStaff's element under its slot.
+        if (shown == ItemId::ArcaneStaff) {
+            label = std::to_string(session.StaffStacks()) + "/" + std::to_string(kStaffEvolution);
+            labelColor = session.StaffStacks() >= kStaffEvolution ? theme::kGood : Color{205, 165, 255, 255};
+        } else if (shown == ItemId::ElemenStaff) {
+            label = StaffElementName(session.StaffElement());
+            labelColor = weaponvfx::Of(WeaponKind::ElemenStaff, session.StaffElement()).light;
+        }
         const Vector2 lp{r.x + r.width * 0.5f, HotbarSlotRect(ctx, i).y + r.width + ctx.S(kLabelH * 0.5f + 1.0f)};
-        ui::DrawTextCentered(*ctx.font, label, lp, ctx.S(16.0f), selected ? theme::kGold : theme::kTextMuted, theme::kOutline,
-                             ctx.S(1.5f));
+        ui::DrawTextCentered(*ctx.font, label, lp, ctx.S(16.0f), labelColor, theme::kOutline, ctx.S(1.5f));
 
         if (!hovered) continue;
         ctx.wantsHandCursor = !locked;
@@ -662,6 +675,13 @@ void HUD::DrawHotbar(ui::Context& ctx, const GameSession& session) {
         } else if (IsNewWeapon(shown)) {
             const WeaponDef& w = WeaponOf(shown);
             std::snprintf(text, sizeof(text), "%s - LMB: attack (%s). Hold LMB, release when charged: %s", w.name, w.role, w.charged);
+            if (shown == ItemId::ArcaneStaff) {
+                std::snprintf(text, sizeof(text), "%s - Evolution %d/%d: kills with it add stacks (animal 1, Elite 3, Celestial 3/5/15, "
+                              "Sub-Boss 10, Boss 20). At %d the ElemenStaff is in the Shop.", w.name, session.StaffStacks(), kStaffEvolution, kStaffEvolution);
+            } else if (shown == ItemId::ElemenStaff) {
+                std::snprintf(text, sizeof(text), "ElemenStaff (%s) - press its slot again to change element. Hold LMB: Elemental Orb",
+                              StaffElementName(session.StaffElement()));
+            }
             ctx.tooltip = text;
         } else if (shown == ItemId::Sword || shown == ItemId::Axe || shown == ItemId::Pickaxe) {
             const ToolKind kind = ToolOf(HeldOf(shown));

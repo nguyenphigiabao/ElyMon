@@ -227,6 +227,22 @@ Buffer FreezeOn(Rng& rng, int v) {  // ice closing over a body: a rushing creak,
     return Done(b, 0.6f, 0.12f);
 }
 
+// Ice meeting lava (owner 2026-12-20): a violent burst of steam, frying crackle, popping lava bubbles under a low
+// boiling roar, then the hiss fading as the steam rises.
+Buffer LavaSizzle(Rng& rng, int v) {
+    const float p = Pitch(v);
+    Buffer b = Make(1.3f);
+    Noise(b, rng, 0.0f, 1.25f, 0.7f, {0.01f, 0.35f, 0.8f}, Filter::HighPass, 3000.0f * p, 1800.0f * p, 0.8f);  // steam hiss
+    Noise(b, rng, 0.0f, 1.0f, 0.45f, {0.01f, 0.2f, 0.7f}, Filter::BandPass, 1600.0f * p, 900.0f * p, 1.1f);    // rushing body
+    Crackle(b, rng, 0.0f, 1.1f, 160.0f, 0.4f, 0.004f, 5200.0f * p, 0.6f);                                     // frying
+    Crackle(b, rng, 0.05f, 0.9f, 40.0f, 0.3f, 0.01f, 2200.0f * p, 0.5f);
+    Bubbles(b, rng, 0.05f, 0.9f, 18.0f, 0.3f, 90.0f, 320.0f);                                                 // lava pops
+    Noise(b, rng, 0.0f, 0.9f, 0.4f, {0.02f, 0.3f, 0.5f}, Filter::LowPass, 260.0f, 140.0f, 1.0f);              // boiling roar
+    Crack(b, rng, 0.0f, 0.3f, 0.8f);                                                                          // the ice cracks
+    Tremolo(b, 0.0f, 1.2f, 11.0f, 0.25f);
+    return Done(b, 0.62f, 0.35f);
+}
+
 Buffer SpearImpact(Rng& rng, int v) {  // an ice spear from the sky hitting the ground
     Buffer b = Make(0.6f);
     Noise(b, rng, 0.0f, 0.12f, 0.4f, {0.04f, 0.02f, 0.03f}, Filter::BandPass, 2400.0f, 5000.0f, 2.0f);  // incoming whistle
@@ -421,6 +437,7 @@ std::vector<SkillSoundRecipe> GlacialSoundRecipes() {
         {"glacial/block_rise", [](Rng& r, int v) { return BlockRise(r, v); }, 3},
         {"glacial/shatter", [](Rng& r, int v) { return Shatter(r, v); }, 3},
         {"glacial/freeze_on", [](Rng& r, int v) { return FreezeOn(r, v); }, 2},
+        {"glacial/lava_sizzle", [](Rng& r, int v) { return LavaSizzle(r, v); }, 3},
         {"glacial/spear_impact", [](Rng& r, int v) { return SpearImpact(r, v); }, 3},
         {"glacial/yeti_roar", [](Rng& r, int v) { return YetiRoar(r, v); }, 2},
         {"glacial/dragon_roar", [](Rng& r, int v) { return DragonRoar(r, v); }, 2},

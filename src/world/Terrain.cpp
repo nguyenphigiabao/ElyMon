@@ -17,6 +17,8 @@ constexpr float kFar = 4096.0f;        // "no water / no path here"
 constexpr float kDeepLine = 46.0f;     // water deeper than this blocks movement (collision only)
 constexpr float kVerdantBlend = 280.0f;  // half width of the Verdant -> outer biome transition
 constexpr float kSectorBlend = 340.0f;   // width of the transition between two outer biomes
+constexpr float kSectorWarp = 420.0f;       // max sideways wobble of the outer-biome borders (x MapScale)
+constexpr float kSectorWarpWave = 3000.0f;  // wavelength of that wobble (x MapScale); wave / warp > 6 keeps it fold-free
 
 // Angular centre of each outer biome around the spawn (radians, y points down: -pi/2 = north).
 struct Sector {
@@ -408,12 +410,19 @@ void Terrain::BuildBiomeField(Vector2 spawn) {
             const float vsd = outline - r;
             At(verdant_, x, y) = vsd;
 
-            // Outer biomes: the two nearest sectors, blended across a soft boundary.
-            const float bend = (noise::Fbm(seed_ + 17u, p.x / 2600.0f, p.y / 2600.0f, 3) - 0.5f) * 0.9f;
+            // Outer biomes: the two nearest sectors, blended across a soft boundary. The borders wobble by
+            // warping the point (a gentle displacement that never folds the map) instead of bending the angle:
+            // an angular bend becomes thousands of px sideways far out on the big map and cut stray islands
+            // of one biome into another (owner 2026-12-18).
+            const float warpScale = kSectorWarpWave * MapScale();
+            const Vector2 q{p.x + (noise::Fbm(seed_ + 17u, p.x / warpScale, p.y / warpScale, 2) - 0.5f) * 2.0f * kSectorWarp * MapScale(),
+                            p.y + (noise::Fbm(seed_ + 19u, p.x / warpScale, p.y / warpScale, 2) - 0.5f) * 2.0f * kSectorWarp * MapScale()};
+            const Vector2 dq = Sub(q, spawn);
+            const float sectorAngle = std::atan2(dq.y, dq.x);
             int first = 0, second = 1;
             float d1 = 1e9f, d2 = 1e9f;
             for (int s = 0; s < 5; ++s) {
-                const float dist = AngleDistance(angle + bend, kSectors[s].angle);
+                const float dist = AngleDistance(sectorAngle, kSectors[s].angle);
                 if (dist < d1) {
                     d2 = d1;
                     second = first;
@@ -424,7 +433,7 @@ void Terrain::BuildBiomeField(Vector2 spawn) {
                     second = s;
                 }
             }
-            const float arc = std::max(600.0f, Length(d)) * (d2 - d1) * 0.5f;  // distance to the sector border
+            const float arc = std::max(600.0f, Length(dq)) * (d2 - d1) * 0.5f;  // distance to the sector border
             const float w1 = 0.5f + 0.5f * Smooth01(arc / kSectorBlend);
             const float wv = Smooth01((vsd + kVerdantBlend) / (2.0f * kVerdantBlend));
             const std::size_t i = static_cast<std::size_t>(y * cols_ + x);
@@ -1079,6 +1088,14 @@ float Terrain::WalkerFree(Vector2 p) const {
 Vector2 Terrain::WalkerGradient(Vector2 p) const {
     const float h = cell_ * 0.5f;
     const Vector2 g{WalkerFree({p.x + h, p.y}) - WalkerFree({p.x - h, p.y}), WalkerFree({p.x, p.y + h}) - WalkerFree({p.x, p.y - h})};
+    return LengthSq(g) > 1e-8f ? Normalize(g) : Vector2{0.0f, 0.0f};
+}
+
+float Terrain::BorderFree(Vector2 p) const { return Valid() ? Sample(edge_, p) : 1e6f; }
+
+Vector2 Terrain::BorderGradient(Vector2 p) const {
+    const float h = cell_ * 0.5f;
+    const Vector2 g{BorderFree({p.x + h, p.y}) - BorderFree({p.x - h, p.y}), BorderFree({p.x, p.y + h}) - BorderFree({p.x, p.y - h})};
     return LengthSq(g) > 1e-8f ? Normalize(g) : Vector2{0.0f, 0.0f};
 }
 

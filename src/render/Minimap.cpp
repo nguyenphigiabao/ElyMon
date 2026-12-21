@@ -105,6 +105,13 @@ Minimap::Picture Minimap::Bake(const Terrain& t, Rectangle bounds, const Terrain
     return pic;
 }
 
+// The World Map shows the whole 2550-px picture in ~1000 px and the minimap zooms out to x0.5:
+// mipmaps (rebuilt once per finished upload) stop the shrunk map from shimmering.
+static void RefreshMinimapMips(Texture2D& texture) {
+    GenTextureMipmaps(&texture);
+    SetTextureFilter(texture, TEXTURE_FILTER_TRILINEAR);
+}
+
 void Minimap::Upload(const Picture& picture) {
     if (picture.pixels.empty() || !IsWindowReady()) return;
     if (texture_.id != 0 && (texture_.width != picture.width || texture_.height != picture.height)) {
@@ -114,10 +121,10 @@ void Minimap::Upload(const Picture& picture) {
     if (texture_.id == 0) {
         Image img{const_cast<Color*>(picture.pixels.data()), picture.width, picture.height, 1, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};
         texture_ = LoadTextureFromImage(img);
-        SetTextureFilter(texture_, TEXTURE_FILTER_BILINEAR);
     } else {
         UpdateTexture(texture_, picture.pixels.data());
     }
+    RefreshMinimapMips(texture_);
 }
 
 void Minimap::UploadQueued(Picture picture) {
@@ -137,6 +144,7 @@ void Minimap::Pump() {
                      queued_.pixels.data() + static_cast<std::size_t>(queuedRow_) * static_cast<std::size_t>(queued_.width));
     queuedRow_ += rows;
     if (queuedRow_ >= queued_.height) {
+        RefreshMinimapMips(texture_);
         queued_ = {};
         queuedRow_ = 0;
     }
@@ -168,6 +176,8 @@ void Minimap::AddBosses(Markers& m, const World& world, const GameSession& sessi
         if (n.placed && session.Discovered(def.biome))
             m.npcs.push_back({n.position, static_cast<int>(session.NpcState(i)), NpcBiomeColor(def.biome), def.name});
     }
+    for (const Building& b : world.Buildings())
+        if (b.kind == BuildingKind::Chest) m.chests.push_back(b.position);
     if (!session.Bosses().Enabled()) return;
     std::array<bool, 6> mainUp{};
     for (const Boss& b : session.Bosses().Bosses()) {
@@ -258,6 +268,16 @@ void DrawAltar(Vector2 p, float a, Color biome) {
 }
 
 // The waypoint pin (head + point), bobbing gently.
+// A placed Storage Chest: a little wooden chest with a gold band and lock.
+void DrawChestIcon(Vector2 c, float s) {
+    const Color ink = ui::theme::kOutline;
+    DrawRectangleRounded({c.x - s - 1.5f, c.y - s * 0.8f - 1.5f, s * 2.0f + 3.0f, s * 1.6f + 3.0f}, 0.3f, 4, ink);
+    DrawRectangleRounded({c.x - s, c.y - s * 0.8f, s * 2.0f, s * 1.6f}, 0.3f, 4, Color{150, 96, 50, 255});
+    DrawRectangleRec({c.x - s, c.y - s * 0.8f, s * 2.0f, s * 0.55f}, Color{186, 124, 66, 255});  // lid
+    DrawRectangleRec({c.x - s, c.y - s * 0.28f, s * 2.0f, s * 0.2f}, Color{240, 196, 80, 255});  // band
+    DrawRectangleRec({c.x - s * 0.22f, c.y - s * 0.4f, s * 0.44f, s * 0.55f}, Color{255, 218, 110, 255});  // lock
+}
+
 void DrawPin(Vector2 w, float k, float time) {
     const Color wc{90, 230, 255, 255};
     const float bob = 2.0f * k * std::sin(time * 5.0f);
@@ -399,6 +419,10 @@ void Minimap::Draw(const ui::Context& ctx, Rectangle area, const Markers& m, flo
             DrawCircleV(p, ctx.S(4.5f), ui::theme::kOutline);
             DrawCircleV(p, ctx.S(3.2f), n.color);
         }
+    }
+    for (const Vector2& chest : m.chests) {
+        const Vector2 p = toScreen(chest);
+        if (inside(p, ctx.S(6.0f))) DrawChestIcon(p, ctx.S(5.0f));
     }
     if (m.hasPet) {
         const Vector2 pet = toScreen(m.pet);
@@ -580,6 +604,13 @@ bool Minimap::DrawWorldMap(ui::Context& ctx, const World& world, const GameSessi
         if (Length(Sub(ctx.mouse, p)) <= ctx.S(14.0f))
             ui::DrawTextCentered(*ctx.font, n.name, {p.x, p.y + ctx.S(22.0f)}, ctx.S(17.0f), gfx::Mix(n.color, WHITE, 0.35f), ui::theme::kOutline, ctx.S(1.8f));
     }
+    for (const Vector2& chest : m.chests) {
+        const Vector2 p = toScreen(chest);
+        DrawChestIcon(p, ctx.S(7.0f));
+        if (Length(Sub(ctx.mouse, p)) <= ctx.S(12.0f))
+            ui::DrawTextCentered(*ctx.font, "Storage Chest", {p.x, p.y + ctx.S(22.0f)}, ctx.S(17.0f), Color{255, 214, 140, 255},
+                                 ui::theme::kOutline, ctx.S(1.8f));
+    }
     if (m.hasPet) {
         const Vector2 pet = toScreen(m.pet);
         DrawCircleV(pet, ctx.S(5.0f), ui::theme::kOutline);
@@ -607,8 +638,8 @@ bool Minimap::DrawWorldMap(ui::Context& ctx, const World& world, const GameSessi
     }
     // Legend (bottom left, over the map).
     {
-        const float lx = area.x + ctx.S(12.0f), ly = area.y + area.height - ctx.S(172.0f);
-        DrawRectangleRounded({lx, ly, ctx.S(150.0f), ctx.S(160.0f)}, 0.15f, 8, Color{18, 20, 28, 200});
+        const float lx = area.x + ctx.S(12.0f), ly = area.y + area.height - ctx.S(194.0f);
+        DrawRectangleRounded({lx, ly, ctx.S(150.0f), ctx.S(182.0f)}, 0.15f, 8, Color{18, 20, 28, 200});
         const float row = ctx.S(22.0f);
         auto text = [&](int i, const char* what) {
             ui::DrawTextOutlined(*ctx.font, what, {lx + ctx.S(38.0f), ly + ctx.S(8.0f) + row * static_cast<float>(i)}, ctx.S(15.0f),
@@ -630,6 +661,8 @@ bool Minimap::DrawWorldMap(ui::Context& ctx, const World& world, const GameSessi
         text(5, "Camp");
         DrawQuestMark(QuestState::Available, at(6), ctx.S(15.0f), 0.0f, ctx.font);
         text(6, "Quest NPC");
+        DrawChestIcon(at(7), ctx.S(6.0f));
+        text(7, "Chest");
     }
     // Footer.
     const std::string here = std::string("You are in: ") + BiomeDisplayName(world.BiomeAt(m.player));

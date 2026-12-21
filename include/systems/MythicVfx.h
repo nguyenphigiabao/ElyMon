@@ -175,6 +175,8 @@ void ThunderChargeStart(EffectsSystem&, const std::string& fx, Vector2 at);
 void ThunderCharge(EffectsSystem&, const std::string& fx, Vector2 at, float radius, float progress, float dt, float& accumulator);
 void ThunderSignatureHit(EffectsSystem&, const std::string& petId, Vector2 at, float angle, float size, float power);
 void ThunderEvolution(EffectsSystem&, Vector2 at, float radius);
+// The ridden Raiju galloping over water as a lightning beast: a bolt trail, spray of sparks on the water, crackle.
+void RaijuBoltTick(EffectsSystem&, Vector2 at, float radius, float facing, float dt, float& accumulator);
 void ThunderAuraTick(EffectsSystem&, const std::string& petId, Vector2 at, float radius, float facing, float moving,
                      float intensity, float dt, float& accumulator, float& soundTimer);
 // Thunder matter: zones (style 0 storm, 1 cyclone, 2 great thunderstorm, 3 charged ground, 4 storm under strikes),

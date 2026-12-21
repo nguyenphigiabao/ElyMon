@@ -44,6 +44,13 @@
       "group": "petgear"
     },
     {
+      "item": "saddle",
+      "quantity": 1,
+      "buy": 1500,
+      "sell": 450,
+      "group": "petgear"
+    },
+    {
       "item": "pet_float",
       "quantity": 1,
       "buy": 200,
@@ -415,8 +422,8 @@
     {
       "item": "crystal_launcher",
       "quantity": 1,
-      "buy": 900,
-      "sell": 300,
+      "buy": 2700,
+      "sell": 900,
       "group": "weapon"
     },
     {
@@ -446,6 +453,17 @@
       "buy": 900,
       "sell": 300,
       "group": "weapon"
+    },
+    {
+      "item": "elemenstaff",
+      "quantity": 1,
+      "buy": 2000,
+      "sell": 1000,
+      "group": "weapon",
+      "costItem": "arcane_staff",
+      "costCount": 1,
+      "costItem2": "elemental_shard",
+      "costCount2": 20
     }
   ]
 }

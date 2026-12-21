@@ -83,6 +83,7 @@ public:
     float Heal(float amount);          // returns HP restored
     float TakeDamage(float rawDamage); // Defense + shield; may knock the pet out
     bool IsKnockedOut() const { return state == PetState::KnockedOut; }
+    bool fainted = false;  // set when damage (or air) knocks it out; GameSession plays the death sound and clears it
     void KnockOut(float respawnSeconds);
     float Suffocate(float amount);     // drowning: no Defense, no shield; may knock the pet out
     void Revive();
@@ -109,6 +110,9 @@ public:
     float footSpeed = 1.0f;
     float footTraction = 1.0f;
     bool swimming = false;
+    bool flying = false;    // a flier over water: drawn in the air, legs tucked, wings beating and gliding
+    bool boltForm = false;  // the ridden Raiju galloping over water: a beast of golden lightning
+    bool lavaWalk = false;  // crosses lava (fliers, Magma / Glacial / Quake / Tidal Mythicals): collision Mode::Over
     bool dashing = false;
     Vector2 dashDirection{1.0f, 0.0f};
     float dashRemaining = 0.0f;

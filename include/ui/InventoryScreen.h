@@ -23,7 +23,7 @@ public:
     enum class Tab { Items, PlayerGear, PetGear, Statistics };
     enum class Filter { All, Gear, Food, Materials };
     struct Request {
-        enum class Kind { None, Move, QuickMove, Split, Sort, Close, Equip, Unequip } kind = Kind::None;
+        enum class Kind { None, Move, QuickMove, Split, Sort, Close, Equip, Unequip, Drop } kind = Kind::None;  // Drop: dragged out of the panel
         int from = -1;   // Equip: inventory slot. Unequip: gear slot
         int to = -1;     // Unequip: 0 player, 1 pet
     };
@@ -39,6 +39,7 @@ public:
     bool Dragging() const { return drag_ >= 0; }
     // Whole panel (gameplay ignores mouse clicks inside it).
     static Rectangle PanelRect(const ui::Context& ctx);
+    static bool OutsidePanel(const ui::Context& ctx);  // the mouse is off the panel and its tabs (a drag let go there drops the item)
 
 private:
     static Rectangle SlotRect(const ui::Context& ctx, int slot);

@@ -55,6 +55,9 @@ struct WildSpecies {
     // Every wild animal swims across lakes and rivers like the player (20 % speed, owner 2026-12-17); flyers
     // (Golden Eagle, Peregrine Falcon) cross water at full speed and never swim.
     bool flies = false;
+    // Sea creatures (otter, crabs, turtle, crocodile, eel, octopus) swim at full speed and may head out to sea
+    // (owner 2026-12-19); flyers (+ Snow Owl) also cross the deep sea.
+    bool swims = false;
     float hp = 100.0f;
     float defense = 0.0f;
     float damage = 0.0f;

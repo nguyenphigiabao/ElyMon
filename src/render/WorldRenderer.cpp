@@ -161,9 +161,14 @@ void WorldRenderer::Init(const AssetManager& assets, const GreenForestConfig& fo
     fangHeld_ = assets.Find("serpent_fang_held");
     cleaverHeld_ = assets.Has("execution_cleaver_held") ? assets.Find("execution_cleaver_held") : kInvalidSprite;
     petFloat_ = assets.Find(ItemSpriteId(ItemId::PetFloat));
+    saddle_ = assets.Find(ItemSpriteId(ItemId::Saddle));
     for (int w = 1; w <= kWeaponCount; ++w) {
         const std::string id = sprites::WeaponHeld(static_cast<WeaponKind>(w));
         weaponHeld_[static_cast<std::size_t>(w)] = assets.Has(id) ? assets.Find(id) : kInvalidSprite;
+    }
+    for (int e = 0; e < kStaffElements; ++e) {
+        const std::string id = sprites::ElemenHeld(e);
+        elemenHeld_[static_cast<std::size_t>(e)] = assets.Has(id) ? assets.Find(id) : kInvalidSprite;
     }
     weaponBolt_ = assets.Has(sprites::kWeaponBolt) ? assets.Find(sprites::kWeaponBolt) : kInvalidSprite;
     crystalShell_ = assets.Has(sprites::kCrystalShell) ? assets.Find(sprites::kCrystalShell) : kInvalidSprite;
@@ -214,7 +219,7 @@ void WorldRenderer::DrawGroundProp(const WorldProp& prop, float time) {
 }
 
 void WorldRenderer::Render(const World& world, const CameraController& camera, const RenderScene& scene, float time,
-                           float dt, bool debug) {
+                           float dt) {
     stats_ = WorldRenderStats{};
     if (assets_ == nullptr) return;
     const Player* player = scene.player;
@@ -335,6 +340,7 @@ void WorldRenderer::Render(const World& world, const CameraController& camera, c
     DrawButterflies(time);
 
     // 4. Training targets, pet, player, projectiles, particles and pulses
+    if (scene.session != nullptr) DrawWaterPlatforms(*scene.session, time);
     if (scene.effects != nullptr) DrawVfx(*scene.effects, VfxLayer::Under);
     if (scene.session != nullptr) {
         for (const auto& b : world.Buildings()) {
@@ -352,6 +358,7 @@ void WorldRenderer::Render(const World& world, const CameraController& camera, c
             const Pet& pet = scene.session->ActivePet();
             if (pet.swimming) DrawImmersion(world, pet.position, pet.Radius() * palette::kPetVisualScale, time, 0.37f);
             DrawPetBreath(*scene.session, time);
+            DrawSaddle(*scene.session, time);
         }
     }
     if (player != nullptr) {
@@ -411,6 +418,15 @@ void WorldRenderer::Render(const World& world, const CameraController& camera, c
     // 6. Big flashes above the canopy, then health bars and floating "+3 Wood" texts.
     if (scene.session != nullptr) DrawIgnitedProps(*scene.session, world);
     if (scene.effects != nullptr) DrawVfx(*scene.effects, VfxLayer::Top);
+    EndMode2D();
+}
+
+void WorldRenderer::RenderOverlays(const World& world, const CameraController& camera, const RenderScene& scene,
+                                   float time, bool debug) {
+    if (assets_ == nullptr || !haveCamera_) return;
+    const Player* player = scene.player;
+    const auto& props = world.Props();
+    BeginMode2D(renderCamera_);
     if (scene.session != nullptr) DrawOverheadBars(*scene.session, scene.font, time);
     if (scene.session != nullptr) DrawNpcOverheads(*scene.session, scene.font, time);
     if (scene.effects != nullptr && scene.font != nullptr) DrawFloatingTexts(*scene.effects, *scene.font);
@@ -885,14 +901,27 @@ void WorldRenderer::DrawWaterGear(const World& world, const GameSession& session
     }
 }
 
+void WorldRenderer::DrawSaddle(const GameSession& session, float time) {
+    const Pet& pet = session.ActivePet();
+    if (saddle_ == kInvalidSprite || session.PetWorn(PetGearSlot::Saddle) != ItemId::Saddle || !pet.Data()->IsMythicalForm()) return;
+    const float R = pet.Radius() * palette::kPetVisualScale * std::max(1.0f, pet.Data()->artScale);
+    const float bob = session.Mounted() ? 1.0f + 0.025f * std::sin(time * 9.0f) : 1.0f;
+    Vector2 at = Add(pet.position, Scale(FromAngle(pet.facing), -R * 0.08f));  // a little behind the shoulders
+    at.y -= sessionPetLift_;  // on the back of a flier in the air
+    DrawSpriteCentered(assets_->Get(saddle_), at, R * 0.72f * bob, pet.facing * kRadToDeg, WHITE);
+}
+
 void WorldRenderer::DrawImmersion(const World& world, Vector2 at, float radius, float time, float seed) {
     // Drawn over the swimmer: the water's own colour veils the lower body, a wobbling foam line marks the
     // waterline, two glints drift across it.
     const Terrain& t = world.GetTerrain();
     const Terrain::Liquid liquid = t.LiquidAt(at);
+    const bool lava = liquid == Terrain::Liquid::Lava;  // a Magma Mythical swimming in lava (2026-12-20)
     const Color water = liquid == Terrain::Liquid::Sea     ? Color{38, 150, 196, 255}
                         : liquid == Terrain::Liquid::Swamp ? Color{74, 98, 70, 255}
+                        : lava                             ? Color{236, 92, 26, 255}
                                                            : Color{58, 136, 190, 255};
+    const Color foam = lava ? Color{255, 214, 90, 220} : Color{240, 252, 255, 200};
     // A soft veil (no hard band: that read as a glass ball), a broken foam line hugging the outline, small
     // lapping wavelets just outside it.
     DrawCircleV(at, radius * 0.97f, gfx::WithAlpha(water, 0.38f));
@@ -900,8 +929,8 @@ void WorldRenderer::DrawImmersion(const World& world, Vector2 at, float radius, 
     for (int i = 0; i < 5; ++i) {
         const float a0 = time * 25.0f + seed * 200.0f + static_cast<float>(i) * 72.0f + 8.0f * std::sin(time * 2.0f + static_cast<float>(i));
         const float rr = radius * (1.0f + 0.03f * std::sin(time * 3.4f + static_cast<float>(i) * 1.7f));
-        DrawRing(at, rr - 1.6f, rr + 1.4f, a0, a0 + 38.0f, 10, Color{240, 252, 255, 200});
-        DrawRing(at, rr + 4.0f, rr + 5.6f, a0 + 30.0f, a0 + 52.0f, 6, Color{240, 252, 255, 110});
+        DrawRing(at, rr - 1.6f, rr + 1.4f, a0, a0 + 38.0f, 10, foam);
+        DrawRing(at, rr + 4.0f, rr + 5.6f, a0 + 30.0f, a0 + 52.0f, 6, gfx::WithAlpha(foam, 0.43f));
     }
 }
 
@@ -997,7 +1026,8 @@ void WorldRenderer::DrawArmorGlow(const Player& player, float facing, float R, b
 
 void WorldRenderer::DrawPlayer(const Player& player, HeldItem item, int tier, const GameSession* session) {
     const ToolKind tool = ToolOf(item);
-    const Vector2 pos = player.Position();
+    Vector2 pos = player.Position();
+    if (session != nullptr && session->Mounted()) pos.y -= sessionPetLift_;  // up in the saddle of a flier
     const float R = player.Radius();
     const float facing = player.Facing();
     const float facingDeg = facing * kRadToDeg;

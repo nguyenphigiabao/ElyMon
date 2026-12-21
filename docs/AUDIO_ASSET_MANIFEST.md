@@ -161,10 +161,27 @@ Mỗi loài phát cùng recipe ở cao độ riêng (`pitch` trong `data/wildlif
 | `bow/shoot` ×2 | `BowShoot` — dây "tưng" tam giác 196 Hz + bội âm + vụt (4C-1) | Thả dây |
 | `bow/hit` ×2 | `BowHit` — "phập" trầm 210→90 Hz + click (4C-1) | Tên trúng thú / cắm vào cây |
 | `ui/coin` | `Coin` — hai ping tam giác 1568 / 2093 Hz | Nhận Gold |
-| `ui/death` | `Death` — cụm tam giác thứ thấp đi xuống (392→311→262 Hz) + nền tối, echo, 2,6 s | Death Screen |
+| `player/death` | `PlayerDeath` (2026-12-17, thay `ui/death`) — cú đánh trầm 110→52 Hz, dòng kèn saw trầm đi xuống D–Bb–G (nốt cuối chùng 7 %) + bè quãng tám dưới, nền tối, echo, 1,85 s | Player chết (một lần, vào Death Screen) |
+| `pet/death` | `PetDeath` (2026-12-17) — ba tiếng chuông thuỷ tinh A5–F5–D5 (bội âm không hài), làn hơi, lấp lánh tan dần, echo, 1,65 s; không có phần trầm nên khác hẳn `player/death` | Pet gục (một lần, khi hết máu hoặc hết hơi) |
 | `ui/respawn` | `Respawn` — chuông tam giác đi lên 523/659/784 Hz + lấp lánh | Hồi sinh |
 
 Test kiểm tra mọi biến thể hữu hạn, không clip, không im (`TestWildlife`).
+
+## Nhạc nền (2026-12-17, chủ dự án cung cấp)
+Ba file chủ dự án đưa, chép nguyên từ thư mục Downloads vào `assets/audio/music/`, không đổi tên, không chỉnh file:
+
+| File | Khi nào phát |
+|---|---|
+| `Town Theme RPG.mp3` | Khám phá (mặc định trong lượt chơi, cả Main Menu); chuyển biome, NPC, bản đồ không đổi nhạc |
+| `Boss Battle Music.wav` (44,1 kHz, stereo, 123 s) | Đang đánh Sub-Boss hoặc Main Boss (`Boss::engaged`) |
+| `Battle Theme A.mp3` | Đang đánh Ancient Celestial (Small/Large không đổi nhạc) |
+
+- Ưu tiên: Boss > Ancient Celestial > khám phá. Chỉ một bản phát; đổi bản = bản cũ nhỏ dần 1,2 s rồi bản mới to dần 1,5 s.
+- Nhạc chiến đấu giữ thêm 2,5 s sau khi trận buông (boss lùi xa một lúc không làm đổi nhạc; boss tự bỏ trận cũng đã có 2,5–3 s chờ).
+- Town Theme quay lại đúng chỗ đang phát dở; nhạc chiến đấu luôn bắt đầu từ đầu.
+- Death Screen: nhạc nhỏ dần tới im để nghe `player/death`; hồi sinh thì Town Theme chạy tiếp.
+- Âm lượng = Music Volume (mặc định 70 %, giá trị đã lưu được giữ) × Master Volume. SFX Volume không tác động nhạc.
+- Nguồn và giấy phép: do chủ dự án cung cấp, bên triển khai không kiểm được giấy phép.
 
 ## File CC0 đã tải
 Chưa có (D3, D4: chờ chủ dự án nghe bản tổng hợp trước). Khi tải, mỗi file sẽ có một dòng:

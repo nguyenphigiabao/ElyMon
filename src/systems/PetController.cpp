@@ -94,7 +94,7 @@ void PetController::PlaceNear(Pet& pet, const Player& player, const World& world
     const Vector2 behind = Rotate({-follow, follow * 0.4f}, player.Facing());
     pet.position = Add(player.Position(), behind);
     CollisionSystem collision;
-    collision.ResolveCircle(world, pet.position, pet.Radius(), 4, CollisionSystem::Mode::Walker);
+    collision.ResolveCircle(world, pet.position, pet.Radius(), 4, pet.lavaWalk ? CollisionSystem::Mode::Over : CollisionSystem::Mode::Walker);
     pet.velocity = {0.0f, 0.0f};
     pet.facing = player.Facing();
     pet.stuckTimer = 0.0f;
@@ -150,7 +150,7 @@ void PetController::UpdateDash(Pet& pet, float dt, World& world, CollisionSystem
     const float step = std::min(pet.dashRemaining, rules_.dashSpeed * dt);
     const Vector2 start = pet.position;
     Vector2 next = Add(start, Scale(pet.dashDirection, step));
-    collision.ResolveCircle(world, next, pet.Radius(), 4, CollisionSystem::Mode::Walker);
+    collision.ResolveCircle(world, next, pet.Radius(), 4, pet.lavaWalk ? CollisionSystem::Mode::Over : CollisionSystem::Mode::Walker);
     const float moved = Distance(start, next);
 
     const bool beast = !pet.dashStyle.empty();
@@ -475,7 +475,7 @@ bool PetController::Update(Pet& pet, float dt, World& world, CollisionSystem& co
     }
 
     pet.position = Add(pet.position, Scale(pet.velocity, dt));
-    collision.ResolveCircle(world, pet.position, pet.Radius(), 3, CollisionSystem::Mode::Walker);
+    collision.ResolveCircle(world, pet.position, pet.Radius(), 3, pet.lavaWalk ? CollisionSystem::Mode::Over : CollisionSystem::Mode::Walker);
     // Soft separation so the pet does not sit on top of the player.
     const Vector2 sep = Sub(pet.position, player.Position());
     const float minDist = pet.Radius() + player.Radius() + VisualBulk(pet);

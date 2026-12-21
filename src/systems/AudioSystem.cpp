@@ -207,6 +207,126 @@ void AudioSystem::Init(const std::string& assetRoot, float masterVolume) {
     }
     TraceLog(LOG_INFO, "AUDIO: %d sounds ready (%d from files, the rest synthesized)", static_cast<int>(sounds_.size()),
              fromFiles);
+
+    // Music: streamed from disk (never fully decoded into memory), opened once for the whole session.
+    for (int i = 0; i < kMusicTracks; ++i) {
+        const std::string path = assetRoot_ + "audio/music/" + MusicFile(static_cast<MusicTrack>(i));
+        if (!FileExists(path.c_str())) {
+            TraceLog(LOG_WARNING, "AUDIO: music '%s' not found", path.c_str());
+            continue;
+        }
+        const double t0 = GetTime();
+        float silence = 0.0f;
+        std::vector<unsigned char>& bytes = trackData_[static_cast<std::size_t>(i)];
+        bytes = SeamlessMusic(path, &silence);
+        Music m = bytes.empty() ? LoadMusicStream(path.c_str())
+                                : LoadMusicStreamFromMemory(".wav", bytes.data(), static_cast<int>(bytes.size()));
+        TraceLog(LOG_INFO, "AUDIO: music '%s' ready (%.0f ms silence cut at the loop point, %.0f ms)",
+                 MusicFile(static_cast<MusicTrack>(i)), bytes.empty() ? 0.0 : static_cast<double>(silence),
+                 (GetTime() - t0) * 1000.0);
+        if (!IsMusicValid(m)) {
+            TraceLog(LOG_WARNING, "AUDIO: could not open music '%s'", path.c_str());
+            continue;
+        }
+        m.looping = true;
+        tracks_[static_cast<std::size_t>(i)] = m;
+        trackLoaded_[static_cast<std::size_t>(i)] = true;
+    }
+}
+
+std::vector<unsigned char> AudioSystem::SeamlessMusic(const std::string& path, float* silenceMs) {
+    if (silenceMs != nullptr) *silenceMs = 0.0f;
+    std::vector<unsigned char> out;
+    Wave w = LoadWave(path.c_str());
+    float* s = w.frameCount > 0 && w.channels > 0 ? LoadWaveSamples(w) : nullptr;
+    if (s == nullptr) {
+        UnloadWave(w);
+        return out;
+    }
+    const unsigned ch = w.channels, frames = w.frameCount;
+    auto quiet = [&](unsigned f) {
+        for (unsigned c = 0; c < ch; ++c) {
+            if (std::fabs(s[static_cast<std::size_t>(f) * ch + c]) >= 0.003f) return false;  // about -50 dB
+        }
+        return true;
+    };
+    unsigned lead = 0, tail = 0;
+    while (lead < frames && quiet(lead)) ++lead;
+    while (lead + tail < frames && quiet(frames - 1 - tail)) ++tail;
+    const unsigned keep = frames - lead - tail;
+    const float ms = 1000.0f * static_cast<float>(lead + tail) / static_cast<float>(w.sampleRate);
+    if (silenceMs != nullptr) *silenceMs = ms;
+    if (ms >= 10.0f && keep > w.sampleRate) {
+        const std::uint32_t dataBytes = keep * ch * 2u;
+        out.resize(44u + dataBytes);
+        unsigned char* p = out.data();
+        auto put = [&p](std::uint32_t v, int bytes) {
+            for (int k = 0; k < bytes; ++k) *p++ = static_cast<unsigned char>(v >> (8 * k));
+        };
+        auto tag = [&p](const char* t) {
+            for (int k = 0; k < 4; ++k) *p++ = static_cast<unsigned char>(t[k]);
+        };
+        tag("RIFF"); put(36u + dataBytes, 4); tag("WAVE");
+        tag("fmt "); put(16, 4); put(1, 2); put(ch, 2); put(w.sampleRate, 4); put(w.sampleRate * ch * 2u, 4); put(ch * 2u, 2); put(16, 2);
+        tag("data"); put(dataBytes, 4);
+        const float* src = s + static_cast<std::size_t>(lead) * ch;
+        for (std::size_t k = 0; k < static_cast<std::size_t>(keep) * ch; ++k) {
+            const auto v = static_cast<std::int16_t>(std::lround(std::clamp(src[k], -1.0f, 1.0f) * 32767.0f));
+            put(static_cast<std::uint16_t>(v), 2);
+        }
+    }
+    UnloadWaveSamples(s);
+    UnloadWave(w);
+    return out;
+}
+
+const char* AudioSystem::MusicFile(MusicTrack track) {
+    switch (track) {
+        case MusicTrack::Exploration: return "Town Theme RPG.mp3";
+        case MusicTrack::Boss: return "Boss Battle Music.wav";
+        case MusicTrack::Celestial: return "Battle Theme A.mp3";
+        case MusicTrack::None: break;
+    }
+    return "";
+}
+
+bool AudioSystem::MusicLoaded(MusicTrack track) const {
+    const int i = static_cast<int>(track);
+    return i >= 0 && i < kMusicTracks && trackLoaded_[static_cast<std::size_t>(i)];
+}
+
+void AudioSystem::UpdateMusic(float dt) {
+    // The fade runs without a device too (tests); raylib is only touched for tracks that opened.
+    auto track = [this](MusicTrack t) -> Music* {
+        return MusicLoaded(t) ? &tracks_[static_cast<std::size_t>(t)] : nullptr;
+    };
+    if (musicWant_ != musicNow_) {
+        musicFade_ = musicNow_ == MusicTrack::None ? 0.0f : std::max(0.0f, musicFade_ - dt / kMusicFadeOut);
+        if (musicFade_ <= 0.0f) {
+            if (Music* old = track(musicNow_)) {
+                const bool keepPlace = musicNow_ == MusicTrack::Exploration;
+                if (keepPlace) PauseMusicStream(*old);
+                else StopMusicStream(*old);  // the next fight starts from the top
+                trackPaused_[static_cast<std::size_t>(musicNow_)] = keepPlace;
+            }
+            musicNow_ = musicWant_;
+            TraceLog(LOG_INFO, "AUDIO: music -> %s", musicNow_ == MusicTrack::None ? "(silence)" : MusicFile(musicNow_));
+            if (Music* now = track(musicNow_)) {
+                SetMusicVolume(*now, 0.0f);
+                bool& paused = trackPaused_[static_cast<std::size_t>(musicNow_)];
+                if (paused) ResumeMusicStream(*now);
+                else PlayMusicStream(*now);
+                paused = false;
+            }
+        }
+    }
+    if (musicWant_ == musicNow_ && musicNow_ != MusicTrack::None) {
+        musicFade_ = std::min(1.0f, musicFade_ + dt / kMusicFadeIn);
+    }
+    if (Music* now = track(musicNow_)) {
+        SetMusicVolume(*now, muted_ ? 0.0f : music_ * musicFade_);  // Master applies on top (SetMasterVolume)
+        UpdateMusicStream(*now);
+    }
 }
 
 float AudioSystem::SoftLimit(float sample) {
@@ -318,7 +438,7 @@ void AudioSystem::SetVolumes(float master, float sfx, float music) {
         }
     }
     sfx_ = newSfx;
-    music_ = std::clamp(music, 0.0f, 1.0f);  // no music track yet; kept for the music pass
+    music_ = std::clamp(music, 0.0f, 1.0f);  // picked up by UpdateMusic this frame
     if (ready_) SetMasterVolume(master_);
 }
 
@@ -493,7 +613,11 @@ void AudioSystem::SetWorldPaused(bool paused) {
                           }),
                           active_.end());
         }
-        for (const Active& a : active_) apply(a.entry->voices[static_cast<std::size_t>(a.voice)]);
+        // UI cues (the death sting under the Death Screen, a coin) finish under the menu instead of
+        // freezing there and replaying when the world resumes.
+        for (const Active& a : active_) {
+            if (a.priority != SoundPriority::Ui) apply(a.entry->voices[static_cast<std::size_t>(a.voice)]);
+        }
         for (const Loop& l : loops_) apply(l.entry->voices[static_cast<std::size_t>(l.voice)]);
     }
     worldPaused_ = paused;
@@ -515,6 +639,14 @@ int AudioSystem::ActiveVoices() const {
 }
 
 void AudioSystem::Shutdown() {
+    for (int i = 0; i < kMusicTracks; ++i) {
+        if (!trackLoaded_[static_cast<std::size_t>(i)]) continue;
+        StopMusicStream(tracks_[static_cast<std::size_t>(i)]);
+        UnloadMusicStream(tracks_[static_cast<std::size_t>(i)]);
+        trackLoaded_[static_cast<std::size_t>(i)] = false;
+        trackData_[static_cast<std::size_t>(i)].clear();  // after the stream that read from it
+    }
+    musicNow_ = musicWant_ = MusicTrack::None;
     for (std::size_t i = 0; i < sounds_.size(); ++i) {
         if (loaded_[i]) UnloadSound(sounds_[i]);
         loaded_[i] = false;

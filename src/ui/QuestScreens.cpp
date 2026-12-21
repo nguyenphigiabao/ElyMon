@@ -53,7 +53,7 @@ std::string ProgressLine(const GameSession& s, int npc, const QuestDef& q) {
         const NpcRecord& n = s.Quests().Npc(npc);
         const float d = std::sqrt((n.target.x - s.GetPlayer().Position().x) * (n.target.x - s.GetPlayer().Position().x) +
                                   (n.target.y - s.GetPlayer().Position().y) * (n.target.y - s.GetPlayer().Position().y));
-        return q.objective + "  (" + std::to_string(static_cast<int>(d / 100.0f)) + " m)";
+        return q.objective + "  (" + std::to_string(std::lround(d / 50.0f)) + " m)";
     }
     return q.objective + "  " + std::to_string(s.QuestProgress(npc)) + " / " + std::to_string(q.count);
 }

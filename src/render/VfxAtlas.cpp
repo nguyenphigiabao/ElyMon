@@ -4,6 +4,7 @@
 #include <cmath>
 #include <vector>
 
+#include "core/AssetManager.h"
 #include "gfx/SvgLite.h"
 
 namespace elymon {
@@ -132,6 +133,7 @@ void VfxAtlas::Build(const std::string& assetRoot) {
         UnloadImage(images[i]);
     }
     if (texture_.id != 0) UnloadTexture(texture_);
+    BleedTransparentTexels(atlas);
     texture_ = LoadTextureFromImage(atlas);
     UnloadImage(atlas);
     GenTextureMipmaps(&texture_);

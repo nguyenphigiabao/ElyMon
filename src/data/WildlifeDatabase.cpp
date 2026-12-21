@@ -111,6 +111,7 @@ bool WildlifeDatabase::Load(const std::string& path) {
         s.behavior = b == "aggressive" ? WildBehavior::Aggressive : b == "neutral" ? WildBehavior::Neutral : WildBehavior::Passive;
         s.elite = Bool(n, "elite", false);
         s.flies = Bool(n, "flies", false);
+        s.swims = Bool(n, "swims", false);
         s.hp = std::max(1.0f, Num(n, "hp", s.hp));
         s.defense = std::max(0.0f, Num(n, "defense", s.defense));
         s.damage = std::max(0.0f, Num(n, "damage", s.damage));

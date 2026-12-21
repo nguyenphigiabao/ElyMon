@@ -87,7 +87,7 @@ std::vector<ClearCircle> GameSession::NpcKeepOut(const World& world, Biome biome
     return out;
 }
 
-bool GameSession::NpcSpotOk(const World& world, Biome biome, Vector2 p, bool relaxed) const {
+bool GameSession::NpcSpotOk(const World& world, Biome biome, Vector2 p, bool relaxed, bool nests) const {
     const int region = RegionShowing(world.GetTerrain(), biome);
     if (region < 0 || !Standable(world, region, p, relaxed ? 0.85f : 0.97f)) return false;
     if (Inside(NpcKeepOut(world, biome), p, 1.0f)) return false;
@@ -95,7 +95,7 @@ bool GameSession::NpcSpotOk(const World& world, Biome biome, Vector2 p, bool rel
     const float soft = relaxed ? 0.55f : 1.0f;
     for (const WildlifeSystem::Nest& n : wildlife_.Nests()) {
         const WildSpecies* s = wildlife_.Species(n.species);
-        if (!n.retired && s != nullptr && (s->behavior == WildBehavior::Aggressive || s->elite) && Distance(p, n.center) < 750.0f * soft)
+        if (nests && !n.retired && s != nullptr && (s->behavior == WildBehavior::Aggressive || s->elite) && Distance(p, n.center) < 750.0f * soft)
             return false;
     }
     for (const auto& c : celestials_.Crystals()) {

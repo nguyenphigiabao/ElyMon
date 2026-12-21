@@ -47,6 +47,24 @@ void Glow(Vector2 at, float r, Color c, float alpha) {
     DrawCircleGradient(at, r, gfx::WithAlpha(c, alpha), gfx::WithAlpha(c, 0.0f));
 }
 
+// A small crystal diamond (ElemenStaff's floating ring): dark half, lit half, ink rim.
+void Diamond(Vector2 c, Vector2 along, float rx, float ry, const weaponvfx::Palette& p) {
+    const Vector2 side{-along.y, along.x};
+    const Vector2 top = Add(c, Scale(side, -ry)), bot = Add(c, Scale(side, ry));
+    const Vector2 l = Add(c, Scale(along, -rx)), r = Add(c, Scale(along, rx));
+    auto tri = [](Vector2 a, Vector2 b, Vector2 d, Color col) {
+        DrawTriangle(a, b, d, col);
+        DrawTriangle(a, d, b, col);
+    };
+    tri(top, r, bot, p.dark);
+    tri(top, l, bot, p.mid);
+    tri(top, l, c, p.light);
+    DrawLineEx(top, r, 1.4f, palette::kInk);
+    DrawLineEx(r, bot, 1.4f, palette::kInk);
+    DrawLineEx(bot, l, 1.4f, palette::kInk);
+    DrawLineEx(l, top, 1.4f, palette::kInk);
+}
+
 }  // namespace
 
 WorldRenderer::WeaponPose WorldRenderer::PoseWeapon(const GameSession& session, float R, float idle, float walk) const {
@@ -180,7 +198,8 @@ WorldRenderer::WeaponPose WorldRenderer::PoseWeapon(const GameSession& session, 
             }
             break;
         }
-        case WeaponKind::ArcaneStaff: {
+        case WeaponKind::ArcaneStaff:
+        case WeaponKind::ElemenStaff: {
             float push = attacking ? std::sin(kPi * Seg(t, 0.0f, 0.8f)) : 0.0f;
             pose.grip = {R * 0.62f + R * 0.45f * push + idle, R * 0.62f - R * 0.25f * push};
             pose.angle = -0.38f + 0.3f * push - 0.35f * charge;
@@ -209,14 +228,16 @@ void WorldRenderer::DrawHeldWeapon(const WeaponPose& pose, const GameSession& se
     const GameSession::WeaponAnim& a = session.Weapon();
     if (pose.kind == WeaponKind::None) return;
     const std::size_t wi = static_cast<std::size_t>(pose.kind);
-    if (weaponHeld_[wi] == kInvalidSprite) return;
-    const Sprite& sprite = assets_->Get(weaponHeld_[wi]);
-    const weaponvfx::Palette pal = weaponvfx::Of(pose.kind);
+    const int element = session.StaffElement();
+    const SpriteHandle held = pose.kind == WeaponKind::ElemenStaff ? elemenHeld_[static_cast<std::size_t>(element)] : weaponHeld_[wi];
+    if (held == kInvalidSprite) return;
+    const Sprite& sprite = assets_->Get(held);
+    const weaponvfx::Palette pal = weaponvfx::Of(pose.kind, element);
     auto W = [&](Vector2 local) { return Add(pos, Rotate(local, facing)); };
     const Vector2 grip = W(pose.grip);
     const float rot = facing + pose.angle;
     // Per-weapon draw size (the reference sheet shows big, readable weapons).
-    static constexpr float kSize[kWeaponCount + 1] = {1.0f, 1.35f, 1.15f, 1.25f, 1.12f, 1.2f, 1.1f, 1.0f};
+    static constexpr float kSize[kWeaponCount + 1] = {1.0f, 1.35f, 1.15f, 1.25f, 1.12f, 1.2f, 1.1f, 1.0f, 1.2f};
     const float length = (pose.kind == WeaponKind::Spear ? 172.0f : pose.kind == WeaponKind::Warhammer ? 112.0f : 110.0f) * k * kSize[wi];
 
     // Blade trails behind the weapon (flat colour, no ink), then additive light on top.
@@ -268,13 +289,34 @@ void WorldRenderer::DrawHeldWeapon(const WeaponPose& pose, const GameSession& se
         Glow(head, (18.0f + 26.0f * charge) * pulse, pal.glow, 0.35f + 0.45f * charge);
     }
     if (pose.glow > 0.0f) {
-        const float reach = pose.kind == WeaponKind::ArcaneStaff ? 100.0f : 30.0f;  // staff crystal / launcher core
+        const float reach = pose.kind == WeaponKind::ElemenStaff ? 116.0f : pose.kind == WeaponKind::ArcaneStaff ? 100.0f : 30.0f;
         Glow(W(Add(pose.grip, Scale(FromAngle(pose.angle), reach * k))), (16.0f + 22.0f * pose.glow) * k, pal.glow, 0.25f + 0.4f * pose.glow);
     }
     EndBlendMode();
 
     const float scale = pose.scale * kSize[wi];
+    if (pose.kind == WeaponKind::ElemenStaff) {  // the element's light round the gem, always a little on
+        BeginBlendMode(BLEND_ADDITIVE);
+        const float pulse = 0.8f + 0.2f * std::sin(a.time * 4.0f);
+        Glow(W(Add(pose.grip, Scale(FromAngle(pose.angle), 100.0f * k * scale / 1.2f))), 26.0f * k * pulse, pal.glow, 0.35f);
+        EndBlendMode();
+    }
     DrawSprite(sprite, grip, sprite.baseRadius * k * scale, rot * kRadToDeg, WHITE);
+    if (pose.kind == WeaponKind::ElemenStaff) {
+        // Three diamond crystals floating in a ring above the head (owner's picture), turning slowly.
+        const float u = k * scale;
+        const Vector2 along = FromAngle(rot);
+        const float spin = a.time * 2.2f;
+        for (int i = 0; i < 3; ++i) {
+            const float t = spin + static_cast<float>(i) * 2.0944f;
+            const Vector2 local = Add(pose.grip, Rotate(Vector2{(132.0f + std::cos(t) * 8.0f) * u, std::sin(t) * 19.0f * u}, pose.angle));
+            const Vector2 c = W(local);
+            BeginBlendMode(BLEND_ADDITIVE);
+            Glow(c, 11.0f * u, pal.glow, 0.45f);
+            EndBlendMode();
+            Diamond(c, along, 6.0f * u, 8.5f * u * (0.75f + 0.25f * std::fabs(std::sin(t))), pal);
+        }
+    }
     if (pose.dual) {
         // The second dagger in the left hand, mirrored.
         DrawSpriteEx(sprite, W(pose.left), sprite.baseRadius * k * kSize[wi], (facing + pose.angle2) * kRadToDeg, WHITE, 1.0f, 1.0f, true);
@@ -331,19 +373,26 @@ void WorldRenderer::DrawWeaponShots(const GameSession& session, Rectangle near, 
             }
             case GameSession::ShotKind::Orb: {
                 const float r = s.radius;
+                const weaponvfx::Palette op = weaponvfx::Of(s.weapon, s.element);
+                const Color inner = s.weapon == WeaponKind::ElemenStaff ? op.light : Color{214, 180, 255, 255};
                 BeginBlendMode(BLEND_ADDITIVE);
-                for (int i = 1; i <= 4; ++i) {  // tail of fading orbs
-                    Glow(Sub(s.position, Scale(d, r * 0.9f * static_cast<float>(i))), r * (1.5f - 0.2f * static_cast<float>(i)), pal.mid,
-                         0.3f - 0.06f * static_cast<float>(i));
+                for (int i = 1; i <= 5; ++i) {  // tail of fading orbs
+                    Glow(Sub(s.position, Scale(d, r * 0.9f * static_cast<float>(i))), r * (1.6f - 0.2f * static_cast<float>(i)), op.mid,
+                         0.32f - 0.055f * static_cast<float>(i));
                 }
-                Glow(s.position, r * 2.6f, pal.glow, 0.5f);
+                Glow(s.position, r * 2.8f, op.glow, 0.55f);
+                // Rune ring turning round the orb (polish 2026-12-21): three arcs of light.
+                for (int m = 0; m < 3; ++m) {
+                    const float a0 = s.age * 420.0f + static_cast<float>(m) * 120.0f;
+                    DrawRing(s.position, r * 1.55f, r * 1.75f, a0, a0 + 70.0f, 10, gfx::WithAlpha(op.light, 0.7f));
+                }
                 EndBlendMode();
-                DrawCircleV(s.position, r, pal.mid);
-                DrawCircleV(s.position, r * 0.72f, Color{214, 180, 255, 255});
+                DrawCircleV(s.position, r, op.mid);
+                DrawCircleV(s.position, r * 0.72f, inner);
                 DrawCircleV(s.position, r * 0.38f, WHITE);
                 for (int m = 0; m < 3; ++m) {  // motes orbiting the orb
                     const float a2 = s.age * 9.0f + static_cast<float>(m) * 2.094f;
-                    DrawCircleV(Add(s.position, Scale(FromAngle(a2), r * 1.45f)), r * 0.2f, pal.light);
+                    DrawCircleV(Add(s.position, Scale(FromAngle(a2), r * 1.45f)), r * 0.2f, op.light);
                 }
                 break;
             }
@@ -358,12 +407,20 @@ void WorldRenderer::DrawWeaponShots(const GameSession& session, Rectangle near, 
                 }
                 break;
             }
-            case GameSession::ShotKind::Shard:
+            case GameSession::ShotKind::Shard: {
+                // A crystal spark (2026-12-21): a tiny glowing crystal, brighter as its fuse runs out.
+                static constexpr Color kSpark[4] = {{140, 230, 255, 255}, {200, 150, 255, 255}, {255, 170, 230, 255}, {235, 250, 255, 255}};
+                const Color c = kSpark[s.color & 3];
+                BeginBlendMode(BLEND_ADDITIVE);
+                Glow(s.position, 18.0f + 10.0f * std::sin(s.age * 30.0f) * 0.5f, c, 0.75f);
+                Glow(Sub(s.position, Scale(d, 10.0f)), 10.0f, c, 0.4f);
+                EndBlendMode();
                 if (weaponShard_ != kInvalidSprite) {
                     const Sprite& sh = assets_->Get(weaponShard_);
-                    DrawSprite(sh, s.position, sh.baseRadius, ang * kRadToDeg, WHITE);
+                    DrawSprite(sh, s.position, sh.baseRadius * 0.6f, (ang + s.age * 14.0f) * kRadToDeg, WHITE);
                 }
                 break;
+            }
             case GameSession::ShotKind::Wave: {
                 // A crescent of force facing its flight, fading as it travels.
                 const float fade = 1.0f - Clamp(s.travelled / std::max(1.0f, s.range), 0.0f, 1.0f) * 0.7f;
@@ -379,6 +436,7 @@ void WorldRenderer::DrawWeaponShots(const GameSession& session, Rectangle near, 
             }
             case GameSession::ShotKind::Field: {
                 const float fade = Clamp(s.life / 0.4f, 0.0f, 1.0f);
+                const weaponvfx::Palette pal = weaponvfx::Of(s.weapon, s.element);
                 DrawCircleV(s.position, s.radius, gfx::WithAlpha(pal.dark, 0.18f * fade));
                 BeginBlendMode(BLEND_ADDITIVE);
                 const float spin = s.age * 60.0f;

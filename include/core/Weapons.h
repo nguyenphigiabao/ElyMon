@@ -16,6 +16,7 @@ enum class WeaponKind : std::uint8_t {
     DualDaggers,
     Warhammer,
     Spear,
+    ElemenStaff,  // 2026-12-21: the Arcane Staff's upgrade (core/Weapons.cpp)
     Count
 };
 constexpr int kWeaponCount = static_cast<int>(WeaponKind::Count) - 1;
@@ -74,6 +75,15 @@ const WeaponDef& WeaponOf(ItemId item);  // kind None for anything else
 WeaponKind WeaponKindOf(ItemId item);
 inline bool IsNewWeapon(ItemId item) { return WeaponKindOf(item) != WeaponKind::None; }
 ItemId WeaponItem(WeaponKind kind);
+
+// ElemenStaff (owner 2026-12-21): pressing its hotbar slot again (key or click) cycles the element, in this order.
+enum class StaffElement : std::uint8_t { Nature, Fire, Ice, Water, Earth, Lightning, Poison, Count };
+constexpr int kStaffElements = static_cast<int>(StaffElement::Count);
+const char* StaffElementName(int element);
+const char* StaffElementKey(int element);  // "nature", "fire"... (art file names)
+// Arcane Staff evolution: stacks earned by kills made with it; 200 lets the Shop sell the ElemenStaff.
+constexpr int kStaffEvolution = 200;
+constexpr int kElemenShards = 20;  // Elemental Shards it costs (plus 2000 Gold and the Arcane Staff itself)
 constexpr int kWeaponPrice = 900;
 constexpr float kChargeDelay = 0.22f;  // a tap never starts a charge
 

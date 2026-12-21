@@ -101,6 +101,10 @@ public:
     // Water walkers (DuckFeed Boots, the pet float): water is ground, only the border and lava block.
     float WalkerFree(Vector2 p) const;
     Vector2 WalkerGradient(Vector2 p) const;
+    // Lava crossers (owner 2026-12-20: fliers, Magma / Glacial / Quake / Tidal Mythicals and whoever stands on the
+    // ground they raise): water and lava are both passable, only the world border blocks.
+    float BorderFree(Vector2 p) const;
+    Vector2 BorderGradient(Vector2 p) const;
     // Sea creatures (Azure Coast bosses): > 0 in open water (distance to the shore), land and the border block.
     float SeaFree(Vector2 p) const;
     Vector2 SeaGradient(Vector2 p) const;

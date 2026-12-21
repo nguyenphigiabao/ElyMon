@@ -15,9 +15,9 @@
    2.2
   ],
   "perRegion": {
-   "singles": 16,
-   "clusters": 3,
-   "large": 5,
+   "singles": 56,
+   "clusters": 8,
+   "large": 9,
    "ancientChance": 0.35,
    "ancientClusterChance": 0.06
   },
@@ -29,7 +29,7 @@
    "tidal": 0.7,
    "magma": 0.9
   },
-  "spacing": 1500,
+  "spacing": 1200,
   "clusterSpread": 300,
   "campDistance": 2600,
   "fightRoom": 300,

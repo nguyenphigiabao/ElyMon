@@ -10,7 +10,7 @@ Theo brief "WEAPON EXPANSION & MINIMAP OVERHAUL" và ảnh mẫu của chủ d�
 - Choáng (STAGGERED) chỉ áp dụng cho thú hoang; cùng một con không bị choáng lại trong 3 s sau khi hết choáng. Boss và Celestial không bao giờ bị choáng bởi vũ khí.
 - Quả cầu phép (Arcane Staff) và đạn pha lê (Crystal Launcher) nổ ở **vị trí con trỏ** (hoặc khi trúng kẻ địch đầu tiên, hoặc khi hết tầm).
 
-## 2. Bảy vũ khí (`core/Weapons.cpp`, Shop → Player Equipments → Weapons, 900 Gold mỗi món, không cần nguyên liệu)
+## 2. Bảy vũ khí (`core/Weapons.cpp`, Shop → Player Equipments → Weapons, 900 Gold mỗi món, Crystal Launcher 2700 Gold từ 2026-12-19, không cần nguyên liệu)
 | Vũ khí | Vai trò | Đòn thường | Tốc độ | Đòn tụ lực |
 |---|---|---|---|---|
 | Heavy Crossbow | Một mục tiêu, xuyên giáp | Mũi tên nỏ 190, xuyên 3 kẻ địch (mỗi lần xuyên còn 80 %), +25 % lên Elite / boss / Celestial | 1 phát / 1,35 s (quay tay nạp lại) | Siege Bolt: 320, xuyên 6 |
@@ -50,3 +50,37 @@ Celestial Test (`Test Celestials.cmd`): hotbar 1–7 là 7 vũ khí (Greatsword,
 - Chưa có trang Gallery riêng cho vũ khí; chưa đo FPS khi nhiều vũ khí cùng nổ (chỉ chạy thử ngắn).
 - Vũ khí không chặt cây / đào đá (chỉ đánh kẻ địch).
 - Âm chưa nghe; số liệu cân bằng là số thử, chưa thử với Elite / Celestial / boss trong trận thật.
+
+## Crystal Launcher làm lại (2026-12-19)
+
+Chủ dự án yêu cầu: giá 900 → **2700 Gold** (bán lại 900), hiệu ứng đẹp hơn, nhiều hạt hơn. `systems/WeaponVfx.cpp`: bảng màu lăng kính `kPrism` (xanh băng, tím, hồng, trắng). Đầu nòng: hạt lấp lánh 4 màu theo hình quạt, mảnh pha lê bắn ra, vòng sáng. Đạn: đuôi sao chổi lấp lánh 75–110 hạt/s, quầng màu đổi liên tục, mảnh pha lê rơi dọc đường. Nổ: chớp trắng, 4 quầng màu, mảnh pha lê 4 màu, kim tuyến lơ lửng 1,2–1,6 s, hai vòng gai pha lê (vòng ngoài trễ 0,12 s, gai tím), vết nứt băng. Số liệu chiến đấu không đổi.
+
+## Crystal Launcher pháo hoa, Arcane Staff tiến hoá, ElemenStaff, đổi phím (2026-12-21)
+
+Theo yêu cầu chủ dự án (kèm ảnh mẫu cây trượng).
+
+**Crystal Launcher:** bỏ vòng gai pha lê trồi từ đất và vết nứt băng. Khi nổ, quả đạn tung ra 9 hạt tinh thể (đòn tụ lực 16), mỗi hạt bay chậm dần rồi tự nổ theo ngòi riêng 0,18–0,6 s (nổ sớm nếu chạm địch): nổ lần lượt như pháo hoa chùm. Mỗi hạt nổ: chớp trắng, tia sắc toả tròn có trọng lực, kim tuyến 4 màu lăng kính, âm mới `weapon/crystal_pop`; sát thương 32 trong bán kính 66 (tụ lực 80). Số cũ: 6 / 12 mảnh, 45 sát thương. Code `GameSession::CrystalSpark`, `weaponvfx::CrystalPop`.
+
+**Arcane Staff:** vụ nổ thêm vết cháy, ba cung sáng xoay ngược nhau, sao 8 tia, sao lấp lánh bay lên; quả cầu có vòng rune xoay. **Tiến hoá (nội tại):** hạ kẻ địch bằng trượng (đòn cuối từ trượng) cộng stack: thú thường +1, thú Elite (Bear, Tiger, Lion, Polar Bear, Crocodile, Magma Beetle, Jaguar, Rhino, Elephant) +3, Celestial Small +3 / Large +5 / Ancient +15, Sub-Boss +10, Main Boss +20; tối đa 200. Chữ "+N Evolution (x/200)" trên đầu, số x/200 dưới ô hotbar, thông báo khi đủ 200. Stack lưu trong save (khoá `staff`), không mất khi chết, không bị trừ khi nâng cấp. Code `GameSession::StaffStacksFor / AddStaffStacks`, `lastWeapon_` (vũ khí Shop cuối cùng đánh trúng mỗi con).
+
+**ElemenStaff:** Shop → Weapons, cần đủ 200 stack + Arcane Staff + 20 Elemental Shard + 2000 Gold (bán lại 1000); dưới 200 thẻ bị khoá, ghi "Evolution x/200". Mua xong ElemenStaff vào đúng ô của Arcane Staff, nguyên tố mặc định Nature. Số liệu (số thử): đòn thường 85, nổ 110 bán kính 140, 1 phát/s (Lightning nhanh hơn: ×0,7 thời gian chờ); đòn tụ lực Elemental Orb 270, bán kính 230. Bấm lại số ô của nó (hoặc nhấp ô đó trên hotbar) khi đang cầm = đổi nguyên tố theo vòng Nature → Fire → Ice → Water → Earth → Lightning → Poison.
+
+| Nguyên tố | Màu | Đòn thường | Đòn tụ lực |
+|---|---|---|---|
+| Nature | xanh lá | trói 1,2 s | dây leo quanh vùng, trói 2,2 s, vùng dây leo 3 s trói tiếp |
+| Fire | đỏ | Bỏng 3 s (14/s mỗi tầng, tối đa 3) | quả cầu lửa to (+15 % sát thương), cháy 2 tầng, vùng lửa 3 s |
+| Ice | xanh nhạt | làm chậm 35 %; trúng 3 lần (trong 4 s) đóng băng 1,6 s | đóng băng cả vùng 2,2 s, đất băng 3 s làm chậm |
+| Water | xanh đậm | đẩy văng ngắn | xoáy nước 3 s hút địch vào tâm |
+| Earth | xám đá (trước nâu vàng, đổi 2026-12-21 vì giống Lightning) | choáng 0,6 s (không choáng liên tục) | choáng 1,4 s diện rộng, đá vỡ |
+| Lightning | vàng kim | nhảy sang 2 địch gần (50 %), đánh nhanh hơn | sét đánh từng địch, choáng 1,2 s diện rộng |
+| Poison | xanh đậm | Độc 4 s (9/s mỗi tầng, tối đa 4) | vùng độc 4 s: làm chậm + độc ai bước vào |
+
+Khống chế cứng (trói, đóng băng, choáng, đẩy, hút) chỉ áp lên thú; boss và Celestial nhận phần nhẹ (làm chậm, bỏng, độc), như mọi vũ khí khác. **Hình:** theo ảnh mẫu (`tools/gen_weapon_svg.py` → `assets/svg/items/elemenstaff_<nguyên tố>[_held].svg`, 16 file): cán quấn màu nguyên tố, khâu vàng, cánh vàng, ngọc giữa, mũi vàng; ba viên kim cương nổi xoay quanh đầu trượng khi cầm (vẽ trong `render/WeaponRenderer.cpp`); icon túi đồ / hotbar / Shop đổi màu theo nguyên tố. Aura mỗi nguyên tố quanh người chơi khi cầm (`weaponvfx::ElemenAura`), hiệu ứng đổi nguyên tố (`ElemenSwitch`). Âm: dùng lại âm có sẵn của từng hệ (`boss/roots`, `boss/burn_hit`, `glacial/shard_hit`, `tidal/splash`, `quake/impact`, `thunder/bolt_hit`, `venom/splat` và bản lớn khi tụ lực) chồng lên âm trượng.
+
+**Tốc độ đạn Crystal Launcher (2026-12-21, theo chủ dự án):** đạn thường 560 → **1000**, đạn tụ lực 480 → **860** (`core/Weapons.cpp`, `WeaponAttack`); tầm, sát thương, nhịp bắn không đổi.
+
+**Cờ dev:** `--weapon elemenstaff`, `--staff-element N` (0 Nature … 6 Poison), `--staff-stacks N`.
+
+**Staff Test:** nhấp đúp `Test Staff.cmd [pet]` (= `--quickstart <pet> --pet-level 40 --staff-test --monitor laptop`): Verdant Forest, người chơi Lv 50 mặc bộ Celestial, hotbar 1 ElemenStaff, 2 Arcane Staff 200/200, 3 Crystal Launcher, 4 Meat; 10 con thú quanh người chơi (có Bear, Tiger, Elephant, Rhino Elite), **N** gọi thêm một vòng thú; chết hồi lại đủ bộ; không ghi save thật. Code `GameSession::DevStaffKit / DevStaffTargets`.
+
+**Giới hạn:** tia sét dùng hiệu ứng `ElectricStrike` sẵn có (màu xanh điện, không vàng kim); âm chưa nghe; số liệu chưa thử với boss trong trận thật.

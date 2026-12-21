@@ -210,6 +210,7 @@ std::string GearStatLine(ItemId item) {
             return "Damage " + std::to_string(static_cast<int>(GameSession::kCleaverDamage)) + "  |  Armor Crush up to 60%";
         case ItemId::DuckFeedBoots: return "Walk on water at full speed  |  Boots slot";
         case ItemId::PetFloat: return "Your pet swims on water  |  Pet accessory";
+        case ItemId::Saddle: return "Ride a Mythical pet: Left Ctrl  |  Shift gallops  |  Pet saddle";
         default: return GetItemInfo(item).description;
     }
 }
@@ -226,7 +227,7 @@ int ShopMenu::DrawGearCard(ui::Context& ctx, const GameSession& session, const S
     const ItemInfo& info = GetItemInfo(offer.item);
     const bool worn = !info.petGear && info.gearSlot >= 0 && inv.gear[static_cast<std::size_t>(info.gearSlot)] == offer.item;
     const bool petWorn = info.petGear && info.gearSlot >= 0 && session.PetGear()[static_cast<std::size_t>(info.gearSlot)] == offer.item;
-    const TradeResult result = CheckTrade(inv, offer, TradeSide::Buy, session.GetPlayer().Level());
+    const TradeResult result = session.CheckShopBuy(offer);
     const bool equipped = worn || petWorn;
     const bool owned = result == TradeResult::AlreadyOwned || equipped;
     const bool locked = result == TradeResult::LevelTooLow;
@@ -240,6 +241,11 @@ int ShopMenu::DrawGearCard(ui::Context& ctx, const GameSession& session, const S
     label(GearStatLine(offer.item), x + 112, y + 42, 18, locked ? ui::theme::kTextMuted : Color{150, 220, 255, 255});
     if (offer.level > 0) {
         label("Requires Lv " + std::to_string(offer.level), x + 112, y + 68, 17, locked ? ui::theme::kBad : ui::theme::kTextMuted);
+    }
+    if (offer.item == ItemId::ArcaneStaff || offer.item == ItemId::ElemenStaff) {  // the staff's evolution (2026-12-21)
+        const int st = session.StaffStacks();
+        label("Evolution " + std::to_string(st) + "/" + std::to_string(kStaffEvolution), x + 112, y + 68, 17,
+              st >= kStaffEvolution ? ui::theme::kGood : offer.item == ItemId::ElemenStaff ? ui::theme::kBad : Color{200, 150, 255, 255});
     }
 
     // Cost: Gold, then each material as icon + have/need.
@@ -275,6 +281,14 @@ int ShopMenu::DrawGearCard(ui::Context& ctx, const GameSession& session, const S
     std::string& tip = gearTips_[static_cast<std::size_t>(index) % gearTips_.size()];
     tip = info.description;
     if (locked) tip = "Reach Lv " + std::to_string(offer.level) + " to buy it.";
+    if (locked && offer.item == ItemId::ElemenStaff) {
+        tip = "Evolve the Arcane Staff first: " + std::to_string(session.StaffStacks()) + "/" + std::to_string(kStaffEvolution) +
+              " stacks. Kills made with it: animal +1, Elite +3, Celestial +3/+5/+15, Sub-Boss +10, Boss +20.";
+    }
+    if (!locked && offer.item == ItemId::ArcaneStaff && session.StaffStacks() < kStaffEvolution) {
+        tip = info.description + " Evolution: kills made with it add stacks (animal +1, Elite +3, Celestial +3/+5/+15, Sub-Boss +10, "
+              "Boss +20); at 200 the ElemenStaff can be bought.";
+    }
     if (owned) tip = equipped ? "You are wearing it." : "It is in your bag: equip it from the Inventory (Tab).";
     const bool can = result == TradeResult::Success;
     const char* text = equipped ? "Equipped" : owned ? "Owned" : locked ? "Locked" : "Buy";
@@ -339,7 +353,7 @@ int ShopMenu::DrawEquipment(ui::Context& ctx, const GameSession& session, const 
         return choice;
     }
     label(equipGroup_ == 1 ? "Weapons: LMB attacks, keep LMB held to charge the special attack and release it. Scroll for more."
-                           : "Gear for water: DuckFeed Boots use your Boots slot, the Pet Float your pet's accessory slot.",
+                           : "DuckFeed Boots and the Pet Float cross water; the Saddle lets you ride a Mythical pet (Left Ctrl).",
           32, 210, 19, Color{200, 210, 230, 255});
     // Cards scroll with the mouse wheel (9 weapons do not fit in one page).
     constexpr float kTop = 244.f, kBottom = 636.f, kRow = 166.f;

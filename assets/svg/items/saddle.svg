@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -50 100 100" data-units="4" data-pivot="0 0">
+<path d="M-36,-30 Q-40,0 -36,30 L22,30 Q34,30 34,18 L34,-18 Q34,-30 22,-30 Z" fill="#6B2A4A" stroke="#2B1D1A" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M-31,-25 Q-34,0 -31,25 L20,25 Q29,25 29,16 L29,-16 Q29,-25 20,-25 Z" fill="none" stroke="#E8B64C" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M-26,-19 Q-36,0 -26,19 L10,16 Q26,12 28,0 Q26,-12 10,-16 Z" fill="#9A6234" stroke="#2B1D1A" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M-20,-12 Q-26,0 -20,12 L6,10 Q16,7 18,0 Q16,-7 6,-10 Z" fill="#B87A44"/>
+<path d="M-14,-6 Q-8,-9 4,-6" fill="none" stroke="#E2B07A" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M-26,-19 Q-36,0 -26,19 Q-30,0 -26,-19 Z" fill="#6E4220" stroke="#2B1D1A" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M-21,-14 Q-28,0 -21,14" fill="none" stroke="#F0D9A8" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="3 3"/>
+<circle cx="24" cy="0" r="6" fill="#D9A441" stroke="#2B1D1A" stroke-width="3"/>
+<circle cx="23" cy="-2" r="2.2" fill="#FFF0B8"/>
+</svg>

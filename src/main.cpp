@@ -36,6 +36,7 @@ namespace {
 //   --lab-every <frames>       repeat the --lab-cast keys every N frames (stress test)
 //   --lab-speed 0|1|2         simulation speed: 1x / 0.5x / 0.25x
 //   --lab-quality 0..3        temporary VFX quality (does not change Settings)
+//   --aa off|fxaa|msaa         temporary world anti-aliasing (does not change Settings)
 //   --lab-clean               hide range guides
 //   --lab-profile             print measured frame times and peak particles/voices on exit
 //   --bench-frames <n>        quit after n frames and print the profile (works outside the Lab too)
@@ -50,6 +51,9 @@ namespace {
 //   --monitor laptop|primary|N  open the window on that screen (extended desktops; laptop = built-in panel)
 //   --bench-uncapped          no VSync / FPS cap while benchmarking
 //   --bench-walk              the player walks a loop by itself (with --quickstart)
+//   --walk-dir X,Y            the player walks that way by itself (screenshots)
+//   --mount-at N              Saddle on the Mythical pet and ride it at frame N
+//   --ride-test               (with --quickstart) Lv 50, every weapon and armour, Saddle on the pet, P swaps pets
 //   --lab-cycle <frames>      VFX Lab: next pet every n frames (long-session test)
 //   --bench-out <file>        append the profile summary to that file (+ <file>.mem.csv timeline)
 //   --bench-label <text>      scenario name written with the summary
@@ -99,6 +103,9 @@ elymon::LaunchOptions ParseArgs(int argc, char** argv) {
             options.fixedStep = true;
         } else if (arg == "--lab-speed" && hasValue) {
             options.labSpeed = std::clamp(std::atoi(argv[++i]), 0, 2);
+        } else if (arg == "--aa" && hasValue) {
+            const std::string v = argv[++i];
+            options.antiAliasing = v == "off" ? 0 : v == "fxaa" ? 1 : 2;
         } else if (arg == "--lab-quality" && hasValue) {
             options.labQuality = std::clamp(std::atoi(argv[++i]), 0, 3);
         } else if (arg == "--lab-clean") {
@@ -122,6 +129,18 @@ elymon::LaunchOptions ParseArgs(int argc, char** argv) {
             options.benchUncapped = true;
         } else if (arg == "--bench-walk") {
             options.benchWalk = true;
+        } else if (arg == "--ride-test") {
+            options.rideTest = true;
+        } else if (arg == "--staff-test") {
+            options.staffTest = true;
+        } else if (arg == "--mount-at" && hasValue) {
+            options.mountAtFrame = std::atoi(argv[++i]);
+        } else if (arg == "--walk-dir" && hasValue) {  // dev: the player walks that way by itself (X,Y)
+            const std::string v = argv[++i];
+            const auto comma = v.find(',');
+            if (comma != std::string::npos) {
+                options.walkDir = {static_cast<float>(std::atof(v.substr(0, comma).c_str())), static_cast<float>(std::atof(v.substr(comma + 1).c_str()))};
+            }
         } else if (arg == "--lab-mute-at" && hasValue) {
             options.labMuteAt = std::atoi(argv[++i]);
         } else if (arg == "--lab-pause-at" && hasValue) {
@@ -134,6 +153,7 @@ elymon::LaunchOptions ParseArgs(int argc, char** argv) {
             options.benchLabel = argv[++i];
         } else if (arg == "--open-settings") {
             options.openSettings = true;
+            if (hasValue && std::string(argv[i + 1]) == "keys") options.openKeyBindings = (++i, true);
         } else if (arg == "--gallery-gray") {
             options.galleryGray = true;
         } else if (arg == "--gallery-pet" && hasValue) {
@@ -221,6 +241,10 @@ elymon::LaunchOptions ParseArgs(int argc, char** argv) {
             }
         } else if (arg == "--weapon" && hasValue) {
             options.weapon = argv[++i];
+        } else if (arg == "--staff-element" && hasValue) {
+            options.staffElement = std::atoi(argv[++i]);
+        } else if (arg == "--staff-stacks" && hasValue) {
+            options.staffStacks = std::atoi(argv[++i]);
         } else if (arg == "--shop-sample") {
             options.shopSample = true;
         } else if (arg == "--water-gear") {

@@ -407,3 +407,9 @@ Chủ dự án: thân Hydra to béo, chưa ưng; muốn thân dài, thon như tr
 ### 18.3 Cân bằng 2026-12-16: Venom yếu đi, mỗi pet một chiêu giảm hồi máu
 
 Chủ dự án thấy hệ Venom sát thương quá to. Sát thương trực tiếp khoảng −25 %, độc mỗi tầng khoảng −40 %, tối đa 5 tầng (R 6; trước 8 / 10), vũng độc và cột/gai cũng giảm tương ứng. Giảm hồi máu 50 % (`healingReductionPct`, trạng thái `Decay`): Hydra Q Venom Bite (5 s), Basilisk F Corrosive Tail (4 s, trước 40 %), Manticore Q Venom Claw (5 s). Hình, âm, hitbox, hồi chiêu không đổi.
+
+## 19. Qua nước bằng aura (2026-12-19)
+
+Chủ dự án yêu cầu. `GameSession::PetWaterOf`: Magma tạo phiến obsidian (nước sôi, hơi nước, lửa), Glacial tạo phiến băng dày đục có sương băng (đóng trước một chút theo hướng đi), Quake tạo phiến đất đá; phiến sống 4,5 s, tan / chìm 1,3 s, tối đa 48 (`core/WaterActions.cpp`, `render/WaterPlatformRenderer.cpp`). Tidal bơi ×1,4 tốc độ trên cạn, Venom bơi ×0,6 (bên triển khai chọn), Thunderbird và Storm Pegasus bay qua nước và biển, Raiju bơi như pet thường. Hydra `artScale` 1,6 → 1,4. Saddle (cưỡi pet Mythical): `docs/INVENTORY_DESIGN.md` §10.
+
+**Dung nham (2026-12-20, chủ dự án):** `GameSession::PetLavaOf`. Chim + Thunderbird + Storm Pegasus bay qua; Magma bơi trong dung nham; Glacial đóng băng (phiến giữ 3 s, tan 0,5 s, hơi nước dày, âm `glacial/lava_sizzle`); Quake nâng đất đá; Tidal nâng đá cuội (`PetWater::Cobble`). Các pet này va chạm bằng `CollisionSystem::Mode::Over`. Người chơi đi được trên mọi phiến (trên nước không bơi; trên dung nham `GameSession::PlayerGround` giữ người chơi trên phiến). Yeti `artScale` 1,5 → 1,7, Frost Wyrm 1,6 → 1,8.

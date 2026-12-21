@@ -114,6 +114,7 @@ struct PetAnimState {
     Spring sideL, sideR;     // Mythical side heads (Cerberus): their own look-around
     Spring arm[8][4];        // Mythical Kraken: every arm bends on its own springs
     float windupStrike = 0.0f;  // Mythical: the pull-back before a blow lands
+    float fly = 0.0f;           // eases into / out of flight over water (Pet::flying)
     float windup = 0.0f;     // smoothed Ultimate charge pose (0..1), eases out after release/cancel
     std::string petKey;      // species currently animated (springs reset when it changes)
     PetExpression forceExpression = PetExpression::Auto;  // Graphics Preview

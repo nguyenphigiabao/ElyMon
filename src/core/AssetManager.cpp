@@ -4,8 +4,89 @@
 #include <cmath>
 #include <cstdlib>
 #include <utility>
+#include <vector>
+
+#include "rlgl.h"
 
 namespace elymon {
+
+void BleedTransparentTexels(Image& image) {
+    if (image.data == nullptr || image.width <= 0 || image.height <= 0) return;
+    ImageFormat(&image, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+    auto* px = static_cast<unsigned char*>(image.data);
+    const int w = image.width;
+    const int h = image.height;
+    const std::size_t n = static_cast<std::size_t>(w) * static_cast<std::size_t>(h);
+    enum : unsigned char { kOpen = 0, kSolid = 1, kQueued = 2 };
+    std::vector<unsigned char> state(n, kOpen);
+    double sum[3] = {0.0, 0.0, 0.0};
+    std::size_t visible = 0;
+    for (std::size_t i = 0; i < n; ++i) {
+        if (px[i * 4 + 3] == 0) continue;
+        state[i] = kSolid;
+        for (int c = 0; c < 3; ++c) sum[c] += px[i * 4 + c];
+        ++visible;
+    }
+    if (visible == 0 || visible == n) return;
+
+    std::vector<int> frontier;
+    auto queueNeighbours = [&](int x, int y) {
+        for (int dy = -1; dy <= 1; ++dy) {
+            for (int dx = -1; dx <= 1; ++dx) {
+                const int nx = x + dx;
+                const int ny = y + dy;
+                if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+                const int j = ny * w + nx;
+                if (state[static_cast<std::size_t>(j)] != kOpen) continue;
+                state[static_cast<std::size_t>(j)] = kQueued;
+                frontier.push_back(j);
+            }
+        }
+    };
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            if (state[static_cast<std::size_t>(y * w + x)] == kSolid) queueNeighbours(x, y);
+        }
+    }
+    // 16 rings cover every mip level a sprite is drawn at; texels further out take the mean colour.
+    std::vector<int> ring;
+    std::vector<unsigned char> colour;
+    for (int pass = 0; pass < 16 && !frontier.empty(); ++pass) {
+        ring.swap(frontier);
+        frontier.clear();
+        colour.assign(ring.size() * 3, 0);
+        for (std::size_t k = 0; k < ring.size(); ++k) {
+            const int x = ring[k] % w;
+            const int y = ring[k] / w;
+            int acc[3] = {0, 0, 0};
+            int count = 0;
+            for (int dy = -1; dy <= 1; ++dy) {
+                for (int dx = -1; dx <= 1; ++dx) {
+                    const int nx = x + dx;
+                    const int ny = y + dy;
+                    if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+                    const std::size_t j = static_cast<std::size_t>(ny * w + nx);
+                    if (state[j] != kSolid) continue;
+                    for (int c = 0; c < 3; ++c) acc[c] += px[j * 4 + c];
+                    ++count;
+                }
+            }
+            for (int c = 0; c < 3; ++c) colour[k * 3 + c] = static_cast<unsigned char>(count > 0 ? acc[c] / count : 0);
+        }
+        for (std::size_t k = 0; k < ring.size(); ++k) {
+            const std::size_t i = static_cast<std::size_t>(ring[k]);
+            for (int c = 0; c < 3; ++c) px[i * 4 + c] = colour[k * 3 + c];
+            state[i] = kSolid;
+        }
+        for (const int i : ring) queueNeighbours(i % w, i / w);
+    }
+    unsigned char mean[3];
+    for (int c = 0; c < 3; ++c) mean[c] = static_cast<unsigned char>(sum[c] / static_cast<double>(visible));
+    for (std::size_t i = 0; i < n; ++i) {
+        if (state[i] == kSolid) continue;
+        for (int c = 0; c < 3; ++c) px[i * 4 + c] = mean[c];
+    }
+}
 
 AssetManager::AssetManager(std::string assetRoot) : assetRoot_(std::move(assetRoot)) {
     if (!assetRoot_.empty() && assetRoot_.back() != '/') assetRoot_ += '/';
@@ -48,7 +129,10 @@ Sprite AssetManager::LoadSprite(const SpriteDefinition& def) const {
     const std::string pngPath = assetRoot_ + def.id + ".png";
     if (FileExists(pngPath.c_str())) {
         Sprite sprite;
-        sprite.texture = LoadTexture(pngPath.c_str());
+        Image image = LoadImage(pngPath.c_str());
+        BleedTransparentTexels(image);
+        sprite.texture = LoadTextureFromImage(image);
+        UnloadImage(image);
         if (sprite.texture.id != 0) {
             FinalizeTexture(sprite.texture);
             sprite.worldWidth = def.worldWidth;
@@ -72,6 +156,7 @@ Sprite AssetManager::BakeSprite(const SpriteDefinition& def) const {
 
     if (def.imageGenerator) {
         Image image = def.imageGenerator();
+        BleedTransparentTexels(image);
         sprite.texture = LoadTextureFromImage(image);
         UnloadImage(image);
     } else if (def.painter) {
@@ -95,6 +180,7 @@ Sprite AssetManager::BakeSprite(const SpriteDefinition& def) const {
         // Render textures are stored upside down; copy into a regular texture.
         Image image = LoadImageFromTexture(target.texture);
         ImageFlipVertical(&image);
+        BleedTransparentTexels(image);
         sprite.texture = LoadTextureFromImage(image);
         UnloadImage(image);
         UnloadRenderTexture(target);
@@ -111,6 +197,9 @@ Sprite AssetManager::BakeSprite(const SpriteDefinition& def) const {
 void AssetManager::FinalizeTexture(Texture2D& texture) {
     GenTextureMipmaps(&texture);
     SetTextureFilter(texture, TEXTURE_FILTER_TRILINEAR);
+    // Mipmaps are box-filtered from 4-9x supersampled bakes: a small negative bias keeps sprites
+    // crisp at normal zoom; kept mild because creatures move and rotate (stronger = shimmer).
+    rlTextureParameters(texture.id, RL_TEXTURE_MIPMAP_BIAS_RATIO, -33);
     SetTextureWrap(texture, TEXTURE_WRAP_CLAMP);
 }
 
@@ -183,6 +272,9 @@ void AssetManager::LoadFont(FontRole role, const std::vector<std::string>& candi
         if (font.texture.id == 0 || font.glyphCount <= 0 || font.texture.id == GetFontDefault().texture.id) continue;
         GenTextureMipmaps(&font.texture);
         SetTextureFilter(font.texture, TEXTURE_FILTER_TRILINEAR);
+        // Glyphs are baked at 96/160 px and drawn at 12-60 px: without a bias trilinear leans on the
+        // next smaller mip and small text turns soft. Text is pixel-snapped, so -0.5 does not shimmer.
+        rlTextureParameters(font.texture.id, RL_TEXTURE_MIPMAP_BIAS_RATIO, -50);
         fonts_[index] = font;
         ownsFont_[index] = true;
         TraceLog(LOG_INFO, "ASSETS: Font '%s' loaded", path.c_str());

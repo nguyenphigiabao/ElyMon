@@ -76,6 +76,7 @@ public:
             std::string name;
         };
         std::vector<NpcMark> npcs;
+        std::vector<Vector2> chests;  // placed Storage Chests (owner 2026-12-19)
         bool hasWaypoint = false;
         Vector2 waypoint{0.0f, 0.0f};
     };

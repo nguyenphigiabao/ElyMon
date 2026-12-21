@@ -126,7 +126,7 @@ Quy tắc EXP (chủ dự án tăng hai lần ngày 2026-11-30; hiện tại: pl
 
 `wild/call` (tiếng gọi khi rảnh, nhỏ, cách nhau 10–26 s), `wild/alert` (giật mình), `wild/growl` (gầm khi lao vào),
 `wild/bite`, `wild/charge` (khịt + tiếng móng), `wild/hurt`, `wild/die` (rên nhẹ, không ghê), `wild/hit` (đòn của player
-trúng lông), `ui/coin`, `ui/death` (nhạc chết trầm, giảm dần), `ui/respawn` (chuông đi lên). Bên triển khai không nghe được âm:
+trúng lông), `ui/coin`, `player/death` (âm chết trầm, giảm dần; tên cũ `ui/death`, làm lại 2026-12-17), `pet/death` (chuông pet gục, 2026-12-17), `ui/respawn` (chuông đi lên). Bên triển khai không nghe được âm:
 cần chủ dự án nghe duyệt.
 
 ## 8. Công cụ dev
@@ -211,3 +211,7 @@ theo `Terrain::MoveFree` (nước sâu chặn, chỉ băng ở Tundra đi đư�
 - Không có âm mới (không có tiếng té nước khi thú xuống nước; người chơi và pet vẫn có).
 - Test (`tests/test_main.cpp`, sau test sói trên băng): Tiger bị khiêu khích từ bờ bơi ra giữa hồ theo người chơi, tốc độ bơi < 30 % tốc độ chạy;
   Peregrine Falcon qua hồ không bơi, tốc độ trên nước > 60 % tốc độ chạy; dung nham vẫn đẩy thú ra.
+
+## 13. Loài sống dưới nước bơi bằng tốc độ trên cạn (2026-12-19)
+
+Chủ dự án yêu cầu. `"swims": true` (`WildSpecies::swims`): Wild Otter, Crab, Blue Crab, Sea Turtle, Crocodile, Electric Eel, Octopus bơi không chậm (`footSpeed` 1) và không tránh biển sâu. Snow Owl thêm `"flies": true` (bay qua nước như Golden Eagle, Peregrine Falcon). Các loài khác vẫn bơi ×0,2 như §12.

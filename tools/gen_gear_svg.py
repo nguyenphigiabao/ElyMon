@@ -159,3 +159,18 @@ save("execution_cleaver", "-50 -50 100 100",
 save("execution_cleaver_held", "-216 -216 432 432", '<g transform="translate(-12,56) scale(4)">\n' + cleaver_parts() + "</g>\n",
      pivot="-132 56")
 print("ok")
+
+
+# --- Saddle (2026-12-19): seen from above, facing +X (it is also drawn on a ridden Mythical pet's back) ----
+saddle = ""
+saddle += p("M-36,-30 Q-40,0 -36,30 L22,30 Q34,30 34,18 L34,-18 Q34,-30 22,-30 Z", "#6B2A4A", INK, 3.5)   # blanket
+saddle += p("M-31,-25 Q-34,0 -31,25 L20,25 Q29,25 29,16 L29,-16 Q29,-25 20,-25 Z", "none", "#E8B64C", 2.5)  # gold trim
+# (straps and stirrup rings removed 2026-12-19: the owner found them bulky on the pet's back)
+saddle += p("M-26,-19 Q-36,0 -26,19 L10,16 Q26,12 28,0 Q26,-12 10,-16 Z", "#9A6234", INK, 3.5)            # seat
+saddle += p("M-20,-12 Q-26,0 -20,12 L6,10 Q16,7 18,0 Q16,-7 6,-10 Z", "#B87A44")                          # seat top
+saddle += p("M-14,-6 Q-8,-9 4,-6", "none", "#E2B07A", 2.5)                                                # shine
+saddle += p("M-26,-19 Q-36,0 -26,19 Q-30,0 -26,-19 Z", "#6E4220", INK, 3)                                 # cantle
+saddle += p("M-21,-14 Q-28,0 -21,14", "none", "#F0D9A8", 1.4, ' stroke-dasharray="3 3"')                  # stitching
+saddle += circle(24, 0, 6, "#D9A441", INK, 3)                                                             # pommel horn
+saddle += circle(23, -2, 2.2, "#FFF0B8")
+save("saddle", "-50 -50 100 100", saddle)

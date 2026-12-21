@@ -410,7 +410,7 @@ void WildlifeSystem::UpdateAnimal(Unit& u, const WildSpecies& s, float dt, const
     // Lakes and rivers: swum at 20 % speed like the player; flyers pass over at full speed (2026-12-17).
     const float swim = s.flies ? 0.0f : ctx.world->GetTerrain().SwimDepth(u.position);
     u.swimming = swim >= 0.5f;
-    u.footSpeed = Lerp(1.0f, Terrain::kSwimSpeed, swim);
+    u.footSpeed = s.swims ? 1.0f : Lerp(1.0f, Terrain::kSwimSpeed, swim);  // sea creatures: full speed
 
     if (u.wildState == WildState::Leaving) {
         // Walks away from the player and fades; a soft puff when it is gone.
@@ -508,7 +508,7 @@ void WildlifeSystem::UpdateAnimal(Unit& u, const WildSpecies& s, float dt, const
             }
         }
         const Vector2 ahead = Add(u.position, Scale(u.dashDir, u.radius + 10.0f));
-        if (ctx.world->GetTerrain().WalkerFree(ahead) < 0.0f || ctx.world->GetTerrain().DeepSea(ahead)) u.dash = 0.0f;
+        if (ctx.world->GetTerrain().WalkerFree(ahead) < 0.0f || (!s.flies && !s.swims && ctx.world->GetTerrain().DeepSea(ahead))) u.dash = 0.0f;
         if (u.dash <= 0.0f) {
             u.dash = 0.0f;
             u.attackCooldown = s.attackInterval;
@@ -815,7 +815,7 @@ void WildlifeSystem::Move(Unit& u, const WildSpecies& s, Vector2 desired, float 
         const Vector2 probe = Add(u.position, Scale(d, u.radius + 46.0f));
         const float free = t.WalkerFree(probe);
         float score = std::cos(off) * 1.2f + Clamp((free - u.radius) / 60.0f, -3.0f, 0.4f);
-        if (t.DeepSea(probe)) score -= 3.0f;
+        if (!s.flies && !s.swims && t.DeepSea(probe)) score -= 3.0f;  // sea creatures and flyers may go out to sea
         if (avoidCamp && Distance(probe, camp_) < db_->Rules().campSafeRadius) score -= 3.0f;
         if (score > best) {
             best = score;

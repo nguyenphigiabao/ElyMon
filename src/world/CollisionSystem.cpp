@@ -55,10 +55,14 @@ bool CollisionSystem::PushOutOfTerrain(const World& world, Vector2& position, fl
     if (!terrain.Valid()) return false;
     bool moved = false;
     for (int step = 0; step < 3; ++step) {
-        const float free = mode == Mode::Walker ? terrain.WalkerFree(position) : mode == Mode::Sea ? terrain.SeaFree(position) : terrain.MoveFree(position);
+        const float free = mode == Mode::Walker ? terrain.WalkerFree(position)
+                           : mode == Mode::Sea  ? terrain.SeaFree(position)
+                           : mode == Mode::Over ? terrain.BorderFree(position)
+                                                : terrain.MoveFree(position);
         if (free >= radius) break;
         const Vector2 away = mode == Mode::Walker ? terrain.WalkerGradient(position)
                              : mode == Mode::Sea  ? terrain.SeaGradient(position)
+                             : mode == Mode::Over ? terrain.BorderGradient(position)
                                                   : terrain.MoveGradient(position);
         if (LengthSq(away) < 1e-6f) break;
         position = Add(position, Scale(away, radius - free + 0.25f));

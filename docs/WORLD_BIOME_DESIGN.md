@@ -127,7 +127,8 @@ hay loop slot của kỹ năng.
 ## 8. 4A-2 — năm biome ngoài (đã triển khai, chờ duyệt)
 
 - **Trọng số biome:** `Terrain::BiomeWeight(p, biome)`, 6 lưới, tổng = 1. Verdant ↔ vùng ngoài trộn trong ±280 đơn vị quanh đường
-  biên Verdant; hai biome ngoài trộn trong 340 đơn vị quanh ranh giới cung (bị bẻ cong bằng noise). `BiomeAt` = trọng số lớn nhất.
+  biên Verdant; hai biome ngoài trộn trong 340 đơn vị quanh ranh giới cung. `BiomeAt` = trọng số lớn nhất.
+  **Sửa 2026-12-18:** ranh giới cung trước đây được bẻ cong bằng cách cộng noise vào góc; trên bản đồ 61 200² độ lệch góc đó thành hàng nghìn đơn vị sang ngang và cắt ra các mảng biome lạc trong biome khác (Tundra 17 mảnh, Dunes 18 mảnh…). Giờ điểm được dịch nhẹ trước khi lấy góc (`kSectorWarp` 420, bước sóng `kSectorWarpWave` 3000, cả hai × `MapScale()`; tỉ lệ bước sóng / độ lệch > 6 nên phép dịch không gấp nếp): mỗi vùng luôn liền một khối (test `TestBiomes`: "region is one piece"). Ranh giới thẳng hơn trước.
 - **Biên thế giới:** `Edge(p)` nay là khoảng cách tới dải biên quanh mép bản đồ (640 ± 300 đơn vị, noise). Verdant dùng `Verdant(p)`.
 - **Landmark:** điểm cuối đường mòn của mỗi biome (R + 1 750, Coast R + 1 050 trên bãi biển), luôn khô và trống (không đặt scenery).
 

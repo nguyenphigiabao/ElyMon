@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <vector>
 
 #include "core/InputManager.h"
 
@@ -25,19 +26,22 @@ enum Row {
     kUnlock,
     kScale,
     kCasting,
+    kAntiAlias,
     kVfx,
     kShake,
     kShakeIntensity,
     kMaster,
     kSfx,
     kMusic,
+    kKeys,
     kBack,
     kRowCount
 };
 }  // namespace
 
-SettingsMenu::Action SettingsMenu::Draw(ui::Context& ctx, const InputManager& input, GameSettings& settings,
-                                        bool fullscreen) {
+SettingsMenu::Action SettingsMenu::Draw(ui::Context& ctx, InputManager& input, GameSettings& settings,
+                                        bool fullscreen, bool msaaAvailable) {
+    if (keysPage_) return DrawKeys(ctx, input);
     ui::DimScreen(ctx, 0.5f);
 
     const float W = static_cast<float>(ctx.screenWidth);
@@ -46,7 +50,7 @@ SettingsMenu::Action SettingsMenu::Draw(ui::Context& ctx, const InputManager& in
     const float gap = ctx.S(12.0f);
     const float sectionH = ctx.S(36.0f);
     const float panelW = ctx.S(1180.0f);
-    const float panelH = ctx.S(120.0f) + sectionH * 2.0f + 6.0f * (rowH + gap) + rowH + ctx.S(40.0f);
+    const float panelH = ctx.S(120.0f) + sectionH * 2.0f + 7.0f * (rowH + gap) + rowH + ctx.S(40.0f);
     const Rectangle panel{W * 0.5f - panelW * 0.5f, H * 0.5f - panelH * 0.5f, panelW, panelH};
     ui::DrawPanel(panel, ctx.S(24.0f), ctx.S(2.5f), ui::theme::kPanelSolid);
     ui::DrawTextCentered(*ctx.titleFont, "Settings", {W * 0.5f, panel.y + ctx.S(54.0f)}, ctx.S(52.0f), ui::theme::kGold,
@@ -67,15 +71,15 @@ SettingsMenu::Action SettingsMenu::Draw(ui::Context& ctx, const InputManager& in
 
     // Each row: column, y. The right column has a second section header (Audio) before Master volume.
     auto rowRect = [&](int row) -> Rectangle {
-        const int col = row >= kVfx ? 1 : 0;
-        const int index = col == 0 ? row : row - kVfx;
+        const int col = row >= kAntiAlias ? 1 : 0;
+        const int index = col == 0 ? row : row - kAntiAlias;
         float y = top + sectionH + static_cast<float>(index) * (rowH + gap);
         if (row >= kMaster) y += sectionH;
         return {colX[col] + colW - controlW, y, controlW, rowH};
     };
     auto label = [&](int row, const char* text) {
         const Rectangle r = rowRect(row);
-        const int col = row >= kVfx ? 1 : 0;
+        const int col = row >= kAntiAlias ? 1 : 0;
         const Color c = focus_ == row ? ui::theme::kGold : ui::theme::kText;
         ui::DrawTextOutlined(*ctx.font, text, {colX[col], r.y + (rowH - labelSize) * 0.5f}, labelSize, c,
                              ui::theme::kOutline, ctx.S(2.0f));
@@ -132,6 +136,22 @@ SettingsMenu::Action SettingsMenu::Draw(ui::Context& ctx, const InputManager& in
 
     // Graphics
     {
+        label(kAntiAlias, "Anti-Aliasing");
+        // Without MSAA on this GPU the saved MSAA choice runs as FXAA (WorldAntiAliasing::Effective).
+        AntiAliasing shown = settings.antiAliasing;
+        if (shown == AntiAliasing::Msaa && !msaaAvailable) shown = AntiAliasing::Fxaa;
+        const bool clicked = ui::Button(ctx, rowRect(kAntiAlias), AntiAliasingName(shown), anims_[12],
+                                        focus_ == kAntiAlias, true,
+                                        "Smooths jagged edges in the world. MSAA 4x: sharpest. FXAA: lighter filter. "
+                                        "Menus and text are never filtered.",
+                                        22.0f);
+        const int modes = msaaAvailable ? 3 : 2;
+        int a = std::min(static_cast<int>(shown), modes - 1);
+        if (clicked || (focus_ == kAntiAlias && (confirm || right))) a = (a + 1) % modes;
+        if (focus_ == kAntiAlias && left) a = (a + modes - 1) % modes;
+        if (static_cast<AntiAliasing>(a) != shown) settings.antiAliasing = static_cast<AntiAliasing>(a);
+    }
+    {
         label(kVfx, "VFX Quality");
         const bool clicked = ui::Button(ctx, rowRect(kVfx), VfxQualityName(settings.vfxQuality), anims_[4], focus_ == kVfx,
                                         true, "Amount of particles, glow and decals. Never changes damage or skill areas.",
@@ -160,12 +180,116 @@ SettingsMenu::Action SettingsMenu::Draw(ui::Context& ctx, const InputManager& in
     slider(kSfx, "SFX Volume", settings.sfxVolume, dragging_[2]);
     slider(kMusic, "Music Volume", settings.musicVolume, dragging_[3]);
 
-    // Back
+    // Advanced: Key Bindings, then Back
     {
         const float bw = ctx.S(300.0f);
-        const Rectangle r{W * 0.5f - bw * 0.5f, panel.y + panel.height - rowH - ctx.S(28.0f), bw, rowH};
+        const float y = panel.y + panel.height - rowH - ctx.S(28.0f);
+        const Rectangle k{W * 0.5f - bw - ctx.S(10.0f), y, bw, rowH};
+        const Rectangle r{W * 0.5f + ctx.S(10.0f), y, bw, rowH};
+        if (CheckCollisionPointRec(ctx.mouse, k)) focus_ = kKeys;
         if (CheckCollisionPointRec(ctx.mouse, r)) focus_ = kBack;
+        if (ui::Button(ctx, k, "Advanced: Key Bindings", anims_[11], focus_ == kKeys, true, "Change the key of every action.", 24.0f) ||
+            (focus_ == kKeys && confirm)) {
+            keysPage_ = true;
+            capturing_ = -1;
+            focus_ = 0;
+            return Action::None;
+        }
         if (ui::Button(ctx, r, "Back", anims_[9], focus_ == kBack) || (focus_ == kBack && confirm)) result = Action::Back;
+    }
+    return result;
+}
+
+SettingsMenu::Action SettingsMenu::DrawKeys(ui::Context& ctx, InputManager& input) {
+    using elymon::Action;
+    ui::DimScreen(ctx, 0.5f);
+    std::vector<Action> list;
+    for (int i = 0; i < static_cast<int>(Action::Count); ++i) {
+        if (InputManager::Rebindable(static_cast<Action>(i))) list.push_back(static_cast<Action>(i));
+    }
+    const int count = std::min(static_cast<int>(list.size()), 38);  // keyAnims_ holds 38 rows + Reset + Back
+    const int perCol = (count + 1) / 2;
+    const float W = static_cast<float>(ctx.screenWidth);
+    const float H = static_cast<float>(ctx.screenHeight);
+    const float rowH = ctx.S(36.0f);
+    const float gap = ctx.S(5.0f);
+    const float panelW = ctx.S(1180.0f);
+    const float panelH = ctx.S(150.0f) + static_cast<float>(perCol) * (rowH + gap) + ctx.S(90.0f);
+    const Rectangle panel{W * 0.5f - panelW * 0.5f, H * 0.5f - panelH * 0.5f, panelW, panelH};
+    ui::DrawPanel(panel, ctx.S(24.0f), ctx.S(2.5f), ui::theme::kPanelSolid);
+    ui::DrawTextCentered(*ctx.titleFont, "Key Bindings", {W * 0.5f, panel.y + ctx.S(48.0f)}, ctx.S(46.0f), ui::theme::kGold,
+                         ui::theme::kOutline, ctx.S(3.0f));
+    ui::DrawTextCentered(*ctx.font,
+                         capturing_ >= 0 ? "Press a key or mouse button for this action  (Esc cancels)"
+                                         : "Click an action, then press its new key. A key already in use swaps places. Esc is fixed.",
+                         {W * 0.5f, panel.y + ctx.S(96.0f)}, ctx.S(20.0f), capturing_ >= 0 ? ui::theme::kGoldLight : ui::theme::kTextMuted,
+                         ui::theme::kOutline, ctx.S(1.5f));
+
+    Action changed = Action::Count;
+    if (capturing_ >= 0) {
+        const Action target = list[static_cast<std::size_t>(capturing_)];
+        if (IsKeyPressed(KEY_ESCAPE)) {
+            capturing_ = -1;
+        } else if (const int key = GetKeyPressed(); key > 0) {
+            if (input.Rebind(target, {InputBinding::Device::Keyboard, key})) changed = target;
+            capturing_ = -1;
+        } else if (captureArmed_) {
+            for (int b = MOUSE_BUTTON_LEFT; b <= MOUSE_BUTTON_BACK; ++b) {
+                if (!IsMouseButtonPressed(b)) continue;
+                if (input.Rebind(target, {InputBinding::Device::Mouse, b})) changed = target;
+                capturing_ = -1;
+                break;
+            }
+        }
+        captureArmed_ = true;
+        ctx.mousePressed = false;  // the click that set the binding does not also press a button below
+    } else {
+        if (input.IsPressed(Action::MenuDown)) focus_ = (focus_ + 1) % (count + 2);
+        if (input.IsPressed(Action::MenuUp)) focus_ = (focus_ + count + 1) % (count + 2);
+    }
+    const bool confirm = capturing_ < 0 && input.IsPressed(Action::MenuConfirm);
+    const bool back = capturing_ < 0 && changed == Action::Count && IsKeyPressed(KEY_ESCAPE);
+
+    const float colW = (panel.width - ctx.S(120.0f)) * 0.5f;
+    const float top = panel.y + ctx.S(130.0f);
+    const float keyW = ctx.S(220.0f);
+    for (int i = 0; i < count; ++i) {
+        const int col = i / perCol;
+        const float x = panel.x + ctx.S(40.0f) + static_cast<float>(col) * (colW + ctx.S(40.0f));
+        const float y = top + static_cast<float>(i % perCol) * (rowH + gap);
+        const Action a = list[static_cast<std::size_t>(i)];
+        const Rectangle labelRect{x, y, colW, rowH};
+        if (capturing_ < 0 && CheckCollisionPointRec(ctx.mouse, labelRect)) focus_ = i;
+        const bool focused = focus_ == i || capturing_ == i;
+        ui::DrawTextOutlined(*ctx.font, InputManager::ActionLabel(a), {x, y + (rowH - ctx.S(21.0f)) * 0.5f}, ctx.S(21.0f),
+                             focused ? ui::theme::kGold : ui::theme::kText, ui::theme::kOutline, ctx.S(1.5f));
+        std::string keys;
+        for (const InputBinding& b : input.Bindings(a)) keys += (keys.empty() ? "" : " / ") + InputManager::BindingName(b);
+        if (keys.empty()) keys = "(none)";
+        if (capturing_ == i) keys = "Press a key...";
+        const Rectangle kr{x + colW - keyW, y, keyW, rowH};
+        if ((ui::Button(ctx, kr, keys, keyAnims_[static_cast<std::size_t>(i)], focused, true, nullptr, 19.0f) || (focus_ == i && confirm)) &&
+            capturing_ < 0) {
+            capturing_ = i;
+            captureArmed_ = false;
+        }
+    }
+
+    SettingsMenu::Action result = SettingsMenu::Action::None;
+    if (changed != Action::Count) result = SettingsMenu::Action::KeysChanged;
+    const float bw = ctx.S(280.0f);
+    const float by = panel.y + panel.height - rowH - ctx.S(30.0f);
+    const Rectangle resetR{W * 0.5f - bw - ctx.S(10.0f), by, bw, rowH + ctx.S(8.0f)};
+    const Rectangle backR{W * 0.5f + ctx.S(10.0f), by, bw, rowH + ctx.S(8.0f)};
+    if (capturing_ < 0 && CheckCollisionPointRec(ctx.mouse, resetR)) focus_ = count;
+    if (capturing_ < 0 && CheckCollisionPointRec(ctx.mouse, backR)) focus_ = count + 1;
+    if (ui::Button(ctx, resetR, "Reset Defaults", keyAnims_[38], focus_ == count, true, nullptr, 24.0f) || (focus_ == count && confirm)) {
+        input.ResetDefaults();
+        result = SettingsMenu::Action::KeysChanged;
+    }
+    if (ui::Button(ctx, backR, "Back", keyAnims_[39], focus_ == count + 1, true, nullptr, 24.0f) || (focus_ == count + 1 && confirm) || back) {
+        keysPage_ = false;
+        focus_ = kKeys;
     }
     return result;
 }

@@ -16,6 +16,10 @@ namespace elymon {
 enum class SoundId { Swing, GatherWood, GatherStone, Deny, Craft, LevelUp, TierUp, UiClick, Count };
 
 // Who wins when too many sounds want to play at once (higher = more important).
+// Background music (2026-12-17): one track at a time, chosen by the fight in progress.
+enum class MusicTrack : int { None = -1, Exploration = 0, Boss = 1, Celestial = 2 };
+inline constexpr int kMusicTracks = 3;
+
 enum class SoundPriority : int { Ambient = 0, Basic = 1, Status = 2, Impact = 3, Skill = 4, Ultimate = 5, Ui = 6 };
 
 struct SoundParams {
@@ -95,6 +99,23 @@ public:
     bool WorldPaused() const { return worldPaused_; }
     void StopWorld();
     void SetVolumes(float master, float sfx, float music);
+
+    // --- Music (2026-12-17) --- assets/audio/music/: "Town Theme RPG.mp3" (exploring), "Boss Battle Music.wav"
+    // (Sub / Main Boss), "Battle Theme A.mp3" (Ancient Celestial). Streamed, loaded once in Init, looped.
+    // SetMusic picks the wanted track; UpdateMusic (every frame, menus too) fades the old one out, then the new
+    // one in. Exploration resumes where it stopped; battle tracks start from the top. Volume = Music x Master.
+    void SetMusic(MusicTrack track) { musicWant_ = track; }
+    void UpdateMusic(float dt);
+    MusicTrack MusicPlaying() const { return musicNow_; }
+    float MusicFade() const { return musicFade_; }
+    bool MusicLoaded(MusicTrack track) const;
+    static const char* MusicFile(MusicTrack track);
+    // The track as an in-memory 16-bit WAV without the near-silent lead and tail (the MP3s carry 0.1-0.2 s), so
+    // the stream wraps from the last note straight into the first. Empty: nothing worth cutting, stream the file.
+    // `silenceMs` = the silence the file has at its loop point.
+    static std::vector<unsigned char> SeamlessMusic(const std::string& path, float* silenceMs = nullptr);
+    static constexpr float kMusicFadeOut = 1.2f;  // seconds
+    static constexpr float kMusicFadeIn = 1.5f;
     void SetMuted(bool muted) { muted_ = muted; }  // VFX Lab "M"
     bool Muted() const { return muted_; }
     bool Enabled() const { return ready_; }
@@ -135,6 +156,13 @@ private:
     int PickVoice(Entry& entry);
     bool MakeRoom(SoundPriority priority);
 
+    std::array<Music, kMusicTracks> tracks_{};
+    std::array<bool, kMusicTracks> trackLoaded_{};
+    std::array<std::vector<unsigned char>, kMusicTracks> trackData_;  // trimmed WAVs the streams read from
+    std::array<bool, kMusicTracks> trackPaused_{};  // stopped mid-way (exploration): resume, not restart
+    MusicTrack musicWant_ = MusicTrack::None;
+    MusicTrack musicNow_ = MusicTrack::None;
+    float musicFade_ = 0.0f;  // 0..1 gain of the track now playing
     std::array<Sound, static_cast<std::size_t>(SoundId::Count)> sounds_{};
     std::array<bool, static_cast<std::size_t>(SoundId::Count)> loaded_{};
     std::unordered_map<std::string, Entry> bank_;

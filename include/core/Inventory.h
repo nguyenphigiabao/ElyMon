@@ -39,6 +39,8 @@ enum class ItemId : std::uint8_t {
     CelestialHelmet, CelestialChestplate, CelestialPants, CelestialBoots,
     // Weapon Expansion (2026-12-15): seven Shop weapons (core/Weapons.h).
     HeavyCrossbow, ArcaneStaff, CrystalLauncher, Greatsword, DualDaggers, Warhammer, Spear,
+    Saddle,  // 2026-12-19: pet gear; Left Ctrl rides a Mythical pet wearing it
+    ElemenStaff,  // 2026-12-21: the Arcane Staff evolved (200 evolution stacks), seven elements
     Count
 };
 constexpr int kItemCount = static_cast<int>(ItemId::Count);
@@ -49,7 +51,7 @@ const char* ItemCategoryName(ItemCategory category);
 // Equipment slots (Inventory screen tabs "Player Equipments" / "Pet Equipments"). Saves keep the gear by
 // slot index, so Pants came last (2026-12-14) and the old Armor slot is now the Chestplate.
 enum class GearSlot : std::uint8_t { Helmet, Chestplate, Boots, Accessory, Pants, Count };
-enum class PetGearSlot : std::uint8_t { Armor, Collar, Accessory, Count };
+enum class PetGearSlot : std::uint8_t { Armor, Collar, Accessory, Saddle, Count };  // Saddle last: saves keep slots by index
 constexpr int kGearSlots = static_cast<int>(GearSlot::Count);
 constexpr int kPetGearSlots = static_cast<int>(PetGearSlot::Count);
 const char* GearSlotName(GearSlot slot);
@@ -99,8 +101,9 @@ public:
     // for tools, weapons and food, backpack first for materials). Returns what did NOT fit.
     int Add(ItemId id, int amount);
     int SpaceFor(ItemId id) const;
-    // Removes up to `amount` (backpack stacks first, so the hotbar keeps what is in hand). Returns removed.
-    int Remove(ItemId id, int amount);
+    // Removes up to `amount`. Returns removed. `fromSlot` (the stack in hand) is used first, so eating or feeding
+    // from the hotbar visibly uses that stack; then backpack stacks, so the rest of the hotbar keeps its items.
+    int Remove(ItemId id, int amount, int fromSlot = -1);
     void Set(ItemId id, int amount);  // tests / dev: exactly this many (Remove all, then Add)
     void Clear();
     bool Full() const;

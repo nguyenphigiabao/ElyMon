@@ -16,6 +16,7 @@
 #include "gfx/ArmorArt.h"
 #include "gfx/NpcArt.h"
 #include "gfx/WeaponArt.h"
+#include "ui/ItemIcon.h"
 #include "gfx/PetRig.h"
 #include "gfx/ProceduralArt.h"
 #include "gfx/Shapes.h"
@@ -93,6 +94,7 @@ Game::Game(GameConfig config, LaunchOptions options)
     settings_.showFps = config_.ui.showFps;
     settings_.uiScale = config_.ui.baseScale;
     LoadSettings(Paths::Saves("settings.json"), settings_);  // saved choices override the defaults
+    input_.ApplyOverrides(settings_.keyBinds);
     if (settings_.fullscreen != window_.IsFullscreen()) window_.ToggleFullscreen();
     ApplyFrameLimit();
     phase("settings");
@@ -129,6 +131,7 @@ Game::Game(GameConfig config, LaunchOptions options)
     session_.LoadCelestials(Paths::Data("celestials.json"));
     session_.Init(config_, equipmentConfig_, &pets_, world_, &audio_);
     phase("world + session");
+    worldAa_.Init();
     worldRenderer_.Init(assets_, config_.world.greenForest);
     worldRenderer_.InitTerrain(world_, config_.world.terrain);
     minimap_.Init(world_, config_.world.terrain);
@@ -288,6 +291,17 @@ Game::Game(GameConfig config, LaunchOptions options)
             }
         }
         SetUpBossTest();
+        if (options_.staffTest) {
+            session_.DevStaffKit();
+            session_.DevStaffTargets();
+            session_.Notifications().Push("Staff Test: 1 ElemenStaff (press 1 again = next element, hold LMB = Elemental Orb), 2 Arcane Staff "
+                                          "(200/200), 3 Crystal Launcher. N = more animals.", Color{200, 150, 255, 255}, 12.0f);
+        }
+        if (options_.rideTest) {
+            session_.DevRideKit();
+            session_.Notifications().Push("Ride Test: Left Ctrl near your pet = ride / get off, Shift = gallop. P = swap pet. Tab = armour and weapons.",
+                                          Color{150, 220, 255, 255}, 10.0f);
+        }
         if (options_.viewSpot == "rock-hit" || options_.viewSpot == "tree-hit") {
             const bool rock = options_.viewSpot == "rock-hit";
             session_.DevSampleItems();
@@ -382,11 +396,13 @@ Game::Game(GameConfig config, LaunchOptions options)
         if (options_.waterGear) session_.DevWaterGear();
         if (options_.shopSample) session_.DevShopSample();
         if (!options_.weapon.empty()) {
-            const char* keys[] = {"", "heavy_crossbow", "arcane_staff", "crystal_launcher", "greatsword", "dual_daggers", "warhammer", "spear"};
+            const char* keys[] = {"", "heavy_crossbow", "arcane_staff", "crystal_launcher", "greatsword", "dual_daggers", "warhammer", "spear", "elemenstaff"};
             for (int w = kWeaponCount; w >= 1; --w) {
                 if (options_.weapon == "all" || options_.weapon == keys[w]) session_.DevGiveWeapon(static_cast<WeaponKind>(w), options_.weapon == keys[w] || w == 1);
             }
         }
+        if (options_.staffStacks >= 0) session_.DevStaffStacks(options_.staffStacks);
+        for (int e = 0; e < options_.staffElement; ++e) session_.CycleStaffElement();
         if (options_.minimapZoom > 0.0f) minimap_.SetZoom(options_.minimapZoom);
         if (options_.hasWaypoint) session_.SetWaypoint(options_.waypoint);
         if (options_.armorSet > 0) session_.DevWearArmor(static_cast<ArmorSet>(options_.armorSet));
@@ -410,7 +426,10 @@ Game::Game(GameConfig config, LaunchOptions options)
             states_.Push(GameState::Crafting);
         }
     }
-    if (options_.continueGame && !galleryActive_) ContinueGame();
+    if (options_.continueGame && !galleryActive_) {
+        ContinueGame();
+        if (options_.openMap && states_.Current() == GameState::Playing) states_.Push(GameState::WorldMap);
+    }
     if (options_.openPause && states_.Current() == GameState::Playing) {
         pauseMenu_.Reset();
         states_.Push(GameState::Paused);
@@ -430,13 +449,14 @@ Game::Game(GameConfig config, LaunchOptions options)
     }
     if (options_.openCollection && states_.Current() == GameState::Playing) {
         session_.UpdateEvolution();  // a Lv 40 pet shows in its Mythical form (it would evolve on the first frame)
-        petCollection_.Reset(session_, labActive_ || !options_.celestialTest.empty());
+        petCollection_.Reset(session_, labActive_ || !options_.celestialTest.empty() || options_.rideTest);
         if (!options_.swapPet.empty()) petCollection_.Select(options_.swapPet);
         states_.Push(GameState::Collection);
     }
     if (options_.openNewGameConfirm && states_.Current() == GameState::MainMenu) mainMenu_.OpenNewGameConfirm();
     if (options_.openSettings && !galleryActive_) {
         settingsMenu_.Reset();
+        if (options_.openKeyBindings) settingsMenu_.OpenKeys();
         states_.Push(GameState::Settings);
     }
 }
@@ -656,6 +676,7 @@ int Game::Run() {
                 TraceLog(LOG_INFO, "WINDOW: minimized, world paused");
             }
             PollInputEvents();
+            audio_.UpdateMusic(0.05f);  // keep the stream fed while the window is down
             WaitTime(0.05);
             continue;
         }
@@ -684,6 +705,12 @@ int Game::Run() {
         audio_.SetWorldPaused(frozen);
         if (inRun && !frozen) ambient_.Update(dt, audio_, world_, camera_.Camera().target);
         audio_.Update(dt);
+        // Music (2026-12-17): the fight's track in a run (silent under the Death Screen), the explorer's theme
+        // in the menus. It keeps playing under Pause / Settings so the Music slider is heard as it moves.
+        audio_.SetMusic(!inRun ? MusicTrack::Exploration
+                        : session_.PlayerDead() ? MusicTrack::None
+                                                : session_.Music());
+        audio_.UpdateMusic(rawDt);
         if (inRun && states_.Current() != GameState::Playing) {
             // Window size / fullscreen changes made from Settings must re-centre the paused view.
             camera_.Update(0.0f, session_.GetPlayer().Position(), world_.Bounds(), GetScreenWidth(), GetScreenHeight());
@@ -842,6 +869,7 @@ void Game::HandleDevTools() {
 }
 
 void Game::Update(float dt) {
+    SetStaffIconElement(session_.StaffElement());
     if (galleryActive_) {
         if (gallery_.Update(dt, input_) == GalleryScene::Action::Exit) {
             galleryActive_ = false;
@@ -861,11 +889,12 @@ void Game::Update(float dt) {
                 const CelestialSpec s = ParseCelestialTest();
                 if (s.biome >= 0) session_.DevCelestialTest(static_cast<Biome>(s.biome), s.tier, s.level, false, world_);
             }
+            if (options_.staffTest && !inventoryOpen_ && !shopOpen_ && IsKeyPressed(KEY_N)) session_.DevStaffTargets();
             if (!options_.celestialTest.empty() && !inventoryOpen_ && !shopOpen_ && IsKeyPressed(KEY_K)) {
                 testArmor_ = (testArmor_ + 1) % (kArmorSetCount + 1);
                 WearTestArmor(true);
             }
-            if (!labActive_ && IsKeyPressed(KEY_B)) {
+            if (!labActive_ && input_.IsPressed(Action::Build)) {
                 buildMode_ = buildMode_ == BuildMode::Closed ? BuildMode::Menu : BuildMode::Closed;
                 inventoryOpen_ = false;
                 session_.CancelAim();
@@ -873,9 +902,10 @@ void Game::Update(float dt) {
                        (input_.IsPressed(Action::PetSkill2) || input_.IsPressed(Action::Interact)) && session_.NearbyNpc() >= 0) {
                 OpenDialogue(session_.NearbyNpc());  // E (or G) next to an NPC talks; the pet's E waits
                 break;
-            } else if (!labActive_ && !inventoryOpen_ && !shopOpen_ && buildMode_ == BuildMode::Closed && IsKeyPressed(KEY_J)) {
+            } else if (!labActive_ && !inventoryOpen_ && !shopOpen_ && buildMode_ == BuildMode::Closed && input_.IsPressed(Action::Journal)) {
                 session_.CancelAim();
                 journal_.Reset();
+                journalOpenedThisFrame_ = true;
                 states_.Push(GameState::Journal);
                 break;
             } else if (!labActive_ && !inventoryOpen_ && input_.IsPressed(Action::Interact)) {
@@ -932,7 +962,7 @@ void Game::Update(float dt) {
             }
             if (input_.IsPressed(Action::PetCollection)) {  // VFX Lab too: the Pet Test swaps pets here
                 session_.CancelAim();
-                petCollection_.Reset(session_, labActive_ || !options_.celestialTest.empty());  // Celestial Test: every form
+                petCollection_.Reset(session_, labActive_ || !options_.celestialTest.empty() || options_.rideTest);  // Celestial Test: every form
                 states_.Push(GameState::Collection);
                 break;
             }
@@ -950,7 +980,7 @@ void Game::Update(float dt) {
             if (input_.IsPressed(Action::Pause)) states_.Pop();
             break;
         case GameState::Settings:
-            if (input_.IsPressed(Action::MenuBack)) states_.Pop();
+            if (input_.IsPressed(Action::MenuBack) && !settingsMenu_.OnKeysPage()) states_.Pop();  // Esc there goes back a page
             break;
         case GameState::Crafting:
             if (input_.IsPressed(Action::MenuBack) || input_.IsPressed(Action::Crafting)) states_.Pop();
@@ -994,6 +1024,7 @@ void Game::UpdateGameplay(float dt) {
 
     GameSession::FrameInput frame;
     frame.move = input_.MoveVector();
+    if (options_.walkDir.x != 0.0f || options_.walkDir.y != 0.0f) frame.move = options_.walkDir;
     if (options_.benchWalk) {  // benchmark: walk a slow loop through the forest, the pet follows
         const float a = time_ * 0.35f;
         frame.move = {std::cos(a), std::sin(a)};
@@ -1026,6 +1057,7 @@ void Game::UpdateGameplay(float dt) {
     }
 
     frame.commandPressed = input_.IsPressed(Action::CommandPet) && !overHud;
+    frame.commandHeld = input_.IsDown(Action::CommandPet) && !overHud;
     frame.recallPressed = input_.IsPressed(Action::RecallPet);
     frame.sprint = input_.IsDown(Action::Sprint) || options_.sprint;
     frame.allowTaming = !labActive_ && !inventoryOpen_ && buildMode_ == BuildMode::Closed;
@@ -1035,6 +1067,16 @@ void Game::UpdateGameplay(float dt) {
         frame.skillReleased[static_cast<std::size_t>(i)] = input_.IsReleased(skillKeys[i]);
     }
     frame.ctrlDown = input_.CtrlDown();
+    // Saddle: the Ride key (Left Ctrl) tapped on its own (Ctrl+Q/E/F/R rank skills up, so any other key or click disarms it).
+    if (input_.IsPressed(Action::Mount)) mountTapArmed_ = true;
+    if (input_.IsDown(Action::Mount) && (GetKeyPressed() != 0 || leftPressed || IsMouseButtonPressed(MOUSE_BUTTON_RIGHT))) {
+        mountTapArmed_ = input_.IsPressed(Action::Mount);
+    }
+    if (input_.IsReleased(Action::Mount)) {
+        frame.mountToggle = mountTapArmed_;
+        mountTapArmed_ = false;
+    }
+    if (frameIndex_ == options_.mountAtFrame) session_.DevMount();
     frame.castMode = settings_.castWithIndicator ? CastMode::Indicator : CastMode::Instant;
 
     if (buildMode_ != BuildMode::Closed) {
@@ -1102,7 +1144,7 @@ void Game::UpdateGameplay(float dt) {
         p.priority = SoundPriority::Ui;
         p.volume = 0.9f;
         p.pitchJitter = 0.0f;
-        audio_.Play("ui/death", p);
+        audio_.Play("player/death", p);  // once: this block runs only on the frame the run turns to the Death Screen
         // Saved right after the death penalty: quitting now and loading never brings the lost items back.
         SaveGameNow(false);
     }
@@ -1202,10 +1244,14 @@ void Game::Render(float dt) {
     const bool inSession = states_.Contains(GameState::Playing);
 
     BeginDrawing();
+    worldAa_.Begin(options_.antiAliasing >= 0 ? static_cast<AntiAliasing>(options_.antiAliasing) : settings_.antiAliasing);
     ClearBackground(config_.world.greenForest.outsideColor);
 
-    worldRenderer_.Render(world_, inSession ? camera_ : menuCamera_, MakeScene(inSession), time_, dt,
-                          inSession && settings_.showDebug);
+    const RenderScene scene = MakeScene(inSession);
+    const CameraController& view = inSession ? camera_ : menuCamera_;
+    worldRenderer_.Render(world_, view, scene, time_, dt);
+    worldAa_.End();  // texts and the UI below are drawn straight to the screen, never through FXAA
+    worldRenderer_.RenderOverlays(world_, view, scene, time_, inSession && settings_.showDebug);
 
     if (inSession) {
         HudInfo info;
@@ -1247,6 +1293,7 @@ void Game::Render(float dt) {
                 case InventoryScreen::Request::Kind::QuickMove: session_.InventoryQuickMove(r.from); break;
                 case InventoryScreen::Request::Kind::Split: session_.InventorySplit(r.from); break;
                 case InventoryScreen::Request::Kind::Sort: session_.InventorySort(); break;
+                case InventoryScreen::Request::Kind::Drop: session_.InventoryDrop(r.from); break;
                 case InventoryScreen::Request::Kind::Close: inventoryOpen_ = false; break;
                 case InventoryScreen::Request::Kind::Equip: session_.EquipFromSlot(r.from); break;
                 case InventoryScreen::Request::Kind::Unequip: session_.UnequipGear(r.to == 1, r.from); break;
@@ -1307,9 +1354,13 @@ void Game::Render(float dt) {
         case GameState::Settings: {
             if (!inSession) ui::DimScreen(ctx, 0.35f);
             const bool wasUnlocked = settings_.unlockFps;
-            const SettingsMenu::Action action = settingsMenu_.Draw(ctx, input_, settings_, window_.IsFullscreen());
+            const SettingsMenu::Action action = settingsMenu_.Draw(ctx, input_, settings_, window_.IsFullscreen(), worldAa_.MsaaAvailable());
             if (wasUnlocked != settings_.unlockFps) {
                 ApplyFrameLimit();
+                SaveSettingsNow();
+            }
+            if (action == SettingsMenu::Action::KeysChanged) {
+                settings_.keyBinds = input_.ExportOverrides();
                 SaveSettingsNow();
             }
             if (action == SettingsMenu::Action::Back) pending_ = Command::CloseOverlay;
@@ -1426,7 +1477,7 @@ void Game::ExecuteCommand() {
                 SetUpVfxLab(id);
                 break;
             }
-            if (!options_.celestialTest.empty()) {  // Celestial Test: any form at once, mid-fight
+            if (!options_.celestialTest.empty() || options_.rideTest) {  // Celestial / Ride Test: any form at once
                 states_.Pop();
                 session_.DevSwapPet(id, world_);
                 break;
@@ -1466,6 +1517,8 @@ void Game::ExecuteCommand() {
                 session_.DevCelestialKit();  // the test player stays Lv 50
                 WearTestArmor(false);        // and gets the armour back (player gear is lost on death)
             }
+            if (options_.rideTest) session_.DevRideKit();  // Ride Test: the kit comes back
+            if (options_.staffTest) session_.DevStaffKit();  // Staff Test: the kit comes back
             if (states_.Current() == GameState::Dead) states_.Pop();
             camera_.SnapTo(session_.GetPlayer().Position(), world_.Bounds(), GetScreenWidth(), GetScreenHeight());
             fade_ = 0.8f;
@@ -1898,7 +1951,8 @@ void Game::DrawQuestUI(ui::Context& ctx) {
     if (states_.Current() == GameState::Journal) {
         const JournalScreen::Result r = journal_.Draw(ctx, input_, session_);
         if (r.kind == JournalScreen::Result::Kind::Abandon) session_.AbandonQuest(r.npc);
-        if (r.kind == JournalScreen::Result::Kind::Close || IsKeyPressed(KEY_J)) states_.Pop();
+        if (r.kind == JournalScreen::Result::Kind::Close || (input_.IsPressed(Action::Journal) && !journalOpenedThisFrame_)) states_.Pop();
+        journalOpenedThisFrame_ = false;
         return;
     }
     const int npc = dialogue_.Npc();

@@ -739,13 +739,13 @@ FORMS = [
     # starter that already named a Glacial dragon) -> Frost Wyrm.
     (form("yeti", "Yeti", "polar_bear", "Mythical Tank / Crowd Control",
           "A towering beast of the blizzard, white fur armoured in glacier ice. Its fists shatter the ground.",
-          50, 1.5, stats(3100, 230, 185, 235, 0.9, 125, 2, 10), YETI_SKILLS, "Glacial"), YETI_SKILLS),
+          50, 1.7, stats(3100, 230, 185, 235, 0.9, 125, 2, 10), YETI_SKILLS, "Glacial"), YETI_SKILLS),
     (form("glacial_qilin", "Glacial Qilin", "reindeer", "Mythical Mage / Precision DPS",
           "A proud qilin of living ice: crystal scales, a horn of frost and a mane of ribbons of cold.",
-          42, 1.8, stats(1650, 260, 80, 320, 1.3, 330, 2, 7), QILIN_SKILLS, "Glacial"), QILIN_SKILLS),  # 1.55 -> 1.8 (owner 2026-12-11)
+          42, 2.05, stats(1650, 260, 80, 320, 1.3, 330, 2, 7), QILIN_SKILLS, "Glacial"), QILIN_SKILLS),  # 1.55 -> 1.8 (owner 2026-12-11) -> 2.05 (2026-12-19)
     (form("frost_wyrm", "Frost Wyrm", "snowy_owl", "Mythical Artillery / AOE DPS",
           "An ancient dragon of the glaciers, steel-blue ice armour split by glowing cold. Where it breathes, the world stops.",
-          46, 1.6, stats(1900, 250, 95, 260, 1.05, 360, 1, 9), WYRM_SKILLS, "Glacial"), WYRM_SKILLS),
+          46, 1.8, stats(1900, 250, 95, 260, 1.05, 360, 1, 9), WYRM_SKILLS, "Glacial"), WYRM_SKILLS),
     # TIDAL (2026-12-10). Crocodile (long armoured jaws, the river ambusher) -> Leviathan, Octopus -> Kraken,
     # Otter (the quick swimmer; its planned block named a Leviathan) -> Hippocampus.
     (form("leviathan", "Leviathan", "crocodile", "Mythical AOE Controller / Heavy DPS",
@@ -753,23 +753,23 @@ FORMS = [
           50, 1.55, stats(2600, 260, 140, 255, 1.0, 140, 2, 9), LEVIATHAN_SKILLS, "Tidal"), LEVIATHAN_SKILLS),
     (form("kraken", "Kraken", "octopus", "Mythical Controller / Multi-target DPS",
           "The terror of the deep: an armoured head, burning eyes and great spiked arms that drag anything under.",
-          48, 1.8, stats(2200, 250, 120, 240, 1.15, 300, 2, 11), KRAKEN_SKILLS, "Tidal"), KRAKEN_SKILLS),  # 1.55 -> 1.8 (owner 2026-12-11)
+          48, 2.05, stats(2200, 250, 120, 240, 1.15, 300, 2, 11), KRAKEN_SKILLS, "Tidal"), KRAKEN_SKILLS),  # 1.55 -> 1.8 (owner 2026-12-11) -> 2.05 (2026-12-19)
     (form("hippocampus", "Hippocampus", "otter", "Mythical Mobility / Burst DPS",
           "A sea warhorse in coral-crusted scale armour, a mane of living water and a great fish tail. Nothing in the sea is faster.",
-          42, 1.55, stats(1750, 275, 85, 345, 1.45, 120, 2, 6), HIPPOCAMPUS_SKILLS, "Tidal"), HIPPOCAMPUS_SKILLS),
+          42, 1.8, stats(1750, 275, 85, 345, 1.45, 120, 2, 6), HIPPOCAMPUS_SKILLS, "Tidal"), HIPPOCAMPUS_SKILLS),
     # THUNDER (2026-12-10). Golden Eagle -> Thunderbird, Cheetah (the starter, its block already named the Raiju)
     # -> Raiju, Peregrine Falcon (the fastest flier: wings and speed) -> Storm Pegasus.
     (form("thunderbird", "Thunderbird", "golden_eagle", "Mythical Aerial Artillery / AOE DPS",
           "A colossal storm eagle: navy plumage veined with lightning, a white crest of blade feathers and wings that "
           "darken the whole battlefield.",
-          48, 1.6, stats(1850, 265, 90, 290, 1.1, 360, 1, 8), THUNDERBIRD_SKILLS, "Thunder"), THUNDERBIRD_SKILLS),
+          48, 1.6, stats(1850, 265, 90, 440, 1.1, 360, 1, 8), THUNDERBIRD_SKILLS, "Thunder"), THUNDERBIRD_SKILLS),
     (form("raiju", "Raiju", "cheetah", "Mythical Assassin / Burst DPS",
           "The thunder beast: a long, powerful cat of storm-blue fur, golden lightning marks and burning eyes. It moves "
           "as a bolt moves.",
-          44, 1.85, stats(1700, 285, 85, 360, 1.7, 110, 1, 7), RAIJU_SKILLS, "Thunder"), RAIJU_SKILLS),  # 1.55 -> 1.85 (owner 2026-12-13)
+          44, 2.1, stats(1700, 285, 85, 360, 1.7, 110, 1, 7), RAIJU_SKILLS, "Thunder"), RAIJU_SKILLS),  # 1.55 -> 1.85 (owner 2026-12-13) -> 2.1 (2026-12-19)
     (form("storm_pegasus", "Storm Pegasus", "peregrine_falcon", "Mythical Mobility / Support DPS",
           "A war steed of the storm: silver hide, great storm-grey wings, storm-crystal armour and a mane of thundercloud.",
-          46, 1.55, stats(2000, 255, 110, 335, 1.3, 125, 3, 7), PEGASUS_SKILLS, "Thunder"), PEGASUS_SKILLS),
+          46, 1.55, stats(2000, 255, 110, 460, 1.3, 125, 3, 7), PEGASUS_SKILLS, "Thunder"), PEGASUS_SKILLS),
     # QUAKE (2026-12-11). Elephant (the giant tusked beast) -> Behemoth, Pangolin (the starter, armoured roller that
     # shields its partner; its planned block named the Behemoth) -> World Turtle, Rhinoceros (horned, bedrock hide)
     # -> Gargoyle.
@@ -784,17 +784,17 @@ FORMS = [
     (form("gargoyle", "Gargoyle", "rhinoceros", "Mythical Aerial Bruiser / Ambush DPS",
           "An ancient stone demon: great wings of broken rock, curved horns, talons and a spiked tail, its armour "
           "split by cracks of glowing amber. It watches like a statue, and strikes like a landslide.",
-          46, 1.65, stats(2150, 275, 120, 320, 1.25, 120, 1, 7), GARGOYLE_SKILLS, "Quake"), GARGOYLE_SKILLS),
+          46, 1.9, stats(2150, 275, 120, 320, 1.25, 120, 1, 7), GARGOYLE_SKILLS, "Quake"), GARGOYLE_SKILLS),
     # VENOM (2026-12-13). Cobra (the starter; its planned block already named the Hydra) -> Hydra, Komodo Dragon
     # (the venomous reptile with legs) -> Basilisk, Scorpion (the stinger) -> Manticore.
     (form("hydra", "Hydra", "cobra", "Mythical Multi-target DPS / Sustained Damage",
           "A colossal swamp python with four heads on one long body, each with a mind of its own: hard scales, "
           "spiked frills, glowing venom sacs and long fangs that never stop dripping.",
-          50, 1.6, stats(2300, 255, 120, 255, 1.25, 150, 2, 8), HYDRA_SKILLS, "Venom"), HYDRA_SKILLS),
+          50, 1.4, stats(2300, 255, 120, 255, 1.25, 150, 2, 8), HYDRA_SKILLS, "Venom"), HYDRA_SKILLS),
     (form("basilisk", "Basilisk", "komodo_dragon", "Mythical Assassin / Debuff / Control",
           "The serpent king: a long scaled body, a crown of red comb, a cruel beak of a snout, back spines and eyes "
           "of toxic light. Whatever meets its stare turns to stone.",
-          44, 1.7, stats(1850, 275, 95, 330, 1.35, 115, 1, 10), BASILISK_SKILLS, "Venom"), BASILISK_SKILLS),
+          44, 1.85, stats(1850, 275, 95, 330, 1.35, 115, 1, 10), BASILISK_SKILLS, "Venom"), BASILISK_SKILLS),
     (form("manticore", "Manticore", "scorpion", "Mythical Aggressive Assassin / Burst DPS",
           "A huge lion with a spiked mane and a snarling face, armoured in black chitin, and over its back the "
           "great segmented tail of a scorpion, its stinger glowing with venom, always searching for an opening.",

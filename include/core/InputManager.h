@@ -1,6 +1,8 @@
 #pragma once
 
 #include <array>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "raylib.h"
@@ -36,6 +38,9 @@ enum class Action {
     Crafting,         // C
     WorldMap,         // M
     Interact,         // G opens nearby chests, offers at shrines, feeds Meat to the pet
+    Build,            // B build menu
+    Journal,          // J Quest Journal
+    Mount,            // Left Ctrl tapped alone: ride / leave the Mythical pet (Saddle)
     Pause,            // ESC
     ToggleFullscreen, // F11 or Alt+Enter
     ToggleDebug,      // F3
@@ -72,6 +77,20 @@ public:
 
     void SetBindings(Action action, std::vector<InputBinding> bindings);
     const std::vector<InputBinding>& Bindings(Action action) const;
+
+    // Key bindings in Settings > Advanced (2026-12-21). Every game key can be rebound except Esc (Pause / menus).
+    static bool Rebindable(Action action);
+    static const char* ActionLabel(Action action);  // shown in Settings
+    static const char* ActionKey(Action action);    // settings.json key
+    static std::string BindingName(InputBinding binding);
+    void ResetDefaults();
+    // The action gets this one key or button. Another rebindable action that used it takes this action's old one
+    // (swap), so no two game keys ever share a binding. Esc is refused (returns false).
+    bool Rebind(Action action, InputBinding binding);
+    // Rebindable actions that differ from the defaults, codes encoded (keyboard >= 0, mouse button b = -(b + 1)).
+    std::vector<std::pair<std::string, std::vector<int>>> ExportOverrides() const;
+    // Defaults, then the saved overrides; unknown actions and invalid codes are skipped.
+    void ApplyOverrides(const std::vector<std::pair<std::string, std::vector<int>>>& overrides);
 
     // Pure helper (unit tested): converts four direction flags into a unit vector.
     static Vector2 NormalizeMoveInput(bool up, bool down, bool left, bool right);

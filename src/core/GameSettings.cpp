@@ -21,6 +21,15 @@ const char* VfxQualityName(VfxQuality quality) {
     return "High";
 }
 
+const char* AntiAliasingName(AntiAliasing mode) {
+    switch (mode) {
+        case AntiAliasing::Off: return "Off";
+        case AntiAliasing::Fxaa: return "FXAA";
+        case AntiAliasing::Msaa: return "MSAA 4x";
+    }
+    return "MSAA 4x";
+}
+
 namespace {
 template <typename T>
 void ReadValue(const json& j, const char* key, T& out) {
@@ -52,11 +61,25 @@ bool LoadSettings(const std::string& path, GameSettings& s) {
     int quality = static_cast<int>(s.vfxQuality);
     ReadValue(j, "vfxQuality", quality);
     s.vfxQuality = static_cast<VfxQuality>(std::clamp(quality, 0, 3));
+    int aa = static_cast<int>(s.antiAliasing);
+    ReadValue(j, "antiAliasing", aa);
+    s.antiAliasing = static_cast<AntiAliasing>(std::clamp(aa, 0, 2));
     ReadValue(j, "screenShake", s.screenShake);
     ReadValue(j, "shakeIntensity", s.shakeIntensity);
     ReadValue(j, "masterVolume", s.masterVolume);
     ReadValue(j, "sfxVolume", s.sfxVolume);
     ReadValue(j, "musicVolume", s.musicVolume);
+    if (j.contains("keyBinds") && j["keyBinds"].is_object()) {
+        s.keyBinds.clear();
+        for (const auto& [key, value] : j["keyBinds"].items()) {
+            if (!value.is_array()) continue;
+            std::vector<int> codes;
+            for (const json& c : value) {
+                if (c.is_number_integer()) codes.push_back(c.get<int>());
+            }
+            s.keyBinds.push_back({key, std::move(codes)});
+        }
+    }
     s.uiScale = std::clamp(s.uiScale, 0.8f, 1.3f);
     s.shakeIntensity = std::clamp(s.shakeIntensity, 0.0f, 1.0f);
     s.masterVolume = std::clamp(s.masterVolume, 0.0f, 1.0f);
@@ -74,12 +97,15 @@ bool SaveSettings(const std::string& path, const GameSettings& s) {
     j["fullscreen"] = s.fullscreen;
     j["uiScale"] = s.uiScale;
     j["castWithIndicator"] = s.castWithIndicator;
+    j["antiAliasing"] = static_cast<int>(s.antiAliasing);
     j["vfxQuality"] = static_cast<int>(s.vfxQuality);
     j["screenShake"] = s.screenShake;
     j["shakeIntensity"] = s.shakeIntensity;
     j["masterVolume"] = s.masterVolume;
     j["sfxVolume"] = s.sfxVolume;
     j["musicVolume"] = s.musicVolume;
+    j["keyBinds"] = json::object();
+    for (const auto& [key, codes] : s.keyBinds) j["keyBinds"][key] = codes;
     std::error_code ec;
     std::filesystem::create_directories(std::filesystem::path(path).parent_path(), ec);
     // Write to a temporary file first so a crash never leaves a half-written settings file.

@@ -333,3 +333,66 @@ print("ok")
 # The held crossbow has no bolt: the game draws the bolt once the crank has reloaded it.
 held("heavy_crossbow", crossbow(False), -32, 66, 43)
 print("held crossbow unloaded")
+
+# --- ElemenStaff (owner 2026-12-21, after the owner's staff picture): a wrapped shaft in the element's colour, gold
+# fittings, a gold winged head round a big gem, three diamond crystals floating in a ring above it (the game draws
+# those orbiting in the hand; the icon shows them still), a crystal pommel. One set of files per element.
+ELEMENTS = {  # main, dark, light
+    "nature": ("#5FCB4A", "#2E7A2A", "#C8F5A0"),
+    "fire": ("#E8432E", "#8E1E16", "#FFC08A"),
+    "ice": ("#9FDCFF", "#4C8FC8", "#E8F8FF"),
+    "water": ("#2E6FE0", "#163C8C", "#9CC6FF"),
+    "earth": ("#8E8E8A", "#4E4E4C", "#D6D6D0"),  # stone grey (owner 2026-12-21: brown-gold looked like Lightning)
+    "lightning": ("#F5C431", "#9A7414", "#FFF2A8"),
+    "poison": ("#2F8A45", "#17502A", "#9FE08A"),
+}
+
+
+def diamond(cx, cy, rx, ry, main, dark, light):
+    b = poly([(cx, cy - ry), (cx + rx, cy), (cx, cy + ry), (cx - rx, cy)], dark, INK, 1.4)
+    b += poly([(cx, cy - ry), (cx + rx, cy), (cx, cy)], main, None)
+    b += poly([(cx, cy - ry), (cx - rx * 0.55, cy - ry * 0.45), (cx, cy)], light, None)
+    return b
+
+
+def elemen(main, dark, light, floating):
+    b = ""
+    # shaft, wrapped in two bands of the element colour
+    b += p("M-34,-3.4 Q20,-4.8 84,-3.4 L84,3.4 Q20,4.8 -34,3.4 Z", dark, INK, 2.0)
+    for x in range(-28, 80, 8):
+        b += p("M%d,-3.2 L%d,3.2" % (x, x + 5), "none", main, 2.2)
+        b += p("M%d,-3.2 L%d,-1" % (x + 1, x + 2), "none", light, 0.9)
+    for x in (-26, 22, 78):                                                       # gold collars
+        b += poly([(x - 2.2, -5), (x + 2.2, -5), (x + 2.2, 5), (x - 2.2, 5)], GOLD, INK, 1.3)
+        b += p("M%g,-4 L%g,4" % (x - 1, x - 1), "none", GOLD_HI, 0.8)
+    # crystal pommel and its gold cap
+    b += poly([(-38, -5), (-34, -5), (-34, 5), (-38, 5)], GOLD, INK, 1.3)
+    b += diamond(-44, 0, 7, 5.2, main, dark, light)
+    # gold winged head: two swept wings (feathered back edge) cradling the gem
+    for s in (-1, 1):
+        pts = [(82, 3 * s), (90, 9 * s), (98, 15 * s), (104, 22 * s), (96, 21 * s), (99, 26 * s), (90, 22 * s),
+               (91, 27 * s), (83, 20 * s), (84, 14 * s), (78, 8 * s)]
+        b += poly(pts, GOLD if s < 0 else GOLD_LO, INK, 1.6)
+        b += p("M84,%g Q92,%g 100,%g" % (6 * s, 12 * s, 21 * s), "none", GOLD_HI if s < 0 else GOLD, 1.1)
+    b += poly([(80, -6), (92, -7), (96, 0), (92, 7), (80, 6)], GOLD, INK, 1.6)    # socket
+    b += '<circle cx="99" cy="0" r="14" fill="%s" fill-opacity="0.3"/>\n' % light  # soft light behind the gem
+    b += poly([(90, 0), (99, -10), (110, 0), (99, 10)], dark, INK, 1.8)          # the gem
+    b += poly([(90, 0), (99, -10), (110, 0)], main, None)
+    b += poly([(93, -1), (99, -7), (103, -2)], light, None)
+    b += circle(97, -3, 1.6, "#FFFFFF")
+    b += poly([(108, -2.5), (114, 0), (108, 2.5)], GOLD, INK, 1.2)               # gold tip under the ring
+    if floating:  # the ring of three floating diamonds (icon only)
+        b += p("M118,-16 Q132,0 118,16 Q104,0 118,-16 Z", "none", light, 1.0)
+        b += diamond(118, -16, 4.6, 6.5, main, dark, light)
+        b += diamond(132, 4, 4.6, 6.5, main, dark, light)
+        b += diamond(108, 9, 4.6, 6.5, main, dark, light)
+    return b
+
+
+for key, (main, dark, light) in ELEMENTS.items():
+    held("elemenstaff_" + key, elemen(main, dark, light, False), -52, 118, 28)
+    icon("elemenstaff_" + key, elemen(main, dark, light, True), -46, 134, fill=124.0, thick=1.35)
+    if key == "nature":  # the default files the item table loads
+        held("elemenstaff", elemen(main, dark, light, False), -52, 118, 28)
+        icon("elemenstaff", elemen(main, dark, light, True), -46, 134, fill=124.0, thick=1.35)
+print("elemenstaff x7")

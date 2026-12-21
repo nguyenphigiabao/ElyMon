@@ -107,6 +107,15 @@ Cửa hàng có 23 mặt hàng. Mặt hàng cần vật phẩm kèm (Fang, Chiti
 - **G cạnh pet** (mép người chơi tới mép pet ≤ `petMeatRange` 150): trừ 1 Meat trong túi đồ (không cần cầm), pet hồi `petMeatHeal` **70 HP**.
   Không cooldown; mỗi lần bấm một miếng. Không cho ăn và không mất thịt khi pet đầy máu, đang gục, hết thịt hay ở xa (có thông báo).
 - G ưu tiên: mở rương > dâng vật phẩm ở bàn thờ boss > cho pet ăn.
-- Biển gợi ý "G   Feed Meat to <pet>   (+70 HP)" chỉ hiện khi pet bị thương, ở gần và người chơi có thịt.
+- Biển gợi ý "G   Feed Meat to <pet>   (+70 HP)" chỉ hiện khi pet bị thương, ở gần và người chơi có thịt. Từ 2026-12-18 biển chỉ hiện 5 s, rồi ẩn tới khi điều kiện mất rồi có lại (không che thanh máu boss).
 - **Healing Salve** hồi `salveHeal` **150 HP** (cũ 60).
 - Số liệu `data/balance.json` → `items`. Code `GameSession::PetWithinMeatReach`, `GameSession::FeedPetMeat`. Cờ dev `--feed-meat-at N`.
+
+## 10. Hotbar trừ đúng ô + Saddle (2026-12-19)
+
+- `Inventory::Remove(id, n, fromSlot)`: ô đang cầm bị trừ trước, rồi mới tới ba lô (trước đây ba lô trước, nên ăn thịt / cho pet ăn từ hotbar trông như vô hạn).
+- **Saddle** (1500 Gold, nhóm `petgear`): ô trang bị pet thứ tư `PetGearSlot::Saddle` (cuối enum, save cũ đọc được). Chỉ pet Mythical đeo được. Left Ctrl bấm riêng gần pet: lên / xuống yên. Khi cưỡi người chơi đi bằng tốc độ và cách qua nước của pet, không nghẹt thở; Shift phi ×1,5 bằng stamina riêng (100, hao 4/s, nghỉ 0,4 s rồi hồi 55/s); máu mất của người này cũng trừ vào người kia. Pet gục, đổi pet, tháo yên hay người chơi chết: tự xuống. Code `core/MountActions.cpp`, vẽ `WorldRenderer::DrawSaddle`.
+
+## 11. Vứt đồ xuống đất (2026-12-19)
+
+Trong túi đồ (Tab), kéo một ô ra ngoài bảng và thả: cả chồng rơi thành túi đồ trước mặt người chơi (cách thân 80, ngoài tầm nhặt; chờ 2 s mới nhặt được). Nhặt lại bằng cách đi đè lên như mọi túi đồ; túi mất sau `bagLifetime` (600 s). Thả trong bảng hoặc trên hàng tab thì không vứt. Code: `GameSession::InventoryDrop`, `InventoryScreen::OutsidePanel`.

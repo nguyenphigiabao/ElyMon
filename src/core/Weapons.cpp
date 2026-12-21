@@ -72,7 +72,7 @@ std::array<WeaponDef, kWeaponCount + 1> BuildTable() {
         w.interval = 2.2f;
         w.aoe = 170.0f;
         w.aoeDamage = 240.0f;
-        w.speed = 560.0f;
+        w.speed = 1000.0f;  // owner 2026-12-21: faster (was 560)
         w.range = 850.0f;
         w.knock = 220.0f;
         w.shards = 6;
@@ -176,6 +176,35 @@ std::array<WeaponDef, kWeaponCount + 1> BuildTable() {
         w.description = "A long spear: thrusts reach far and pierce every enemy on the line. "
                         "Charged: Lunge, a running thrust through everything in your way.";
     }
+    {
+        // Owner 2026-12-21: the Arcane Staff evolved. A little more damage than the Arcane Staff, plus the effect of
+        // its element on every hit (GameSession::ElemenEffect); Lightning attacks faster. Trial numbers.
+        WeaponDef& w = t[static_cast<int>(WeaponKind::ElemenStaff)];
+        w.kind = WeaponKind::ElemenStaff;
+        w.item = ItemId::ElemenStaff;
+        w.name = "ElemenStaff";
+        w.role = "Elemental magic, seven elements";
+        w.charged = "Elemental Orb";
+        w.attack = WeaponAttack::Orb;
+        w.ranged = true;
+        w.damage = 85.0f;
+        w.interval = 1.0f;
+        w.aoe = 140.0f;
+        w.aoeDamage = 110.0f;
+        w.speed = 860.0f;
+        w.range = 820.0f;
+        w.knock = 60.0f;
+        w.shake = 0.1f;
+        w.chargeTime = 1.0f;
+        w.chargedDamage = 270.0f;
+        w.chargedAoe = 230.0f;
+        w.chargedShake = 0.35f;
+        w.fieldDamage = 30.0f;
+        w.fieldSeconds = 3.0f;
+        w.description = "The Arcane Staff evolved. Press its hotbar slot again (key or click) to change the element: Nature roots, "
+                        "Fire burns, Ice slows and freezes on the 3rd hit, Water knocks back, Earth stuns, Lightning chains and "
+                        "attacks faster, Poison poisons. Charged: a big orb of the element.";
+    }
     return t;
 }
 
@@ -200,6 +229,7 @@ WeaponKind WeaponKindOf(ItemId item) {
         case ItemId::DualDaggers: return WeaponKind::DualDaggers;
         case ItemId::Warhammer: return WeaponKind::Warhammer;
         case ItemId::Spear: return WeaponKind::Spear;
+        case ItemId::ElemenStaff: return WeaponKind::ElemenStaff;
         default: return WeaponKind::None;
     }
 }
@@ -207,5 +237,15 @@ WeaponKind WeaponKindOf(ItemId item) {
 const WeaponDef& WeaponOf(ItemId item) { return GetWeaponDef(WeaponKindOf(item)); }
 
 ItemId WeaponItem(WeaponKind kind) { return GetWeaponDef(kind).item; }
+
+const char* StaffElementName(int element) {
+    static const char* kNames[kStaffElements] = {"Nature", "Fire", "Ice", "Water", "Earth", "Lightning", "Poison"};
+    return kNames[element >= 0 && element < kStaffElements ? element : 0];
+}
+
+const char* StaffElementKey(int element) {
+    static const char* kKeys[kStaffElements] = {"nature", "fire", "ice", "water", "earth", "lightning", "poison"};
+    return kKeys[element >= 0 && element < kStaffElements ? element : 0];
+}
 
 }  // namespace elymon

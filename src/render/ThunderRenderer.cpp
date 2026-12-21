@@ -193,6 +193,42 @@ void WorldRenderer::DrawRaijuFlash(const Pet& pet, float R, float time) {
     DrawVfxSprite(VfxSprite::ThunderBurst, head, R * 0.7f, time * 900.0f, gfx::WithAlpha(WHITE, 0.85f));
 }
 
+void WorldRenderer::DrawRaijuBolt(const Pet& pet, float bodyRadius, float time) {
+    // Galloping over water with a rider: the Raiju becomes a thunder beast of golden lightning. Its outline,
+    // spine, legs (still galloping), ears and tail are all jagged bolts redrawn 30 times a second, a glow
+    // underneath, burning white eyes.
+    const float R = bodyRadius * 1.5f;  // the storm form is bigger than the cat, so it shows round the rider
+    const Vector2 fwd = FromAngle(pet.facing);
+    const Vector2 side{-fwd.y, fwd.x};
+    auto P = [&](float x, float y) { return Add(pet.position, Add(Scale(fwd, x * R), Scale(side, y * R))); };
+    const float seed = std::floor(time * 30.0f);
+    const float g = time * 16.0f;  // gallop
+    BeginBlendMode(BLEND_ADDITIVE);
+    DrawVfxSprite(VfxSprite::SoftGlow, pet.position, R * 2.6f, 0.0f, gfx::WithAlpha(kGold, 0.2f));
+    EndBlendMode();  // the bolts in normal blend: they stay gold instead of burning white over the sea
+    // body outline: two flanks from the rump to the shoulders, the head round the front
+    for (int s = -1; s <= 1; s += 2) {
+        const float y = static_cast<float>(s);
+        Jag(P(-0.85f, 0.12f * y), P(-0.35f, 0.42f * y), R * 0.045f, kGold, kWhite, 1.0f, seed + 1.0f * y, 4, 0.12f);
+        Jag(P(-0.35f, 0.42f * y), P(0.35f, 0.38f * y), R * 0.045f, kGold, kWhite, 1.0f, seed + 2.0f * y, 5, 0.12f);
+        Jag(P(0.35f, 0.38f * y), P(0.72f, 0.2f * y), R * 0.045f, kGold, kWhite, 1.0f, seed + 3.0f * y, 4, 0.12f);
+        Jag(P(0.72f, 0.2f * y), P(1.15f, 0.12f * y), R * 0.04f, kGold, kWhite, 1.0f, seed + 4.0f * y, 4, 0.15f);
+        Jag(P(0.82f, 0.18f * y), P(0.7f, 0.5f * y), R * 0.035f, kGold, kWhite, 0.95f, seed + 5.0f * y, 3, 0.15f);  // ear
+        // legs reaching and pushing (front pair and back pair out of step)
+        const float fl = std::sin(g + (s > 0 ? 0.0f : 0.6f));
+        const float bl = std::sin(g + kPi + (s > 0 ? 0.0f : 0.6f));
+        Jag(P(0.45f, 0.32f * y), P(0.55f + 0.42f * fl, 0.62f * y), R * 0.04f, kGold, kWhite, 0.95f, seed + 6.0f * y, 4, 0.15f);
+        Jag(P(-0.55f, 0.32f * y), P(-0.6f + 0.42f * bl, 0.62f * y), R * 0.04f, kGold, kWhite, 0.95f, seed + 7.0f * y, 4, 0.15f);
+        DrawVfxSprite(VfxSprite::SoftGlow, P(1.0f, 0.1f * y), R * 0.16f, 0.0f, gfx::WithAlpha(kWhite, 0.95f));  // eye
+    }
+    Jag(P(1.15f, -0.12f), P(1.15f, 0.12f), R * 0.04f, kGold, kWhite, 1.0f, seed + 8.0f, 3, 0.15f);  // muzzle
+    Jag(P(-0.85f, 0.0f), P(1.05f, 0.0f), R * 0.06f, kGold, kWhite, 1.0f, seed + 9.0f, 9, 0.12f);   // spine, the core
+    // the tail streams behind like a bolt
+    Jag(P(-0.85f, 0.0f), P(-2.1f, 0.35f * std::sin(time * 7.0f)), R * 0.045f, kGold, kWhite, 1.0f, seed + 10.0f, 7, 0.22f);
+    if (Flicker(time, 9.0f, pet.position.x * 0.01f, 0.6f) > 0.0f)  // a stray arc off the body now and then
+        Jag(P(Hash(seed, 1.0f, 2) * 1.4f - 0.6f, 0.4f), P(Hash(seed, 2.0f, 3) * 1.4f - 0.9f, 0.95f), R * 0.025f, kElec, kWhite, 0.8f, seed + 11.0f, 4, 0.35f);
+}
+
 void WorldRenderer::DrawThunderZone(const GroundZone& z, float fade, float time) {
     // small / style 3: charged ground (trails): scorched, crackling. style 1: the cyclone's base, debris whirling
     // round. A storm of strikes (Lightning Barrage, Wrath of the Storm): ground darkened under the clouds, wet

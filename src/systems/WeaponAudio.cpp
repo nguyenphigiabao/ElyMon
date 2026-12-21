@@ -218,6 +218,16 @@ Buffer CrystalHit(Rng& r) {
     return Done(b, 0.55f);
 }
 
+// One crystal spark of the cluster going off (2026-12-21): a short firework pop, then a crackle of glass.
+Buffer CrystalPop(Rng& r) {
+    Buffer b = Make(0.75f);
+    heavy::Thump(b, 0.0f, 0.45f, r.Range(150.0f, 210.0f), 90.0f, 0.08f);
+    Noise(b, r, 0.0f, 0.05f, 0.7f, {0.001f, 0.0f, 0.03f}, Filter::HighPass, 1800.0f, 1800.0f, 0.8f);  // the crack
+    Crackle(b, r, 0.06f, 0.5f, 70.0f, 0.3f, 0.006f, 5200.0f, 0.4f);                                // the glitter after
+    Glass(b, r, 0.02f, 0.08f, 4, 0.35f);
+    return heavy::Finish(b, 0.62f, 0.2f, 1.2f);
+}
+
 // --- Charge -------------------------------------------------------------------------------------------------------------
 Buffer Charge(Rng& r) {
     Buffer b = Make(0.7f);
@@ -266,6 +276,7 @@ std::vector<SkillSoundRecipe> WeaponRecipes() {
         {"weapon/crystal_boom", [](Rng& r, int) { return CrystalBoom(r, false); }, 2},
         {"weapon/crystal_boom_big", [](Rng& r, int) { return CrystalBoom(r, true); }, 1},
         {"weapon/crystal_hit", [](Rng& r, int) { return CrystalHit(r); }, 3},
+        {"weapon/crystal_pop", [](Rng& r, int) { return CrystalPop(r); }, 4},
         {"weapon/charge", [](Rng& r, int) { return Charge(r); }, 1},
         {"weapon/charge_ready", [](Rng& r, int) { return ChargeReady(r); }, 1},
     };

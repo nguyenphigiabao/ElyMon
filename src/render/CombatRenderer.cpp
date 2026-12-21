@@ -842,8 +842,17 @@ void WorldRenderer::DrawActivePet(const GameSession& session, float time) {
             }
         }
     }
+    sessionPetLift_ = 0.0f;
     if (!session.HasPet()) return;
     const Pet& pet = session.ActivePet();
+    if (pet.boltForm && !pet.IsKnockedOut()) {  // a faint golden ghost of the body inside the lightning beast
+        const Color saved = rigTint_;
+        rigTint_ = Color{255, 232, 150, 70};
+        DrawPet(pet, time);
+        rigTint_ = saved;
+        DrawRaijuBolt(pet, pet.Radius() * palette::kPetVisualScale * pet.Data()->artScale, time);
+        return;
+    }
     if (pet.IsKnockedOut()) {
         // Base Pet Expansion: the pet collapses and fades instead of vanishing on the spot.
         if (pet.faintAnim <= 0.0f) return;

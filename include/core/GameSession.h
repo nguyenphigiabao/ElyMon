@@ -55,6 +55,7 @@ public:
         bool usePressed = false;     // left mouse button pressed this frame (Apple, Feeder)
         int selectItem = -1;         // hotbar slot (0-8, keys 1-9) chosen this frame, or -1
         bool commandPressed = false; // right mouse button
+        bool commandHeld = false;    // right mouse button held (riding: the mount keeps heading for the cursor)
         bool recallPressed = false;  // Space
         bool sprint = false;         // Shift held
         std::array<bool, kSkillSlotCount> skillPressed{};
@@ -62,6 +63,7 @@ public:
         bool cancelBowDraw = false;  // building and storage consume the mouse
         bool allowTaming = true;
         bool ctrlDown = false;
+        bool mountToggle = false;    // Left Ctrl tapped alone (Saddle: get on / off)
         CastMode castMode = CastMode::Indicator;
     };
 
@@ -113,13 +115,20 @@ public:
     bool AbandonQuest(int npc);
     bool RotationHeld() const { return quests_.HoldsShift() || bosses_.Engaged(); }
     bool ShiftHeldByQuest() const { return quests_.HoldsShift(); }
+    // Music (2026-12-17): the track for the fights in progress - a Sub / Main Boss first, then an Ancient
+    // Celestial (smaller Celestials never), else exploring. Music() holds a battle track kMusicHold seconds
+    // after the fight lets go, so a boss stepping back for a moment does not flip the music.
+    static MusicTrack MusicFor(const BossSystem& bosses);
+    MusicTrack Music() const { return music_; }
+    static constexpr float kMusicHold = 2.5f;
     // A fresh spot in the region the NPC's biome shows now. Free: every NPC without an accepted quest (shift end,
     // new run); Missing: only NPCs that have no spot (a loaded save); All: everyone (dev jumps).
     enum class NpcPlace { Free, Missing, All };
     void PlaceNpcs(const World& world, NpcPlace which = NpcPlace::Free);
     // Where an NPC of `biome` may stand (tests and placement): its biome, dry walkable land, room round it, away from
     // Sub-Bosses, arenas, the camp, landmarks, buildings, props, dangerous nests and crystals.
-    bool NpcSpotOk(const World& world, Biome biome, Vector2 p, bool relaxed = false) const;
+    // nests = false: aggressive nests are not held against the spot (a load keeps an NPC that a nest grew near).
+    bool NpcSpotOk(const World& world, Biome biome, Vector2 p, bool relaxed = false, bool nests = true) const;
     struct NpcVisual {
         float wave = 0.0f;     // > 0: greeting hop when the player walks up
         float cheer = 0.0f;    // > 0: reward jump
@@ -191,6 +200,7 @@ public:
     bool SelectTool(ToolKind kind);
     // Inventory screen operations (they keep the hand in sync).
     void InventoryMove(int from, int to);
+    void InventoryDrop(int slot);  // the whole stack goes on the ground as a loot bag in front of the player
     void InventoryQuickMove(int from);
     void InventorySplit(int from);
     void InventorySort();
@@ -211,6 +221,19 @@ public:
     bool HoldingCleaver() const;
     // Weapon Expansion (2026-12-15, src/core/WeaponActions.cpp): the Shop weapon in hand (None otherwise).
     WeaponKind HeldWeapon() const;
+    // Arcane Staff evolution and the ElemenStaff (owner 2026-12-21). Stacks: kills made with the Arcane Staff (animal 1,
+    // Elite 3, Small / Large / Ancient Celestial 3 / 5 / 15, Sub-Boss 10, Main Boss 20), up to kStaffEvolution; kept on
+    // death and in the save. The element of the ElemenStaff changes when its hotbar slot is pressed again.
+    int StaffStacks() const { return staffStacks_; }
+    int StaffElement() const { return staffElement_; }
+    void AddStaffStacks(int stacks, Vector2 at);
+    void DevStaffStacks(int stacks) { staffStacks_ = stacks; }
+    void DevStaffKit();         // dev: Staff Test - Lv 50, Celestial armour, ElemenStaff + Arcane Staff (200 stacks) + Crystal Launcher, Meat
+    void DevStaffTargets();     // dev: Staff Test - a ring of animals (Elites too) round the player
+    void CycleStaffElement();
+    static int StaffStacksFor(const UnitSystem::Death& death, const WildSpecies* species, const BossDef* boss);
+    // The Shop's answer for a buy (the ElemenStaff also needs the full evolution: LevelTooLow until then).
+    TradeResult CheckShopBuy(const ShopOffer& offer) const;
     // Minimap waypoint (world coordinates, kept in the save since 2026-12-15).
     bool HasWaypoint() const { return hasWaypoint_; }
     Vector2 Waypoint() const { return waypoint_; }
@@ -246,6 +269,8 @@ public:
         float life = 0.0f;         // Field: seconds left
         float tick = 0.0f;
         float trail = 0.0f;        // VFX emission accumulator
+        int element = 0;           // ElemenStaff: StaffElement of the shot / field
+        int color = 0;             // Crystal Launcher sparks: prism colour
         bool done = false;
         std::vector<int> hit;      // units already hit (piercing shots / waves)
     };
@@ -307,6 +332,16 @@ public:
     const PetRulesConfig& PetRules() const { return config_.pets; }
 
     bool HasPet() const { return pet_.Valid(); }
+    // Saddle (2026-12-19): ride a Mythical pet that wears it. The player moves at the pet's speed and footing,
+    // Shift gallops on the mount's own stamina, and while riding any HP one of the two loses the other loses too.
+    static constexpr float kMountStaminaMax = 100.0f;
+    static constexpr float kMountRange = 260.0f;
+    bool CanRide() const;
+    bool Mounted() const { return mounted_; }
+    float MountStamina() const { return mountStamina_; }
+    bool ToggleMount();
+    void DevMount();  // --mount-at: puts the Saddle on and rides at once
+    void DevRideKit();  // --ride-test: Lv 50, every weapon and armour piece (Celestial worn), Saddle on the pet, all pets owned
     Pet& ActivePet() { return pet_; }
     const Pet& ActivePet() const { return pet_; }
 
@@ -520,14 +555,43 @@ public:
     static constexpr float kBreathMax = 10.0f;        // seconds = bubbles
     static constexpr float kBreathRefill = 4.0f;      // bubbles per second back once out of the deep
     static constexpr float kDrownShare = 0.08f;       // max HP lost per second without air
-    static Footing FootingAt(const World& world, Vector2 p, bool waterWalker, bool naturalSwimmer);
-    bool NaturalSwimmer() const;  // the active pet swims at full speed and never drowns (Otter)
+    // swimSpeed > 0: a natural swimmer, that speed in water and never short of air (0 = swims at kSwimSpeed).
+    static Footing FootingAt(const World& world, Vector2 p, bool waterWalker, float swimSpeed);
+    bool NaturalSwimmer() const;  // the active pet swims (sea pets, Tidal, Venom Mythicals) and never drowns
+    // Pets on water (owner 2026-12-19). Sea pets swim at their land speed (Tidal Mythicals faster, Venom Mythicals
+    // at a medium pace); birds and the two storm flyers pass over; Magma / Glacial / Quake Mythicals raise
+    // obsidian / ice / earth under their feet, gone after a few seconds. None of them needs a Pet Float.
+    enum class PetWater : std::uint8_t { None, Swim, Fly, Obsidian, Ice, Earth, Cobble };
+    static PetWater PetWaterOf(const PetData& d, float* swimSpeed = nullptr);
+    PetWater PetWaterMode(float* swimSpeed = nullptr) const;
+    // Pets on lava (owner 2026-12-20): the five fliers pass over (Fly), Magma Mythicals swim in it (Swim), Glacial
+    // freeze it to ice that melts after 3 s (Ice), Quake raise rock (Earth), Tidal raise cobbles (Cobble).
+    static PetWater PetLavaOf(const PetData& d);
+    struct WaterPlatform {
+        Vector2 position{};
+        float radius = 0.0f;
+        float age = 0.0f;
+        float life = 4.5f;
+        float melt = 1.3f;   // the last part of life: cools / melts / sinks away
+        float angle = 0.0f;
+        PetWater kind = PetWater::Obsidian;
+        bool lava = false;   // raised on lava (else on water)
+        std::uint32_t seed = 0;
+    };
+    const std::vector<WaterPlatform>& WaterPlatforms() const { return waterPlatforms_; }
+    // The player stands on raised ground (water or lava platforms) within margin of one that still holds.
+    bool OnPlatform(Vector2 p, float margin, bool lavaOnly) const;
+    static bool OnLava(const World& world, Vector2 p);
     float Breath() const { return breath_; }
     float PetBreath() const { return petBreath_; }
     bool InDeepWater() const { return deepPlayer_; }
     bool PetInDeepWater() const { return deepPet_; }
 private:
     void UpdateFooting(const World& world);
+    void UpdateWaterPlatforms(float dt, const World& world);
+    // How the player collides here: Over while riding a lava crosser or standing on ground raised over lava; one
+    // step off the edge of that ground puts the player back on it (only a melted slab drops them to the shore).
+    CollisionSystem::Mode PlayerGround(const World& world, Vector2& position);
     void UpdateBreath(float dt);
     void UpdateSoundLoops(float dt);
     void UpdateExploration(const World& world);
@@ -603,6 +667,21 @@ private:
     std::vector<PendingStrike> strikes_;
     void ResetWeapons();
     std::vector<std::pair<int, float>> stunGuard_;  // unit, seconds: weapon staggers never chain
+    // Arcane Staff evolution / ElemenStaff (WeaponActions.cpp).
+    int staffStacks_ = 0;
+    int staffElement_ = 0;
+    std::vector<std::pair<int, WeaponKind>> lastWeapon_;  // unit -> the last Shop weapon that hit it (kills credit)
+    struct IceMark {
+        int unit;
+        int stacks;
+        float time;  // seconds left before the stacks fade
+    };
+    std::vector<IceMark> iceMarks_;  // ElemenStaff Ice: the 3rd hit freezes
+    float auraAcc_ = 0.0f;
+    void ElemenEffect(int unit, int element, Vector2 from, float damage);
+    void ElemenCharged(const WeaponShot& s, Vector2 at);
+    void ElemenField(WeaponShot& s, float dt);
+    void CrystalSpark(const WeaponShot& s, Vector2 at);  // Crystal Launcher: one spark of the cluster bursts
     float bowDraw_ = 0.0f;
     float bowCooldown_ = 0.0f;
     bool wasDrawing_ = false;
@@ -612,6 +691,8 @@ private:
     float protection_ = 0.0f;
     GearStats gearStats_;
     float wardCooldown_ = 0.0f;  // Celestial Armor full set bonus
+    MusicTrack music_ = MusicTrack::Exploration;
+    float musicHold_ = 0.0f;
     void UpdateCelestialWard(float dt);
     int lastKiller_ = -1;
     std::string bossKiller_;  // set when a boss landed the newest hit on the player
@@ -621,6 +702,23 @@ private:
     float petDrownTick_ = 0.0f;
     bool deepPlayer_ = false;
     bool deepPet_ = false;
+    void UpdateMount(float dt, FrameInput& input);  // also steers: right click sets where the mount goes
+    void ShareMountDamage();
+    bool mounted_ = false;
+    bool mountGallop_ = false;
+    float mountStamina_ = kMountStaminaMax;
+    float mountRest_ = 0.0f;
+    bool rideTarget_ = false;  // riding: heading for rideGoal_ (right click), stops within rideStop_
+    Vector2 rideGoal_{0.0f, 0.0f};
+    float rideStop_ = 12.0f;
+    float mountHpPlayer_ = 0.0f, mountHpPet_ = 0.0f;  // HP at the end of the last frame (shared damage)
+    float mountMaxPlayer_ = 0.0f, mountMaxPet_ = 0.0f;  // ...and Max HP: a swap or gear change is not a hit
+    const PetData* mountPet_ = nullptr;                 // which pet those were
+    std::vector<WaterPlatform> waterPlatforms_;
+    float platformFxTimer_ = 0.0f;
+    float platformSteamTimer_ = 0.0f;
+    std::uint32_t platformSeed_ = 1u;
+    bool playerOnLavaGround_ = false;  // last frame the player stood on raised ground over lava
     bool wasSwimming_ = false;
     bool petWasSwimming_ = false;
     float lastPetSupport_ = -1000.0f;  // UnitSystem clock: the pet last healed / shielded / buffed the player
@@ -644,6 +742,7 @@ private:
     // soon as the pet is gone, knocked out, swapped or the world is silenced: nothing leaks).
     void UpdateMythicAura(float dt);
     float mythicAuraAcc_ = 0.0f, mythicStepTimer_ = 0.0f, mythicLoopRetry_ = 0.0f;
+    float raijuBoltAcc_ = 0.0f;
     int mythicAuraLoop_ = 0;
     const char* mythicAuraBed_ = nullptr;  // which aura loop is playing (mythic/aura or glacial/aura)
     std::vector<std::uint8_t> explored_;

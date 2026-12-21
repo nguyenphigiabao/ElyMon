@@ -6,6 +6,7 @@
 
 #include "gfx/ItemArt.h"
 #include "gfx/PetArt.h"
+#include "gfx/WeaponArt.h"
 #include "gfx/ProceduralArt.h"
 #include "render/SpriteDraw.h"
 
@@ -25,7 +26,10 @@ SpriteHandle Find(const AssetManager& assets, const std::string& id) {
     cache.emplace(id, h);
     return h;
 }
+int gStaffElement = 0;
 }  // namespace
+
+void SetStaffIconElement(int element) { gStaffElement = element; }
 
 void DrawItemIcon(const AssetManager& assets, ItemId id, int tier, Vector2 center, float size, Color tint) {
     auto draw = [&](const std::string& sprite, float scale, float rotation) {
@@ -46,6 +50,8 @@ void DrawItemIcon(const AssetManager& assets, ItemId id, int tier, Vector2 cente
         case ItemId::ExecutionCleaver: draw(ItemSpriteId(id), 0.6f, 0.0f); break;
         case ItemId::DuckFeedBoots: draw(ItemSpriteId(id), 0.44f, 0.0f); break;
         case ItemId::PetFloat: draw(ItemSpriteId(id), 0.42f, 0.0f); break;
+        case ItemId::Saddle: draw(ItemSpriteId(id), 0.55f, -90.0f); break;  // front up in the icon
+        case ItemId::ElemenStaff: draw(sprites::ElemenIcon(gStaffElement), 0.34f, 0.0f); break;
         case ItemId::None:
         case ItemId::Count: break;
         default: draw(ItemSpriteId(id), 0.34f, 0.0f); break;
@@ -62,6 +68,7 @@ const char* ItemShortName(ItemId id) {
         case ItemId::HeavyCrossbow: return "Crossbow";
         case ItemId::ArcaneStaff: return "Staff";
         case ItemId::CrystalLauncher: return "Launcher";
+        case ItemId::ElemenStaff: return "Elemen";
         case ItemId::DualDaggers: return "Daggers";
         case ItemId::Warhammer: return "Hammer";
         case ItemId::Greatsword: return "Great Sword";

@@ -23,6 +23,12 @@ void Game::DrawBuildingUI(ui::Context& ctx) {
         ui::DrawPanel(r, ctx.S(12), ctx.S(2), kPanelSolid);
         label(text, cx, r.y+r.height/2, 21, color);
     };
+    // Owner 2026-12-18: the Feed Meat hint shows 5 s, then stays hidden until it stops applying (pet healed,
+    // out of reach, knocked out, no Meat): in a boss fight it used to cover the boss health bar for good.
+    const bool feedable = session_.HasPet() && session_.PetWithinMeatReach() && !session_.ActivePet().IsKnockedOut() &&
+                          session_.ActivePet().Hp() < session_.ActivePet().MaxHp() && session_.GetPlayer().Items().Has(ItemId::Meat);
+    if (!feedable) feedPromptSince_ = -1.0f;
+    else if (feedPromptSince_ < 0.0f) feedPromptSince_ = time_;
     if (buildMode_ == BuildMode::Closed) {
         if (!inventoryOpen_ && session_.NearbyChest(world_) >= 0) banner("G   Open chest", kGold);
         else if (const int shrine = inventoryOpen_ ? -1 : session_.NearbyShrine(world_); shrine >= 0) {  // Phase 4G
@@ -48,9 +54,7 @@ void Game::DrawBuildingUI(ui::Context& ctx) {
                 if (s != nullptr && !session_.OwnsPetSpecies(s->tame) && calm && s->AcceptsFood(held)) {
                     banner("Click " + s->name + " to feed " + GetItemInfo(held).name, kGold);
                 }
-            } else if (session_.HasPet() && session_.PetWithinMeatReach() && !session_.ActivePet().IsKnockedOut() &&
-                       session_.ActivePet().Hp() < session_.ActivePet().MaxHp() &&
-                       session_.GetPlayer().Items().Has(ItemId::Meat)) {
+            } else if (feedable && time_ - feedPromptSince_ < kFeedPromptSeconds) {
                 // Owner 2026-12-09: Meat heals the pet (only shown when it is hurt, the pet is always close).
                 banner("G   Feed Meat to " + session_.ActivePet().Data()->name + "   (+" +
                            std::to_string(session_.Items().petMeatHeal) + " HP)", kGold);

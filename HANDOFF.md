@@ -1,5 +1,64 @@
 # HANDOFF.md — ELYMON (handoff entry point)
 
+**2026-12-22 — Nâng chất lượng hiển thị (Settings > Graphics > Anti-Aliasing: Off / FXAA / MSAA 4x; UI và chữ nổi không qua FXAA; mipmap font/sprite sắc hơn; chống viền sẫm khi thu nhỏ; minimap có mipmap); chờ chủ dự án xem, chưa commit.** Code `render/WorldAntiAliasing`, `WorldRenderer::RenderOverlays`, `BleedTransparentTexels` (`core/AssetManager`), cờ `--aa off|fxaa|msaa`; ảnh `tools/gfx_shots.sh`, đo `tools/bench_aa.sh`. Release **2275 checks, 0 failures**. `docs/GRAPHICS_QUALITY.md`.
+
+**2026-12-21 (lượt 2) — Nhiều tinh thể Celestial hơn (~180 → 475 toàn bản đồ: Small 56, Large 9, cụm 8 mỗi vùng, khoảng cách 1200; 70 % và độ hiếm Ancient giữ nguyên); chờ chủ dự án chơi thử, chưa commit.** Chỉ dữ liệu `data/celestials.json`. Release 2270 checks, 0 failures. `docs/CELESTIAL_DESIGN.md` §12.
+
+**2026-12-21 — Crystal Launcher nổ chùm pháo hoa (bỏ gai trồi từ đất), Arcane Staff đẹp hơn + tiến hoá 200 stack, vũ khí ElemenStaff 7 nguyên tố (đổi bằng bấm lại số ô), Settings > Advanced đổi phím; chờ chủ dự án chơi thử, chưa commit.** Stack: thú +1, Elite +3, Celestial +3/+5/+15, Sub-Boss +10, Main Boss +20 (`GameSession::StaffStacksFor`, save khoá `staff`). ElemenStaff: 200 stack + Arcane Staff + 20 Elemental Shard + 2000 Gold; code `core/WeaponActions.cpp` (`ElemenEffect/ElemenCharged/ElemenField/CrystalSpark`), VFX `systems/WeaponVfx.cpp`, art `tools/gen_weapon_svg.py` (`elemen()`). Đổi phím: `InputManager::Rebind/ExportOverrides/ApplyOverrides`, `GameSettings::keyBinds`, `SettingsMenu::DrawKeys`; cờ `--open-settings keys`, `--staff-element N`, `--staff-stacks N`; bản thử `Test Staff.cmd [pet]` (`--staff-test`: Lv 50, ElemenStaff + Arcane Staff 200/200 + Crystal Launcher, thú quanh người chơi, N gọi thêm). Release **2270 checks, 0 failures**. Ảnh `outputs/staff/`. Chi tiết `docs/WEAPONS_DESIGN.md`, `docs/PROGRESS.md`.
+
+**2026-12-20 — Pet qua dung nham + người chơi đi trên phiến pet tạo ra + Yeti / Frost Wyrm to hơn; chờ chủ dự án chơi thử, chưa commit.** Chim + Thunderbird + Storm Pegasus bay qua dung nham, Magma bơi trong đó, Glacial đóng băng (giữ 3 s, tan nhanh, hơi nước dày, âm mới `glacial/lava_sizzle`), Quake nâng đất đá, Tidal nâng đá cuội (`GameSession::PetLavaOf`, `PetWater::Cobble`, `core/WaterActions.cpp`). Va chạm `CollisionSystem::Mode::Over` (`Terrain::BorderFree`) cho pet `lavaWalk` và người chơi cưỡi pet đó hoặc đứng trên phiến trên dung nham (`GameSession::PlayerGround`: bước ra mép thì giữ lại trên phiến; phiến tan thì về bờ). Trên phiến trên nước người chơi không bơi. Yeti artScale 1,7, Frost Wyrm 1,8. Release **2251 checks, 0 failures** (+17 `TestLavaCrossing`). Ảnh `outputs/lava/`. Chi tiết `docs/PROGRESS.md`.
+
+**2026-12-19 — Sửa lỗi nhỏ + thú bơi/bay + pet Mythical qua nước bằng aura + Crystal Launcher 2700 Gold + Saddle cưỡi pet Mythical + icon rương trên bản đồ; chờ chủ dự án chơi thử, chưa commit.** Quest tracker chia 100 thay vì 50 nên ghi nửa khoảng cách (31 m vs 64 m), đã sửa. Thịt/trứng/cá "vô hạn": `Inventory::Remove` lấy ba lô trước nên ô hotbar không giảm; giờ `Remove(id, n, fromSlot)` lấy ô đang cầm trước. J nháy: cùng lần bấm vừa mở vừa đóng Journal; đã sửa. Ảnh 2 = loot bag. Thú `"swims"` (otter, cua, rùa biển, cá sấu, lươn điện, bạch tuộc) bơi bằng tốc độ trên cạn; Snow Owl bay. Pet: chim + Thunderbird + Storm Pegasus bay; Water bơi ×1, Tidal ×1,4, Venom ×0,6; Magma/Glacial/Quake tạo phiến obsidian/băng/đất 4,5 s dưới chân (`core/WaterActions.cpp`, `render/WaterPlatformRenderer.cpp`); Hydra artScale 1,4. Crystal Launcher hiệu ứng lăng kính nhiều hạt, 2700 Gold. Saddle (1500 Gold, ô pet thứ 4, chỉ Mythical): Left Ctrl lên/xuống, Shift phi ×1,5 bằng stamina pet, máu chung (`core/MountActions.cpp`, `--mount-at N`). Rương có icon trên minimap/World Map. Thử cưỡi: `Test Ride.cmd [pet gốc]` (Azure Coast, Lv 50, đủ vũ khí + giáp, Saddle sẵn, `--ride-test`). Đổi pet khi đang cưỡi không còn bị tính là đòn đánh (trước mất nửa máu). Chơi thử 2: chiêu lướt kéo người cưỡi theo, cưỡi đi bằng chuột phải (WASD vẫn được), pet bay trên nước thu chân + vỗ cánh/lượn, Raiju cưỡi + Shift trên nước = lôi thú tia sét vàng, cỡ vẽ 6 pet to hơn, Thunderbird/Pegasus nhanh hơn, Hydra bơi ×0,85, yên nhỏ bỏ quai. Vứt đồ: kéo ô ra ngoài bảng túi đồ (`InventoryDrop`). Release **2234 checks, 0 failures**. Chi tiết `docs/PROGRESS.md`.
+
+**2026-12-18 (lượt 2) — Sửa mảng biome lạc chỗ (ví dụ mảng Shadow Woods giữa Golden Dunes); chờ chủ dự án chơi thử, chưa commit.** Nguyên nhân: ranh giới giữa các biome ngoài được bẻ cong bằng noise cộng vào góc; trên bản đồ 61 200² độ lệch đó thành hàng nghìn đơn vị sang ngang, cắt ra các "đảo" biome (test mới đếm: Tundra 17 mảnh, Shadow 12, Dunes 18, Coast 11, Inferno 6; Verdant 1). Giờ điểm được dịch nhẹ (không gấp nếp) rồi mới lấy góc (`Terrain::BuildBiomeField`, `kSectorWarp`, `kSectorWarpWave`): cả 6 vùng liền một khối; ranh giới thẳng hơn trước. Vì bố cục vùng đổi, hồ / landmark / chỗ boss / NPC ở vùng ngoài sinh lại theo bố cục mới (cùng seed). Save cũ vẫn mở được: thử trên bản sao save của chủ dự án, 6 công trình và vị trí người chơi giữ nguyên, 8/12 NPC chưa nhận quest được đặt lại. Kèm hai sửa để save an toàn: công trình nào giờ nằm trong nước được dời lên bờ gần nhất khi load (`SettleMovedBuildings(..., wetOnly)`), các công trình khác không đổi; NPC chưa nhận quest không còn bị dời khi load chỉ vì có tổ thú hung dữ mọc gần (`NpcSpotOk(..., nests)`; lỗi có từ trước, bố cục mới làm lộ ra). Test wolf-trên-băng đặt người chơi trong tầm nhìn của sói (trước phụ thuộc hồ nào được chọn). Release **2212 checks, 0 failures** (trước 2203; mới: 6 vùng mỗi vùng một khối trong `TestBiomes`, load save có cối xay gió trong hồ thì cối xay lên bờ, công trình khác giữ chỗ); `ctest` Release đạt. Đã xem ảnh World Map và Golden Dunes (`outputs/biomefix/`). Ranh giới uốn mạnh hơn (650/4500) đã thử nhưng làm lệch phân bố pha lê nên giữ 420/3000.
+
+**2026-12-18 — Biển "G Feed Meat" chỉ hiện 5 s; chờ chủ dự án chơi thử, chưa commit.** Chủ dự án thấy biển cho pet ăn thịt hiện mãi khi đánh boss, che thanh máu boss. Giờ biển hiện 5 s kể từ khi đủ điều kiện (pet mất máu, ở gần, có thịt), rồi ẩn; chỉ hiện lại sau khi điều kiện mất rồi có lại (pet đầy máu, ra xa, gục, hết thịt). Phím G vẫn cho ăn bất cứ lúc nào. Code `ui/BuildMenu.cpp` (`Game::feedPromptSince_`, `kFeedPromptSeconds`). Build Release/Debug sạch; đã xem ảnh `--feed-meat-at 200` (Behemoth Lv 40): biển có ở frame 260, đã ẩn ở frame 560 dù pet vẫn mất máu (`outputs/crystals/feed_*.png`). Test tự động không đổi (biển là UI). Cũng trong lượt này, trả lời chủ dự án: Celestial đã có trong game; save của chủ dự án (chu kỳ 11) có 176 tinh thể Celestial đều chưa bị chạm (phải tới trong 150 / 210 / 280 px với Small / Large / Ancient); tinh thể chủ dự án đi qua nhiều khả năng là đồ trang trí Ice / Shadow / Fire Crystal. Ảnh: `outputs/crystals/`.
+
+**2026-12-17 (lượt 3) — Nhạc nền 3 bản + âm chết của Player và Pet; chờ chủ dự án nghe và chơi thử, chưa commit.** Theo brief "MUSIC & SOUND EFFECTS INTEGRATION".
+
+**Nhạc:**
+- Ba file chủ dự án đưa được chép nguyên tên vào `assets/audio/music/`. File gốc không bị sửa.
+  - `Town Theme RPG.mp3`: khi khám phá, đồng thời là nhạc Main Menu (bên triển khai chọn).
+  - `Boss Battle Music.wav`: khi đang đánh Sub-Boss hoặc Main Boss.
+  - `Battle Theme A.mp3`: khi đang đánh Ancient Celestial. Small và Large Celestial không đổi nhạc.
+- Thứ tự ưu tiên: Boss > Ancient Celestial > khám phá. Dựa trên cờ `Boss::engaged` sẵn có.
+- Nhạc chiến đấu giữ thêm 2,5 s sau khi trận buông, nên boss lùi xa một lúc không làm đổi nhạc.
+- Mỗi lúc chỉ một bản phát. Khi đổi, bản cũ nhỏ dần 1,2 s rồi bản mới to dần 1,5 s.
+- Town Theme phát tiếp từ chỗ dừng. Nhạc trận luôn chạy từ đầu.
+- Death Screen: nhạc lặng đi. Hồi sinh thì Town Theme chạy tiếp.
+- Pause và Settings: nhạc vẫn phát, để kéo thanh Music Volume là nghe đổi ngay.
+- Nhạc được nạp một lần lúc khởi động (~250 ms) dưới dạng Music Stream, cập nhật mỗi khung (cả trong menu và khi thu nhỏ cửa sổ), giải phóng khi đóng game.
+- Hai file MP3 có đoạn im lặng ở chỗ nối vòng lặp: Town Theme 113 ms, Battle Theme A 230 ms. Game giải mã một lần thành bản WAV trong bộ nhớ đã cắt đoạn im lặng (dưới −50 dB) rồi stream bản đó; sau khi cắt, chỗ nối còn 0 ms. Mỗi bản MP3 tốn khoảng 17 MB RAM. File WAV của Boss không có khoảng lặng nên stream thẳng từ file.
+
+**Âm lượng:**
+- Music Volume mặc định đã là 70 % từ trước, nên giữ nguyên. Giá trị người chơi đã lưu vẫn được tôn trọng.
+- Âm lượng nhạc = Music × Master. SFX Volume không tác động tới nhạc.
+- Giao diện Settings không đổi.
+
+**Âm chết:** tổng hợp nguyên bản trong `systems/WildlifeAudio.cpp`.
+- `player/death` (1,85 s), thay `ui/death` cũ: cú đánh trầm, dòng kèn trầm đi xuống D–Bb–G, nốt cuối chùng xuống.
+  - Phát một lần, đúng khung vào Death Screen.
+- `pet/death` (1,65 s): ba tiếng chuông thuỷ tinh A–F–D, làn hơi, lấp lánh tan dần. Không có phần trầm nên khác hẳn âm player.
+  - Phát một lần, khi pet hết máu hoặc hết hơi (`Pet::fainted`).
+  - Không phát khi thu hồi pet, đổi pet hay nạp save có pet đang gục.
+
+**Sửa kèm:** trước đây âm chết bị tạm dừng ngay khung sau (thế giới dừng dưới Death Screen) rồi phát tiếp khi hồi sinh. Giờ âm có ưu tiên UI không bị tạm dừng theo thế giới.
+
+**Kiểm chứng:**
+- Release **2203 checks, 0 failures** (+23 `TestMusicAndDeathSounds`); `ctest` Release và Debug đều đạt.
+- Chạy game thật, đọc log `AUDIO: music -> ...` (ảnh trong `outputs/music/`):
+  - vào game → Town;
+  - Sub-Boss và Main Boss → Boss;
+  - hạ Treant → về Town;
+  - Ancient Celestial → Battle Theme A;
+  - Small Celestial → vẫn Town;
+  - player chết → `player/death` một lần, nhạc lặng;
+  - pet gục → `pet/death` một lần.
+- **Bên triển khai không nghe được âm**: chưa ai nghe nhạc, chỗ nối vòng lặp, hai âm chết hay thanh trượt.
+- Nguồn và giấy phép ba bản nhạc: do chủ dự án cung cấp, bên triển khai không kiểm được.
+
+Code: `AudioSystem` (`SetMusic` / `UpdateMusic` / `SeamlessMusic`), `GameSession::MusicFor`, `Game::Run`. Xem `docs/AUDIO_ASSET_MANIFEST.md` mục "Nhạc nền".
+
 **2026-12-17 (lượt 2) — Chủ dự án yêu cầu commit toàn bộ: `a9ea1dc` gồm Player Equipment (5 bộ giáp, Shop overlay, minimap zoom/waypoint), Celestial Test thử giáp và hotbar vũ khí, 7 vũ khí mới + minimap tròn + Dual Daggers vẽ lại, World Map đặt waypoint, cân bằng boss / Venom, hệ thống NPC + Quest, thú hoang bơi qua hồ và sông.** Không đưa vào commit: thư mục phân tích tạm và dấu cách thừa ở dòng 29 `src/core/InputManager.cpp` (như các lần trước). Các ghi "chưa commit" ở các mục từ 2026-12-14 (lượt 4) tới 2026-12-17 bên dưới là lịch sử.
 
 **2026-12-17 — Thú hoang bơi qua hồ và sông; Golden Eagle, Peregrine Falcon bay qua nước; chờ chủ dự án chơi thử, chưa commit.** Chủ dự án thấy Tiger đứng ở bờ hồ Verdant không bơi theo được. Trước đây mọi loài thú hoang va chạm và lái hướng theo `Terrain::MoveFree` (nước sâu chặn, chỉ băng đi được). Giờ thú hoang va chạm như người chơi (`CollisionSystem::Mode::Walker`: chỉ dung nham và biên bản đồ chặn), qua vạch lội thì bơi ×0,2 tốc độ (`Terrain::SwimDepth`, dùng chung với người chơi/pet; cú vồ/húc trong nước cũng ×0,2) và được vẽ lớp nước + viền bọt như pet bơi. **Golden Eagle, Peregrine Falcon** (`"flies": true` trong `data/wildlife.json`) bay qua nước đủ tốc độ, không hiệu ứng bơi; Snow Owl và Bat vẫn bơi (chủ dự án chỉ nêu hai loài). **Biển sâu (bên triển khai chọn):** thú không nghẹt thở nhưng lái hướng tránh biển sâu và cú vồ/húc dừng trước biển sâu, nên không tự ra khơi. Giữ nguyên: dung nham chặn, trại an toàn, leash, về tổ; tổ và đích đi lang thang vẫn trên đất. Boss, minion, Celestial không đổi. Chấp nhận: thú bơi chậm nên người chơi đứng trên bờ đánh được. Không có âm mới. Release/Debug **2180 checks/bản, 0 failures** (+7: Tiger bơi ra giữa hồ và chậm, Falcon bay qua không chậm, dung nham vẫn chặn). Đã xem ảnh (`outputs/swim/wild_swim_*.png`, `tiger_swim_a.png`: Tiger và Wolf bơi trong hồ cạnh người chơi). `docs/WILDLIFE_DESIGN.md` §12.
@@ -190,7 +249,7 @@ Game UI text is **English**. Docs and all conversation with the owner are in **V
 ```
 cmake --preset mingw-release          # once (build/release); mingw-debug for build/debug
 cmake --build --preset release
-ctest --preset release                # ~2180 checks in tests/test_main.cpp
+ctest --preset release                # ~2275 checks in tests/test_main.cpp
 ./build/release/ELYMON.exe
 ```
 Rebuild **both** release and debug after code changes (the owner sometimes runs Debug from VS Code).

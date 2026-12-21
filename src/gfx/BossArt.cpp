@@ -113,6 +113,7 @@ void RegisterBossArt(AssetManager& assets, const std::string& assetRoot) {
     // Equipment (tools/gen_gear_svg.py).
     RegisterPart(assets, root + "svg/items/duckfeed_boots.svg", ItemSpriteId(ItemId::DuckFeedBoots), 6.0f, 16.0f);
     RegisterPart(assets, root + "svg/items/pet_float.svg", ItemSpriteId(ItemId::PetFloat), 6.0f, 16.0f);
+    RegisterPart(assets, root + "svg/items/saddle.svg", ItemSpriteId(ItemId::Saddle), 6.0f, 16.0f);
     RegisterPart(assets, root + "svg/items/serpent_fang.svg", ItemSpriteId(ItemId::SerpentFang), 6.0f, 16.0f);
     RegisterPart(assets, root + "svg/items/serpent_fang_held.svg", "serpent_fang_held", 4.0f, 40.0f);
     RegisterPart(assets, root + "svg/items/execution_cleaver.svg", ItemSpriteId(ItemId::ExecutionCleaver), 6.0f, 16.0f);

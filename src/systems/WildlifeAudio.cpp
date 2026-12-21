@@ -1,5 +1,7 @@
 #include "systems/WildlifeAudio.h"
 
+#include <algorithm>
+
 #include "systems/AudioSystem.h"
 #include "systems/SfxSynth.h"
 
@@ -171,17 +173,61 @@ Buffer Coin(Rng& rng) {
     return b;
 }
 
-// Death sting: a slow, low descending minor phrase under a dark wash.
-Buffer Death(Rng& rng) {
-    const float length = 2.6f;
+// Player Death (2026-12-17): ~1.8 s, low and falling. A soft cinematic hit, then a dark low brass line sinks
+// D - Bb - G (minor, ending on a sagging G) over a low swell; a short tail of room, no long lament.
+Buffer PlayerDeath(Rng& rng) {
+    const float length = 1.85f;
     Buffer b = Make(length);
-    Tone(b, 0.0f, 0.9f, 392.0f, 392.0f, 0.3f, {0.04f, 0.3f, 0.4f}, Wave::Triangle, 4.0f, 0.006f);
-    Tone(b, 0.45f, 0.9f, 311.1f, 311.1f, 0.3f, {0.04f, 0.3f, 0.45f}, Wave::Triangle, 4.0f, 0.006f);
-    Tone(b, 0.9f, 1.6f, 261.6f, 255.0f, 0.32f, {0.05f, 0.4f, 0.7f}, Wave::Triangle, 4.0f, 0.008f);
-    Tone(b, 0.9f, 1.6f, 130.8f, 128.0f, 0.22f, {0.08f, 0.4f, 0.8f}, Wave::Sine);
-    Noise(b, rng, 0.0f, length, 0.12f, {0.4f, 0.6f, 0.9f}, Filter::LowPass, 600.0f, 200.0f, 0.7f);
-    Echo(b, 0.21f, 0.35f, 0.3f);
-    FadeOut(b, 0.4f);
+    // The hit: a low body thump with a muffled noise burst.
+    Tone(b, 0.0f, 0.5f, 110.0f, 52.0f, 0.55f, {0.004f, 0.02f, 0.16f}, Wave::Sine);
+    Noise(b, rng, 0.0f, 0.35f, 0.35f, {0.003f, 0.01f, 0.09f}, Filter::LowPass, 900.0f, 180.0f, 0.7f);
+    // The line: saw "brass" an octave plus its lower octave, low-passed afterwards so it stays warm.
+    Buffer line = Make(length);
+    const float notes[3] = {293.66f, 233.08f, 196.0f};
+    const float at[3] = {0.08f, 0.42f, 0.78f};
+    const float len[3] = {0.42f, 0.42f, 1.0f};
+    for (int i = 0; i < 3; ++i) {
+        const float sag = i == 2 ? 0.93f : 1.0f;  // the last note sinks a little
+        Tone(line, at[i], len[i], notes[i], notes[i] * sag, 0.32f, {0.05f, 0.12f, i == 2 ? 0.5f : 0.16f}, Wave::Saw, 4.5f, 0.004f);
+        Tone(line, at[i], len[i], notes[i] * 0.5f, notes[i] * 0.5f * sag, 0.28f, {0.06f, 0.12f, i == 2 ? 0.55f : 0.18f}, Wave::Triangle);
+    }
+    LowPass(line, 1500.0f);
+    for (std::size_t i = 0; i < b.size(); ++i) b[i] += line[i];
+    // A dark swell under the line, falling away.
+    Noise(b, rng, 0.05f, 1.6f, 0.12f, {0.35f, 0.2f, 0.45f}, Filter::LowPass, 700.0f, 160.0f, 0.6f);
+    Echo(b, 0.17f, 0.32f, 0.26f);
+    FadeOut(b, 0.35f);
+    Normalize(b, 0.62f);
+    return b;
+}
+
+// Pet Death (2026-12-17): ~1.6 s, soft and a little sad, magical: three glassy bell strikes falling A - F - D
+// high up, a breath of air, and its light dissolving into sparkles that thin out. Nothing low: never the
+// player's sound.
+void Bell(Buffer& b, float start, float freq, float volume, float ring) {
+    // Inharmonic partials of a small bell; the high ones die first.
+    const float ratio[4] = {1.0f, 2.76f, 5.40f, 8.93f};
+    const float gain[4] = {1.0f, 0.45f, 0.22f, 0.1f};
+    for (int k = 0; k < 4; ++k) {
+        const float tau = ring / (1.0f + 1.6f * static_cast<float>(k));
+        Tone(b, start, std::min(ring * 3.0f, Duration(b) - start), freq * ratio[k], freq * ratio[k], volume * gain[k],
+             {0.002f, 0.0f, tau}, Wave::Sine);
+    }
+}
+
+Buffer PetDeath(Rng& rng) {
+    const float length = 1.65f;
+    Buffer b = Make(length);
+    Bell(b, 0.0f, 880.0f, 0.34f, 0.42f);
+    Bell(b, 0.2f, 698.46f, 0.32f, 0.46f);
+    Bell(b, 0.42f, 587.33f, 0.36f, 0.7f);
+    // A soft airy sigh as the light leaves.
+    Noise(b, rng, 0.05f, 1.1f, 0.12f, {0.25f, 0.1f, 0.35f}, Filter::BandPass, 2600.0f, 900.0f, 1.1f);
+    // Sparkles dissolving: bright grains, thinning out.
+    Crackle(b, rng, 0.25f, 0.5f, 26.0f, 0.07f, 0.02f, 6200.0f, 1800.0f);
+    Crackle(b, rng, 0.75f, 0.6f, 10.0f, 0.05f, 0.02f, 7000.0f, 1500.0f);
+    Echo(b, 0.21f, 0.38f, 0.32f);
+    FadeOut(b, 0.3f);
     Normalize(b, 0.5f);
     return b;
 }
@@ -290,7 +336,8 @@ std::vector<SkillSoundRecipe> WildlifeSoundRecipes() {
         {"bow/shoot", [](Rng& rng, int) { return BowShoot(rng); }, 2},
         {"bow/hit", [](Rng& rng, int) { return BowHit(rng); }, 2},
         {"ui/coin", [](Rng& rng, int) { return Coin(rng); }, 1},
-        {"ui/death", [](Rng& rng, int) { return Death(rng); }, 1},
+        {"player/death", [](Rng& rng, int) { return PlayerDeath(rng); }, 1},
+        {"pet/death", [](Rng& rng, int) { return PetDeath(rng); }, 1},
         {"ui/respawn", [](Rng& rng, int) { return Respawn(rng); }, 1},
         {"tame/indicator", [](Rng& rng, int) { return TameIndicator(rng); }, 1},
         {"tame/feed", [](Rng& rng, int) { return TameFeed(rng); }, 2},

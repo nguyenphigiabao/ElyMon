@@ -12,6 +12,7 @@
 #include "systems/ElementVfx.h"
 #include "systems/MythicVfx.h"
 #include "systems/CelestialVfx.h"
+#include "systems/WeaponVfx.h"
 #include "gfx/Palette.h"
 #include "world/World.h"
 
@@ -69,6 +70,8 @@ void GameSession::StartNewRun(World& world, const std::string& starterPetId, con
     petGear_.fill(ItemId::None);
     gearStats_ = {};
     wardCooldown_ = 0.0f;
+    music_ = MusicTrack::Exploration;
+    musicHold_ = 0.0f;
     MutableItemInfo(ItemId::Apple).stack = std::max(1, config_.items.appleMaxStack);
     GiveStarterItems();
     world.Buildings().clear();
@@ -77,6 +80,8 @@ void GameSession::StartNewRun(World& world, const std::string& starterPetId, con
     arrows_.clear();
     ResetWeapons();
     hasWaypoint_ = false;
+    staffStacks_ = 0;
+    staffElement_ = 0;
     bowDraw_ = bowCooldown_ = 0.0f;
     wasDrawing_ = false;
     resources_.Reset(world);
@@ -531,7 +536,8 @@ bool GameSession::OnWater(const World& world, Vector2 p) const {
     return l != Terrain::Liquid::Lava && l != Terrain::Liquid::Ice;
 }
 
-GameSession::Footing GameSession::FootingAt(const World& world, Vector2 p, bool waterWalker, bool naturalSwimmer) {
+GameSession::Footing GameSession::FootingAt(const World& world, Vector2 p, bool waterWalker, float swimSpeed) {
+    const bool naturalSwimmer = swimSpeed > 0.0f;
     Footing f;
     const Terrain& t = world.GetTerrain();
     const float depth = t.Water(p);
@@ -547,19 +553,46 @@ GameSession::Footing GameSession::FootingAt(const World& world, Vector2 p, bool 
     const float swim = t.SwimDepth(p);
     if (swim <= 0.0f) return f;
     f.swimming = swim >= 0.5f;
-    f.speed = naturalSwimmer ? 1.0f : Lerp(1.0f, kSwimSpeed, swim);
+    f.speed = naturalSwimmer ? Lerp(1.0f, swimSpeed, swim) : Lerp(1.0f, kSwimSpeed, swim);
     f.deep = !naturalSwimmer && t.DeepSea(p);
     return f;
 }
 
-bool GameSession::NaturalSwimmer() const {
-    if (!pet_.Valid() || pet_.Data() == nullptr) return false;
-    const Element e = pet_.Data()->element;
-    return e == Element::Water || e == Element::Tidal;
+GameSession::PetWater GameSession::PetWaterOf(const PetData& d, float* swimSpeed) {
+    float speed = 0.0f;
+    PetWater mode = PetWater::None;
+    if (d.id == "snowy_owl" || d.id == "peregrine_falcon" || d.id == "golden_eagle" || d.id == "thunderbird" ||
+        d.id == "storm_pegasus") {
+        mode = PetWater::Fly;
+    } else if (d.element == Element::Magma) {
+        mode = PetWater::Obsidian;
+    } else if (d.element == Element::Glacial) {
+        mode = PetWater::Ice;
+    } else if (d.element == Element::Quake) {
+        mode = PetWater::Earth;
+    } else if (d.element == Element::Tidal) {
+        mode = PetWater::Swim, speed = 1.4f;  // faster in water than on land
+    } else if (d.element == Element::Venom) {
+        mode = PetWater::Swim, speed = d.id == "hydra" ? 0.85f : 0.6f;  // the Hydra, a swamp python, swims a little faster
+    } else if (d.element == Element::Water || d.id == "electric_eel") {
+        mode = PetWater::Swim, speed = 1.0f;
+    }
+    if (swimSpeed != nullptr) *swimSpeed = speed;
+    return mode;
 }
 
+GameSession::PetWater GameSession::PetWaterMode(float* swimSpeed) const {
+    if (swimSpeed != nullptr) *swimSpeed = 0.0f;
+    if (!pet_.Valid() || pet_.Data() == nullptr) return PetWater::None;
+    return PetWaterOf(*pet_.Data(), swimSpeed);
+}
+
+bool GameSession::NaturalSwimmer() const { return PetWaterMode() == PetWater::Swim; }
+
 void GameSession::UpdateFooting(const World& world) {
-    const Footing f = FootingAt(world, player_.Position(), player_.WaterWalker(), false);
+    // On ground a pet raised (obsidian / ice / earth / cobbles) the player walks, never swims (owner 2026-12-20).
+    const bool raised = !mounted_ && OnPlatform(player_.Position(), player_.Radius() * 0.3f, false);
+    const Footing f = mounted_ || raised ? Footing{} : FootingAt(world, player_.Position(), player_.WaterWalker(), 0.0f);
     player_.SetFooting(f.speed, f.traction, f.swimming);
     deepPlayer_ = f.deep;
     if (f.swimming && !wasSwimming_) {
@@ -569,16 +602,38 @@ void GameSession::UpdateFooting(const World& world) {
     wasSwimming_ = f.swimming;
     if (!pet_.Valid()) return;
     const bool up = !pet_.IsKnockedOut();
-    const Footing pf = up ? FootingAt(world, pet_.position, pet_.waterWalk, NaturalSwimmer()) : Footing{};
+    float swimSpeed = 0.0f;
+    const PetWater mode = PetWaterMode(&swimSpeed);
+    // The ridden Raiju galloping (Shift) runs on water as lightning: no slowing, no drowning (owner 2026-12-19).
+    const bool bolt = mounted_ && mountGallop_ && pet_.Data()->id == "raiju";
+    const bool overWater = pet_.waterWalk || bolt || (mode != PetWater::None && mode != PetWater::Swim);  // flies or raises ground
+    Footing pf = up ? FootingAt(world, pet_.position, overWater, swimSpeed) : Footing{};
+    const bool onWater = up && (mode == PetWater::Fly || bolt) && FootingAt(world, pet_.position, false, 0.0f).swimming;
+    // Lava (owner 2026-12-20): fliers pass over it, Magma Mythicals swim in it, Glacial / Quake / Tidal raise ground.
+    const PetWater lavaMode = PetLavaOf(*pet_.Data());
+    const bool onLava = up && OnLava(world, pet_.position);
+    pet_.lavaWalk = up && lavaMode != PetWater::None;
+    if (onLava && lavaMode == PetWater::Swim && world.GetTerrain().Water(pet_.position) > 30.0f) pf.swimming = true;
+    pet_.flying = (onWater || onLava) && mode == PetWater::Fly;
+    pet_.boltForm = onWater && bolt;
     pet_.footSpeed = pf.speed;
     pet_.footTraction = pf.traction;
     pet_.swimming = pf.swimming;
     deepPet_ = pf.deep;
     if (pf.swimming && !petWasSwimming_) {
-        PlaySfx("water/splash", pet_.position, SoundPriority::Basic, 0.35f, 0.4f, 1.15f);
-        bossvfx::Splash(effects_, pet_.position, pet_.Radius() * 0.9f, 6);
+        if (onLava) {  // a Magma Mythical sliding into lava
+            PlaySfx("mythic/lava_glug", pet_.position, SoundPriority::Basic, 0.4f, 0.4f, 1.0f);
+            bossvfx::LavaBurst(effects_, pet_.position, pet_.Radius() * 0.9f, 5);
+        } else {
+            PlaySfx("water/splash", pet_.position, SoundPriority::Basic, 0.35f, 0.4f, 1.15f);
+            bossvfx::Splash(effects_, pet_.position, pet_.Radius() * 0.9f, 6);
+        }
     }
     petWasSwimming_ = pf.swimming;
+    if (mounted_) {  // the rider goes at the mount's speed on the mount's footing, never swims or drowns
+        const float speed = pet_.MoveSpeed() * pf.speed * (mountGallop_ ? 1.5f : 1.0f) * (pet_.boltForm ? 1.4f : 1.0f);
+        player_.SetFooting(speed / std::max(1.0f, player_.MoveSpeed()), pf.traction, false);
+    }
 }
 
 void GameSession::UpdateBreath(float dt) {
@@ -675,6 +730,7 @@ void GameSession::UpdateMythicAura(float dt) {
         const float moving = std::min(1.0f, Length(pet_.velocity) / 150.0f);
         const float intensity = 1.0f + 1.5f * pet_.castAnim + 0.8f * pet_.attackAnim + (pet_.Charging() ? 2.0f : 0.0f);
         vfx::MythicAuraTick(effects_, d.id, pet_.position, R, pet_.facing, moving, intensity, dt, mythicAuraAcc_, mythicStepTimer_);
+        if (pet_.boltForm) vfx::RaijuBoltTick(effects_, pet_.position, R, pet_.facing, dt, raijuBoltAcc_);
     }
     if (audio_ == nullptr) return;
     mythicLoopRetry_ = std::max(0.0f, mythicLoopRetry_ - dt);
@@ -724,20 +780,27 @@ void GameSession::Update(float dt, const FrameInput& rawInput, World& world) {
         input.sprint = false;
     }
     protection_ = std::max(0.0f, protection_ - dt);
-    if (input.selectItem >= 0 && input.selectItem < kHotbarSlotCount) SelectSlot(input.selectItem);
+    if (input.selectItem >= 0 && input.selectItem < kHotbarSlotCount) {
+        // ElemenStaff: its own slot pressed again (key or click) changes the element.
+        if (input.selectItem == selectedSlot_ && HeldWeapon() == WeaponKind::ElemenStaff) CycleStaffElement();
+        else SelectSlot(input.selectItem);
+    }
 
     SyncGear();
     UpdateCelestialWard(dt);
+    UpdateMount(dt, input);
     UpdateFooting(world);
-    player_.Update(dt, input.move, input.aimWorld, input.sprint);
+    player_.Update(dt, input.move, input.aimWorld, input.sprint && !mounted_);
     if (const float dot = player_.TakeDotReport(); dot > 0.5f) {
         effects_.Text({player_.Position().x, player_.Position().y - 44.0f}, "-" + std::to_string(static_cast<int>(dot + 0.5f)),
                       StatusColor(StatusType::Poison), 22.0f, 0.8f);
     }
     SprintDust(dt, world);
     WaterWake(dt, world);
+    UpdateWaterPlatforms(dt, world);
     Vector2 position = player_.Position();
-    lastCollision_ = collision_.ResolveCircle(world, position, player_.Radius(), 4, CollisionSystem::Mode::Walker);
+    const CollisionSystem::Mode ground = PlayerGround(world, position);
+    lastCollision_ = collision_.ResolveCircle(world, position, player_.Radius(), 4, ground);
     player_.SetPosition(position);
     UpdateExploration(world);
     UpdateRotation(dt, world);
@@ -764,14 +827,29 @@ void GameSession::Update(float dt, const FrameInput& rawInput, World& world) {
 
     if (pet_.Valid()) {
         aimPoint_ = input.aimWorld;
+        // Riding: a skill that moves the pet (dash, leap, teleport) carries the rider along; otherwise the mount
+        // stays under the rider. `carried` = the pet moved by itself this frame.
+        Vector2 before = pet_.position;
         HandlePetInput(input);
+        bool carried = pet_.dashing || Length(Sub(pet_.position, before)) > 1.0f;
         if (petController_.Update(pet_, dt, world, collision_, player_, units_, combat_, skills_, effects_)) {
             notifications_.Push(pet_.Data()->name + " is ready to fight again!", kGoodText, 3.0f);
         }
         // Ultimate charge: fires after its wind-up, or is cancelled by hard CC / knock-out.
+        carried = carried || pet_.dashing;
+        before = pet_.position;
         if (skills_.UpdateCharge(pet_, dt, player_, units_, combat_, effects_) == ChargeEvent::Cancelled &&
             !pet_.IsKnockedOut()) {
             Deny(pet_.Data()->name + "'s Ultimate was interrupted.", 1.0f);
+        }
+        carried = carried || pet_.dashing || Length(Sub(pet_.position, before)) > 1.0f;
+        if (mounted_ && carried) {  // the rider stays in the saddle through the dash
+            player_.SetPosition(pet_.position);
+            rideTarget_ = false;
+        } else if (mounted_) {  // Saddle: the mount carries the rider (the controller still fights, from here)
+            pet_.position = player_.Position();
+            pet_.velocity = player_.Velocity();
+            if (Length(input.move) > 0.1f) pet_.facing = std::atan2(input.move.y, input.move.x);
         }
     }
     UpdateReservePets(dt);
@@ -813,6 +891,7 @@ void GameSession::Update(float dt, const FrameInput& rawInput, World& world) {
         }
     }
     UpdateBreath(dt);
+    ShareMountDamage();
     HandleWildDeaths();
     if (player_.IsDead() && !dead_) {
         Die();
@@ -843,6 +922,19 @@ void GameSession::Update(float dt, const FrameInput& rawInput, World& world) {
         }
     }
     UpdateMythicAura(dt);
+    const MusicTrack fight = MusicFor(bosses_);
+    if (fight != MusicTrack::Exploration) {
+        music_ = fight;
+        musicHold_ = kMusicHold;
+    } else if ((musicHold_ -= dt) <= 0.0f) {
+        music_ = MusicTrack::Exploration;
+    }
+    // Pet Death SFX (2026-12-17): once, the frame its HP ran out (not on recall, swap or a loaded knock-out).
+    // UI priority: it is not frozen if the player falls in the same moment.
+    if (pet_.Valid() && pet_.fainted) {
+        pet_.fainted = false;
+        effects_.Sound("pet/death", pet_.position, static_cast<int>(SoundPriority::Ui), 1.0f);
+    }
     effects_.Update(dt);
     // Sounds queued next to the visuals this frame go to the mixer (positional).
     const std::vector<SoundCue> cues = effects_.TakeSounds();
@@ -884,7 +976,7 @@ void GameSession::HandleItems(const FrameInput& input) {
         if (appleCooldown_ > 0.0f) return;
         if (!items.Has(ItemId::Apple)) return Deny("You have no Apples. Chop trees to find some.");
         if (player_.IsFullHealth()) return Deny("You are already at full health.");
-        items.Remove(ItemId::Apple, 1);
+        items.Remove(ItemId::Apple, 1, selectedSlot_);
         RefreshHeld();
         appleCooldown_ = cfg.appleCooldown;
         eatAnim_ = 1.0f;
@@ -916,7 +1008,7 @@ void GameSession::HandleItems(const FrameInput& input) {
         const bool petReady = pet_.Valid() && !pet_.IsKnockedOut() &&
                               Distance(pet_.position, player_.Position()) <= cfg.feederRange;
         if (!petReady) return Deny("No pet in range to feed.");  // no Apple is used
-        items.Remove(ItemId::Apple, 1);
+        items.Remove(ItemId::Apple, 1, selectedSlot_);
         feederCooldown_ = cfg.feederCooldown;
         feederAnim_ = 1.0f;
         Projectile apple;
@@ -972,7 +1064,7 @@ bool GameSession::FeedPetMeat() {
         Deny(name + " is already at full health.");
         return false;
     }
-    items.Remove(ItemId::Meat, 1);
+    items.Remove(ItemId::Meat, 1, selectedSlot_);
     RefreshHeld();
     const float healed = pet_.Heal(static_cast<float>(config_.items.petMeatHeal));
     const Vector2 p = pet_.position;
@@ -1293,9 +1385,14 @@ bool GameSession::HitWildAnimal(Vector2 hitCenter, const ToolStats& stats) {
 
 void GameSession::HandleWildDeaths() {
     for (const UnitSystem::Death& d : units_.TakeDeaths()) {
+        // Arcane Staff evolution: the player's killing blow came from the staff.
+        const auto lw = std::find_if(lastWeapon_.begin(), lastWeapon_.end(), [&](const auto& e) { return e.first == d.id; });
+        const bool staffKill = d.killer == DamageSource::Player && lw != lastWeapon_.end() && lw->second == WeaponKind::ArcaneStaff;
+        if (lw != lastWeapon_.end()) lastWeapon_.erase(lw);
         if (d.kind != UnitKind::Wild) {
             const int boss = bosses_.OnDeath(d, BossContext(nullptr));
             const BossDef* def = bosses_.Def(boss);
+            if (staffKill && def != nullptr) AddStaffStacks(StaffStacksFor(d, nullptr, def), d.position);
             if (def != nullptr && def->tier == BossTier::Celestial) {
                 // Once per Celestial: OnDeath answers only for a body not already dying, the crystal is spent.
                 const int level = celestials_.OnBossDeath(d.id);
@@ -1306,6 +1403,7 @@ void GameSession::HandleWildDeaths() {
             continue;
         }
         wildlife_.OnDeath(d, units_);
+        if (staffKill) AddStaffStacks(StaffStacksFor(d, wildlife_.Species(d.species), nullptr), d.position);
         RewardKill(d);
     }
 }
@@ -1380,10 +1478,14 @@ void GameSession::GrantPetKillExp(const UnitSystem::Death& death, int killExp, i
 }
 
 void GameSession::Die() {
+    mounted_ = false;
+    mountGallop_ = false;
     // The penalty is applied exactly once, here (PHASE_4_PLAN 14.1): Level 1 / EXP 0, the whole
     // inventory and hotbar, crafted tools, Gold 0. Pets, the world and the rotation timer stay.
     dead_ = true;
     ++deaths_;
+    music_ = MusicTrack::Exploration;  // the Death Screen is quiet; the world's theme returns with the respawn
+    musicHold_ = 0.0f;
     death_ = DeathReport{};
     death_.level = player_.Level();
     death_.experience = player_.Experience();
@@ -1422,6 +1524,17 @@ void GameSession::Die() {
     wisp.sizeMax = 9.0f;
     wisp.life = 1.2f;
     effects_.Burst(p, 22, wisp);
+}
+
+MusicTrack GameSession::MusicFor(const BossSystem& bosses) {
+    bool ancient = false;
+    for (const Boss& b : bosses.Bosses()) {
+        const BossDef* d = bosses.DefOf(b);
+        if (!b.engaged || d == nullptr) continue;
+        if (d->tier != BossTier::Celestial) return MusicTrack::Boss;
+        ancient = ancient || d->Elite();
+    }
+    return ancient ? MusicTrack::Celestial : MusicTrack::Exploration;
 }
 
 void GameSession::Respawn(World& world) {
@@ -1512,7 +1625,22 @@ void GameSession::GiveStarterItems() {
 }
 
 TradeResult GameSession::TradeAtShop(const ShopOffer& offer, TradeSide side) {
+    if (side == TradeSide::Buy && offer.item == ItemId::ElemenStaff && staffStacks_ < kStaffEvolution) return TradeResult::LevelTooLow;
+    // The ElemenStaff replaces the Arcane Staff it is made from: it goes into the same slot.
+    int staffSlot = -1;
+    for (int i = 0; i < Inventory::kSlots && offer.item == ItemId::ElemenStaff; ++i) {
+        if (player_.Items().Slot(i).id == ItemId::ArcaneStaff) staffSlot = i;
+    }
     const auto result = Trade(player_.Items(), offer, side, player_.Level());
+    if (result == TradeResult::Success && staffSlot >= 0 && player_.Items().Slot(staffSlot).Empty()) {
+        for (int i = 0; i < Inventory::kSlots; ++i) {
+            if (i != staffSlot && player_.Items().Slot(i).id == ItemId::ElemenStaff) player_.Items().Move(i, staffSlot);
+        }
+    }
+    if (result == TradeResult::Success && offer.item == ItemId::ElemenStaff) {
+        staffElement_ = 0;  // Nature first
+        weaponvfx::ElemenSwitch(effects_, 0, player_.Position());
+    }
     if (result == TradeResult::Success) RefreshHeld();
     return result;
 }
@@ -1565,6 +1693,24 @@ bool GameSession::SelectTool(ToolKind kind) {
 void GameSession::InventoryMove(int from, int to) {
     player_.Items().Move(from, to);
     RefreshHeld();
+}
+
+void GameSession::InventoryDrop(int slot) {
+    Inventory& inv = player_.Items();
+    if (slot < 0 || slot >= Inventory::kSlots || inv.Slot(slot).Empty()) return;
+    const ItemStack st = inv.Slot(slot);
+    inv.Slot(slot) = ItemStack{};
+    // Just out of pickup reach in front of the player, so it stays down until they walk back over it.
+    LootBag bag;
+    bag.position = Add(player_.Position(), Scale(FromAngle(player_.Facing()), player_.Radius() + 80.0f));
+    bag.life = config_.items.bagLifetime;
+    bag.pickupDelay = 2.0f;
+    bag.items.push_back(st);
+    bags_.push_back(std::move(bag));
+    RefreshHeld();
+    notifications_.Push("Dropped " + GetItemInfo(st.id).name + (st.count > 1 ? " x" + std::to_string(st.count) : std::string()) + ".",
+                        kGoodText, 1.6f);
+    Play(SoundId::Craft, 0.3f);
 }
 
 void GameSession::InventoryQuickMove(int from) {
@@ -1686,6 +1832,10 @@ bool GameSession::EquipFromSlot(int slot) {
         Deny("You have no pet to equip.", 1.5f);
         return false;
     }
+    if (st.id == ItemId::Saddle && !pet_.Data()->IsMythicalForm()) {
+        Deny("Only a Mythical pet can wear the Saddle.", 1.8f);
+        return false;
+    }
     ItemId& worn = info.petGear ? petGear_[static_cast<std::size_t>(info.gearSlot)] : inv.gear[static_cast<std::size_t>(info.gearSlot)];
     const ItemId put = st.id;
     const ItemId old = worn;
@@ -1790,7 +1940,7 @@ void GameSession::EatFood(ItemId food, int heal) {
     Inventory& items = player_.Items();
     if (!items.Has(food)) return Deny("You have no " + GetItemInfo(food).name + ".");
     if (player_.IsFullHealth()) return Deny("You are already at full health.");
-    items.Remove(food, 1);
+    items.Remove(food, 1, selectedSlot_);
     appleCooldown_ = config_.items.appleCooldown;
     eatAnim_ = 1.0f;
     const float healed = player_.Heal(static_cast<float>(heal));
@@ -1831,7 +1981,7 @@ void GameSession::UpdateBow(float dt, const FrameInput& input) {
     wasDrawing_ = false;
     const float power = bowDraw_;
     bowDraw_ = 0.0f;
-    if (power < 0.08f || player_.Items().Remove(ItemId::Arrow, 1) <= 0) return;
+    if (power < 0.08f || player_.Items().Remove(ItemId::Arrow, 1, selectedSlot_) <= 0) return;
     ArrowShot a;
     const Vector2 dir = Normalize(Sub(input.aimWorld, player_.Position()));
     a.position = Add(player_.Position(), Scale(dir, player_.Radius() + 18.0f));

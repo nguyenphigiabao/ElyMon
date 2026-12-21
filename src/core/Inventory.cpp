@@ -71,6 +71,12 @@ std::array<ItemInfo, kItemCount>& Table() {
             "A float ring for your pet: it swims on water. Equip it in the Pet Equipments tab.", ItemCategory::Equipment, 1);
         t[static_cast<std::size_t>(ItemId::PetFloat)].gearSlot = static_cast<int>(PetGearSlot::Accessory);
         t[static_cast<std::size_t>(ItemId::PetFloat)].petGear = true;
+        set(ItemId::Saddle, "saddle", "Saddle",
+            "A riding saddle for a Mythical pet. Equip it in the Pet Equipments tab, then press Left Ctrl near your pet to ride "
+            "(Left Ctrl again to get off; hold Shift to gallop). While riding, any hit hurts both of you.",
+            ItemCategory::Equipment, 1);
+        t[static_cast<std::size_t>(ItemId::Saddle)].gearSlot = static_cast<int>(PetGearSlot::Saddle);
+        t[static_cast<std::size_t>(ItemId::Saddle)].petGear = true;
         set(ItemId::SerpentFang, "serpent_fang", "Serpent Fang",
             "A sword carved from a sea serpent's fang. Hits rot the wound: the target heals 70% less for 5 s. Counters the sea bosses.",
             ItemCategory::Weapon, 1, 0, true);
@@ -183,6 +189,7 @@ const char* PetGearSlotName(PetGearSlot slot) {
         case PetGearSlot::Armor: return "Armor";
         case PetGearSlot::Collar: return "Collar";
         case PetGearSlot::Accessory: return "Accessory";
+        case PetGearSlot::Saddle: return "Saddle";
         case PetGearSlot::Count: break;
     }
     return "";
@@ -301,8 +308,16 @@ int Inventory::SpaceFor(ItemId id) const {
     return space;
 }
 
-int Inventory::Remove(ItemId id, int amount) {
+int Inventory::Remove(ItemId id, int amount, int fromSlot) {
     int removed = 0;
+    if (fromSlot >= 0 && fromSlot < kSlots) {
+        ItemStack& s = slots_[static_cast<std::size_t>(fromSlot)];
+        if (s.id == id && s.count > 0) {
+            removed = std::min(amount, s.count);
+            s.count -= removed;
+            if (s.count <= 0) s = ItemStack{};
+        }
+    }
     for (int i = kSlots - 1; i >= 0 && removed < amount; --i) {
         ItemStack& s = slots_[static_cast<std::size_t>(i)];
         if (s.id != id || s.count <= 0) continue;

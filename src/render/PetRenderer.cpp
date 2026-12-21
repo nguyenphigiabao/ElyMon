@@ -386,9 +386,14 @@ void WorldRenderer::DrawRiggedPet(const Pet& pet, const PetRig& rig, float time,
         st.seed = 2166136261u ^ static_cast<unsigned>(rig.petId.size() * 977u + rig.variant[0]);
     }
     st.lastAnimTime = pet.animTime;
+    st.fly += ((pet.flying ? 1.0f : 0.0f) - st.fly) * (1.0f - std::exp(-5.0f * dt));
+    const float fly = st.fly;
 
     const float speed = Length(pet.velocity);
     const float moving = Clamp(speed / 150.0f, 0.0f, 1.0f);
+    const float walk = moving * (1.0f - fly);  // flying: the legs stop stepping
+    const float flyLift = fly * R * (0.32f + 0.05f * std::sin(pet.animTime * 2.1f));  // riding the air, a slow bob
+    if (&st == &sessionPetAnim_) sessionPetLift_ = flyLift;
     const float gait = pet.animTime * (9.0f + 5.0f * moving) * mo.gaitRate;
 
     // --- turning: the head leads, the body follows a beat later
@@ -450,10 +455,10 @@ void WorldRenderer::DrawRiggedPet(const Pet& pet, const PetRig& rig, float time,
     const float strikeReach = mo.mythic ? 1.35f : 1.0f;
     const float lunge = strike * R * 0.18f * strikeReach + castPush * R * 0.10f + slam * R * .15f - st.windup * R * .1f - hurt * R * 0.14f -
                         coil * R * 0.12f;
-    const float hop = std::fabs(std::sin(gait)) * mo.hop * R * moving + air;
+    const float hop = std::fabs(std::sin(gait)) * mo.hop * R * walk + air + flyLift;
     const float breath = std::sin(pet.animTime * 2.4f) * (1.0f - moving) * (1.0f - fall);
-    const float sx = (1.0f + 0.05f * moving * std::cos(2.0f * gait) + 0.06f * strike - breath * mo.breathe * 0.4f - 0.08f * hurt + 0.08f * fall) * airScale;
-    const float sy = (1.0f - 0.035f * moving * std::cos(2.0f * gait) - 0.03f * strike + breath * mo.breathe - slam * .14f + windup * .08f + 0.1f * hurt -
+    const float sx = (1.0f + 0.05f * walk * std::cos(2.0f * gait) + 0.06f * strike - breath * mo.breathe * 0.4f - 0.08f * hurt + 0.08f * fall) * airScale;
+    const float sy = (1.0f - 0.035f * walk * std::cos(2.0f * gait) - 0.03f * strike + breath * mo.breathe - slam * .14f + windup * .08f + 0.1f * hurt -
                       0.42f * fall + 0.05f * coil) * airScale;
 
     // Snakes: the whole body sways; the head counter-rotates so it stays on target.
@@ -464,7 +469,7 @@ void WorldRenderer::DrawRiggedPet(const Pet& pet, const PetRig& rig, float time,
         wiggle = std::sin(w) * (0.05f + 0.10f * moving);
         lateral = std::sin(w - 1.1f) * R * (0.02f + 0.05f * moving);
     }
-    const float body = st.bodyAngle + wiggle + fall * 0.35f + hurt * 0.08f * std::sin(pet.animTime * 40.0f);
+    const float body = st.bodyAngle + wiggle + fly * 0.06f * std::sin(pet.animTime * 1.3f) + fall * 0.35f + hurt * 0.08f * std::sin(pet.animTime * 40.0f);
     const Vector2 fwd = FromAngle(body);
     const Vector2 ground = Add(Add(pet.position, Scale(fwd, lunge)), Scale({-fwd.y, fwd.x}, lateral));
     const Vector2 bodyPos{ground.x, ground.y - hop - windup * R * .2f + slam * R * .08f};
@@ -493,7 +498,7 @@ void WorldRenderer::DrawRiggedPet(const Pet& pet, const PetRig& rig, float time,
     // --- paws: planted on the ground, stepping in diagonal pairs
     if (rig.paw.Valid()) {
         const Sprite& paw = assets_->Get(assets_->Find(rig.paw.sprite));
-        const float stride = rig.stride * moving;
+        const float stride = rig.stride * walk;
         struct Slot {
             Vector2 at;
             float phase;
@@ -502,13 +507,13 @@ void WorldRenderer::DrawRiggedPet(const Pet& pet, const PetRig& rig, float time,
                                {{rig.frontPaw.x, rig.frontPaw.y}, kPi},
                                {{rig.backPaw.x, -rig.backPaw.y}, kPi},
                                {{rig.backPaw.x, rig.backPaw.y}, 0.0f}};
-        const Vector2 feet = Add(Add(pet.position, Scale(fwd, lunge * 0.5f)), {0.0f, -air});
+        const Vector2 feet = Add(Add(pet.position, Scale(fwd, lunge * 0.5f)), {0.0f, -air - flyLift});
         for (int si = 0; si < (mo.twoLegs ? 2 : 4); ++si) {
             const Slot& s = slots[si];
             const float step = std::sin(gait + s.phase) * stride;
-            const float in = 1.0f - 0.5f * tuck;
+            const float in = 1.0f - 0.5f * tuck - 0.22f * fly;  // in flight the legs fold in under the body
             const Vector2 at = Add(feet, Rot({(s.at.x + step) * R * in, s.at.y * R * in}, body));
-            const float lift = 1.0f + 0.14f * std::max(0.0f, std::cos(gait + s.phase)) * moving;
+            const float lift = 1.0f + 0.14f * std::max(0.0f, std::cos(gait + s.phase)) * walk;
             DrawSprite(paw, at, R * lift * (1.0f - 0.35f * tuck), body * kRadToDeg, rigTint_);
         }
     }
@@ -587,7 +592,11 @@ void WorldRenderer::DrawRiggedPet(const Pet& pet, const PetRig& rig, float time,
         const Sprite& wing = assets_->Get(assets_->Find(rig.wing.sprite));
         float open = mo.wingRestDeg * kDegToRad + 0.03f * std::sin(pet.animTime * 2.4f);
         if (pet.Data()->id == "snowy_owl" || mo.mythic) open += st.windup;  // wings spread through the charge
-        open += moving * mo.wingFlapDeg * kDegToRad * (0.45f + 0.55f * std::sin(pet.animTime * (12.0f + 5.0f * moving) * mo.gaitRate));
+        // In flight: strong beats, then a glide on wings held wide, then beats again.
+        const float glide = fly * Clamp(std::sin(pet.animTime * 0.8f) * 2.0f, 0.0f, 1.0f);
+        const float beat = std::max(moving, fly) * (1.0f - glide) * (1.0f + 0.5f * fly);
+        open += beat * mo.wingFlapDeg * kDegToRad * (0.45f + 0.55f * std::sin(pet.animTime * (12.0f + 5.0f * moving - 4.0f * fly) * mo.gaitRate));
+        open += glide * mo.wingFlapDeg * kDegToRad * 1.2f;
         open += (0.9f * cast + 0.4f * strike);
         DrawSpriteEx(wing, B(rig.wing.pivot), R, (body + open) * kRadToDeg, rigTint_, 1.0f, 1.0f, false);
         DrawSpriteEx(wing, B({rig.wing.pivot.x, -rig.wing.pivot.y}), R, (body - open) * kRadToDeg, rigTint_, 1.0f, 1.0f, true);

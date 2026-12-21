@@ -1,5 +1,116 @@
 # PROGRESS.md — Tiến độ thực tế ELYMON
 
+**2026-12-22 — Nâng chất lượng hiển thị trước v1.0.0 (Anti-Aliasing MSAA/FXAA/Off, chữ không qua FXAA, mipmap sắc hơn, chống viền sẫm, minimap có mipmap); chờ chủ dự án xem, chưa commit.** Không đổi asset, màu, gameplay. Settings > Graphics có dòng mới Anti-Aliasing (mặc định MSAA 4x như trước, đổi ngay, lưu `antiAliasing`). Lớp thế giới qua `render/WorldAntiAliasing`; thanh máu trên đầu, chữ nổi, nhãn NPC vẽ sau FXAA (`WorldRenderer::RenderOverlays`). Font bias −0,5, sprite −0,33; `BleedTransparentTexels` trước khi tạo mipmap; minimap/World Map mipmap + trilinear. FPS không khoá khung 498–688 ở 4 cảnh nặng, ba chế độ AA chênh trong độ nhiễu. Release **2275 checks, 0 failures** (+5 `TestTextureBleed`, settings lưu AA). Đã xem ảnh (`outputs/gfx/`). 1080p / 1440p chưa kiểm được trên màn hình 1920×1200. Chi tiết, giới hạn: `docs/GRAPHICS_QUALITY.md`.
+
+**2026-12-21 (lượt 2) — Nhiều tinh thể Celestial hơn; chờ chủ dự án chơi thử, chưa commit.** Mỗi vùng mỗi chu kỳ: Small 16 → 56, Large 9 (trước 5), cụm 8 (trước 3), khoảng cách 1500 → 1200; roll thức vẫn 70 %, Ancient giữ hiếm (35 % một tinh thể lẻ mỗi vùng, cụm Ancient 6 %). Toàn bản đồ ~180 → 475 tinh thể (Small 409, Large 63, Ancient 3, 37 cụm). Chỉ đổi dữ liệu `data/celestials.json` (+ `tools/gen_celestials_data.py`, mặc định `CrystalRules`). Release **2270 checks, 0 failures**; Debug build sạch. `docs/CELESTIAL_DESIGN.md` §12.
+
+**2026-12-21 — Crystal Launcher nổ chùm như pháo hoa, Arcane Staff đẹp hơn + tiến hoá 200 stack, vũ khí mới ElemenStaff 7 nguyên tố, Settings > Advanced đổi phím; chờ chủ dự án chơi thử, chưa commit.**
+- Crystal Launcher: bỏ gai pha lê trồi từ đất. Vụ nổ tung 9 hạt tinh thể (tụ lực 16), mỗi hạt tự nổ lần lượt theo ngòi riêng (32 sát thương, bán kính 66/80), hiệu ứng pháo hoa lăng kính, âm mới `weapon/crystal_pop`.
+- Arcane Staff: vụ nổ và quả cầu có thêm cung sáng xoay, sao tia, vòng rune. Tiến hoá: hạ địch bằng trượng +1 (thú), +3 (Elite), +3/+5/+15 (Celestial Small/Large/Ancient), +10 (Sub-Boss), +20 (Main Boss), tối đa 200; số x/200 dưới ô hotbar; lưu trong save (khoá `staff`).
+- ElemenStaff (Shop → Weapons): 200 stack + Arcane Staff + 20 Elemental Shard + 2000 Gold, vào đúng ô của Arcane Staff. Bấm lại số ô / nhấp ô đang cầm = đổi nguyên tố Nature → Fire → Ice → Water → Earth → Lightning → Poison; mỗi nguyên tố có đòn thường, đòn tụ lực, màu, aura, icon riêng (bảng trong `docs/WEAPONS_DESIGN.md`). Hình theo ảnh mẫu: ba viên kim cương nổi xoay quanh đầu trượng.
+- Settings: nút "Advanced: Key Bindings" mở trang đổi phím cho 31 hành động (mọi phím trong game trừ Esc). Nhấp ô rồi bấm phím hoặc nút chuột; phím đã dùng thì hai hành động đổi chỗ; Reset Defaults; lưu trong `saves/settings.json` (`keyBinds`, chỉ các phím đã đổi). B, J, Left Ctrl (cưỡi) thành hành động có thể đổi (`Action::Build/Journal/Mount`).
+- Release **2270 checks, 0 failures** (+19: Crystal Launcher hạt nổ hết, bảng stack, chỉ trượng mới cộng stack, Shop khoá dưới 200, ElemenStaff thay ô Arcane Staff, đổi nguyên tố, save/load, Nature trói, Ice đóng băng ở đòn 3, Lightning lan, xoáy nước hút, đổi phím: Esc bị từ chối, hoán đổi, lưu/đọc, Reset). Debug build sạch. `ELYMON_TEST_ONLY=weapons` chạy riêng nhóm này.
+- Đã xem ảnh (`outputs/staff/`): pháo hoa Crystal Launcher, trượng 7 màu, nổ Fire / Water / Lightning, trang Key Bindings. Âm chưa nghe; nhấp đổi phím chưa thử bằng tay (ảnh tự động không bấm phím).
+- Đạn Crystal Launcher bay nhanh hơn: thường 560 → 1000, tụ lực 480 → 860.
+- Bản thử: `Test Staff.cmd [pet]` (`--staff-test`): Lv 50, giáp Celestial, hotbar 1 ElemenStaff, 2 Arcane Staff 200/200, 3 Crystal Launcher, 4 Meat, 10 thú quanh người chơi (có Elite), N gọi thêm; đã xem ảnh `outputs/staff/stafftest.png`.
+- Giới hạn: dòng hướng dẫn phím trên HUD và các chữ gợi ý ("E Talk", "G Feed Meat", "Left Ctrl") vẫn ghi phím mặc định khi đã đổi phím; sét của Lightning dùng hiệu ứng điện xanh sẵn có.
+
+**2026-12-20 — Pet qua dung nham, người chơi đi trên phiến pet tạo ra, Yeti / Frost Wyrm to hơn; chờ chủ dự án chơi thử, chưa commit.**
+- Cỡ vẽ: Yeti `artScale` 1,5 → 1,7, Frost Wyrm 1,6 → 1,8 (hitbox không đổi).
+- Dung nham (`GameSession::PetLavaOf`): Snowy Owl, Peregrine Falcon, Golden Eagle, Thunderbird, Storm Pegasus bay qua (vẽ đang bay như trên nước). 3 pet Magma bơi trong dung nham đủ tốc độ (lớp phủ dung nham cam, viền vàng, lửa + tàn lửa quanh thân, âm `mythic/lava_glug` khi xuống). 3 pet Glacial đóng băng chỗ dung nham dưới chân: phiến băng giữ 3 s rồi tan trong 0,5 s, hơi nước bốc liên tục từ mọi phiến, bùng lớn khi đóng và khi tan, âm mới `glacial/lava_sizzle` (xì xèo, lách tách, bọt dung nham). 3 pet Quake nâng phiến đất đá, 3 pet Tidal nâng đá cuội (phiến mới `PetWater::Cobble`: sỏi tối, đá cuội tròn ướt); hai loại này sống 4,5 s như trên nước. Phiến trên dung nham có quầng và viền đỏ cam. Pet khác (Raiju, Venom, Base) vẫn bị dung nham chặn.
+- Va chạm mới `CollisionSystem::Mode::Over` (chỉ biên bản đồ chặn; `Terrain::BorderFree`): pet qua được dung nham (`Pet::lavaWalk`); người chơi khi cưỡi pet đó hoặc khi đứng trên phiến trên dung nham.
+- Người chơi đi trên mọi phiến: trên nước (obsidian / băng / đất) không bơi, không ngạt; trên dung nham (băng / đất đá / đá cuội) bước ra mép phiến thì bị giữ lại trên phiến (`GameSession::PlayerGround`). Phiến tan dưới chân thì người chơi bị đẩy về bờ gần nhất (như trước khi đứng trong dung nham); không mất máu.
+- +17 test `TestLavaCrossing`. Release **2251 checks, 0 failures**; Release và Debug build sạch. Đã xem ảnh cưỡi Yeti, Leviathan, Behemoth, Magma Chimera, Thunderbird qua hồ dung nham (`outputs/lava/`). Âm xì xèo chưa nghe. Người chơi đi bộ (không cưỡi) trên phiến chỉ có test, chưa chụp ảnh.
+
+**2026-12-19 — Sửa lỗi nhỏ (khoảng cách quest, thịt "vô hạn", J nhấp nháy) + thú bơi/bay, pet Mythical qua nước bằng aura, Crystal Launcher làm lại (2700 Gold), Saddle cưỡi pet Mythical, icon rương trên bản đồ; chờ chủ dự án chơi thử, chưa commit.**
+
+**Sửa lỗi:**
+- Quest tracker ghi 31 m còn mũi tên cạnh player ghi 64 m: tracker chia khoảng cách cho 100, mũi tên và minimap chia cho 50. Giờ cả ba dùng 50 đơn vị = 1 m (`ui/QuestScreens.cpp`).
+- Ăn thịt / cho pet ăn từ hotbar không bị trừ: `Inventory::Remove` lấy từ ô cuối ba lô trước, nên chồng trên hotbar không giảm (khi ba lô còn cùng loại). Giờ `Remove(id, n, fromSlot)` lấy từ ô đang cầm trước. Áp cho táo, Feeder, Meat (G), đồ ăn, tên (mũi tên). Đã rà mọi chỗ `Remove` trong `GameSession.cpp`; thuần thú (cho ăn trứng/cá) vốn đã trừ đúng ô cầm.
+- J không mở Journal, màn hình nháy: cùng một lần bấm J vừa mở (update) vừa đóng (draw). Giờ lần J mở không đóng trong cùng khung.
+- Vật thể lạ trong ảnh 2 là túi đồ rơi (loot bag): rơi khi túi đồ đầy, tự nhặt khi có chỗ, mất sau ~10 phút. Không đổi.
+
+**Thú hoang và pet trên nước:**
+- Thú hoang `"swims": true` (Wild Otter, Crab, Blue Crab, Sea Turtle, Crocodile, Electric Eel, Octopus) bơi bằng tốc độ trên cạn, ra được biển sâu. Snow Owl bay qua nước như Golden Eagle, Peregrine Falcon.
+- Pet (`GameSession::PetWaterOf`): Snowy Owl, Peregrine Falcon, Golden Eagle, Thunderbird, Storm Pegasus bay qua nước và biển; pet hệ Water và Electric Eel bơi bằng tốc độ trên cạn; Tidal bơi ×1,4; Venom bơi ×0,6 (bên triển khai chọn mức "trung bình"); Raiju bơi như pet thường. Không cần Pet Float, không nghẹt thở.
+- Pet Mythical Magma / Glacial / Quake tạo nền dưới chân khi đi trên nước (`core/WaterActions.cpp`, vẽ `render/WaterPlatformRenderer.cpp`): Magma = nước sôi, hơi nước, lửa, obsidian đen nứt đỏ nguội dần; Glacial = phiến băng dày đục, vân nứt trắng, sương băng, đóng trước một chút theo hướng đi; Quake = đất đá trồi lên mặt nước. Mỗi phiến sống 4,5 s rồi tan / chìm trong 1,3 s.
+- Hydra vẽ nhỏ lại: `artScale` 1,6 → 1,4 (hitbox không đổi).
+
+**Crystal Launcher:** giá 900 → 2700 Gold (bán lại 900). Hiệu ứng mới (`systems/WeaponVfx.cpp`): đầu nòng loé lăng kính 4 màu (xanh băng, tím, hồng, trắng) + mảnh pha lê bắn ra + vòng sáng; đạn có đuôi sao chổi lấp lánh dày gấp đôi, mảnh pha lê rơi dọc đường; nổ có chớp trắng, 4 quầng màu, mảnh pha lê 4 màu, kim tuyến lơ lửng, hai vòng gai pha lê (vòng ngoài trễ 0,12 s), vết nứt băng. Sát thương, tầm, hồi chiêu không đổi.
+
+**Saddle (vật phẩm mới, bên triển khai chọn giá 1500 Gold, Shop → Player Equipments → Pet Equipment):**
+- Ô trang bị pet mới "Saddle" (ô thứ tư, save cũ đọc được). Chỉ pet Mythical đeo được; đổi sang pet thường thì yên nằm im trong ô, không cưỡi được.
+- Yên vẽ trên lưng pet Mythical (`WorldRenderer::DrawSaddle`, hình `assets/svg/items/saddle.svg` từ `tools/gen_gear_svg.py`).
+- **Left Ctrl** bấm riêng (không kèm phím khác, để Ctrl+Q/E/F/R nâng chiêu vẫn chạy) khi đứng gần pet: lên yên; Left Ctrl lần nữa: xuống, đứng cạnh pet.
+- Khi cưỡi: đi bằng tốc độ và cách qua nước của pet (bay, bơi, nền băng/obsidian/đất), không nghẹt thở; pet vẫn tự đánh và dùng chiêu. Giữ **Shift**: phi nhanh ×1,5 bằng stamina riêng của pet (25 s phi liên tục, nghỉ 0,4 s là hồi đầy trong < 2 s), thanh stamina trên HUD chuyển màu xanh trời.
+- Máu chung: trong lúc cưỡi, HP người chơi mất bao nhiêu thì pet mất bấy nhiêu và ngược lại (không qua giáp lần hai). Pet gục: người chơi bị hất xuống.
+- Code `core/MountActions.cpp`. Cờ dev `--mount-at N`.
+- Sửa sau chơi thử: đổi pet khi đang cưỡi giữa biển làm mất nửa máu, đổi lần hai thì chết. Nguyên nhân: phần máu chung so máu pet mới với máu pet cũ, coi chênh lệch là đòn đánh. Giờ chỉ chia máu khi vẫn là cùng pet và Max HP của cả hai không đổi (đổi pet, tháo giáp, tiến hoá không còn bị tính là đòn đánh); +1 test.
+- Lượt chơi thử 2 (chủ dự án):
+  - Chiêu lướt / vồ / dịch chuyển của pet đang cưỡi giờ chạy được và kéo người cưỡi theo (trước pet bị ghim dưới người chơi mỗi khung nên đứng yên). `GameSession::Update`: pet tự di chuyển trong khung (`dashing` hoặc bị chiêu dời chỗ) thì người chơi theo pet, còn lại pet theo người chơi.
+  - Cưỡi điều khiển bằng chuột phải kiểu MOBA: nhấp (hoặc giữ) chuột phải = đi tới đó, dừng khi tới; nhấp vào quái = đi tới gần và pet đánh nó; có vòng đánh dấu chỗ nhấp. WASD vẫn dùng được và huỷ đích nhấp (`UpdateMount`, `FrameInput::commandHeld`).
+  - Cỡ vẽ: Basilisk 1,7 → 1,85, Kraken 1,8 → 2,05, Hippocampus 1,55 → 1,8, Glacial Qilin 1,8 → 2,05, Gargoyle 1,65 → 1,9, Raiju 1,85 → 2,1 (hitbox không đổi).
+  - Hydra bơi ×0,85 (Venom khác ×0,6). Thunderbird tốc độ 290 → 440, Storm Pegasus 335 → 460 (số thử).
+  - Pet bay (chim, Thunderbird, Storm Pegasus) khi ở trên mặt nước: được vẽ lơ lửng (bóng ở dưới), chân thu vào và không bước, cánh vỗ mạnh rồi lượn với cánh dang rộng; người cưỡi và yên nâng theo (`Pet::flying`, `PetAnimState::fly`).
+  - Raiju đang được cưỡi, giữ Shift trên mặt nước: thành lôi thú bằng tia sét vàng kim (thân, chân phi, tai, đuôi đều là tia sét vẽ lại 30 lần/s, mắt trắng rực, vệt sét kéo trên nước), chạy trên nước ×1,4 tốc độ phi, không chậm, không ngạt; thả Shift là rơi xuống bơi như thường (`Pet::boltForm`, `DrawRaijuBolt`, `vfx::RaijuBoltTick`).
+  - Yên nhỏ lại (0,95 → 0,72 bán kính pet), bỏ hai dây và hai vòng bàn đạp tròn hai bên.
+  - +5 test (chuột phải, lướt kéo người cưỡi, Pegasus bay trên hồ, Raiju lôi thú trên hồ, thả Shift thì bơi). Release **2232 checks, 0 failures**. Đã xem ảnh `outputs/ride2/` (Pegasus bay trên biển, Raiju lôi thú, yên mới).
+- Vứt đồ (chủ dự án): Tab mở túi đồ, kéo một ô ra ngoài bảng (kể cả ở tab Player/Pet Equipments) rồi thả = cả chồng rơi xuống đất thành túi đồ trước mặt người chơi (ngoài tầm nhặt, chờ 2 s), có thông báo "Dropped ..."; đi lại đè lên là nhặt lại như túi thường, 10 phút thì mất. Thả lên hàng tab hoặc trong bảng không vứt. `GameSession::InventoryDrop`, `InventoryScreen::OutsidePanel`, `Request::Kind::Drop`. +2 test. Release **2234 checks, 0 failures**. Kéo chuột thật chưa thử (ảnh tự động không kéo được); đã xem ảnh dòng hướng dẫn mới.
+- **Ride Test** (yêu cầu chủ dự án): nhấp đúp `Test Ride.cmd` ở gốc dự án (hoặc `"Test Ride.cmd" <pet gốc>`, mặc định polar_bear = Yeti; = `--quickstart <pet> --pet-level 40 --view coast --ride-test`): spawn ở Azure Coast gần biển, người chơi Lv 50 mặc giáp Celestial, hotbar 1–7 bảy vũ khí Shop + Meat, túi có Serpent Fang, Execution Cleaver và 4 bộ giáp còn lại; pet Mythical Lv 40 đeo sẵn Saddle; sở hữu mọi pet, P đổi pet ngay; chết hồi lại đủ đồ; không ghi save thật (`GameSession::DevRideKit`).
+
+**Bản đồ:** rương người chơi đặt có icon trên minimap và World Map, rê chuột hiện "Storage Chest", chú thích thêm dòng "Chest".
+
+**Kiểm chứng:** Release **2227 checks, 0 failures** lúc đó (+15 `TestRound1219`: hotbar trừ đúng ô, thú bơi/bay, chế độ nước của pet, Saddle: pet thường không đeo, Mythical đeo, lên yên, phi, stamina hồi, máu chung, xuống yên; sửa 3 test cũ: giá Crystal Launcher, Snow Owl bay, Hydra 1,4). Đã xem ảnh: Crystal Launcher bay và nổ (`outputs/crystal_launcher/`), icon rương World Map (`outputs/chest/`), cưỡi Magma Chimera và Yeti, Shop (`outputs/saddle/`), phiến băng / đất / obsidian (`outputs/water/`). Chưa thử bằng tay: phím Ctrl thật (ảnh dùng `--mount-at`), J thật; chưa chụp được cảnh cưỡi trên mặt nước. Âm: chỉ dùng lại âm sẵn có.
+
+**2026-12-18 (lượt 2) — Sửa mảng biome lạc chỗ (ví dụ mảng Shadow Woods giữa Golden Dunes); chờ chủ dự án chơi thử, chưa commit.** Nguyên nhân: ranh giới giữa các biome ngoài được bẻ cong bằng noise cộng vào góc; trên bản đồ 61 200² độ lệch đó thành hàng nghìn đơn vị sang ngang, cắt ra các "đảo" biome (test mới đếm: Tundra 17 mảnh, Shadow 12, Dunes 18, Coast 11, Inferno 6; Verdant 1). Giờ điểm được dịch nhẹ (không gấp nếp) rồi mới lấy góc (`Terrain::BuildBiomeField`, `kSectorWarp`, `kSectorWarpWave`): cả 6 vùng liền một khối; ranh giới thẳng hơn trước. Vì bố cục vùng đổi, hồ / landmark / chỗ boss / NPC ở vùng ngoài sinh lại theo bố cục mới (cùng seed). Save cũ vẫn mở được: thử trên bản sao save của chủ dự án, 6 công trình và vị trí người chơi giữ nguyên, 8/12 NPC chưa nhận quest được đặt lại. Kèm hai sửa để save an toàn: công trình nào giờ nằm trong nước được dời lên bờ gần nhất khi load (`SettleMovedBuildings(..., wetOnly)`), các công trình khác không đổi; NPC chưa nhận quest không còn bị dời khi load chỉ vì có tổ thú hung dữ mọc gần (`NpcSpotOk(..., nests)`; lỗi có từ trước, bố cục mới làm lộ ra). Test wolf-trên-băng đặt người chơi trong tầm nhìn của sói (trước phụ thuộc hồ nào được chọn). Release **2212 checks, 0 failures** (trước 2203; mới: 6 vùng mỗi vùng một khối trong `TestBiomes`, load save có cối xay gió trong hồ thì cối xay lên bờ, công trình khác giữ chỗ); `ctest` Release đạt. Đã xem ảnh World Map và Golden Dunes (`outputs/biomefix/`). Ranh giới uốn mạnh hơn (650/4500) đã thử nhưng làm lệch phân bố pha lê nên giữ 420/3000.
+
+**2026-12-18 — Biển "G Feed Meat" chỉ hiện 5 s; chờ chủ dự án chơi thử, chưa commit.** Chủ dự án thấy biển cho pet ăn thịt hiện mãi khi đánh boss, che thanh máu boss. Giờ biển hiện 5 s kể từ khi đủ điều kiện (pet mất máu, ở gần, có thịt), rồi ẩn; chỉ hiện lại sau khi điều kiện mất rồi có lại (pet đầy máu, ra xa, gục, hết thịt). Phím G vẫn cho ăn bất cứ lúc nào. Code `ui/BuildMenu.cpp` (`Game::feedPromptSince_`, `kFeedPromptSeconds`). Build Release/Debug sạch; đã xem ảnh `--feed-meat-at 200` (Behemoth Lv 40): biển có ở frame 260, đã ẩn ở frame 560 dù pet vẫn mất máu (`outputs/crystals/feed_*.png`). Test tự động không đổi (biển là UI). Cũng trong lượt này, trả lời chủ dự án: Celestial đã có trong game; save của chủ dự án (chu kỳ 11) có 176 tinh thể Celestial đều chưa bị chạm (phải tới trong 150 / 210 / 280 px với Small / Large / Ancient); tinh thể chủ dự án đi qua nhiều khả năng là đồ trang trí Ice / Shadow / Fire Crystal. Ảnh: `outputs/crystals/`.
+
+**2026-12-17 (lượt 3) — Nhạc nền 3 bản + âm chết của Player và Pet; chờ chủ dự án nghe và chơi thử, chưa commit.** Theo brief "MUSIC & SOUND EFFECTS INTEGRATION".
+
+**Nhạc:**
+- Ba file chủ dự án đưa được chép nguyên tên vào `assets/audio/music/`. File gốc không bị sửa.
+  - `Town Theme RPG.mp3`: khi khám phá, đồng thời là nhạc Main Menu (bên triển khai chọn).
+  - `Boss Battle Music.wav`: khi đang đánh Sub-Boss hoặc Main Boss.
+  - `Battle Theme A.mp3`: khi đang đánh Ancient Celestial. Small và Large Celestial không đổi nhạc.
+- Thứ tự ưu tiên: Boss > Ancient Celestial > khám phá. Dựa trên cờ `Boss::engaged` sẵn có.
+- Nhạc chiến đấu giữ thêm 2,5 s sau khi trận buông, nên boss lùi xa một lúc không làm đổi nhạc.
+- Mỗi lúc chỉ một bản phát. Khi đổi, bản cũ nhỏ dần 1,2 s rồi bản mới to dần 1,5 s.
+- Town Theme phát tiếp từ chỗ dừng. Nhạc trận luôn chạy từ đầu.
+- Death Screen: nhạc lặng đi. Hồi sinh thì Town Theme chạy tiếp.
+- Pause và Settings: nhạc vẫn phát, để kéo thanh Music Volume là nghe đổi ngay.
+- Nhạc được nạp một lần lúc khởi động (~250 ms) dưới dạng Music Stream, cập nhật mỗi khung (cả trong menu và khi thu nhỏ cửa sổ), giải phóng khi đóng game.
+- Hai file MP3 có đoạn im lặng ở chỗ nối vòng lặp: Town Theme 113 ms, Battle Theme A 230 ms. Game giải mã một lần thành bản WAV trong bộ nhớ đã cắt đoạn im lặng (dưới −50 dB) rồi stream bản đó; sau khi cắt, chỗ nối còn 0 ms. Mỗi bản MP3 tốn khoảng 17 MB RAM. File WAV của Boss không có khoảng lặng nên stream thẳng từ file.
+
+**Âm lượng:**
+- Music Volume mặc định đã là 70 % từ trước, nên giữ nguyên. Giá trị người chơi đã lưu vẫn được tôn trọng.
+- Âm lượng nhạc = Music × Master. SFX Volume không tác động tới nhạc.
+- Giao diện Settings không đổi.
+
+**Âm chết:** tổng hợp nguyên bản trong `systems/WildlifeAudio.cpp`.
+- `player/death` (1,85 s), thay `ui/death` cũ: cú đánh trầm, dòng kèn trầm đi xuống D–Bb–G, nốt cuối chùng xuống.
+  - Phát một lần, đúng khung vào Death Screen.
+- `pet/death` (1,65 s): ba tiếng chuông thuỷ tinh A–F–D, làn hơi, lấp lánh tan dần. Không có phần trầm nên khác hẳn âm player.
+  - Phát một lần, khi pet hết máu hoặc hết hơi (`Pet::fainted`).
+  - Không phát khi thu hồi pet, đổi pet hay nạp save có pet đang gục.
+
+**Sửa kèm:** trước đây âm chết bị tạm dừng ngay khung sau (thế giới dừng dưới Death Screen) rồi phát tiếp khi hồi sinh. Giờ âm có ưu tiên UI không bị tạm dừng theo thế giới.
+
+**Kiểm chứng:**
+- Release **2203 checks, 0 failures** (+23 `TestMusicAndDeathSounds`); `ctest` Release và Debug đều đạt.
+- Chạy game thật, đọc log `AUDIO: music -> ...` (ảnh trong `outputs/music/`):
+  - vào game → Town;
+  - Sub-Boss và Main Boss → Boss;
+  - hạ Treant → về Town;
+  - Ancient Celestial → Battle Theme A;
+  - Small Celestial → vẫn Town;
+  - player chết → `player/death` một lần, nhạc lặng;
+  - pet gục → `pet/death` một lần.
+- **Bên triển khai không nghe được âm**: chưa ai nghe nhạc, chỗ nối vòng lặp, hai âm chết hay thanh trượt.
+- Nguồn và giấy phép ba bản nhạc: do chủ dự án cung cấp, bên triển khai không kiểm được.
+
+Code: `AudioSystem` (`SetMusic` / `UpdateMusic` / `SeamlessMusic`), `GameSession::MusicFor`, `Game::Run`. Xem `docs/AUDIO_ASSET_MANIFEST.md` mục "Nhạc nền".
+
 **2026-12-17 (lượt 2) — Chủ dự án yêu cầu commit toàn bộ: `a9ea1dc` gồm Player Equipment (5 bộ giáp, Shop overlay, minimap zoom/waypoint), Celestial Test thử giáp và hotbar vũ khí, 7 vũ khí mới + minimap tròn + Dual Daggers vẽ lại, World Map đặt waypoint, cân bằng boss / Venom, hệ thống NPC + Quest, thú hoang bơi qua hồ và sông.** Không đưa vào commit: thư mục phân tích tạm và dấu cách thừa ở dòng 29 `src/core/InputManager.cpp` (như các lần trước). Các ghi "chưa commit" ở các mục từ 2026-12-14 (lượt 4) tới 2026-12-17 bên dưới là lịch sử.
 
 **2026-12-17 — Thú hoang bơi qua hồ và sông; Golden Eagle, Peregrine Falcon bay qua nước; chờ chủ dự án chơi thử, chưa commit.** Chủ dự án thấy Tiger đứng ở bờ hồ Verdant không bơi theo được. Trước đây mọi loài thú hoang va chạm và lái hướng theo `Terrain::MoveFree` (nước sâu chặn, chỉ băng đi được). Giờ thú hoang va chạm như người chơi (`CollisionSystem::Mode::Walker`: chỉ dung nham và biên bản đồ chặn), qua vạch lội thì bơi ×0,2 tốc độ (`Terrain::SwimDepth`, dùng chung với người chơi/pet; cú vồ/húc trong nước cũng ×0,2) và được vẽ lớp nước + viền bọt như pet bơi. **Golden Eagle, Peregrine Falcon** (`"flies": true` trong `data/wildlife.json`) bay qua nước đủ tốc độ, không hiệu ứng bơi; Snow Owl và Bat vẫn bơi (chủ dự án chỉ nêu hai loài). **Biển sâu (bên triển khai chọn):** thú không nghẹt thở nhưng lái hướng tránh biển sâu và cú vồ/húc dừng trước biển sâu, nên không tự ra khơi. Giữ nguyên: dung nham chặn, trại an toàn, leash, về tổ; tổ và đích đi lang thang vẫn trên đất. Boss, minion, Celestial không đổi. Chấp nhận: thú bơi chậm nên người chơi đứng trên bờ đánh được. Không có âm mới. Release/Debug **2180 checks/bản, 0 failures** (+7: Tiger bơi ra giữa hồ và chậm, Falcon bay qua không chậm, dung nham vẫn chặn). Đã xem ảnh (`outputs/swim/wild_swim_*.png`, `tiger_swim_a.png`: Tiger và Wolf bơi trong hồ cạnh người chơi). `docs/WILDLIFE_DESIGN.md` §12.

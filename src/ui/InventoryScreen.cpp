@@ -34,6 +34,13 @@ Rectangle InventoryScreen::PanelRect(const ui::Context& ctx) {
     return {W * 0.5f - w * 0.5f, H * 0.5f - h * 0.5f - ctx.S(70.0f), w, h};
 }
 
+bool InventoryScreen::OutsidePanel(const ui::Context& ctx) {
+    Rectangle r = PanelRect(ctx);
+    r.y -= ctx.S(44.0f);  // the tabs on top count as the panel
+    r.height += ctx.S(44.0f);
+    return !CheckCollisionPointRec(ctx.mouse, r);
+}
+
 Rectangle InventoryScreen::SlotRect(const ui::Context& ctx, int slot) {
     const Rectangle p = PanelRect(ctx);
     const float s = ctx.S(kSlot), g = ctx.S(kGap);
@@ -69,7 +76,7 @@ Rectangle InventoryScreen::GearRect(const ui::Context& ctx, int gearSlot, bool p
     // Helmet, Chestplate, Boots, Accessory, Pants). Pet: armour, collar above it, accessory beside.
     // Two columns, kept left of the bag (which starts about 260 px into the panel).
     static constexpr float kPlayer[kGearSlots][2] = {{0.0f, 0.0f}, {0.0f, 1.0f}, {0.0f, 3.0f}, {1.0f, 1.0f}, {0.0f, 2.0f}};
-    static constexpr float kPet[kPetGearSlots][2] = {{0.0f, 1.0f}, {0.0f, 0.0f}, {1.0f, 1.0f}};
+    static constexpr float kPet[kPetGearSlots][2] = {{0.0f, 1.0f}, {0.0f, 0.0f}, {1.0f, 1.0f}, {1.0f, 0.0f}};
     const float* o = pet ? kPet[std::clamp(gearSlot, 0, kPetGearSlots - 1)] : kPlayer[std::clamp(gearSlot, 0, kGearSlots - 1)];
     return {left + o[0] * (s + ctx.S(36.0f)), top + o[1] * (s + ctx.S(24.0f)), s, s};
 }
@@ -127,6 +134,8 @@ InventoryScreen::Request InventoryScreen::DrawGear(ui::Context& ctx, const GameS
         std::string effect;
         if (!pet && inv.Worn(GearSlot::Boots) == ItemId::DuckFeedBoots) effect = "Walks on water at full speed.";
         if (pet && session.PetWorn(PetGearSlot::Accessory) == ItemId::PetFloat) effect = "Swims on water.";
+        if (pet && session.PetWorn(PetGearSlot::Saddle) == ItemId::Saddle)
+            effect += effect.empty() ? "Left Ctrl: ride (Mythical pets)." : " Left Ctrl: ride.";
         if (pet && !hasPet) effect = "No pet yet.";
         const Rectangle last = GearRect(ctx, static_cast<int>(GearSlot::Boots), false);
         float y = last.y + last.height + ctx.S(30.0f);
@@ -205,6 +214,7 @@ InventoryScreen::Request InventoryScreen::DrawGear(ui::Context& ctx, const GameS
             if (!ctx.mouseDown) {
                 const ItemInfo& info = GetItemInfo(st.id);
                 if (hoveredGear >= 0 && hoveredGear == info.gearSlot) request = {Request::Kind::Equip, drag_, pet ? 1 : 0};
+                else if (OutsidePanel(ctx)) request = {Request::Kind::Drop, drag_, -1};
                 drag_ = -1;
             }
         }
@@ -356,11 +366,12 @@ InventoryScreen::Request InventoryScreen::Draw(ui::Context& ctx, const InputMana
             if (assets_ != nullptr) DrawItemIcon(*assets_, st.id, tier, ctx.mouse, ctx.S(kSlot) * 1.1f, WHITE);
             if (!ctx.mouseDown) {
                 if (hovered >= 0 && hovered != drag_) request = {Request::Kind::Move, drag_, hovered};
+                else if (OutsidePanel(ctx)) request = {Request::Kind::Drop, drag_, -1};
                 drag_ = -1;
             }
         }
     }
-    ui::DrawTextCentered(*ctx.font, "Drag to move   Shift+click: hotbar <-> backpack   Right click: split   Tab / Esc: close",
+    ui::DrawTextCentered(*ctx.font, "Drag to move   Drag out of the bag: drop   Shift+click: hotbar <-> backpack   Right click: split   Tab / Esc: close",
                          {panel.x + panel.width * 0.5f, panel.y + panel.height + ctx.S(14.0f)}, ctx.S(16.0f), theme::kTextMuted,
                          theme::kOutline, ctx.S(1.5f));
     return request;
