@@ -1,5 +1,7 @@
 # HANDOFF.md — ELYMON (handoff entry point)
 
+**2026-12-22 (lượt 2) — Chủ dự án yêu cầu commit toàn bộ: `5155b3e` gồm nhạc nền + âm chết, biển Feed Meat 5 s, sửa mảng biome lạc chỗ, cưỡi pet + Saddle + vứt đồ, pet qua dung nham, Crystal Launcher / Arcane Staff / ElemenStaff + `Test Staff.cmd`, đổi phím, nhiều tinh thể Celestial hơn, Anti-Aliasing.** Không đưa vào commit: thư mục phân tích tạm và dấu cách thừa ở dòng `SelectPickaxe` của `src/core/InputManager.cpp` (như các lần trước). Các ghi "chưa commit" ở các mục từ 2026-12-17 (lượt 3) tới 2026-12-22 bên dưới là lịch sử.
+
 **2026-12-22 — Nâng chất lượng hiển thị (Settings > Graphics > Anti-Aliasing: Off / FXAA / MSAA 4x; UI và chữ nổi không qua FXAA; mipmap font/sprite sắc hơn; chống viền sẫm khi thu nhỏ; minimap có mipmap); chờ chủ dự án xem, chưa commit.** Code `render/WorldAntiAliasing`, `WorldRenderer::RenderOverlays`, `BleedTransparentTexels` (`core/AssetManager`), cờ `--aa off|fxaa|msaa`; ảnh `tools/gfx_shots.sh`, đo `tools/bench_aa.sh`. Release **2275 checks, 0 failures**. `docs/GRAPHICS_QUALITY.md`.
 
 **2026-12-21 (lượt 2) — Nhiều tinh thể Celestial hơn (~180 → 475 toàn bản đồ: Small 56, Large 9, cụm 8 mỗi vùng, khoảng cách 1200; 70 % và độ hiếm Ancient giữ nguyên); chờ chủ dự án chơi thử, chưa commit.** Chỉ dữ liệu `data/celestials.json`. Release 2270 checks, 0 failures. `docs/CELESTIAL_DESIGN.md` §12.
