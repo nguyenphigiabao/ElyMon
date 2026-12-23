@@ -7,7 +7,7 @@
 #include "systems/SfxSynth.h"
 
 // Mythical Pets, THUNDER batch (2026-12-10, thunder rebuilt 2026-12-11): original layered synthesis for the Thunderbird, the Raiju and the
-// Storm Pegasus ("thunder/*", ThunderVfx plays them through EffectsSystem). Owner brief: this element needs the
+// Storm Pegasus ("thunder/*", pets/ThunderPets.cpp plays them through EffectsSystem). Owner brief: this element needs the
 // most care in sound. Real, natural, powerful thunder is mandatory; no electronic sound or simple "zap" as the
 // main sound. So every strike is built like real thunder:
 //   crack  - the snap of the channel (a very short broadband burst) and the tearing rip along it (dense crackle),

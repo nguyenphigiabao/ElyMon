@@ -156,7 +156,7 @@ void UnitSystem::Update(float dt, World& world, CollisionSystem& collision, Play
             if (tick.mainSource == StatusType::Poison) {
                 const StatusEffect* poison = u.status.Find(StatusType::Poison);
                 if (poison != nullptr && poison->strength2 > 0.5f) {  // a Venom pet's poison eats into it (2026-12-13)
-                    vfx::VenomPoisonTick(effects, u.position, u.radius, poison->stacks, tick.damage);
+                    vfx::VenomPoisonTick(effects, u.position, u.radius, poison->stacks);
                 } else {
                     vfx::PoisonTick(effects, u.position, poison != nullptr ? poison->stacks : 1);
                 }

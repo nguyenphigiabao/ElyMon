@@ -145,27 +145,34 @@ def stone_pillar():
     W, H = 130, 320
     rng = random.Random(82)
     c = W / 2
-    # silhouette: broader foot, irregular sides, a broken, slanted top
-    left = [(c - 50, H - 14), (c - 46, H - 80), (c - 40, 180), (c - 42, 120), (c - 34, 70), (c - 30, 36)]
-    top = [(c - 18, 22), (c - 4, 40), (c + 10, 12), (c + 26, 30)]
-    right = [(c + 34, 64), (c + 40, 128), (c + 38, 190), (c + 46, H - 70), (c + 52, H - 14)]
-    sil = left + top + right
+    # silhouette: a spike (owner, 2026-12-23): broad foot, chipped sides, one sharp point, a smaller spike leaning on it
+    left = [(c - 50, H - 14), (c - 41, H - 80), (c - 37, 196), (c - 27, 150), (c - 24, 96), (c - 11, 50)]
+    tip = (c + 5, 4)
+    right = [(c + 13, 58), (c + 25, 104), (c + 26, 160), (c + 37, 206), (c + 40, H - 74), (c + 50, H - 14)]
+    sil = left + [tip] + right
+    side = [(c + 14, H - 14), (c + 30, 232), (c + 47, 178), (c + 53, 236), (c + 62, H - 14)]
     out = fill(sil, STONE[2])
     # lit left face and shaded right face (overhead-left light)
-    out += fill([(c - 46, H - 14), (c - 42, H - 80), (c - 36, 180), (c - 38, 120), (c - 30, 70), (c - 26, 38), (c - 18, 26), (c - 6, 42), (c - 6, H - 14)], STONE[3])
-    out += fill([(c + 14, 18), (c + 26, 30), (c + 34, 64), (c + 40, 128), (c + 38, 190), (c + 46, H - 70), (c + 52, H - 14), (c + 18, H - 14), (c + 20, 120)], STONE[1])
+    out += fill(left + [tip, (c - 2, 110), (c - 8, 200), (c - 6, H - 14)], STONE[3])
+    out += fill([tip] + right + [(c + 18, H - 14), (c + 14, 170), (c + 8, 90)], STONE[1])
+
+    def edge(pts, y):  # x of a side at height y
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+            if min(y0, y1) <= y <= max(y0, y1):
+                return x0 + (x1 - x0) * (y - y0) / (y1 - y0)
+        return c
     # strata bands
-    y = 60
+    y = 92
     while y < H - 30:
-        band = [(c - 48, y), (c - 10, y + rng.uniform(-6, 6)), (c + 50, y + rng.uniform(-8, 8))]
+        band = [(edge(left, y) + 3, y), (c - 4, y + rng.uniform(-6, 6)), (edge(right, y) - 3, y)]
         out += stroke(band, WARM[1], 3.0, ' opacity="0.85"') + stroke([(p[0], p[1] + 4) for p in band], WARM[3], 1.6, ' opacity="0.7"')
         y += rng.uniform(26, 40)
-    # broken top highlight
-    out += fill([(c - 18, 22), (c - 4, 40), (c + 10, 12), (c + 4, 30)], STONE[4])
+    out += fill([(c - 10, 52), tip, (c + 1, 60), (c - 6, 96)], STONE[4])  # the point catches the light
     # amber cracks running down it
-    out += glow_crack(jagline((c - 4, 44), (c + 8, 200), rng, 0.25, 4), 3.2)
-    out += glow_crack(jagline((c + 6, 140), (c + 34, 230), rng, 0.3, 3), 2.4)
+    out += glow_crack(jagline((c + 2, 74), (c - 6, 222), rng, 0.16, 4), 3.2)
+    out += glow_crack(jagline((c, 160), (c + 24, 250), rng, 0.24, 3), 2.4)
     out += outline(sil)
+    out += fill(side, STONE[1]) + fill([side[0], side[1], side[2], (c + 42, H - 14)], STONE[3]) + outline(side)
     # grit and chunks at the foot
     for k in range(6):
         x = c - 58 + k * 23 + rng.uniform(-4, 4)

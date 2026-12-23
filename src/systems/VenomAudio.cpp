@@ -7,7 +7,7 @@
 #include "systems/SfxSynth.h"
 
 // Mythical Pets, VENOM batch (2026-12-13, docs/MYTHICAL_PETS_DESIGN.md §18): original layered synthesis for the
-// Hydra, the Basilisk and the Manticore ("venom/*", VenomVfx plays them through EffectsSystem). Owner brief: the
+// Hydra, the Basilisk and the Manticore ("venom/*", pets/VenomPets.cpp plays them through EffectsSystem). Owner brief: the
 // sound must show venom attacking the target without pause; when the target loses HP fast to the poison the
 // sound comes in waves with every tick, and when the venom is at full strength it turns fierce and frightening.
 // Hydra: many serpent heads hissing, fangs biting, venom spraying, venom bubbling and corroding. Basilisk: a deep

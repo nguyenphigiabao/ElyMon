@@ -763,8 +763,7 @@ private:
     // Mythical Pets (2026-12-09): the always-on aura (particles + one looping bed kept by handle, stopped as
     // soon as the pet is gone, knocked out, swapped or the world is silenced: nothing leaks).
     void UpdateMythicAura(float dt);
-    float mythicAuraAcc_ = 0.0f, mythicStepTimer_ = 0.0f, mythicLoopRetry_ = 0.0f;
-    float raijuBoltAcc_ = 0.0f;
+    float mythicStepTimer_ = 0.0f, mythicLoopRetry_ = 0.0f;
     int mythicAuraLoop_ = 0;
     const char* mythicAuraBed_ = nullptr;  // which aura loop is playing (mythic/aura or glacial/aura)
     std::vector<std::uint8_t> explored_;

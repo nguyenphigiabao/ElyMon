@@ -40,7 +40,7 @@ chiếu không truy cập được âm để đối chiếu. Chi tiết báo cá
 **Bổ sung được yêu cầu ngày2026-11-28, thay thế hướng nhắm/phạm vi R cũ dưới đây:**
 Glacial Bloom bung tinh thể quanh chính Owl, tự tâm180/200/220; tâm theo pet lúc tụ,
 chốt khi phát. Inferno của Fox là cầu lửa bay thẳng theo hướng khóa từ đầu tụ,
-tầm620, tốc độ520, bán kính đạn28, nổ170/190/210 khi chạm địch/vật cản hoặc hết tầm;
+tầm620, tốc độ520 (từ 2026-12-23: 900, chủ dự án muốn nhanh hơn), bán kính đạn28, nổ170/190/210 khi chạm địch/vật cản hoặc hết tầm;
 đốt mục tiêu và vùng đất7s, thêm lửa trên vật cản. Chủ dự án giao cân bằng phạm vi
 nổ; các con số mới để chơi thử, chưa coi là chốt balance. Damage/cooldown giữ cũ;
 quy tắc tụ0.35s/hủy/Skill Point giữ nguyên. SFX Owl Basic/Q/E sửa mất tiếng,

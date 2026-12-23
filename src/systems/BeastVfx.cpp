@@ -8,8 +8,8 @@
 #include "systems/BeastArt.h"
 #include "systems/MythicVfx.h"
 
-// The Base Pets' effects, one door for the gameplay code: Mythical pets go on to their own files, every Base Pet to its
-// own art (systems/pets, one function per pet, VFX Overhaul 2026-12-22); the sounds a body part makes live here.
+// The pets' effects, one door for the gameplay code: every pet has its own art (systems/pets, one function per pet, VFX
+// Overhaul 2026-12-22). The sounds a Base Pet's body part makes live here; a Mythical's art plays its own.
 namespace elymon::vfx {
 
 using namespace math;
@@ -40,6 +40,12 @@ constexpr PetLook kLooks[] = {
     {"electric_eel", art::ElectricEel, VfxRamp::EelPlasma}, {"peregrine_falcon", art::Falcon, VfxRamp::FalconCyan},
     {"scorpion", art::Scorpion, VfxRamp::ScorpionSting}, {"tarantula", art::Tarantula, VfxRamp::TarantulaLime},
     {"poison_dart_frog", art::DartFrog, VfxRamp::FrogAzure}, {"komodo_dragon", art::Komodo, VfxRamp::KomodoRot},
+    {"phoenix", art::Phoenix, VfxRamp::PhoenixGold}, {"magma_chimera", art::MagmaChimera, VfxRamp::ChimeraMagma}, {"cerberus", art::Cerberus, VfxRamp::CerberusBlood},
+    {"yeti", art::Yeti, VfxRamp::YetiAvalanche}, {"glacial_qilin", art::GlacialQilin, VfxRamp::QilinCrystal}, {"frost_wyrm", art::FrostWyrm, VfxRamp::WyrmStorm},
+    {"leviathan", art::Leviathan, VfxRamp::LeviathanDeep}, {"kraken", art::Kraken, VfxRamp::KrakenAbyss}, {"hippocampus", art::Hippocampus, VfxRamp::HippoSurf},
+    {"thunderbird", art::Thunderbird, VfxRamp::ThunderbirdAmber}, {"raiju", art::Raiju, VfxRamp::RaijuFlare}, {"storm_pegasus", art::StormPegasus, VfxRamp::PegasusSilver},
+    {"behemoth", art::Behemoth, VfxRamp::BehemothDust}, {"world_turtle", art::WorldTurtle, VfxRamp::TurtleMoss}, {"gargoyle", art::Gargoyle, VfxRamp::GargoyleGranite},
+    {"hydra", art::Hydra, VfxRamp::HydraAcid}, {"basilisk", art::Basilisk, VfxRamp::BasiliskGaze}, {"manticore", art::Manticore, VfxRamp::ManticorePlague},
 };
 
 const PetLook* LookOf(const std::string& id) {
@@ -162,53 +168,84 @@ bool BeastHeavy(const std::string& fx) {
 }
 
 bool BeastSignatureHit(EffectsSystem& fx, Element, Vector2 at, float angle, float size, float power) {
-    if (IsMythicPet(g_signature)) { MythicSignatureHit(fx, g_signature, at, angle, size, power); return true; }
     static const std::string kHit = "hit";
     return Draw(fx, {Act::Hit, kHit, g_ultimate, at, at, angle, 0.0f, size, 0.0f, power});
+}
+
+bool art::Play(EffectsSystem& fx, const Cue& cue) { return Draw(fx, cue); }
+
+void art::Spirit(EffectsSystem& fx, VfxSprite figure, Vector2 at, float size, float angle, float speed, float life, bool upright, VfxRamp light) {
+    kit::Travel(fx, VfxSprite::SoftGlow, at, size * 1.7f, angle, speed, 1.0f, life * 0.85f, false, RampTone(light, 1), VfxLayer::Over, VfxBlend::Additive, 0.34f, 1.2f);
+    const bool left = !upright && std::cos(angle) < 0.0f;
+    VfxSpec s;
+    s.sprite = figure;
+    s.layer = VfxLayer::Top;
+    s.alpha0 = 0.95f;
+    s.alpha1 = 0.85f;
+    s.alpha2 = 0.0f;
+    s.sizeMin = s.sizeMax = size;
+    s.sizeEnd = 1.18f;
+    s.popIn = 0.18f;
+    s.speedMin = s.speedMax = std::max(1.5f, speed);
+    s.spread = 0.0f;
+    s.drag = 1.0f;
+    s.randomAngle = false;
+    s.mirror = left;
+    s.angle = upright ? 0.0f : left ? angle - kPi : angle;
+    s.lifeMin = s.lifeMax = life;
+    s.essential = true;
+    fx.Emit(s, at, 1, angle);
+}
+
+void art::Drop(EffectsSystem& fx, VfxSprite thing, Vector2 at, float size, Vector2 from, float seconds, bool pointed, VfxRamp trail) {
+    const Vector2 start = Add(at, from);
+    const float distance = Distance(start, at);
+    kit::Streak(fx, start, at, size * 0.55f, trail, {seconds + 0.12f, 0.6f, 0.85f, 0.3f, 0.6f, 2});
+    kit::Travel(fx, thing, start, size, std::atan2(at.y - start.y, at.x - start.x), distance / seconds, 0.0f, seconds, pointed, WHITE, VfxLayer::Top, VfxBlend::Alpha, 1.0f, 1.0f);
 }
 
 // ---- Basic attacks ------------------------------------------------------------------------------------------------------
 
 void BeastStrike(EffectsSystem& fx, const std::string& style, Element e, Vector2 from, Vector2 to, float petRadius, bool empowered) {
-    if (IsMythicFx(style)) { MythicStrike(fx, style, from, to, petRadius, empowered); return; }
+    if (IsMythicFx(style)) { Draw(fx, {Act::Strike, style, false, to, from, AngleOf(from, to), 0.0f, petRadius, 0.0f, empowered ? 1.35f : 1.0f, empowered}); return; }
     const float size = std::max(18.0f, petRadius * 0.9f) * (empowered ? 1.35f : 1.0f);
     if (!BeastSignatureHit(fx, e, to, AngleOf(from, to), size, empowered ? 1.35f : 1.0f)) kit::Blast(fx, to, size, RampOf(e), {0.25f});
     StrikeSound(fx, style, e, to, empowered);
 }
 
 void BeastShot(EffectsSystem& fx, const std::string& style, Element, Vector2 at, float angle) {
-    if (IsMythicFx(style)) { MythicShot(fx, style, at, angle); return; }
     Draw(fx, {Act::Shot, style, g_ultimate, at, at, angle});
+    if (IsMythicFx(style)) return;
     fx.Sound(BodySound(style), at, 1, 0.42f, 0.06f);
 }
 
 // ---- Skills -------------------------------------------------------------------------------------------------------------
 
 void BeastCast(EffectsSystem& fx, const std::string& style, Element, Vector2 at, float angle, float petRadius) {
-    if (IsMythicFx(style)) { MythicCast(fx, style, at, angle, petRadius); return; }
     Draw(fx, {Act::Cast, style, g_ultimate, at, at, angle, 0.0f, petRadius});
+    if (IsMythicFx(style)) return;
     fx.Sound(BodySound(style), at, 3, 0.75f, 0.08f);
 }
 
 void BeastCone(EffectsSystem& fx, const std::string& style, Element e, Vector2 origin, float angle, float spread, float range) {
-    if (IsMythicFx(style)) { MythicCone(fx, style, origin, angle, spread, range); return; }
     Draw(fx, {Act::Cone, style, g_ultimate, origin, origin, angle, spread, range});
+    if (IsMythicFx(style)) return;
     if (BeastHeavy(style) || g_ultimate) fx.Shake(g_ultimate ? 0.16f : 0.07f);
     fx.Sound(BodySound(style), origin, 4, 0.85f, 0.08f);
     fx.Sound(ElementBigSound(e), kit::At(origin, angle, range * 0.5f), 3, 0.55f, 0.08f);
 }
 
 void BeastPulse(EffectsSystem& fx, const std::string& style, Element e, Vector2 at, float radius) {
-    if (IsMythicFx(style)) { MythicPulse(fx, style, at, radius); return; }
     Draw(fx, {Act::Pulse, style, g_ultimate, at, at, 0.0f, 0.0f, radius});
+    if (IsMythicFx(style)) return;
     fx.Shake(BeastHeavy(style) ? 0.11f : 0.07f);
     fx.Sound(BodySound(style), at, 4, 0.9f, 0.1f);
     fx.Sound(ElementBigSound(e), at, 3, 0.6f, 0.1f);
 }
 
 void BeastNova(EffectsSystem& fx, const std::string& style, Element e, Vector2 at, float radius) {
-    if (IsMythicFx(style)) { MythicNova(fx, style, at, radius); return; }
     Draw(fx, {Act::Nova, style, g_ultimate, at, at, 0.0f, 0.0f, radius});
+    if (IsMythicFx(style)) return;
     fx.Shake(0.16f);
     fx.Sound(BodySound(style), at, 5, 1.0f, 0.1f);
     fx.Sound("beast/impact_heavy", at, 5, 0.9f, 0.1f);
@@ -216,8 +253,8 @@ void BeastNova(EffectsSystem& fx, const std::string& style, Element e, Vector2 a
 }
 
 void BeastZoneStart(EffectsSystem& fx, const std::string& style, Element e, Vector2 at, float radius, float duration) {
-    if (IsMythicFx(style)) { MythicZoneStart(fx, style, at, radius, duration); return; }
     Draw(fx, {Act::Zone, style, g_ultimate, at, at, 0.0f, 0.0f, radius, duration});
+    if (IsMythicFx(style)) return;
     if (style == "spit" && e == Element::Fire) return;  // Firestorm brings its own
     if (style == "croak") {
         fx.Sound("beast/croak", at, 4, 0.85f, 0.1f);
@@ -229,8 +266,7 @@ void BeastZoneStart(EffectsSystem& fx, const std::string& style, Element e, Vect
 }
 
 void BeastPool(EffectsSystem& fx, Element e, Vector2 at, float radius, float duration) {
-    if (e == Element::Magma) { MagmaPool(fx, at, radius, duration); return; }
-    if (e == Element::Venom) { VenomPool(fx, at, radius, duration); return; }
+    if (e == Element::Magma || e == Element::Venom) { MythicPool(fx, e, at, radius, duration); return; }
     // The pool itself is drawn from the zone; this is the splash it makes.
     const VfxRamp ramp = RampOf(e);
     kit::Blast(fx, at, radius * 0.9f, ramp, {0.45f, 0.5f, 1.0f, 0.7f, 0.4f, 1}, 0.75f);
@@ -240,15 +276,14 @@ void BeastPool(EffectsSystem& fx, Element e, Vector2 at, float radius, float dur
 }
 
 void BeastChain(EffectsSystem& fx, const std::string& style, Element e, Vector2 from, Vector2 to, bool last) {
-    if (IsThunderFx(style)) { ThunderChain(fx, style, from, to, last); return; }
-    if (IsVenomFx(style)) { VenomChain(fx, style, from, to, last); return; }
     Draw(fx, {Act::Chain, style, g_ultimate, to, from, AngleOf(from, to), 0.0f, 36.0f, 0.0f, 1.0f, last});
+    if (IsMythicFx(style)) return;
     StrikeSound(fx, style.empty() ? "claw" : style, e, to, last);
 }
 
 void BeastBite(EffectsSystem& fx, const std::string& style, Element e, Vector2 from, Vector2 to, float targetRadius) {
-    if (IsMythicFx(style)) { MythicBite(fx, style, from, to, targetRadius); return; }
     Draw(fx, {Act::Bite, style, g_ultimate, to, from, AngleOf(from, to), 0.0f, std::max(24.0f, targetRadius)});
+    if (IsMythicFx(style)) return;
     if (style == "skull") {
         fx.Shake(0.13f);
         fx.Sound("lightning/thunder_strike", to, 5, 0.85f, 0.1f);
@@ -257,7 +292,7 @@ void BeastBite(EffectsSystem& fx, const std::string& style, Element e, Vector2 f
 }
 
 void BeastBuff(EffectsSystem& fx, const std::string& style, Element, Vector2 at, float radius) {
-    if (IsQuakeFx(style)) { QuakeBuff(fx, style, at, radius); return; }  // Stone Fortress, Fortress Shell
+    if (IsMythicFx(style)) { Draw(fx, {Act::Buff, style, false, at, at, 0.0f, 0.0f, radius}); return; }  // Stone Fortress, Fortress Shell: their real reach
     Draw(fx, {Act::Buff, style, g_ultimate, at, at, 0.0f, 0.0f, std::min(radius, 120.0f)});  // it wraps the pet, never the whole screen
     fx.Sound(BodySound(style), at, 3, 0.7f, 0.1f);
     fx.Sound("beast/buff", at, 3, 0.65f, 0.1f);
@@ -279,18 +314,17 @@ void BeastShield(EffectsSystem& fx, Element e, Vector2 at, float radius) {
 // ---- Dashes and pounces -------------------------------------------------------------------------------------------------
 
 void BeastDashStart(EffectsSystem& fx, const std::string& style, Element, Vector2 at, float angle, bool leap) {
-    if (IsMythicFx(style)) { MythicDashStart(fx, style, at, angle, leap); return; }
     g_dashFrom = at;
     g_dashAngle = angle;
     Cue cue{Act::Launch, style, g_ultimate, at, at, angle};
     cue.leap = leap;
     Draw(fx, cue);
+    if (IsMythicFx(style)) return;
     fx.Sound(leap ? "beast/leap" : "beast/charge_run", at, 4, 0.8f, 0.1f);
     fx.Sound(BodySound(style), at, 3, 0.55f, 0.1f);
 }
 
-void BeastDashStep(EffectsSystem& fx, const std::string& style, Element, Vector2 at, float angle, bool leap, float dt, float& accumulator) {
-    if (IsMythicFx(style)) { MythicDashStep(fx, style, at, angle, leap, dt, accumulator); return; }
+void BeastDashStep(EffectsSystem& fx, const std::string& style, Element, Vector2 at, float angle, bool leap, float dt) {
     g_dashAngle = angle;
     Cue cue{Act::Dash, style, g_ultimate, at, g_dashFrom, angle, 0.0f, 40.0f, dt};
     cue.leap = leap;
@@ -298,15 +332,15 @@ void BeastDashStep(EffectsSystem& fx, const std::string& style, Element, Vector2
 }
 
 void BeastDashHit(EffectsSystem& fx, const std::string& style, Element e, Vector2 at) {
-    if (IsMythicFx(style)) { MythicDashHit(fx, style, at); return; }
+    if (IsMythicFx(style)) { Draw(fx, {Act::RunDown, style, g_ultimate, at, g_dashFrom, g_dashAngle}); return; }
     BeastSignatureHit(fx, e, at, g_dashAngle, 26.0f, 1.0f);
     Draw(fx, {Act::RunDown, style, g_ultimate, at, g_dashFrom, g_dashAngle});
     StrikeSound(fx, style == "pounce" ? "claw" : style, e, at, false);
 }
 
 void BeastImpact(EffectsSystem& fx, const std::string& style, Element e, Vector2 at, float radius) {
-    if (IsMythicFx(style)) { MythicImpact(fx, style, at, radius); return; }
     Draw(fx, {Act::Land, style, g_ultimate, at, g_dashFrom, g_dashAngle, 0.0f, radius});
+    if (IsMythicFx(style)) return;
     fx.Sound("beast/land", at, 4, 0.9f, 0.1f);
     if (g_ultimate && Is(g_signature, {"peregrine_falcon", "jaguar", "arctic_fox", "reindeer", "rhinoceros", "armadillo"})) return;  // their own thunder
     fx.Shake(BeastHeavy(style) ? 0.14f : 0.08f);
@@ -317,15 +351,15 @@ void BeastImpact(EffectsSystem& fx, const std::string& style, Element e, Vector2
 // ---- Ultimate wind-up and zones -----------------------------------------------------------------------------------------
 
 void BeastChargeStart(EffectsSystem& fx, const std::string& style, Element, Vector2 at) {
-    if (IsMythicFx(style)) { MythicChargeStart(fx, style, at); return; }
     Draw(fx, {Act::Gather, style, true, at, at});
+    if (IsMythicFx(style)) return;
     if (g_signature == "golden_eagle" || g_signature == "peregrine_falcon") fx.Sound("lightning/storm_charge", at, 4, 0.6f, 0.2f);
     fx.Sound("beast/charge_up", at, 5, 0.85f, 0.2f);
     if (Is(style, {"roar", "howl", "trumpet", "screech", "frenzy"})) fx.Sound(BodySound(style), at, 4, 0.7f, 0.2f);
 }
 
 void BeastCharge(EffectsSystem& fx, const std::string& style, Element e, Vector2 at, float radius, float progress, float dt, float& accumulator) {
-    if (IsMythicFx(style)) { MythicCharge(fx, style, at, radius, progress, dt, accumulator); return; }
+    if (IsMythicFx(style)) { Draw(fx, {Act::Windup, style, true, at, at, 0.0f, progress, radius, dt}); return; }
     VfxSpec s;  // the element rises off the area about to be struck
     s.sprite = VfxSprite::SoftGlow;
     s.blend = VfxBlend::Additive;
@@ -348,8 +382,6 @@ void BeastCharge(EffectsSystem& fx, const std::string& style, Element e, Vector2
 
 // The puddle left by a glob and the octopus' ink: what rises off it (the surface is drawn from the zone).
 void BeastZoneTick(EffectsSystem& fx, Element e, Vector2 at, float radius, float fade, float dt, float& accumulator) {
-    if (e == Element::Magma) { MagmaFieldTick(fx, at, radius, fade, false, dt, accumulator); return; }
-    if (e == Element::Glacial) { GlacialFieldTick(fx, at, radius, fade, false, dt, accumulator); return; }
     if (fade <= 0.05f) return;
     accumulator += (3.0f + radius * 0.05f) * fade * dt;
     while (accumulator >= 1.0f) {

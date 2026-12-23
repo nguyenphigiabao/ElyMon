@@ -14,26 +14,26 @@ using namespace kit;
 using S = VfxSprite;
 using R = VfxRamp;
 
-namespace {
 // Dust that rolls outwards along the ground and slows down.
-void Dust(EffectsSystem& fx, Vector2 at, float radius, int puffs, R ramp, float angle = 0.0f, float spread = kTau, float speed = 1.0f) {
+void Dust(EffectsSystem& fx, Vector2 at, float radius, int puffs, R ramp, float angle, float spread, float speed) {
     for (int i = 0; i < puffs; ++i) {
         const float a = angle + ((static_cast<float>(i) + 0.5f) / static_cast<float>(puffs) - 0.5f) * spread + Rnd(fx, -0.2f, 0.2f);
         Cloud(fx, At(at, a, radius * Rnd(fx, 0.25f, 0.55f)), radius * Rnd(fx, 0.22f, 0.36f), ramp, {Rnd(fx, 0.5f, 0.95f), 0.0f, 0.7f, 0.0f, 0.7f, 1}, Scale(FromAngle(a), radius * speed * Rnd(fx, 1.0f, 1.8f)));
     }
 }
 
+namespace {
 void Boulders(EffectsSystem& fx, Vector2 at, int count, float size, float speed, float lift, float angle = 0.0f, float spread = kTau) {
     Toss big{size, speed, lift, angle, spread, size, 3.0f, true};
     big.sprite = S::QuakeBoulder;
     Throw(fx, at, count, Matter::Stone, R::RhinoStone, big);
 }
+}  // namespace
 
 // The pressure of a heavy blow: the ground is seen to jump, dust rides on it.
-void Thud(EffectsSystem& fx, Vector2 at, float radius, R ramp, float life = 0.45f) {
+void Thud(EffectsSystem& fx, Vector2 at, float radius, R ramp, float life) {
     Front(fx, at, radius, ramp, {life, 0.1f, 0.8f, 0.0f, 0.75f, 1}, 0.0f, 0.0f, 0.42f);
 }
-}  // namespace
 
 // ---- Pangolin: a ball of ore. Small stones that keep rolling, copper light in the cracks it opens. ----------------------
 void Pangolin(EffectsSystem& fx, const Cue& c) {

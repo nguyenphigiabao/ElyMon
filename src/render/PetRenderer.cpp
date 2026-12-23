@@ -475,24 +475,14 @@ void WorldRenderer::DrawRiggedPet(const Pet& pet, const PetRig& rig, float time,
     const Vector2 bodyPos{ground.x, ground.y - hop - windup * R * .2f + slam * R * .08f};
     auto B = [&](Vector2 art) { return Add(bodyPos, Rot({art.x * k * sx, art.y * k * sy}, body)); };
 
-    const bool glacial = mo.mythic && pet.Data() != nullptr && pet.Data()->element == Element::Glacial;
-    const bool tidal = mo.mythic && pet.Data() != nullptr && pet.Data()->element == Element::Tidal;
-    const bool thunder = mo.mythic && pet.Data() != nullptr && pet.Data()->element == Element::Thunder;
-    const bool quake = mo.mythic && pet.Data() != nullptr && pet.Data()->element == Element::Quake;
-    const bool venom = mo.mythic && pet.Data() != nullptr && pet.Data()->element == Element::Venom;
     // World Turtle Fortress Shell: head, legs and tail drawn in under the shell while it lasts.
     const float tuck = Clamp(pet.shellTimer * 6.0f, 0.0f, 1.0f);
     const bool headHidden = tuck > 0.5f;
-    if (thunder && pet.dashing && pet.dashStyle == "s_flash") {  // Raiju Flashstep: it IS the bolt, no body
+    if (pet.dashing && pet.dashStyle == "s_flash") {  // Raiju Flashstep: it IS the bolt, no body
         DrawRaijuFlash(pet, R, time);
         return;
     }
-    if (glacial) DrawGlacialAura(pet, pet.position, R, time, st.windup, coil);
-    else if (tidal) DrawTidalAura(pet, pet.position, R, time, st.windup, coil);
-    else if (thunder) DrawThunderAura(pet, pet.position, R, time, st.windup, coil);
-    else if (quake) DrawQuakeAura(pet, pet.position, R, time, st.windup, coil);
-    else if (venom) DrawVenomAura(pet, pet.position, R, time, st.windup, coil);
-    else if (mo.mythic) DrawMythicAura(pet, pet.position, R, time, st.windup, coil);
+    if (mo.mythic) DrawMythicAura(pet, pet.position, R, time, st.windup, coil);
     else DrawPetAura(pet, pet.position, R, time);
 
     // --- paws: planted on the ground, stepping in diagonal pairs
@@ -582,7 +572,7 @@ void WorldRenderer::DrawRiggedPet(const Pet& pet, const PetRig& rig, float time,
             const float ga = -62.0f * kDegToRad + toss;
             for (float sg : {-1.0f, 1.0f}) {
                 const Vector2 local = Add(rig.back.pivot, Rot({62.0f / 4.0f, sg * 10.0f / 4.0f}, ga));
-                MythicEyeGlow(B(local), R * 0.16f, 0.55f + 0.25f * castPush, time + sg);
+                MythicEyeGlow(rig.petId, B(local), R * 0.16f, 0.55f + 0.25f * castPush, time + sg);
             }
         }
     }
@@ -645,7 +635,7 @@ void WorldRenderer::DrawRiggedPet(const Pet& pet, const PetRig& rig, float time,
             const Vector2 eye = n.eye;
             const float flare = 0.6f + 0.35f * std::max(bite, std::max(lungeI, st.windup));
             for (float e : {-1.0f, 1.0f}) {
-                VenomEyeGlow(Add(tip, Rot({eye.x * k * hs, e * eye.y * k * hs}, headA)), R * 0.08f * hs, flare, time + fi * 0.37f + e, 0);
+                MythicEyeGlow(rig.petId, Add(tip, Rot({eye.x * k * hs, e * eye.y * k * hs}, headA)), R * 0.08f * hs, flare, time + fi * 0.37f + e);
             }
         }
     }
@@ -671,7 +661,7 @@ void WorldRenderer::DrawRiggedPet(const Pet& pet, const PetRig& rig, float time,
             DrawSpriteEx(side, neck2, R, a * kRadToDeg, rigTint_, 1.0f, 1.0f, h == 2);
             for (float e : {-1.0f, 1.0f}) {
                 const Vector2 eye = Add(neck2, Rot({15.2f * k, e * 3.2f * k}, a));
-                MythicEyeGlow(eye, R * 0.13f, 0.6f + 0.35f * bite, time * 1.3f + static_cast<float>(h) + e);
+                MythicEyeGlow(rig.petId, eye, R * 0.13f, 0.6f + 0.35f * bite, time * 1.3f + static_cast<float>(h) + e);
             }
         }
     }
@@ -748,29 +738,8 @@ void WorldRenderer::DrawRiggedPet(const Pet& pet, const PetRig& rig, float time,
                      1.0f, true);
         if (mo.mythic) {  // the eyes burn: a glow that flares when attacking or charging
             const float flare = expr == PetExpression::Focus ? 0.95f : 0.65f;
-            if (glacial) {  // ice-blue
-                GlacialEyeGlow(H(rig.eyeOpen.pivot), R * 0.17f, flare, time);
-                GlacialEyeGlow(H({rig.eyeOpen.pivot.x, -rig.eyeOpen.pivot.y}), R * 0.17f, flare, time + 0.5f);
-            } else if (tidal) {  // abyssal blue / amber (Kraken) / turquoise (Hippocampus)
-                const int tone = rig.petId == "kraken" ? 1 : rig.petId == "hippocampus" ? 2 : 0;
-                TidalEyeGlow(H(rig.eyeOpen.pivot), R * 0.17f, flare, time, tone);
-                TidalEyeGlow(H({rig.eyeOpen.pivot.x, -rig.eyeOpen.pivot.y}), R * 0.17f, flare, time + 0.5f, tone);
-            } else if (thunder) {  // blazing: storm blue (Thunderbird), gold (Raiju), pale blue (Pegasus)
-                const int tone = rig.petId == "raiju" ? 1 : rig.petId == "storm_pegasus" ? 2 : 0;
-                ThunderEyeGlow(H(rig.eyeOpen.pivot), R * 0.17f, flare, time, tone);
-                ThunderEyeGlow(H({rig.eyeOpen.pivot.x, -rig.eyeOpen.pivot.y}), R * 0.17f, flare, time + 0.37f, tone);
-            } else if (quake) {  // molten-ore amber (Behemoth), mineral teal (World Turtle), orange (Gargoyle)
-                const int tone = rig.petId == "world_turtle" ? 1 : rig.petId == "gargoyle" ? 2 : 0;
-                QuakeEyeGlow(H(rig.eyeOpen.pivot), R * 0.17f, flare, time, tone);
-                QuakeEyeGlow(H({rig.eyeOpen.pivot.x, -rig.eyeOpen.pivot.y}), R * 0.17f, flare, time + 0.41f, tone);
-            } else if (venom) {  // toxic green (Basilisk), blood red (Manticore)
-                const int tone = rig.petId == "basilisk" ? 1 : rig.petId == "manticore" ? 2 : 0;
-                VenomEyeGlow(H(rig.eyeOpen.pivot), R * 0.15f, flare, time, tone);
-                VenomEyeGlow(H({rig.eyeOpen.pivot.x, -rig.eyeOpen.pivot.y}), R * 0.15f, flare, time + 0.43f, tone);
-            } else {
-                MythicEyeGlow(H(rig.eyeOpen.pivot), R * 0.17f, flare, time);
-                MythicEyeGlow(H({rig.eyeOpen.pivot.x, -rig.eyeOpen.pivot.y}), R * 0.17f, flare, time + 0.5f);
-            }
+            MythicEyeGlow(rig.petId, H(rig.eyeOpen.pivot), R * 0.17f, flare, time);
+            MythicEyeGlow(rig.petId, H({rig.eyeOpen.pivot.x, -rig.eyeOpen.pivot.y}), R * 0.17f, flare, time + 0.5f);
         }
     }
 

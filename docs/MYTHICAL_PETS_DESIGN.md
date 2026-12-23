@@ -32,6 +32,21 @@ Pet Collection có hai tab dưới lưới thẻ (theo hình chủ dự án khoa
 
 Số liệu là số thử. Bán kính va chạm 40–48 (Base Pet 36–47), cỡ vẽ ×1,5–1,62 nên trông cỡ Sub-Boss. Pet to đi theo lùi xa người chơi hơn (`PetController` cộng thêm phần thân vẽ vượt hitbox) để không đứng đè lên người chơi.
 
+**Dung nham đốt quái (2026-12-23, chủ dự án: "đốt khá đau").** Quái nào đứng trên dung nham của ba pet này đều dính `Inferno` 120 sát thương/giây, giữ thêm 2 s sau khi rời, không cộng dồn
+giữa các vũng; cộng với sát thương vùng có sẵn của Q E R. Số thử, bằng khoảng nửa ATK mỗi giây. Vũng để lại sau đòn (`CombatSystem::LeaveLava`, `poolRadius` / `poolDuration` trong dữ liệu):
+
+| Chiêu | Bán kính | Thời gian |
+|---|---|---|
+| Phoenix đòn thường | 35 | 1,9 s |
+| Phoenix F | 124–143 | 3,4 s |
+| Chimera Q (mỗi tia) | 70 | 3,2 s |
+| Chimera F | 126–147 | 3,6 s |
+| Chimera R (mỗi tảng đá rơi) | 43–54 | 2,6 s |
+| Cerberus E (cuối đường húc) | 137–158 | 3,6 s |
+
+Vũng còn lại là vùng của chiêu, đốt suốt thời gian của nó: Phoenix Q E R, Cerberus R, vệt đường húc của Cerberus E. R Chimera đốt mọi quái trong vùng suốt 4 s vì mỗi đợt đá đều trúng.
+Chỉnh độ đau: `LAVA` trong `tools/gen_mythic_pets_data.py`.
+
 ### 3.1 Phoenix (từ Red Fox) – Mythical Mage / Sustain
 HP 1500, ATK 235, DEF 70, tốc độ 300, đánh 1,35/s, tầm 320. Hitbox 40, vẽ ×1,62.
 Hình: chim lửa sải cánh rộng, mỗi lông cánh có ngọn lửa ở chóp, gai ở mép cánh, mào lửa, đuôi lông dài, mỏ vàng, mắt dữ.
@@ -88,6 +103,9 @@ Hình: chó săn địa ngục ba đầu, thân ngực sâu eo thắt mông dày
 Độ nóng tăng theo đòn đánh, tung chiêu, tụ lực R và động tác chuẩn bị. Ngoài ra `vfx::MythicAuraTick` (mỗi khung): tàn lửa, giọt dung nham, khói, hơi nóng; lửa ở chóp cánh Phoenix, lửa ở miệng ba đầu Cerberus, khói và lửa đuôi Chimera; một âm lặp `mythic/aura` (âm lượng 0,32) giữ bằng handle, dừng khi pet không còn là Mythical đang đi theo, khi về menu (`SilenceWorld`), không rò kênh.
 
 ## 6. VFX
+
+**Từ 2026-12-23 hiệu ứng của cả 18 pet đã làm lại**, xem `docs/VFX_OVERHAUL.md` §2d và §2e (góp ý của chủ dự án: dung nham, khối băng, cột đá, kim độc). Code: `src/systems/pets/{Magma,Glacial,Tidal,Thunder,Quake,Venom}Pets.cpp`,
+`systems/MythicVfx.cpp`, `render/MythicRenderer.cpp`. Mô tả hình và tên file `*Vfx.cpp`, `*Renderer.cpp` của từng đợt trong tài liệu này là lịch sử; số liệu và âm vẫn đúng.
 
 Code: `systems/MythicVfx.cpp` (móc vào khung beast qua `BeastVfx.cpp`: skill có `fx` bắt đầu bằng `m_`), `render/MythicRenderer.cpp` (aura, vùng dung nham, đạn dung nham), `CombatSystem` (đạn `MagmaFeather/MagmaOrb/MagmaBolt`, vùng Magma).
 Mỗi chiêu đi đủ nhịp **chuẩn bị → tung → va chạm → dư chấn** bằng `EffectsSystem::SetEmitDelay` (lớp `Beat`).

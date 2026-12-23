@@ -3,7 +3,7 @@
 #include "systems/SfxSynth.h"
 
 // Mythical Pets, GLACIAL batch (2026-12-10): original layered synthesis for the Yeti, the Glacial Qilin and the
-// Frost Wyrm ("glacial/*", GlacialVfx plays them through EffectsSystem). Owner brief: cold and violent - whistling
+// Frost Wyrm ("glacial/*", pets/GlacialPets.cpp plays them through EffectsSystem). Owner brief: cold and violent - whistling
 // wind, a roaring blizzard, shifting glaciers, cracking ice and deep heavy impacts, not only ice breaking. Each
 // sound stacks a deep body (sub sweeps, glacier groan), a texture (wind, snow hiss, crystal grains) and a
 // transient (crack, snap, whoosh). Files in assets/audio/sfx/glacial/<name>.wav|ogg replace any recipe.

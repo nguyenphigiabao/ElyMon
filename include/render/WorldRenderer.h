@@ -314,39 +314,14 @@ private:
     void DrawPet(const Pet& pet, float time, PetAnimState* anim = nullptr, float scaleMul = 1.0f);
     void DrawRiggedPet(const Pet& pet, const PetRig& rig, float time, PetAnimState& state, float scaleMul);
     void DrawPetAura(const Pet& pet, Vector2 ground, float radius, float time);
-    // Mythical Pets (MythicRenderer.cpp, 2026-12-09): multi-layer aura that reacts to casts and charges,
-    // burning eyes, magma ground zones and magma projectiles.
+    // Mythical Pets (MythicRenderer.cpp): burning eyes, the glow under the body, their areas and projectiles.
     void DrawMythicAura(const Pet& pet, Vector2 ground, float radius, float time, float windup, float coil);
-    void MythicEyeGlow(Vector2 at, float size, float strength, float time);
-    void DrawMagmaZone(const GroundZone& zone, float fade, float time);
-    void DrawMagmaProjectile(const Projectile& projectile, float time);
-    // GLACIAL batch (GlacialRenderer.cpp).
-    void DrawGlacialAura(const Pet& pet, Vector2 ground, float radius, float time, float windup, float coil);
-    void GlacialEyeGlow(Vector2 at, float size, float strength, float time);
-    void DrawGlacialZone(const GroundZone& zone, float fade, float time);
-    void DrawGlacialProjectile(const Projectile& projectile, float time);
+    void MythicEyeGlow(const std::string& petId, Vector2 at, float size, float strength, float time);
+    void DrawMythicZone(const GroundZone& zone, float fade, float time);
+    void DrawMythicProjectile(const Projectile& projectile, float time);
     void DrawGlacialTomb(Vector2 position, float radius, float elapsed, float remaining);
-    // TIDAL batch (TidalRenderer.cpp). Eye tone: 0 abyssal blue, 1 Kraken amber, 2 Hippocampus turquoise.
-    void DrawTidalAura(const Pet& pet, Vector2 ground, float radius, float time, float windup, float coil);
-    void TidalEyeGlow(Vector2 at, float size, float strength, float time, int tone);
-    void DrawTidalZone(const GroundZone& zone, float fade, float time);
-    void DrawTidalProjectile(const Projectile& projectile, float time);
-    // THUNDER batch (ThunderRenderer.cpp). Eye tone: 0 storm blue, 1 Raiju gold, 2 Pegasus pale blue.
-    void DrawThunderAura(const Pet& pet, Vector2 ground, float radius, float time, float windup, float coil);
-    void ThunderEyeGlow(Vector2 at, float size, float strength, float time, int tone);
-    void DrawThunderZone(const GroundZone& zone, float fade, float time);
-    void DrawThunderProjectile(const Projectile& projectile, float time);
     void DrawRaijuFlash(const Pet& pet, float radius, float time);  // the Raiju as a bolt (Flashstep)
     void DrawRaijuBolt(const Pet& pet, float radius, float time);   // ridden over water at a gallop: a lightning beast
-    // QUAKE batch (QuakeRenderer.cpp). Eye tone: 0 Behemoth earth-gold, 1 World Turtle amber-teal, 2 Gargoyle orange.
-    void DrawQuakeAura(const Pet& pet, Vector2 ground, float radius, float time, float windup, float coil);
-    void QuakeEyeGlow(Vector2 at, float size, float strength, float time, int tone);
-    void DrawQuakeZone(const GroundZone& zone, float fade, float time);
-    // VENOM batch (VenomRenderer.cpp). Eye tone: 0 Hydra yellow, 1 Basilisk toxic green, 2 Manticore blood red.
-    void DrawVenomAura(const Pet& pet, Vector2 ground, float radius, float time, float windup, float coil);
-    void VenomEyeGlow(Vector2 at, float size, float strength, float time, int tone);
-    void DrawVenomZone(const GroundZone& zone, float fade, float time);
-    void DrawVenomMythProjectile(const Projectile& projectile, float time);
     void DrawProjectiles(const GameSession& session, float time);
     void DrawCombatEffects(const EffectsSystem& effects);
     void DrawStatusVisuals(const StatusEffects& status, Vector2 position, float radius, float time, bool iceChill = false, Element element = Element::Neutral);

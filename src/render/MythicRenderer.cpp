@@ -1,15 +1,19 @@
-// Mythical Pets, MAGMA batch (2026-12-09, docs/MYTHICAL_PETS_DESIGN.md): drawing that lives with the pet
-// rather than in particles. The aura is several layers (glowing fissures under the feet, lava flowing round
-// the body, embers spiralling up, a heat bloom) and swells while the pet attacks, casts or charges; the eyes
-// burn; magma zones are a molten floor with crust plates and fissures; magma projectiles are molten objects
-// (feather, crusted orb, gobbet). Particles (smoke, haze, per-head fire, drips) come from MythicVfx.
+// Mythical Pets: what is drawn with the pet or its ground rather than as an effect of its own (docs/MYTHICAL_PETS_DESIGN.md).
+// The burning eyes, the warmth of the element under the body, the plain mark a lasting area leaves on the ground, the few
+// things that stand in such an area, the projectiles. Everything that moves in them is the pet's art (systems/pets, Act::Tick
+// / Aura / Fly).
+#include <algorithm>
+#include <array>
 #include <cmath>
+#include <iterator>
 
 #include "core/MathUtils.h"
 #include "entities/Pet.h"
 #include "gfx/Shapes.h"
 #include "render/WorldRenderer.h"
+#include "systems/BeastVfx.h"
 #include "systems/CombatSystem.h"
+#include "systems/VfxKit.h"
 
 namespace elymon {
 
@@ -17,126 +21,267 @@ using namespace elymon::math;
 
 namespace {
 
-constexpr Color kLavaOrange{255, 130, 40, 255};
-constexpr Color kLavaRed{230, 70, 30, 255};
-constexpr Color kGold{255, 214, 110, 255};
+constexpr Color kElec{255, 204, 82, 255};  // Thunder is gold (owner, 2026-12-11)
+constexpr Color kWhite{255, 250, 228, 255};
+constexpr Color kGold{255, 207, 58, 255};
+constexpr Color kGoldHi{255, 241, 168, 255};
+constexpr Color kIce{127, 240, 255, 255};
+constexpr Color kIceHi{232, 255, 255, 255};
+constexpr Color kShade{34, 24, 16, 255};
 
-// Stable per-zone pseudo random numbers (layout of pools and fissures does not flicker).
+struct Eyes {
+    const char* id;
+    Color rim, core;
+    float beat;  // how fast they flicker
+};
+constexpr Eyes kEyes[] = {
+    {"phoenix", {255, 130, 40, 255}, {255, 214, 110, 255}, 9.0f}, {"magma_chimera", {255, 130, 40, 255}, {255, 214, 110, 255}, 9.0f},
+    {"cerberus", {255, 130, 40, 255}, {255, 214, 110, 255}, 9.0f}, {"yeti", kIce, kIceHi, 6.0f}, {"glacial_qilin", kIce, kIceHi, 6.0f}, {"frost_wyrm", kIce, kIceHi, 6.0f},
+    {"leviathan", {46, 140, 255, 255}, kIceHi, 5.0f}, {"kraken", {255, 179, 71, 255}, {255, 236, 190, 255}, 5.0f}, {"hippocampus", {79, 230, 214, 255}, kIceHi, 5.0f},
+    {"thunderbird", {90, 200, 255, 255}, kWhite, 13.0f}, {"raiju", kGold, kGoldHi, 13.0f}, {"storm_pegasus", {150, 220, 255, 255}, kWhite, 13.0f},
+    {"behemoth", {255, 196, 70, 255}, {255, 228, 156, 255}, 4.0f}, {"world_turtle", {255, 190, 80, 255}, {255, 228, 156, 255}, 4.0f},
+    {"gargoyle", {255, 136, 40, 255}, {255, 228, 156, 255}, 4.0f}, {"hydra", {255, 214, 60, 255}, {255, 246, 190, 255}, 3.2f},
+    {"basilisk", {120, 255, 120, 255}, {220, 255, 200, 255}, 3.2f}, {"manticore", {255, 70, 50, 255}, {255, 180, 150, 255}, 3.2f},
+};
+
 float Hash(float x, float y, int i) {
     const float h = std::sin(x * 12.9898f + y * 78.233f + static_cast<float>(i) * 37.719f) * 43758.5453f;
     return h - std::floor(h);
 }
 
+// A flickering jagged arc from a to b (recomputed from `seed`; change the seed to make it jump).
+void Jag(Vector2 a, Vector2 b, float width, Color glow, Color core, float alpha, float seed, int segments = 7, float rough = 0.22f) {
+    if (alpha <= 0.01f) return;
+    const Vector2 d = Sub(b, a);
+    const float len = Length(d);
+    if (len < 2.0f) return;
+    const Vector2 n{-d.y / len, d.x / len};
+    Vector2 prev = a;
+    for (int i = 1; i <= segments; ++i) {
+        const float t = static_cast<float>(i) / static_cast<float>(segments);
+        Vector2 p = Add(a, Scale(d, t));
+        if (i < segments) p = Add(p, Scale(n, (Hash(seed, t, i) * 2.0f - 1.0f) * len * rough * std::sin(kPi * t) * 1.3f));
+        DrawLineEx(prev, p, width * 2.6f, gfx::WithAlpha(glow, 0.3f * alpha));
+        DrawLineEx(prev, p, width, gfx::WithAlpha(glow, alpha));
+        DrawLineEx(prev, p, width * 0.42f, gfx::WithAlpha(core, alpha));
+        prev = p;
+    }
+}
+
+// The arc is "on" for part of each flicker window (lightning comes and goes).
+float Flicker(float time, float rate, float seed, float duty) {
+    const float w = time * rate + seed;
+    const float phase = w - std::floor(w);
+    const float on = Hash(std::floor(w), seed, 3) < duty ? 1.0f : 0.0f;
+    return on * (phase < 0.6f ? 1.0f : (1.0f - phase) / 0.4f);
+}
+
 }  // namespace
 
-void WorldRenderer::MythicEyeGlow(Vector2 at, float size, float strength, float time) {
-    const float flicker = 0.88f + 0.12f * std::sin(time * 9.0f) * std::sin(time * 5.3f + 1.0f);
+void WorldRenderer::MythicEyeGlow(const std::string& petId, Vector2 at, float size, float strength, float time) {
+    const auto eyes = std::find_if(std::begin(kEyes), std::end(kEyes), [&](const Eyes& e) { return petId == e.id; });
+    if (eyes == std::end(kEyes)) return;
+    const float flicker = 0.89f + 0.11f * std::sin(time * eyes->beat) * std::sin(time * eyes->beat * 0.59f + 1.0f);
     BeginBlendMode(BLEND_ADDITIVE);
-    DrawVfxSprite(VfxSprite::SoftGlow, at, size * 2.4f * flicker, 0.0f, gfx::WithAlpha(kLavaOrange, 0.55f * strength));
-    DrawVfxSprite(VfxSprite::SoftGlow, at, size * 1.0f, 0.0f, gfx::WithAlpha(kGold, 0.8f * strength));
+    DrawVfxSprite(VfxSprite::SoftGlow, at, size * 2.5f * flicker, 0.0f, gfx::WithAlpha(eyes->rim, 0.55f * strength));
+    DrawVfxSprite(VfxSprite::SoftGlow, at, size * 1.0f, 0.0f, gfx::WithAlpha(eyes->core, 0.8f * strength));
     EndBlendMode();
 }
 
+// The element's warmth (or cold) under the body, swelling as it strikes, casts and gathers. The flames, feathers, drops
+// and arcs round it are its art's Act::Aura.
 void WorldRenderer::DrawMythicAura(const Pet& pet, Vector2 ground, float R, float time, float windup, float coil) {
-    if (pet.IsKnockedOut()) return;
-    // How hard the aura burns: idle smoulder, flares on strikes and casts, roars through an Ultimate charge.
-    const float heat = Clamp(0.55f + 0.6f * pet.attackAnim + 0.9f * pet.castAnim + 1.1f * windup + 0.5f * coil, 0.0f, 2.2f);
-    const float facing = pet.facing;
-    const float seed = static_cast<float>(pet.Data() != nullptr ? pet.Data()->id.size() : 3);
-
-    // 1. Fissures glowing in the ground under the feet: three cracks turning slowly, breathing.
-    for (int i = 0; i < 3; ++i) {
-        const float a = time * (0.12f + 0.05f * static_cast<float>(i)) * (i % 2 == 0 ? 1.0f : -1.0f) + static_cast<float>(i) * 2.1f + seed;
-        const float breathe = 0.55f + 0.25f * std::sin(time * 2.2f + static_cast<float>(i) * 1.7f);
-        const Vector2 at = Add(ground, Scale(FromAngle(a * 1.7f), R * 0.25f));
-        DrawVfxSprite(VfxSprite::MagmaCrack, at, R * (0.95f + 0.2f * static_cast<float>(i)), a * kRadToDeg,
-                      gfx::WithAlpha(WHITE, Clamp(breathe * 0.45f * heat, 0.0f, 0.75f)));
-    }
+    if (pet.IsKnockedOut() || pet.Data() == nullptr) return;
+    const VfxRamp ramp = vfx::PetRamp(pet.Data()->id, VfxRamp::White);
+    const float heat = Clamp(0.6f + 0.6f * pet.attackAnim + 0.8f * pet.castAnim + 1.1f * windup + 0.5f * coil, 0.0f, 2.2f);
+    const Vector2 core = Sub(ground, Scale(FromAngle(pet.facing), R * 0.2f));
     BeginBlendMode(BLEND_ADDITIVE);
-    // 2. Heat bloom: soft, offset toward the back (the body is hottest at the core), never a ring.
-    const Vector2 core = Sub(ground, Scale(FromAngle(facing), R * 0.25f));
-    DrawVfxSprite(VfxSprite::SoftGlow, core, R * 2.6f * (0.9f + 0.1f * std::sin(time * 3.1f)), 0.0f,
-                  gfx::WithAlpha(kLavaRed, 0.16f * heat));
-    // 3. Embers spiralling up around the body (a helix, staggered, rising and fading).
-    const int embers = 9;
-    for (int i = 0; i < embers; ++i) {
-        const float t = std::fmod(time * 0.55f + static_cast<float>(i) / static_cast<float>(embers), 1.0f);
-        const float a = static_cast<float>(i) * 2.39996f + time * 1.4f;
-        const Vector2 p{ground.x + std::cos(a) * R * (0.7f + 0.3f * t), ground.y + std::sin(a) * R * 0.45f - t * R * 1.4f};
-        const float alpha = std::sin(kPi * t) * 0.85f * std::min(1.0f, heat);
-        DrawVfxSprite(VfxSprite::SoftGlow, p, R * (0.16f - 0.08f * t), 0.0f, gfx::WithAlpha(i % 3 == 0 ? kGold : kLavaOrange, alpha));
-    }
+    DrawVfxSprite(VfxSprite::SoftGlow, core, R * 2.7f * (0.95f + 0.05f * std::sin(time * 2.6f)), 0.0f, gfx::WithAlpha(RampTone(ramp, 1), 0.17f * heat));
     EndBlendMode();
-    // 4. Lava running round the body: molten gobbets sliding along a loop at the flanks, close to the ground.
-    const int streams = 4;
-    for (int i = 0; i < streams; ++i) {
-        const float t = std::fmod(time * 0.35f + static_cast<float>(i) / static_cast<float>(streams), 1.0f);
-        const float a = facing + kPi * 0.5f + t * kTau * (i % 2 == 0 ? 1.0f : -1.0f);
-        const Vector2 p{ground.x + std::cos(a) * R * 0.95f, ground.y + std::sin(a) * R * 0.62f};
-        const float tangent = a + (i % 2 == 0 ? kPi * 0.5f : -kPi * 0.5f);
-        const float alpha = std::sin(kPi * t) * std::min(1.0f, 0.6f + 0.4f * heat);
-        DrawVfxSprite(VfxSprite::LavaBlob, p, R * 0.2f * (0.8f + 0.3f * heat), tangent * kRadToDeg, gfx::WithAlpha(WHITE, alpha));
-    }
 }
 
-void WorldRenderer::DrawMagmaZone(const GroundZone& z, float fade, float time) {
-    // Molten floor (no flat disc): scorched ground, many small lava puddles of uneven size scattered over it
-    // (crust plates turning slowly) and fissures from the centre. Trail patches (Infernal Charge) are one puddle.
-    if (!z.small) {
-        DrawVfxSprite(VfxSprite::Scorch, z.position, z.radius * 1.7f, Hash(z.position.x, z.position.y, 3) * 360.0f,
-                      gfx::WithAlpha(WHITE, 0.5f * fade));
-    }
-    const int pools = z.small ? 1 : 6 + static_cast<int>(z.radius / 55.0f);
-    for (int i = 0; i < pools; ++i) {
-        const float a = Hash(z.position.x, z.position.y, i) * kTau;
-        const float d = z.small ? 0.0f : z.radius * (0.12f + 0.78f * std::sqrt(Hash(z.position.x, z.position.y, i + 17)));
-        const Vector2 at = Add(z.position, Scale(FromAngle(a), d));
-        const float size = z.small ? z.radius * 1.1f : z.radius * (0.1f + 0.16f * Hash(z.position.y, z.position.x, i));
-        const float spin = (time * 0.06f * (i % 2 == 0 ? 1.0f : -1.0f) + a) * kRadToDeg;
-        DrawVfxSprite(VfxSprite::LavaPool, at, size, spin, gfx::WithAlpha(WHITE, 0.9f * fade));
-    }
-    if (!z.small) {
-        const int cracks = 6;
-        for (int i = 0; i < cracks; ++i) {
-            const float a = kTau * static_cast<float>(i) / static_cast<float>(cracks) + Hash(z.position.x, z.position.y, 40 + i);
-            const Vector2 at = Add(z.position, Scale(FromAngle(a), z.radius * 0.62f));
-            const float pulse = 0.65f + 0.3f * std::sin(time * 3.0f + static_cast<float>(i));
-            DrawVfxSprite(VfxSprite::MagmaCrack, at, z.radius * 0.36f, a * kRadToDeg, gfx::WithAlpha(WHITE, 0.8f * pulse * fade));
+void WorldRenderer::DrawMythicZone(const GroundZone& z, float fade, float time) {
+    if (fade <= 0.0f) return;
+    const VfxRamp ramp = vfx::PetRamp(z.signature, VfxRamp::White);
+    const Vector2 c = z.position;
+    const float R = z.radius, hx = c.x, hy = c.y;
+    // Stones going round the pet that wears them, larger and smaller, some nearer, some further out.
+    const auto orbit = [&](VfxSprite stone, int count, float distance, float size, float speed) {
+        const float in = Clamp(z.age / 0.3f, 0.0f, 1.0f);
+        for (int i = 0; i < count; ++i) {
+            const float a = time * speed + kTau * (static_cast<float>(i) + 0.4f * Hash(1.0f, 2.0f, i)) / static_cast<float>(count);
+            const float d = distance * (0.85f + 0.3f * Hash(3.0f, 4.0f, i)) * (1.6f - 0.6f * in);
+            const Vector2 foot{c.x + std::cos(a) * d, c.y + std::sin(a) * d * 0.72f};
+            const float lift = R * 0.12f + 5.0f * std::sin(time * 3.0f + static_cast<float>(i));
+            const float s = size * (0.7f + 0.6f * Hash(5.0f, 6.0f, i));
+            DrawVfxSprite(VfxSprite::SoftGlow, foot, s * 1.2f, 0.0f, gfx::WithAlpha(kShade, 0.35f * fade));
+            DrawVfxSprite(stone, {foot.x, foot.y - lift}, s, (a * 0.6f + static_cast<float>(i)) * kRadToDeg, gfx::WithAlpha(WHITE, fade));
+        }
+    };
+    if (z.element == Element::Quake) {
+        switch (z.style) {
+            case quake_zone::kFortress: orbit(VfxSprite::QuakeBoulder, 9, R * 0.62f, R * 0.15f, 0.8f); return;
+            case quake_zone::kShell: orbit(VfxSprite::QuakeCrystal, 7, R * 0.42f, R * 0.1f, 1.7f); return;
+            case quake_zone::kWalls: {  // Earth Guardian: a rampart of boulders heaped along the edge, where nobody gets in
+                const int n = 26;
+                for (int pass = 0; pass < 2; ++pass) {  // the far side first
+                    for (int i = 0; i < n; ++i) {
+                        const float a = kTau * (static_cast<float>(i) + 0.5f * Hash(hx, hy, i)) / static_cast<float>(n);
+                        if ((std::sin(a) > 0.0f) != (pass == 1)) continue;
+                        const float in = Clamp((z.age - 0.012f * static_cast<float>(i)) / 0.16f, 0.0f, 1.0f), out = Clamp(z.remaining / 0.4f, 0.0f, 1.0f);
+                        if (in <= 0.0f) continue;
+                        const float s = R * (0.2f + 0.12f * Hash(hy, hx, i));
+                        const Vector2 p = Add(c, Scale(FromAngle(a), R * (0.97f + 0.09f * Hash(hx, hy, 40 + i))));
+                        DrawVfxSprite(VfxSprite::SoftGlow, {p.x, p.y + s * 0.35f}, s * 1.5f, 0.0f, gfx::WithAlpha(kShade, 0.45f * in * out));
+                        DrawVfxSprite(VfxSprite::QuakeBoulder, {p.x, p.y - (1.0f - in) * 90.0f}, s, Hash(hx, hy, 80 + i) * 360.0f, gfx::WithAlpha(WHITE, in * out));
+                    }
+                }
+                return;
+            }
+            case quake_zone::kRuins: {  // the blocks (World Turtle) and spikes (Gargoyle) thrust up by the Ultimate stand until it closes (owner, 2026-12-23)
+                if (z.visual == 0) return;
+                const bool spikes = z.visual == 2;
+                const float since = z.age - z.riseFrom;
+                struct Stone { Vector2 at; float size, tilt; VfxSprite sprite; };
+                std::array<Stone, 20> stones;
+                const int n = std::min(20, (spikes ? 9 : 11) + static_cast<int>(R / 60.0f));
+                int count = 0;
+                for (int i = 0; i < n; ++i) {
+                    const float u = static_cast<float>(i) / static_cast<float>(n);  // from the middle outwards
+                    const float rise = Clamp((since - z.riseSpan * u) / 0.2f, 0.0f, 1.0f), sink = Clamp((z.remaining - 0.8f * Hash(hy, hx, 520 + i)) / 0.5f, 0.0f, 1.0f);
+                    if (rise * sink <= 0.02f) continue;
+                    const float v = Hash(hx, hy, 560 + i), settle = Clamp(1.0f - (since - z.riseSpan * u) / 0.5f, 0.0f, 1.0f);
+                    Stone& s = stones[static_cast<std::size_t>(count++)];
+                    s.at = Add(c, Scale(FromAngle(2.4f * static_cast<float>(i) + hx), R * (0.34f + 0.58f * u)));
+                    s.at.x += std::sin(time * 40.0f + static_cast<float>(i)) * 2.0f * settle;  // it trembles as it stops
+                    s.sprite = spikes ? VfxSprite::StonePillar : i % 3 == 2 ? VfxSprite::StoneWall : VfxSprite::StrataPlate;
+                    s.size = (spikes ? std::min(R * 0.42f, 112.0f) * (0.62f + 0.38f * v) : R * 0.2f * (0.78f + 0.42f * v)) * sink * (rise + 0.2f * std::sin(kPi * rise));
+                    s.tilt = (Hash(hy, hx, 580 + i) - 0.5f) * (spikes ? 24.0f : 20.0f);
+                }
+                std::sort(stones.begin(), stones.begin() + count, [](const Stone& l, const Stone& r) { return l.at.y < r.at.y; });
+                for (int i = 0; i < count; ++i) {
+                    const Stone& s = stones[static_cast<std::size_t>(i)];
+                    DrawVfxSprite(VfxSprite::SoftGlow, s.at, s.size * 0.8f, 0.0f, gfx::WithAlpha(kShade, 0.5f * fade));
+                    DrawVfxSprite(s.sprite, s.at, s.size, s.tilt, gfx::WithAlpha(WHITE, std::min(1.0f, fade * 1.6f)), {0.5f, spikes ? 0.95f : 0.9f});
+                }
+                return;
+            }
+            default: return;  // the broken ground itself: the art's Shatter
         }
     }
-    BeginBlendMode(BLEND_ADDITIVE);
-    const float pulse = 0.85f + 0.15f * std::sin(time * 4.0f + z.position.x * 0.01f);
-    DrawVfxSprite(VfxSprite::SoftGlow, z.position, z.radius * (z.small ? 2.4f : 1.8f), 0.0f,
-                  gfx::WithAlpha(kLavaOrange, (z.small ? 0.3f : 0.14f) * fade * pulse));
-    EndBlendMode();
+    if (z.element == Element::Magma && !z.small) {  // lava (owner, 2026-12-23); the volcano's storm of rocks has a lake only in its middle
+        VfxField lava = vfx::kit::LavaPool(ramp, c, R * (z.strikes > 0 ? 0.58f : 1.0f), std::max(0.1f, z.age + z.remaining));
+        lava.age = z.age;
+        lava.seed = std::fmod(std::fabs(hx * 0.013f + hy * 0.007f), 1.0f);
+        if (z.strikes > 0) DrawStain(c, R, ramp, fade);
+        DrawBody(lava, time);
+        return;
+    }
+    DrawStain(c, R, ramp, fade);
+    if (z.element == Element::Tidal && z.strikes > 0) {
+        // Kraken's Wrath: a giant maelstrom opens over the whole area (owner, 2026-12-11), a second layer racing inside it.
+        const float u = Clamp(z.age / 0.6f, 0.0f, 1.0f);
+        const float grow = 0.35f + 0.65f * (1.0f - (1.0f - u) * (1.0f - u));
+        DrawVfxSprite(VfxSprite::KrakenMaelstrom, c, R * 2.1f * grow, -time * 55.0f, gfx::WithAlpha(WHITE, 0.88f * fade));
+        DrawVfxSprite(VfxSprite::KrakenMaelstrom, c, R * 1.3f * grow, -time * 95.0f + 70.0f, gfx::WithAlpha(WHITE, 0.35f * fade));
+    }
 }
 
-void WorldRenderer::DrawMagmaProjectile(const Projectile& p, float time) {
-    const float r = p.radius;
-    const float angle = std::atan2(p.velocity.y, p.velocity.x);
-    const bool orb = p.look == ProjectileLook::MagmaOrb;
-    // 1. Heat trail along the recent path (additive), 2. glow round the object.
+void WorldRenderer::DrawMythicProjectile(const Projectile& p, float time) {
+    const VfxRamp ramp = vfx::PetRamp(p.signature, VfxRamp::White);
+    const float r = p.radius, angle = std::atan2(p.velocity.y, p.velocity.x), pulse = 1.0f + 0.06f * std::sin(time * 27.0f + p.spin);
+    struct Look { VfxSprite sprite; float size, tail, spin; };  // spin 0: it points where it flies
+    const Look look = [&]() -> Look {
+        switch (p.look) {
+            case ProjectileLook::MagmaFeather: return {VfxSprite::MagmaFeather, 1.7f, 3.2f, 0.0f};
+            case ProjectileLook::MagmaOrb: return {VfxSprite::None, 0.0f, 2.2f, 0.0f};
+            case ProjectileLook::MagmaBolt: return {VfxSprite::VolcanicRock, 1.0f, 2.8f, 300.0f};
+            case ProjectileLook::GlacialShard: return {VfxSprite::IceShard, 2.4f, 3.4f, 0.0f};
+            case ProjectileLook::GlacialOrb: return {VfxSprite::IceCluster2, 1.9f, 2.6f, 130.0f};
+            case ProjectileLook::GlacialLance: return {VfxSprite::GlacialLance, 4.4f, 3.6f, 0.0f};
+            case ProjectileLook::AbyssOrb: return {VfxSprite::None, 0.0f, 2.4f, 0.0f};
+            case ProjectileLook::TideSpear: return {VfxSprite::TideSpear, 2.6f, 3.4f, 0.0f};
+            case ProjectileLook::ThunderQuill: return {VfxSprite::ThunderQuill, 2.6f, 3.4f, 0.0f};
+            case ProjectileLook::VenomGlob: return {VfxSprite::VenomGlob, 2.1f, 2.4f, 0.0f};
+            case ProjectileLook::VenomSpike: return {VfxSprite::VenomSpike, 1.8f, 3.2f, 0.0f};
+            default: return {VfxSprite::None, 0.0f, 2.4f, 0.0f};
+        }
+    }();
     BeginBlendMode(BLEND_ADDITIVE);
-    for (int i = 0; i < p.trailCount; ++i) {
-        const float t = static_cast<float>(i + 1) / static_cast<float>(p.trail.size());
-        const Color c = gfx::Mix(kGold, kLavaRed, t);
-        DrawVfxSprite(VfxSprite::SoftGlow, p.trail[static_cast<std::size_t>(i)], r * (orb ? 3.0f : 2.2f) * (1.0f - 0.7f * t), 0.0f,
-                      gfx::WithAlpha(c, 0.5f * (1.0f - t)));
-    }
-    DrawVfxSprite(VfxSprite::SoftGlow, p.position, r * (orb ? 4.2f : 3.0f) * (1.0f + 0.07f * std::sin(time * 23.0f)), 0.0f,
-                  gfx::WithAlpha(kLavaOrange, 0.6f));
+    DrawVfxSprite(VfxSprite::SoftGlow, p.position, r * 3.6f * pulse, 0.0f, gfx::WithAlpha(RampTone(ramp, 1), 0.42f));
     EndBlendMode();
-    if (p.look == ProjectileLook::MagmaFeather) {
-        DrawVfxSprite(VfxSprite::MagmaFeather, p.position, r * 1.5f, angle * kRadToDeg, WHITE);
-    } else if (orb) {
-        // A molten ball: crust plates turning over a white-hot core.
-        DrawVfxSprite(VfxSprite::LavaPool, p.position, r * 2.4f, p.spin * 40.0f + time * 90.0f, WHITE);
-        BeginBlendMode(BLEND_ADDITIVE);
-        DrawVfxSprite(VfxSprite::SoftGlow, p.position, r * 1.1f, 0.0f, gfx::WithAlpha(kGold, 0.7f));
-        EndBlendMode();
-    } else {  // Goat's Hellfire: a molten gobbet
-        DrawVfxSprite(VfxSprite::LavaBlob, p.position, r * 1.6f, angle * kRadToDeg, WHITE);
+    DrawComet(p.position, angle, r * (look.sprite == VfxSprite::None ? 1.3f : 0.95f) * pulse, ramp, time, look.tail, 0.5f, p.spin);
+    if (look.sprite != VfxSprite::None) DrawVfxSprite(look.sprite, p.position, r * look.size * pulse, look.spin != 0.0f ? time * look.spin + p.spin * 40.0f : angle * kRadToDeg, WHITE);
+}
+
+void WorldRenderer::DrawRaijuFlash(const Pet& pet, float R, float time) {
+    // Flashstep: the Raiju is a bolt of gold lightning streaking along its path, a burst of light at its head.
+    const Vector2 fwd = FromAngle(pet.facing);
+    const Vector2 head = Add(pet.position, Scale(fwd, R * 0.8f));
+    const Vector2 tail = Sub(pet.position, Scale(fwd, R * 2.6f));
+    BeginBlendMode(BLEND_ADDITIVE);
+    DrawVfxSprite(VfxSprite::SoftGlow, pet.position, R * 3.2f, 0.0f, gfx::WithAlpha(kGold, 0.45f));
+    Jag(tail, head, R * 0.22f, kGold, kGoldHi, 1.0f, std::floor(time * 40.0f), 9, 0.14f);
+    Jag(Add(tail, Scale({-fwd.y, fwd.x}, R * 0.3f)), head, R * 0.08f, kElec, kWhite, 0.9f, std::floor(time * 40.0f) + 5.0f, 8, 0.22f);
+    DrawVfxSprite(VfxSprite::SoftGlow, head, R * 1.2f, 0.0f, gfx::WithAlpha(kGoldHi, 0.9f));
+    EndBlendMode();
+    DrawVfxSprite(VfxSprite::ThunderBurst, head, R * 0.7f, time * 900.0f, gfx::WithAlpha(WHITE, 0.85f));
+}
+
+void WorldRenderer::DrawRaijuBolt(const Pet& pet, float bodyRadius, float time) {
+    // Galloping over water with a rider: the Raiju becomes a thunder beast of golden lightning. Its outline,
+    // spine, legs (still galloping), ears and tail are all jagged bolts redrawn 30 times a second, a glow
+    // underneath, burning white eyes.
+    const float R = bodyRadius * 1.5f;  // the storm form is bigger than the cat, so it shows round the rider
+    const Vector2 fwd = FromAngle(pet.facing);
+    const Vector2 side{-fwd.y, fwd.x};
+    auto P = [&](float x, float y) { return Add(pet.position, Add(Scale(fwd, x * R), Scale(side, y * R))); };
+    const float seed = std::floor(time * 30.0f);
+    const float g = time * 16.0f;  // gallop
+    BeginBlendMode(BLEND_ADDITIVE);
+    DrawVfxSprite(VfxSprite::SoftGlow, pet.position, R * 2.6f, 0.0f, gfx::WithAlpha(kGold, 0.2f));
+    EndBlendMode();  // the bolts in normal blend: they stay gold instead of burning white over the sea
+    // body outline: two flanks from the rump to the shoulders, the head round the front
+    for (int s = -1; s <= 1; s += 2) {
+        const float y = static_cast<float>(s);
+        Jag(P(-0.85f, 0.12f * y), P(-0.35f, 0.42f * y), R * 0.045f, kGold, kWhite, 1.0f, seed + 1.0f * y, 4, 0.12f);
+        Jag(P(-0.35f, 0.42f * y), P(0.35f, 0.38f * y), R * 0.045f, kGold, kWhite, 1.0f, seed + 2.0f * y, 5, 0.12f);
+        Jag(P(0.35f, 0.38f * y), P(0.72f, 0.2f * y), R * 0.045f, kGold, kWhite, 1.0f, seed + 3.0f * y, 4, 0.12f);
+        Jag(P(0.72f, 0.2f * y), P(1.15f, 0.12f * y), R * 0.04f, kGold, kWhite, 1.0f, seed + 4.0f * y, 4, 0.15f);
+        Jag(P(0.82f, 0.18f * y), P(0.7f, 0.5f * y), R * 0.035f, kGold, kWhite, 0.95f, seed + 5.0f * y, 3, 0.15f);  // ear
+        // legs reaching and pushing (front pair and back pair out of step)
+        const float fl = std::sin(g + (s > 0 ? 0.0f : 0.6f));
+        const float bl = std::sin(g + kPi + (s > 0 ? 0.0f : 0.6f));
+        Jag(P(0.45f, 0.32f * y), P(0.55f + 0.42f * fl, 0.62f * y), R * 0.04f, kGold, kWhite, 0.95f, seed + 6.0f * y, 4, 0.15f);
+        Jag(P(-0.55f, 0.32f * y), P(-0.6f + 0.42f * bl, 0.62f * y), R * 0.04f, kGold, kWhite, 0.95f, seed + 7.0f * y, 4, 0.15f);
+        DrawVfxSprite(VfxSprite::SoftGlow, P(1.0f, 0.1f * y), R * 0.16f, 0.0f, gfx::WithAlpha(kWhite, 0.95f));  // eye
     }
+    Jag(P(1.15f, -0.12f), P(1.15f, 0.12f), R * 0.04f, kGold, kWhite, 1.0f, seed + 8.0f, 3, 0.15f);  // muzzle
+    Jag(P(-0.85f, 0.0f), P(1.05f, 0.0f), R * 0.06f, kGold, kWhite, 1.0f, seed + 9.0f, 9, 0.12f);   // spine, the core
+    // the tail streams behind like a bolt
+    Jag(P(-0.85f, 0.0f), P(-2.1f, 0.35f * std::sin(time * 7.0f)), R * 0.045f, kGold, kWhite, 1.0f, seed + 10.0f, 7, 0.22f);
+    if (Flicker(time, 9.0f, pet.position.x * 0.01f, 0.6f) > 0.0f)  // a stray arc off the body now and then
+        Jag(P(Hash(seed, 1.0f, 2) * 1.4f - 0.6f, 0.4f), P(Hash(seed, 2.0f, 3) * 1.4f - 0.9f, 0.95f), R * 0.025f, kElec, kWhite, 0.8f, seed + 11.0f, 4, 0.35f);
+}
+
+void WorldRenderer::DrawGlacialTomb(Vector2 p, float radius, float elapsed, float remaining) {
+    // The Glacial freeze: a block of glacier ice closes over the body from the ground up (0.18 s), stands with
+    // light sliding over it, and starts to crack in the last 0.6 s before it shatters (GlacialShatter).
+    const float grow = Clamp(elapsed / 0.18f, 0.0f, 1.0f);
+    const float size = radius * 3.1f * (0.6f + 0.4f * grow);
+    const float shake = remaining < 0.6f ? std::sin(elapsed * 60.0f) * (0.6f - remaining) * 4.0f : 0.0f;
+    const Vector2 at{p.x + shake, p.y + radius * 0.1f};
+    DrawVfxSprite(VfxSprite::GlacialTomb, at, size, 0.0f, gfx::WithAlpha(WHITE, 0.9f * grow));
+    if (remaining < 0.6f) {
+        const float crack = 1.0f - remaining / 0.6f;
+        DrawVfxSprite(VfxSprite::FrostCrack, {p.x + shake, p.y - radius * 0.1f}, radius * 1.1f, 35.0f, gfx::WithAlpha(WHITE, 0.9f * crack));
+    }
+    BeginBlendMode(BLEND_ADDITIVE);
+    const float sweep = std::fmod(elapsed * 0.6f, 1.0f);  // a glint sliding up the ice
+    DrawVfxSprite(VfxSprite::SoftGlow, {p.x - radius * 0.3f + shake, p.y + radius * 0.3f - sweep * radius * 1.4f}, radius * 0.6f, 0.0f,
+                  gfx::WithAlpha(kIceHi, std::sin(kPi * sweep) * 0.6f * grow));
+    DrawVfxSprite(VfxSprite::SoftGlow, {p.x, p.y}, radius * 2.0f, 0.0f, gfx::WithAlpha(kIce, 0.16f * grow));
+    EndBlendMode();
 }
 
 }  // namespace elymon

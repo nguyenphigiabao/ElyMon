@@ -19,6 +19,7 @@
 #include "render/SpriteDraw.h"
 #include "render/WorldRenderer.h"
 #include "systems/BeastVfx.h"
+#include "systems/MythicVfx.h"
 #include "ui/UI.h"
 #include "world/World.h"
 
@@ -87,12 +88,7 @@ void WorldRenderer::DrawZones(const GameSession& session, float time) {
     DrawChargeTelegraph(session, time);  // Ultimate wind-up area (VfxRenderer.cpp)
     for (const GroundZone& z : session.Combat().Zones()) {
         const float fade = std::min({1.0f, z.age / 0.2f, z.remaining / 0.4f});
-        if (z.element == Element::Magma) { DrawMagmaZone(z, fade, time); continue; }  // Mythical Magma
-        if (z.element == Element::Glacial) { DrawGlacialZone(z, fade, time); continue; }  // Mythical Glacial
-        if (z.element == Element::Tidal) { DrawTidalZone(z, fade, time); continue; }  // Mythical Tidal
-        if (z.element == Element::Thunder) { DrawThunderZone(z, fade, time); continue; }  // Mythical Thunder
-        if (z.element == Element::Quake) { DrawQuakeZone(z, fade, time); continue; }      // Mythical Quake
-        if (z.element == Element::Venom) { DrawVenomZone(z, fade, time); continue; }      // Mythical Venom
+        if (vfx::IsMythicPet(z.signature) || (z.element == Element::Quake && z.style == quake_zone::kRuins)) { DrawMythicZone(z, fade, time); continue; }  // MythicRenderer.cpp
         if (z.style == 1) { DrawWebZone(z, std::min(1.0f, z.remaining / 0.4f), time); continue; }
         if (z.style == 2) { DrawFrogRainZone(z, fade, time); continue; }
         if (z.style >= 3) { DrawBeastZone(z, fade, time); continue; }
@@ -618,24 +614,8 @@ void WorldRenderer::DrawProjectiles(const GameSession& session, float time) {
             DrawWebBall(p, time);
             continue;
         }
-        if (p.look == ProjectileLook::MagmaFeather || p.look == ProjectileLook::MagmaOrb || p.look == ProjectileLook::MagmaBolt) {
-            DrawMagmaProjectile(p, time);  // MythicRenderer.cpp
-            continue;
-        }
-        if (p.look == ProjectileLook::GlacialShard || p.look == ProjectileLook::GlacialOrb || p.look == ProjectileLook::GlacialLance) {
-            DrawGlacialProjectile(p, time);  // GlacialRenderer.cpp
-            continue;
-        }
-        if (p.look == ProjectileLook::AbyssOrb || p.look == ProjectileLook::TideSpear) {
-            DrawTidalProjectile(p, time);  // TidalRenderer.cpp
-            continue;
-        }
-        if (p.look == ProjectileLook::ThunderQuill) {
-            DrawThunderProjectile(p, time);  // ThunderRenderer.cpp
-            continue;
-        }
-        if (p.look == ProjectileLook::VenomGlob || p.look == ProjectileLook::VenomSpike) {
-            DrawVenomMythProjectile(p, time);  // VenomRenderer.cpp
+        if (vfx::IsMythicPet(p.signature)) {
+            DrawMythicProjectile(p, time);  // MythicRenderer.cpp
             continue;
         }
         if (p.element == Element::Water || p.element == Element::Earth) {

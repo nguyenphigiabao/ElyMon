@@ -184,6 +184,8 @@ void PetController::UpdateDash(Pet& pet, float dt, World& world, CollisionSystem
             z.tick.element = z.element;
             z.tick.petTag = pet.dashPayload.petTag;
             z.tick.damage = pet.dashTrailDps * z.tickInterval;
+            z.tick.infernoDps = pet.dashPayload.infernoDps;  // Cerberus: a river of lava
+            z.tick.infernoDuration = pet.dashPayload.infernoDuration;
             z.small = true;
             combat.AddZone(z);
         }
@@ -192,7 +194,7 @@ void PetController::UpdateDash(Pet& pet, float dt, World& world, CollisionSystem
     const bool fire = pet.dashPayload.element == Element::Fire;  // Blazing Dash: VFX v2 (D3)
     const float dirAngle = std::atan2(pet.dashDirection.y, pet.dashDirection.x);
     if (beast) {
-        vfx::BeastDashStep(effects, pet.dashStyle, pet.dashPayload.element, start, dirAngle, pet.dashLeap, dt, pet.dashFx);
+        vfx::BeastDashStep(effects, pet.dashStyle, pet.dashPayload.element, start, dirAngle, pet.dashLeap, dt);
     } else if (fire) {
         vfx::BlazingDashStep(effects, start, dirAngle, dt, pet.dashFx);
     } else if(pet.dashPayload.element==Element::Lightning) {
@@ -227,6 +229,10 @@ void PetController::UpdateDash(Pet& pet, float dt, World& world, CollisionSystem
             }
             vfx::BeastImpact(effects, pet.dashStyle, pet.dashPayload.element, pet.position,
                              std::max(pet.dashImpactRadius, pet.Radius() * 1.6f));
+            if (pet.dashPoolDuration > 0.0f && pet.dashPayload.element == Element::Magma) {
+                combat.LeaveLava(pet.position, pet.dashPoolRadius, pet.dashPoolDuration, pet.dashPayload, effects);
+                pet.dashPoolDuration = 0.0f;
+            }
             if (pet.dashPoolDuration > 0.0f && pet.dashPoolRadius > 0.0f) {
                 // Basilisk Venom Strike: a small pool of venom where the strike ended, still poisoning.
                 GroundZone pool;
@@ -287,7 +293,7 @@ void PetController::UpdateDash(Pet& pet, float dt, World& world, CollisionSystem
                 pillars.style = quake ? quake_zone::kPillars : 2;
                 combat.AddZone(pillars);
                 // Owner 2026-12-13: the shattered ground and the pillars stay ~7 s from the cast (the dive takes ~0.6 s).
-                if (quake) combat.AddQuakeRuins(pillars.position, pillars.radius, 6.4f, 0.2f, pillars.duration, 2);
+                if (quake) combat.AddQuakeRuins(pillars.position, pillars.radius, 7.0f, 0.2f, pillars.duration, 2);
                 pet.dashPillars = 0;
             }
             pet.dashStyle.clear();

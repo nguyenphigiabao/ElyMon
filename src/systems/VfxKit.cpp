@@ -119,6 +119,11 @@ namespace {
 enum class Kin { Fire, Ice, Water, Ink, Earth, Volt, Poison, Leaf };
 Kin KinOf(VfxRamp r) {
     using R = VfxRamp;
+    if (r >= R::PhoenixGold && r <= R::ManticorePlague) {
+        if (r == R::KrakenAbyss) return Kin::Ink;
+        constexpr Kin kMythical[] = {Kin::Fire, Kin::Ice, Kin::Water, Kin::Volt, Kin::Earth, Kin::Poison};
+        return kMythical[(static_cast<int>(r) - static_cast<int>(R::PhoenixGold)) / 3];
+    }
     if (r <= R::MoltenSkin || r == R::StaffFire) return Kin::Fire;
     if (r <= R::Aurora || r == R::StaffIce || r == R::Snow) return Kin::Ice;
     if (r == R::OctoInk) return Kin::Ink;
@@ -141,10 +146,20 @@ VfxField Stain(VfxRamp ramp, Vector2 at, float radius) {
         {0.26f, 0.35f, 0.52f},  // Poison: grass gone bad
         {0.30f, 0.40f, 0.34f},  // Nature: moss
     };
-    const Mark& m = kMarks[static_cast<int>(KinOf(ramp))];
+    Mark m = kMarks[static_cast<int>(KinOf(ramp))];
+    if (ramp == VfxRamp::LeviathanDeep) ramp = VfxRamp::HippoSurf;  // wet ground, not soot: the deep navy is for the water itself
+    if (ramp == VfxRamp::KrakenAbyss) m.pale = 0.42f, m.alpha = 0.5f;
     VfxField f = Base(FieldShape::Stain, at, radius / 0.80f, ramp, {1.0f, 0.0f, m.alpha, 0.0f, m.pale, static_cast<int>(VfxLayer::Ground)});
     f.a = 0.45f;  // a zone's mark has to show where the zone really is
     f.c = m.grain;
+    return f;
+}
+
+VfxField LavaPool(VfxRamp ramp, Vector2 at, float radius, float life) {
+    VfxField f = Base(FieldShape::Lava, at, radius / 0.76f, ramp, {life, 0.55f, 1.0f, 0.55f, 0.0f, static_cast<int>(VfxLayer::Ground)});
+    f.a = Clamp(0.34f / life, 0.0f, 0.5f);
+    f.b = Clamp(0.8f / life, 0.0f, 0.5f);
+    f.c = f.size / 600.0f;
     return f;
 }
 
@@ -237,7 +252,8 @@ void Throw(EffectsSystem& fx, Vector2 at, int count, Matter matter, VfxRamp ramp
     s.lifeMax = toss.life * 1.2f;
     s.spinMin = 3.0f;
     s.spinMax = 14.0f;
-    s.alpha0 = s.alpha1 = 1.0f;
+    s.alpha0 = 1.0f;
+    s.alpha1 = toss.life > 4.0f ? toss.life : 1.0f;  // clamped when drawn: what lies long goes in its last half second
     s.essential = toss.essential;
     s.bounce = 0.3f;
     switch (matter) {
@@ -317,6 +333,57 @@ void Mark(EffectsSystem& fx, VfxSprite sprite, Vector2 at, float size, float ang
     s.lifeMin = s.lifeMax = life;
     s.essential = true;
     fx.Emit(s, at, 1);
+}
+
+void StandAll(EffectsSystem& fx, VfxSprite sprite, std::vector<Post> posts, float life, float rise) {
+    std::sort(posts.begin(), posts.end(), [](const Post& a, const Post& b) { return a.at.y < b.at.y; });
+    for (const Post& p : posts) {
+        Beat beat(fx, p.delay);
+        Stand(fx, sprite, p.at, p.size, p.tilt, life, rise);
+    }
+}
+
+void Stand(EffectsSystem& fx, VfxSprite sprite, Vector2 at, float size, float tilt, float life, float rise, Color tint) {
+    Mark(fx, VfxSprite::SoftGlow, at, size * 0.75f, 0.0f, Color{16, 14, 22, 255}, life, VfxLayer::Under, 1.0f, VfxBlend::Alpha, 0.5f);  // its shadow
+    VfxSpec s;
+    s.sprite = sprite;
+    s.layer = VfxLayer::Over;
+    s.color0 = s.color1 = s.color2 = tint;
+    s.alpha0 = 1.0f;
+    s.alpha1 = std::max(1.0f, life * 1.1f);  // clamped when drawn: it stands whole and goes in its last half second
+    s.alpha2 = 0.0f;
+    s.sizeMin = s.sizeMax = size;
+    s.sizeEnd = 0.97f;
+    s.popIn = Clamp(rise / life, 0.02f, 0.5f);
+    s.speedMin = s.speedMax = 1.5f;  // creeping velocity = rotation, as in Mark
+    s.direction = tilt;
+    s.spread = 0.0f;
+    s.drag = 0.0f;
+    s.alignToVelocity = true;
+    s.randomAngle = false;
+    s.lifeMin = s.lifeMax = life;
+    s.essential = true;
+    fx.Emit(s, at, 1);
+}
+
+Vector2 Planted(Vector2 at, float size, float lean, float reach) { return At(at, kPi * 0.5f + lean, -size * reach); }
+
+void Plant(EffectsSystem& fx, VfxSprite sprite, Vector2 at, float size, float lean, float life, float reach, Color earth) {
+    const float down = kPi * 0.5f + lean;
+    Mark(fx, VfxSprite::SoftGlow, at, size * 1.1f, 0.0f, Color{16, 14, 22, 255}, life, VfxLayer::Under, 1.0f, VfxBlend::Alpha, 0.7f);  // its shadow
+    VfxSpec s;
+    s.sprite = sprite;
+    s.layer = VfxLayer::Under;  // nobody disappears behind a forest of them
+    s.alpha1 = std::max(1.0f, life * 1.1f);
+    s.sizeMin = s.sizeMax = size;
+    s.sizeEnd = 0.98f;
+    s.speedMin = s.speedMax = 0.0f;
+    s.randomAngle = false;
+    s.angle = down;
+    s.lifeMin = s.lifeMax = life;
+    s.essential = true;
+    fx.Emit(s, Planted(at, size, lean, reach), 1);
+    Mark(fx, VfxSprite::Rubble, at, size * 0.8f, Rnd(fx, 0.0f, kTau), earth, life, VfxLayer::Under, 1.0f);  // the earth it threw up hides the point
 }
 
 void Decal(EffectsSystem& fx, VfxSprite sprite, Vector2 at, float size, float angle, Color c, float life, float alpha) {
@@ -502,7 +569,7 @@ void SkyBolt(EffectsSystem& fx, Vector2 at, float size, VfxRamp ramp, float powe
 }
 
 void Gather(EffectsSystem& fx, Vector2 at, float radius, VfxRamp ramp, Matter matter) {
-    if (ramp <= VfxRamp::MoltenSkin) {  // fire is sucked in, it does not turn (owner, 2026-12-23: no whirls of flame)
+    if (KinOf(ramp) == Kin::Fire && ramp != VfxRamp::StaffFire) {  // fire is sucked in, it does not turn (owner, 2026-12-23: no whirls of flame)
         for (int i = 0; i < 9; ++i) {
             const float a = kTau * static_cast<float>(i) / 9.0f + Rnd(fx, -0.2f, 0.2f);
             Beat beat(fx, Rnd(fx, 0.0f, 0.16f));

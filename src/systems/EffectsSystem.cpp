@@ -39,6 +39,18 @@ Color RampTone(VfxRamp ramp, int tone) {
         // Poison: violet and lime, magenta sting, spider lime, frog azure and gold, septic yellow
         {0x3C1466, 0x8A3CD2, 0xB6EE58, 0xF6FFD4}, {0x4A0E50, 0xAE30B4, 0xF07CE2, 0xFFE6FA}, {0x284A0C, 0x76B61C, 0xC8F050, 0xFCFFE4},
         {0x0C1C58, 0x2E6EE0, 0x78E0FF, 0xFFE24C}, {0x2C380C, 0x76862A, 0xCACE52, 0xF8F6BC},
+        // Magma: rebirth gold, black-crusted lava, blood-red hellfire
+        {0xC24A08, 0xFF9A22, 0xFFDE6E, 0xFFFDEE}, {0x2A0E0A, 0xAE2A0E, 0xFF7418, 0xFFDC82}, {0x36040F, 0xC4122E, 0xFF4E3A, 0xFFC27C},
+        // Glacial: packed snow, cut crystal, the blue of a winter storm
+        {0x2C649C, 0x86C2EA, 0xDCF2FF, 0xFFFFFF}, {0x1674B4, 0x58DCF4, 0xCCFFFC, 0xFFFFFF}, {0x122A7A, 0x3672E2, 0x96D2FF, 0xF2FBFF},
+        // Tidal: the deep, ink and violet, bright surf
+        {0x07184A, 0x164EAE, 0x4CB0F2, 0xE6FAFF}, {0x160A32, 0x3E2C80, 0x7E76E2, 0xCCEEFF}, {0x0A6A7C, 0x1EC2BE, 0x94F6E0, 0xFFFFFF},
+        // Thunder, all gold (owner, 2026-12-11): amber storm, white-hot yellow, pale silver gold
+        {0x874004, 0xF29A10, 0xFFDC68, 0xFFFFF0}, {0xB47C00, 0xFFD414, 0xFFF592, 0xFFFFFF}, {0x8E7C58, 0xDCC68A, 0xFFF1C2, 0xFFFFFF},
+        // Quake: savanna dust, moss and jade strata, granite with a hot core
+        {0x483220, 0x9A7244, 0xD8B278, 0xFCE8C2}, {0x2C4632, 0x6C8A58, 0xB2C88E, 0xF0F8CE}, {0x2A2A32, 0x6A6870, 0xB6ACA2, 0xFFC468},
+        // Venom: acid green, the yellow-green stare, violet plague
+        {0x103A08, 0x3CA41C, 0xA2EA38, 0xF6FFC6}, {0x344604, 0x98B012, 0xE2EC46, 0xFFFFD8}, {0x2A0A46, 0x8226B6, 0xCC6AF2, 0xEAFFAE},
         // ElemenStaff: leaf green, fire red, pale ice, deep blue, stone, gold, dark green venom; Warhammer gold
         {0x1E5C22, 0x4FB63C, 0x9BE35C, 0xDDF7A6}, {0x8A1410, 0xEE4420, 0xFFA838, 0xFFF2BC}, {0x4680C2, 0x92D6FC, 0xDCF5FF, 0xFFFFFF}, {0x123A8E, 0x2C74E6, 0x86C6FF, 0xF2FBFF},
         {0x45423E, 0x87827A, 0xC4BEB2, 0xF4EFE4}, {0x8E5A06, 0xF8B71E, 0xFFE884, 0xFFFFFF}, {0x0E3A1E, 0x23803C, 0x7FDB4C, 0xEBFFC0}, {0x7E400A, 0xFFA326, 0xFFDC76, 0xFFFFF0},
@@ -361,10 +373,12 @@ void EffectsSystem::Field(const VfxField& field) {
 }
 
 void EffectsSystem::Break(const VfxBreak& scar) {
-    // Too many: the one nearest its end is already closing, it goes.
+    // Too many: the one nearest its end is already closing, it goes. A small new one never closes a great crater that outlives it.
     if (breaks_.size() >= kMaxBreaks[quality_]) {
-        breaks_.erase(std::min_element(breaks_.begin(), breaks_.end(),
-                                       [](const VfxBreak& a, const VfxBreak& b) { return a.life - a.age < b.life - b.age; }));
+        const auto oldest = std::min_element(breaks_.begin(), breaks_.end(),
+                                             [](const VfxBreak& a, const VfxBreak& b) { return a.life - a.age < b.life - b.age; });
+        if (scar.radius < oldest->radius && scar.life < oldest->life - oldest->age) return;
+        breaks_.erase(oldest);
     }
     breaks_.push_back(scar);
     VfxBreak& b = breaks_.back();

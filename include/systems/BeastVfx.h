@@ -68,7 +68,7 @@ void BeastShield(EffectsSystem&, Element, Vector2 at, float radius);
 
 // Dashes / pounces (PetController::UpdateDash).
 void BeastDashStart(EffectsSystem&, const std::string& fx, Element, Vector2 at, float angle, bool leap);
-void BeastDashStep(EffectsSystem&, const std::string& fx, Element, Vector2 at, float angle, bool leap, float dt, float& accumulator);
+void BeastDashStep(EffectsSystem&, const std::string& fx, Element, Vector2 at, float angle, bool leap, float dt);
 void BeastDashHit(EffectsSystem&, const std::string& fx, Element, Vector2 at);
 void BeastImpact(EffectsSystem&, const std::string& fx, Element, Vector2 at, float radius);
 

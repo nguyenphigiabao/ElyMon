@@ -1,5 +1,7 @@
 #pragma once
 
+#include <vector>
+
 #include "raylib.h"
 #include "systems/EffectsSystem.h"
 #include "systems/VfxField.h"
@@ -37,6 +39,7 @@ void Dome(EffectsSystem& fx, Vector2 at, float radius, VfxRamp ramp, const Look&
 // it simple. So: one soft, still stain (char, frost, damp, dust) and a few small live bits of the element standing on it
 // (flames, frost glints, bubbles, sparks, leaves). Only the Earth pets and the Polar Bear break the ground.
 VfxField Stain(VfxRamp ramp, Vector2 at, float radius);  // the mark alone, for a zone drawn by a renderer
+VfxField LavaPool(VfxRamp ramp, Vector2 at, float radius, float life);  // Magma Mythicals only (owner, 2026-12-23)
 void Trace(EffectsSystem& fx, Vector2 at, float radius, VfxRamp ramp, float life);
 // The same along a line (a charge, a dive).
 void TraceLine(EffectsSystem& fx, Vector2 from, Vector2 to, float halfWidth, VfxRamp ramp, float life);
@@ -87,6 +90,14 @@ Vector2 Around(EffectsSystem& fx, Vector2 at, float radius, float inner = 0.0f);
 void Mark(EffectsSystem& fx, VfxSprite sprite, Vector2 at, float size, float angle, Color c = WHITE, float life = 0.4f,
           VfxLayer layer = VfxLayer::Over, float sizeEnd = 1.12f, VfxBlend blend = VfxBlend::Alpha, float alpha = 1.0f);
 void Decal(EffectsSystem& fx, VfxSprite sprite, Vector2 at, float size, float angle, Color c, float life, float alpha = 0.7f);
+// Something hard that comes up out of the ground and stands there (`at` = its foot), then fades: blocks and pillars of ice,
+// stone spikes, spears planted in the soil. `rise` = seconds it takes to come up. Only where the owner asked for it.
+void Stand(EffectsSystem& fx, VfxSprite sprite, Vector2 at, float size, float tilt, float life, float rise = 0.18f, Color tint = WHITE);
+// A spear or needle stuck point down in the ground, leaning (0: upright). reach: how far its middle stands above the hole, in sizes.
+Vector2 Planted(Vector2 at, float size, float lean, float reach = 2.4f);  // where its middle is
+void Plant(EffectsSystem& fx, VfxSprite sprite, Vector2 at, float size, float lean, float life, float reach = 2.4f, Color earth = WHITE);
+struct Post { Vector2 at; float size, delay, tilt; };
+void StandAll(EffectsSystem& fx, VfxSprite sprite, std::vector<Post> posts, float life, float rise = 0.18f);  // the near ones drawn over the far ones
 // One sprite that travels. align = false keeps it upright (faces), true turns it along the motion.
 void Travel(EffectsSystem& fx, VfxSprite sprite, Vector2 at, float size, float dir, float speed, float drag, float life, bool align,
             Color c = WHITE, VfxLayer layer = VfxLayer::Over, VfxBlend blend = VfxBlend::Alpha, float alpha = 1.0f,

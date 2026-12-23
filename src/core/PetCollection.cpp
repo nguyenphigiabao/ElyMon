@@ -8,6 +8,7 @@
 #include "core/GameSession.h"
 #include "core/MathUtils.h"
 #include "gfx/Palette.h"
+#include "systems/BeastVfx.h"
 #include "systems/MythicVfx.h"
 #include "systems/ElementVfx.h"
 #include "world/World.h"
@@ -91,6 +92,7 @@ void GameSession::UpdateEvolution() {
     if (OwnedPetRecord* r = FindRecord(form->id)) r->evolution = EvolutionStage::Mythical;
     SyncActivePetToCollection();
     elementPetBuff_ = false;
+    const vfx::BeastSignature signature(form->id);
     vfx::MythicEvolution(effects_, form->element, pet_.position, pet_.Radius() * palette::kPetVisualScale * form->artScale);
     effects_.Text({pet_.position.x, pet_.position.y - 150.0f}, "MYTHICAL EVOLUTION!", Color{255, 170, 60, 255}, 34.0f, 2.6f);
     notifications_.Push(before + " evolved into " + form->name + "!", Color{255, 190, 90, 255}, 5.0f);

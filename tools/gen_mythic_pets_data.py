@@ -52,34 +52,39 @@ def stats(hp, atk, df, ms, aspd, rng, heal=1, control=5):
     return {"hp": hp, "atk": atk, "def": df, "moveSpeed": ms, "attackSpeed": aspd, "attackRange": rng, "heal": heal, "control": control}
 
 
+# Owner 2026-12-23: whoever stands on the lava of these three burns, and it hurts. The same fire everywhere (half their
+# ATK a second, kept up 2 s after stepping off; it never stacks); poolRadius / poolDuration: the lava a blow leaves behind.
+LAVA = {"infernoDps": 120, "infernoDuration": 2}
+
 # ---------------------------------------------------------------------------------------------
 # Phoenix - Ranged Burst Mage / Sustain. Fire from the sky: molten feathers, magma orbs, eruptions,
 # a burning dive, and a rebirth that floods the ground with fire and heals.
 # ---------------------------------------------------------------------------------------------
 PHOENIX_SKILLS = [
     sk("magma_feather", "Magma Feather", "Basic", "basicRanged", "m_feather",
-       "Flicks a molten feather that bores into the target.", {"speed": 760, "projectileRadius": 12}, look="magmaFeather"),
+       "Flicks a molten feather that bores into the target and leaves a spot of burning lava.",
+       {"speed": 760, "projectileRadius": 12, "poolDuration": 1.9, "poolRadius": 35, **LAVA}, look="magmaFeather"),
     sk("eternal_flame", "Eternal Flame", "Passive", "passive", "m_feather",
        "Feathers leave a deep magma burn that stacks twice.",
        {"burnDps": 8, "burnAttackScaling": 0.18, "burnDuration": 3.5, "maxStacks": 2}, passive="onHitStatus"),
     sk("magma_orb", "Magma Orb", "Q", "projectile", "m_orb",
-       "Hurls a sphere of boiling magma. It bursts on impact and leaves a pool of lava.",
-       {"damage": L(70, 150), "attackScaling": 0.75, "burnDps": L(8, 16), "burnDuration": 3, "range": 560, "speed": 620,
+       "Hurls a sphere of boiling magma. It bursts on impact and leaves a pool of lava that burns everyone standing in it.",
+       {**LAVA, "damage": L(70, 150), "attackScaling": 0.75, "burnDps": L(8, 16), "burnDuration": 3, "range": 560, "speed": 620,
         "projectileRadius": 22, "explodeRadius": 120, "poolDuration": 3, "poolDps": L(14, 30), "poolRadius": 100,
         "cooldown": L(7, 5)}, targeting="direction", look="magmaOrb"),
     sk("eruption", "Eruption", "E", "groundZone", "m_eruption",
-       "Splits the ground at a point: a magma eruption hurls enemies, then the vent keeps spilling lava.",
-       {"damage": L(80, 160), "attackScaling": 0.8, "radius": L(130, 150), "range": 520, "stunDuration": 0.4,
+       "Splits the ground at a point: a magma eruption hurls enemies, then the vent keeps spilling lava that burns everyone standing in it.",
+       {**LAVA, "damage": L(80, 160), "attackScaling": 0.8, "radius": L(130, 150), "range": 520, "stunDuration": 0.4,
         "burnDps": 10, "burnDuration": 3, "tickDamage": L(16, 32), "duration": 3.5, "tickInterval": 0.5,
         "cooldown": L(11, 9)}, targeting="groundPoint"),
     sk("flame_wings", "Flame Wings", "F", "dash", "m_dive",
-       "Folds its blazing wings and dives on a spot, exploding in a ring of magma on impact.",
-       {"leap": 1, "damage": L(70, 150), "attackScaling": 0.8, "impactRadius": L(130, 150), "dashDistance": L(340, 420),
+       "Folds its blazing wings and dives on a spot, exploding on impact and leaving a pool of burning lava.",
+       {"leap": 1, "poolDuration": 3.4, "poolRadius": L(124, 143), **LAVA, "damage": L(70, 150), "attackScaling": 0.8, "impactRadius": L(130, 150), "dashDistance": L(340, 420),
         "burnDps": 10, "burnDuration": 3, "knockback": 120, "cooldown": L(10, 8)}, targeting="direction"),
     sk("phoenix_rebirth", "Phoenix Rebirth", "R", "nova", "m_rebirth",
        "Rises in a pillar of fire and spreads its wings: a legendary firestorm scorches everything around, the "
-       "ground keeps burning, the Phoenix heals and its partner is shielded.",
-       {"chargeTime": 0.6, "radius": [300, 330, 360], "damage": [200, 280, 360], "attackScaling": 1.3,
+       "ground turns to burning lava, the Phoenix heals and its partner is shielded.",
+       {**LAVA, "chargeTime": 0.6, "radius": [300, 330, 360], "damage": [200, 280, 360], "attackScaling": 1.3,
         "burnDps": [16, 20, 24], "burnDuration": 5, "maxStacks": 2, "tickDamage": [24, 32, 40], "duration": 5,
         "tickInterval": 0.5, "knockback": 180, "selfHeal": [300, 450, 600], "healScaling": 0.5,
         "playerShield": [150, 220, 300], "cooldown": [60, 54, 48]}, targeting="selfArea"),
@@ -96,8 +101,8 @@ CHIMERA_SKILLS = [
     sk("volcanic_hide", "Volcanic Hide", "Passive", "passive", "m_maul",
        "Plates of volcanic rock: the Chimera takes 25% less damage.", {"damageReductionPct": 25}, passive="petArmor"),
     sk("goat_hellfire", "Goat's Hellfire", "Q", "projectile", "m_goat",
-       "The goat head bleats and spits three bolts of magma that burst on impact.",
-       {"count": 3, "spreadAngle": 26, "damage": L(45, 85), "attackScaling": 0.5, "burnDps": 8, "burnDuration": 3,
+       "The goat head bleats and spits three bolts of magma that burst into pools of burning lava.",
+       {"poolDuration": 3.2, "poolRadius": 70, **LAVA, "count": 3, "spreadAngle": 26, "damage": L(45, 85), "attackScaling": 0.5, "burnDps": 8, "burnDuration": 3,
         "range": 520, "speed": 700, "projectileRadius": 16, "explodeRadius": 70, "cooldown": L(7, 5)},
        targeting="direction", look="magmaBolt"),
     sk("serpent_lash", "Serpent Lash", "E", "cone", "m_tail",
@@ -105,12 +110,12 @@ CHIMERA_SKILLS = [
        {"angle": 150, "range": L(210, 250), "damage": L(70, 130), "attackScaling": 0.7, "slowPct": 40, "slowDuration": 2,
         "burnDps": 8, "burnDuration": 3, "cooldown": L(9, 7)}, targeting="cone"),
     sk("molten_pounce", "Molten Pounce", "F", "dash", "m_pounce",
-       "Leaps onto a spot and slams down in a magma shockwave that stuns; the armour hardens into a shield.",
-       {"leap": 1, "damage": L(80, 160), "attackScaling": 0.85, "impactRadius": L(120, 140), "dashDistance": L(300, 380),
+       "Leaps onto a spot and slams down in a magma shockwave that stuns and leaves burning lava; the armour hardens into a shield.",
+       {"leap": 1, "poolDuration": 3.6, "poolRadius": L(126, 147), **LAVA, "damage": L(80, 160), "attackScaling": 0.85, "impactRadius": L(120, 140), "dashDistance": L(300, 380),
         "stunDuration": L(0.6, 1.0), "selfShield": L(100, 220), "duration": 4, "cooldown": L(11, 9)}, targeting="direction"),
     sk("volcanic_eruption", "Volcanic Eruption", "R", "groundZone", "m_volcano",
-       "Roars a volcano out of the ground: it erupts, hurling burning rock over the whole area for four seconds.",
-       {"chargeTime": 0.6, "range": 560, "radius": [260, 285, 310], "strikes": [8, 10, 12], "duration": 4,
+       "Roars a volcano out of the ground: it erupts, hurling burning rock over the whole area for four seconds. Everyone standing in the lava burns.",
+       {**LAVA, "chargeTime": 0.6, "range": 560, "radius": [260, 285, 310], "strikes": [8, 10, 12], "duration": 4,
         "damage": [40, 50, 60], "attackScaling": 0.3, "burnDps": 14, "burnDuration": 4, "cooldown": [60, 54, 48]},
        targeting="groundPoint"),
 ]
@@ -131,8 +136,8 @@ CERBERUS_SKILLS = [
         "burnDuration": 3, "stunDuration": L(0.5, 0.9), "lifestealPct": 10, "range": 320, "cooldown": L(8, 6)},
        targeting="unit"),
     sk("infernal_charge", "Infernal Charge", "E", "dash", "m_charge",
-       "Lowers its heads and charges, leaving a river of lava behind; the end of the charge explodes in magma.",
-       {"damage": L(60, 120), "attackScaling": 0.7, "dashDistance": L(320, 400), "pathWidth": 80,
+       "Lowers its heads and charges, leaving a river of burning lava behind; the end of the charge explodes in magma.",
+       {"poolDuration": 3.6, "poolRadius": L(137, 158), **LAVA, "damage": L(60, 120), "attackScaling": 0.7, "dashDistance": L(320, 400), "pathWidth": 80,
         "impactRadius": L(130, 150), "knockback": 150, "trailDps": L(14, 30), "trailDuration": 3, "burnDps": 8,
         "burnDuration": 3, "cooldown": L(10, 8)}, targeting="direction"),
     sk("hellfire_roar", "Hellfire Roar", "F", "selfPulse", "m_roar",
@@ -141,9 +146,9 @@ CERBERUS_SKILLS = [
         "defenseReductionPct": L(20, 40), "duration": 4, "burnDps": 8, "burnDuration": 3, "cooldown": L(14, 10)},
        targeting="selfArea"),
     sk("gates_of_hell", "Gates of Hell", "R", "nova", "m_hellgate",
-       "Tears the ground open: magma fissures spread, giant lava pillars erupt across the area, and the cracks "
-       "keep burning. Everything inside is stunned; Cerberus feeds on the damage.",
-       {"chargeTime": 0.6, "radius": [340, 370, 400], "damage": [220, 300, 380], "attackScaling": 1.4,
+       "Tears the ground open: magma fissures spread, giant lava pillars erupt across the area, and the lava "
+       "burns everyone standing in it. Everything inside is stunned; Cerberus feeds on the damage.",
+       {**LAVA, "chargeTime": 0.6, "radius": [340, 370, 400], "damage": [220, 300, 380], "attackScaling": 1.4,
         "burnDps": [16, 20, 24], "burnDuration": 5, "maxStacks": 2, "stunDuration": [0.8, 1.0, 1.2],
         "tickDamage": [28, 36, 44], "duration": 5, "tickInterval": 0.5, "lifestealPct": 15, "cooldown": [60, 54, 48]},
        targeting="selfArea"),
@@ -154,7 +159,7 @@ CERBERUS_SKILLS = [
 # GLACIAL batch (owner spec 2026-12-10): blizzards, cold wind, frost, ice crystals, wide freezes, heavy
 # ice impacts. A Glacial freeze holds normal targets 3 s and bosses 2.5 s (StatusRules glacialFreeze /
 # glacialBossFreeze, not shortened by the boss hard-CC rule) and shatters off the body when it ends.
-# fx names start with "g_" (GlacialVfx).
+# fx names start with "g_" (src/systems/pets/GlacialPets.cpp).
 # =============================================================================================
 def gk(*a, **k):
     return sk(*a, element="Glacial", **k)
@@ -257,7 +262,7 @@ WYRM_SKILLS = [
 
 # =============================================================================================
 # TIDAL batch (owner spec 2026-12-10): giant waves, whirlpools, tides, water pressure, the deep sea.
-# fx names start with "t_" (TidalVfx). New mechanics: a Tidal zone keeps pulling toward its centre
+# fx names start with "t_" (src/systems/pets/TidalPets.cpp). New mechanics: a Tidal zone keeps pulling toward its centre
 # ("tickPull") and can collapse in a final burst ("endDamage" / "endScaling" / "endStun"); a target skill
 # can splash around the target ("splashRadius" / "splashPct").
 # =============================================================================================
@@ -366,7 +371,7 @@ HIPPOCAMPUS_SKILLS = [
 # THUNDER batch (owner spec 2026-12-10): thunder, storms and the energy of the sky. Branching natural
 # lightning, storm clouds, flashes, bolts striking the ground, energy jumping between targets; the sound
 # is real thunder (clap, rolling, echoing), never a plain electronic zap. fx names start with "s_" (storm,
-# ThunderVfx). New mechanics: a storm zone of strikes can end in a final thunderclap ("endDamage" /
+# src/systems/pets/ThunderPets.cpp). New mechanics: a storm zone of strikes can end in a final thunderclap ("endDamage" /
 # "endScaling" / "endStun"); a chain can end in a finishing blow around its last target ("finishRadius" /
 # "finishDamage" / "finishScaling" / "finishStun"); Thunder whirlwinds pull toward their centre ("tickPull").
 # =============================================================================================
@@ -475,7 +480,7 @@ PEGASUS_SKILLS = [
 # QUAKE batch (owner spec 2026-12-11, "ĐỢT 4 – QUAKE"): seismic power, mountain rock and the destruction of
 # the ground itself. Strata cracking open, giant boulders, dust, shock fronts, tremors and collapsing ground;
 # the sound is grinding stone, breaking strata, deep heavy impacts and rumbling quakes. fx names start with
-# "q_" (QuakeVfx). New mechanics: a zone can ride with its pet ("Stone Fortress" aura, the "Fortress Shell"
+# "q_" (src/systems/pets/QuakePets.cpp). New mechanics: a zone can ride with its pet ("Stone Fortress" aura, the "Fortress Shell"
 # that ends in a shockwave: selfBuff + tickDamage / endDamage); the World Turtle's walls of stone push enemies
 # out of the ring they enclose (groundZone q_guardian); a leap can raise stone pillars where it lands
 # ("pillars" / "pillarDamage" / "pillarScaling", Colossus Awakening).
@@ -589,7 +594,7 @@ GARGOYLE_SKILLS = [
 # =============================================================================================
 # VENOM batch (owner spec 2026-12-13, "ĐỢT 6 – VENOM"): deadly venom, corrosion, toxins and destruction from
 # within. Toxic mist, corrosive liquid, toxic clouds and pools, venom that spreads and builds up on the target
-# (Poison stacks up to 8-10 here). fx names start with "v_" (VenomVfx); the poison of a Venom pet is marked
+# (Poison stacks up to 8-10 here). fx names start with "v_" (src/systems/pets/VenomPets.cpp); the poison of a Venom pet is marked
 # (StatusEffect::strength2) so every damage tick on its victims plays a corrosive hit that grows fiercer with
 # the stacks. New mechanics: a "volley" of bites, one per head, at the enemies around the Hydra ("bites"); a
 # dash can leave a pool where it ends ("poolDuration" / "poolDps" / "poolRadius"); a storm can open with a

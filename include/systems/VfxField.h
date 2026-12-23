@@ -26,9 +26,10 @@ enum class FieldShape : std::uint8_t {
     Stain,   // a mark on ground that stays whole: one soft tone, still. a = ragged, b = 0 charred .. 1 pale, c = grain
     Comet,   // the body of a projectile: round head at +X, tail burning off behind it. a = tail length
     Dome,    // a shell of energy seen from above: bright rim, thin inside
+    Lava,    // lava: black crust in plates, fire in the cracks (owner's picture, 2026-12-23); only for the Magma Mythicals. a = part of its life it spreads, b = part it cools, c = size / 600
 };
 
-// Four tones each: dark rim, body, bright, core. One ramp per Base Pet, so two pets of an element never share a fire.
+// Four tones each: dark rim, body, bright, core. One ramp per pet, so two pets of an element never share a fire.
 enum class VfxRamp : std::uint8_t {
     // Fire
     FoxFire, HoundEmber, TigerFlame, LionSun, MoltenSkin,
@@ -42,6 +43,13 @@ enum class VfxRamp : std::uint8_t {
     CheetahVolt, JaguarStorm, EagleGold, EelPlasma, FalconCyan,
     // Poison
     CobraViolet, ScorpionSting, TarantulaLime, FrogAzure, KomodoRot,
+    // Mythical Pets, three to an element: Magma, Glacial, Tidal, Thunder, Quake, Venom
+    PhoenixGold, ChimeraMagma, CerberusBlood,
+    YetiAvalanche, QilinCrystal, WyrmStorm,
+    LeviathanDeep, KrakenAbyss, HippoSurf,
+    ThunderbirdAmber, RaijuFlare, PegasusSilver,
+    BehemothDust, TurtleMoss, GargoyleGranite,
+    HydraAcid, BasiliskGaze, ManticorePlague,
     // Weapons: the seven ElemenStaff elements in the owner's colours, the Warhammer's gold
     StaffNature, StaffFire, StaffIce, StaffWater, StaffEarth, StaffVolt, StaffPoison, HammerGold,
     // Shared matter

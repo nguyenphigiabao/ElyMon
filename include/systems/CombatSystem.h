@@ -27,7 +27,7 @@ enum class ProjectileLook : std::uint8_t { Orb, Shard, Feather, Bubble, Stone, B
                                           AbyssOrb, TideSpear,   // Mythical Tidal (2026-12-10)
                                           ThunderQuill,          // Mythical Thunder (2026-12-10)
                                           VenomGlob, VenomSpike };  // Mythical Venom (2026-12-13)
-// GroundZone::style for Mythical Venom zones (VenomRenderer, VenomVfx).
+// GroundZone::style for Mythical Venom zones (render/MythicRenderer.cpp, systems/pets/VenomPets.cpp).
 namespace venom_zone {
 constexpr std::uint8_t kPool = 0;     // a corrosive pool (spit, spikes, Venom Strike, trails)
 constexpr std::uint8_t kStorm = 1;    // Eternal Venom: the toxic storm
@@ -36,7 +36,7 @@ constexpr std::uint8_t kCorrode = 3;  // Corrosive Tail: corroding splash round 
 constexpr std::uint8_t kSpikes = 4;   // Plague Execution: giant venom spikes raining down
 constexpr std::uint8_t kPlague = 5;   // Plague Execution: the plague cloud left after the explosion
 }  // namespace venom_zone
-// GroundZone::style for Mythical Quake zones (QuakeRenderer, QuakeVfx).
+// GroundZone::style for Mythical Quake zones (render/MythicRenderer.cpp, systems/pets/QuakePets.cpp).
 namespace quake_zone {
 constexpr std::uint8_t kQuake = 1;      // Worldbreaker: quake ground under boulders (storm of strikes)
 constexpr std::uint8_t kFortress = 2;   // Stone Fortress: jagged rock grinding round the Behemoth
@@ -46,7 +46,7 @@ constexpr std::uint8_t kBroken = 5;     // Continental Collapse: the broken, hea
 constexpr std::uint8_t kDustWhirl = 6;  // Earthen Wings: a whirl of dust and stone shards
 constexpr std::uint8_t kPillars = 7;    // Colossus Awakening: pillars erupting round the landing (storm of strikes)
 constexpr std::uint8_t kRuins = 8;      // the Ultimates' aftermath (owner 2026-12-13): broken ground, rock and walls jutting
-                                        // up, left standing 10 s (Behemoth, World Turtle) / 7 s (Gargoyle); never hits
+                                        // up, left standing about 7 s (owner 2026-12-23); never hits
 constexpr std::uint8_t kHidden = 9;     // a zone that only does its gameplay (its look is drawn by a kRuins zone)
 }  // namespace quake_zone
 
@@ -151,6 +151,10 @@ public:
         zones_.push_back(z);
     }
 
+    // Owner 2026-12-23: the lava a Magma Mythical's blow leaves behind burns every enemy standing on it (the Inferno of
+    // the skill that left it) and draws its own pool, so what is seen is what burns. `delay`: a rock still falling.
+    void LeaveLava(Vector2 at, float radius, float seconds, const HitPayload& from, EffectsSystem& effects, float delay = 0.0f);
+
     // Damage, statuses and knockback on one unit (shared by every behaviour).
     void ApplyHit(int unitId, const HitPayload& payload, Vector2 from, UnitSystem& units, EffectsSystem& effects);
     // Area hits; return the number of units hit.
@@ -175,6 +179,9 @@ private:
 
     std::vector<Projectile> projectiles_;
     std::vector<GroundZone> zones_;
+    struct Lava { Vector2 at; float radius, delay, remaining; HitPayload burn; };
+    std::vector<Lava> lava_;
+    float lavaTimer_ = 0.0f;
     std::vector<std::pair<int, float>> lifesteal_;
     std::uint32_t critRng_ = 0x2545F491u;  // critical hits (own stream: VFX randomness never changes gameplay)
 };

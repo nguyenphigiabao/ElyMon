@@ -730,8 +730,8 @@ void GameSession::UpdateMythicAura(float dt) {
         const float R = pet_.Radius() * palette::kPetVisualScale * d.artScale;
         const float moving = std::min(1.0f, Length(pet_.velocity) / 150.0f);
         const float intensity = 1.0f + 1.5f * pet_.castAnim + 0.8f * pet_.attackAnim + (pet_.Charging() ? 2.0f : 0.0f);
-        vfx::MythicAuraTick(effects_, d.id, pet_.position, R, pet_.facing, moving, intensity, dt, mythicAuraAcc_, mythicStepTimer_);
-        if (pet_.boltForm) vfx::RaijuBoltTick(effects_, pet_.position, R, pet_.facing, dt, raijuBoltAcc_);
+        vfx::MythicAuraTick(effects_, d.id, pet_.position, R, pet_.facing, moving, intensity, dt, mythicStepTimer_);
+        if (pet_.boltForm) vfx::RaijuBoltTick(effects_, pet_.position, R, pet_.facing, dt);
     }
     if (audio_ == nullptr) return;
     mythicLoopRetry_ = std::max(0.0f, mythicLoopRetry_ - dt);

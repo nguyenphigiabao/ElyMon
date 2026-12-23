@@ -517,7 +517,7 @@ CastResult SkillSystem::Execute(Pet& pet, const SkillData& s, int r, Vector2 aim
                     pet.dashPillarHit.knockback = 0.0f;
                     pet.dashPillarHit.stunDuration = 0.15f;
                 }
-                // Basilisk Venom Strike: a small pool of venom is left where the strike ends.
+                // Basilisk Venom Strike: a small pool of venom is left where the strike ends. Magma Mythicals: lava.
                 pet.dashPoolRadius = s.Get("poolRadius", r);
                 pet.dashPoolDuration = s.Get("poolDuration", r);
                 pet.dashPoolDps = s.Get("poolDps", r);
@@ -582,6 +582,8 @@ CastResult SkillSystem::Execute(Pet& pet, const SkillData& s, int r, Vector2 aim
                     z.tick.element = s.element;
                     z.tick.petTag = pet.Tag();
                     z.tick.damage = s.Get("tickDamage", r) * z.tickInterval;
+                    z.tick.infernoDps = s.Get("infernoDps", r);  // Phoenix Rebirth, Gates of Hell: lava
+                    z.tick.infernoDuration = s.Get("infernoDuration", r);
                     if ((s.element == Element::Tidal || s.element == Element::Quake) && s.Has("slowPct")) {
                         // Wrath of the Deep: the flood drags at legs; Continental Collapse / Earthen Wings: broken ground, dust
                         z.tick.slowPct = s.Get("slowPct", r) / 100.0f;
@@ -599,10 +601,10 @@ CastResult SkillSystem::Execute(Pet& pet, const SkillData& s, int r, Vector2 aim
                     if (s.element == Element::Tidal) z.style = 4;  // the flood left by the tsunami
                     if (s.element == Element::Quake) z.style = s.fx == "q_wings" ? quake_zone::kDustWhirl : quake_zone::kBroken;
                     if (s.fx == "q_collapse") {
-                        // Continental Collapse (owner 2026-12-13): the deformed battlefield stays 10 s; the damage zone keeps
+                        // Continental Collapse (owner 2026-12-13): the deformed battlefield outlives the damage (7 s, 2026-12-23); the damage zone keeps
                         // its own duration, the ruins draw the look of both.
                         z.style = quake_zone::kHidden;
-                        combat.AddQuakeRuins(pet.position, radius, std::max(10.0f, z.duration), 0.15f, 0.9f, 1);
+                        combat.AddQuakeRuins(pet.position, radius, std::max(7.0f, z.duration), 0.3f, 0.7f, 1);
                     }
                     z.visual = 6;
                     combat.AddZone(z);
@@ -689,9 +691,9 @@ CastResult SkillSystem::Execute(Pet& pet, const SkillData& s, int r, Vector2 aim
                     storm.visual = mythic ? 6 : 5;  // Magma: a volcano, Glacial: falling ice, Tidal: tentacles; not a thunderstorm
                     storm.style = s.fx == "g_zero" ? 2 : 1;  // Glacial: 1 ice spears fall (Qilin), 2 ice pillars rise (Wyrm)
                     if (s.element == Element::Thunder) storm.style = s.fx == "s_wrath" ? 2 : 1;  // 2 = the great thunderstorm
-                    if (s.element == Element::Quake) {  // Worldbreaker: boulders burst up; the broken ground stays 10 s
+                    if (s.element == Element::Quake) {  // Worldbreaker: boulders burst up; the broken ground stays 7 s after the last blow
                         storm.style = quake_zone::kQuake;
-                        combat.AddQuakeRuins(at, radius, std::max(10.0f, storm.duration + 1.0f), 0.3f, storm.duration * 0.9f, 0);
+                        combat.AddQuakeRuins(at, radius, storm.duration + 7.0f, 0.3f, storm.duration * 0.9f, 0);
                     }
                     if (s.element == Element::Venom) storm.style = s.fx == "v_stare" ? venom_zone::kStare : venom_zone::kStorm;
                     if (s.Has("endDamage")) {  // Wrath of the Storm: the storm ends in a thunderclap over the whole area
@@ -1144,6 +1146,10 @@ void SkillSystem::PerformBasicAttack(Pet& pet, int unitId, UnitSystem& units, Co
     p.range = pet.AttackRange() * 3.0f + 200.0f;
     p.homingUnit = unitId;
     p.payload = payload;
+    p.poolDuration = basic->Get("poolDuration", 0);  // Phoenix: a feather leaves a spot of lava
+    p.poolRadius = basic->Get("poolRadius", 0);
+    p.payload.infernoDps = basic->Get("infernoDps", 0);
+    p.payload.infernoDuration = basic->Get("infernoDuration", 0);
     if (!basic->fx.empty()) {
         p.signature = vfx::CurrentBeastSignature();
         vfx::BeastShot(effects, basic->fx, basic->element, p.position, pet.facing);

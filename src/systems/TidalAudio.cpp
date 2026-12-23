@@ -3,7 +3,7 @@
 #include "systems/SfxSynth.h"
 
 // Mythical Pets, TIDAL batch (2026-12-10): original layered synthesis for the Leviathan, the Kraken and the
-// Hippocampus ("tidal/*", TidalVfx plays them through EffectsSystem). Owner brief: cinematic sea - waves,
+// Hippocampus ("tidal/*", pets/TidalPets.cpp plays them through EffectsSystem). Owner brief: cinematic sea - waves,
 // swirling water, water pressure, big waves crashing, water rebounding, the tide; the Ultimates are giant
 // waves. Each sound stacks a deep body (sub swell, pressure thump, abyssal rumble), a texture (surf wash, foam
 // hiss, bubbles, droplets) and a transient (splash, slap, crack of water). Files in

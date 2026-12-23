@@ -92,6 +92,7 @@ Color CombatSystem::ElementAccent(Element e) {
 void CombatSystem::Clear() {
     projectiles_.clear();
     zones_.clear();
+    lava_.clear();
     lifesteal_.clear();
 }
 
@@ -291,6 +292,16 @@ void CombatSystem::AddZone(const GroundZone& zone) {
     zones_.back().signature = vfx::CurrentBeastSignature();
 }
 
+void CombatSystem::LeaveLava(Vector2 at, float radius, float seconds, const HitPayload& from, EffectsSystem& effects, float delay) {
+    Lava pool{at, radius, delay, seconds, {}};
+    pool.burn.element = from.element;
+    pool.burn.petTag = from.petTag;
+    pool.burn.infernoDps = from.infernoDps;
+    pool.burn.infernoDuration = from.infernoDuration;
+    lava_.push_back(pool);
+    vfx::MythicLava(effects, at, radius, seconds, delay);
+}
+
 namespace {
 // A Base Pet's shot lands: its personal mark (2026-12-07 review 2), on top of the projectile's own hit look.
 void SignatureMark(const Projectile& p, EffectsSystem& effects, float power) {
@@ -303,7 +314,9 @@ void SignatureMark(const Projectile& p, EffectsSystem& effects, float power) {
 void CombatSystem::Explode(const Projectile& p, const World& world, UnitSystem& units, EffectsSystem& effects) {
     SignatureMark(p, effects, 1.6f);
     HitCircle(p.position, p.explodeRadius, p.payload, units, effects);
-    if (p.poolDuration > 0.0f) {
+    if (p.poolDuration > 0.0f && p.poolDps <= 0.0f && p.element == Element::Magma) {
+        LeaveLava(p.position, p.poolRadius, p.poolDuration, p.payload, effects);
+    } else if (p.poolDuration > 0.0f) {
         GroundZone z;
         z.element = p.element;
         z.position = p.position;
@@ -314,6 +327,8 @@ void CombatSystem::Explode(const Projectile& p, const World& world, UnitSystem& 
         z.tick.element = p.element;
         z.tick.petTag = p.payload.petTag;
         z.tick.damage = p.poolDps * z.tickInterval;
+        z.tick.infernoDps = p.payload.infernoDps;  // Magma Orb: lava
+        z.tick.infernoDuration = p.payload.infernoDuration;
         if (p.poolSlowPct > 0.0f) {
             z.tick.slowPct = p.poolSlowPct;
             z.tick.slowDuration = 0.8f;
@@ -433,12 +448,8 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
         const bool stormLook = p.look == ProjectileLook::StormFeather || p.look == ProjectileLook::Plasma;
         const bool plasmaLook = p.look == ProjectileLook::Plasma;
         const bool webLook = p.look == ProjectileLook::WebBall;
-        const bool magmaLook = p.look == ProjectileLook::MagmaFeather || p.look == ProjectileLook::MagmaOrb || p.look == ProjectileLook::MagmaBolt;
-        const bool glacialLook = p.look == ProjectileLook::GlacialShard || p.look == ProjectileLook::GlacialOrb || p.look == ProjectileLook::GlacialLance;
-        const bool tidalLook = p.look == ProjectileLook::AbyssOrb || p.look == ProjectileLook::TideSpear;
-        const bool thunderLook = p.look == ProjectileLook::ThunderQuill;
-        const bool venomMythLook = p.look == ProjectileLook::VenomGlob || p.look == ProjectileLook::VenomSpike;
-        if (venomMythLook || fireLook || venomLook || iceLook || newLook || stormLook || webLook || magmaLook || glacialLook || tidalLook || thunderLook) {
+        const bool mythicLook = vfx::IsMythicPet(p.signature);
+        if (fireLook || venomLook || iceLook || newLook || stormLook || webLook || mythicLook) {
             // Visual-only comet tail history (60 Hz) and the travel emitter.
             p.trailTimer += dt;
             if (p.trailTimer >= 1.0f / 60.0f) {
@@ -447,22 +458,12 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
                 p.trail[0] = p.position;
                 p.trailCount = std::min(p.trailCount + 1, static_cast<int>(p.trail.size()));
             }
-            if (venomMythLook) {
-                vfx::VenomMythTravel(effects, p.position, p.velocity, p.radius, p.look == ProjectileLook::VenomSpike ? 1 : 0, dt, p.fxAccum);
-            } else if (thunderLook) {
-                vfx::ThunderTravel(effects, p.position, p.velocity, p.radius, 0, dt, p.fxAccum);
-            } else if (tidalLook) {
-                vfx::TidalTravel(effects, p.position, p.velocity, p.radius, p.look == ProjectileLook::TideSpear ? 1 : 0, dt, p.fxAccum);
-            } else if (glacialLook) {
-                vfx::GlacialTravel(effects, p.position, p.velocity, p.radius, static_cast<int>(p.look) - static_cast<int>(ProjectileLook::GlacialShard), dt, p.fxAccum);
-            } else if (magmaLook) {
-                vfx::MagmaTravel(effects, p.position, p.velocity, p.radius, p.look == ProjectileLook::MagmaFeather, dt, p.fxAccum);
-            } else if (stormLook) {
+            if (stormLook) {
                 vfx::StormTravel(effects, p.position, p.velocity, plasmaLook, dt, p.fxAccum);
             } else if (webLook) {
                 vfx::WebTravel(effects, p.position, p.velocity, dt, p.fxAccum);
             } else if (!p.signature.empty() && vfx::BeastTravel(effects, p.position, p.velocity, p.radius, dt)) {
-                // the Base Pet's own trail
+                // the pet's own trail
             } else if (tidal) {
                 vfx::TidalSurgeTravel(effects, p.position, p.velocity, p.radius, dt);
             } else if(newLook) {
@@ -525,6 +526,9 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
             }
             ApplyHit(p.homingUnit >= 0 ? u.id : units.WeakPoint(u.id, p.position), p.payload, Sub(p.position, p.velocity), units, effects);
             SignatureMark(p, effects, p.homingUnit >= 0 ? 0.8f : 1.0f);
+            if (p.poolDuration > 0.0f && p.element == Element::Magma) {  // the Phoenix's feathers
+                LeaveLava({p.position.x, p.position.y + p.radius}, p.poolRadius, p.poolDuration, p.payload, effects);
+            }
             if (!p.signature.empty() && !stormLook && !webLook) {
                 // A Base Pet borrowing a starter's bolt (salamander ember, tarantula hairs, frog dart, octopus
                 // ink): its own mark above replaces the starter's hit look.
@@ -593,58 +597,32 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
             z.age+=dt;z.remaining-=dt;
             while(z.strikesDone<z.strikes && z.age+0.0001f>=z.strikesDone*z.tickInterval){
                 // Each storm pulse strikes all currently living targets in the area.
-                const bool magma = z.element == Element::Magma;  // Volcanic Eruption: burning rock rains down
-                const bool glacial = z.element == Element::Glacial;  // Eternal Winter spears / Absolute Zero pillars
-                const bool tidal = z.element == Element::Tidal;      // Kraken's Wrath: giant arms pound the field
-                const bool thunder = z.element == Element::Thunder;  // Lightning Barrage / Wrath of the Storm: bolts
-                const bool quake = z.element == Element::Quake;      // Worldbreaker boulders / Colossus pillars burst up
-                const bool venom = z.element == Element::Venom;      // Eternal Venom torrents / Death Stare / venom spikes
+                // A Mythical storm: burning rock, ice spears, the Kraken's arms, bolts, boulders, torrents of venom.
+                const bool mythic = vfx::IsMythicPet(z.signature);
+                const auto fall = [&](Vector2 at, float size) {
+                    vfx::MythicStrikeFall(effects, at, size, z.style);
+                    if (z.element == Element::Magma) LeaveLava(at, 54.0f * size, 2.6f, z.tick, effects, 0.28f);  // 0.28 s: the rock's fall (MagmaPets.cpp)
+                };
                 for (const auto& u : units.Units()) {
                     if (!u.alive || DistanceSq(u.position,z.position) > (z.radius+u.radius)*(z.radius+u.radius)) continue;
                     const Vector2 at = u.position;
                     ApplyHit(u.id,z.tick,z.position,units,effects);
-                    if (magma) vfx::MagmaBomb(effects, at, 1.0f);
-                    else if (glacial) vfx::GlacialStrikeFall(effects, at, 1.0f, z.style == 2);
-                    else if (tidal) vfx::TidalStrikeFall(effects, at, 1.0f);
-                    else if (thunder) vfx::ThunderStrikeFall(effects, at, 1.0f, z.style);
-                    else if (quake) vfx::QuakeStrikeFall(effects, at, 1.0f, z.style);
-                    else if (venom) vfx::VenomStrikeFall(effects, at, 1.0f, z.style);
+                    if (mythic) fall(at, 1.0f);
                     else vfx::ElectricStrike(effects,{at.x-30,at.y-210},at,true);
                 }
-                if (magma || glacial || tidal || thunder || quake || venom) {  // and a few on empty ground, so the whole area erupts
-                    for (int k = 0; k < (tidal ? 1 : 2); ++k) {
+                if (mythic) {  // and a few on empty ground, so the whole area erupts
+                    for (int k = 0; k < (z.element == Element::Tidal ? 1 : 2); ++k) {
                         const float a = effects.RandomUnit() * kTau;
                         const float d = std::sqrt(effects.RandomUnit()) * z.radius * 0.9f;
-                        const Vector2 p = Add(z.position, Scale(FromAngle(a), d));
-                        if (magma) vfx::MagmaBomb(effects, p, 0.8f);
-                        else if (glacial) vfx::GlacialStrikeFall(effects, p, 0.8f, z.style == 2);
-                        else if (thunder) vfx::ThunderStrikeFall(effects, p, 0.8f, z.style);
-                        else if (quake) vfx::QuakeStrikeFall(effects, p, 0.8f, z.style);
-                        else if (venom) vfx::VenomStrikeFall(effects, p, 0.8f, z.style);
-                        else vfx::TidalStrikeFall(effects, p, 0.8f);
+                        fall(Add(z.position, Scale(FromAngle(a), d)), 0.8f);
                     }
                 }
                 ++z.strikesDone;
             }
-            if (z.element == Element::Magma) {
-                vfx::MagmaFieldTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.3f, z.remaining / 0.6f}), false, dt, z.fxAccum);
-            } else if (z.element == Element::Glacial) {
-                vfx::GlacialFieldTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.3f, z.remaining / 0.6f}), false, dt, z.fxAccum);
-            } else if (z.element == Element::Tidal) {
-                vfx::TidalFieldTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.3f, z.remaining / 0.6f}), 0, false, dt, z.fxAccum);
-            } else if (z.element == Element::Thunder) {
-                vfx::ThunderFieldTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.3f, z.remaining / 0.6f}), z.style == 2 ? 4 : 0,
-                                      false, dt, z.fxAccum);
-            } else if (z.element == Element::Quake) {
-                vfx::QuakeFieldTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.3f, z.remaining / 0.6f}), z.style, false, dt, z.fxAccum);
-            } else if (z.element == Element::Venom) {
-                vfx::VenomFieldTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.3f, z.remaining / 0.6f}), z.style, false, dt, z.fxAccum);
-            }
+            if (vfx::IsMythicPet(z.signature)) vfx::MythicFieldTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.3f, z.remaining / 0.6f}), z.style, false, dt);
             if (z.remaining <= 0.0f && z.endBurst) {  // Wrath of the Storm: the final thunderclap; Worldbreaker: the collapse
                 HitCircle(z.position, z.radius, z.endHit, units, effects);
-                if (z.element == Element::Quake) vfx::QuakeCollapse(effects, z.position, z.radius, z.style);
-                else if (z.element == Element::Venom) vfx::VenomBurst(effects, z.position, z.radius, z.style);
-                else vfx::ThunderClap(effects, z.position, z.radius);
+                vfx::MythicZoneBurst(effects, z.position, z.radius, z.style);
             }
             continue;
         }
@@ -669,18 +647,8 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
             if (z.element == Element::Thunder && z.style == 1 && !z.small) LashFromCyclone(z, units, effects);
         }
         // Element particles rising from the zone.
-        if (z.element == Element::Magma) {  // Mythical Magma: lava pools, fissures, the Cerberus lava trail
-            vfx::MagmaFieldTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.3f, z.remaining / 0.6f}), z.small, dt, z.fxAccum);
-        } else if (z.element == Element::Tidal) {  // Mythical Tidal: whirlpools, churned water, the flood
-            vfx::TidalFieldTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.3f, z.remaining / 0.6f}), z.style, z.small, dt, z.fxAccum);
-        } else if (z.element == Element::Thunder) {  // Mythical Thunder: the cyclone, charged ground, the trails
-            vfx::ThunderFieldTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.3f, z.remaining / 0.6f}), z.style, z.small, dt, z.fxAccum);
-        } else if (z.element == Element::Quake) {  // Mythical Quake: fortress aura, shell, walls, broken ground, dust whirl
-            vfx::QuakeFieldTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.3f, z.remaining / 0.6f}), z.style, z.small, dt, z.fxAccum);
-        } else if (z.element == Element::Venom) {  // Mythical Venom: corrosive pools, toxic clouds, the plague
-            vfx::VenomFieldTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.3f, z.remaining / 0.6f}), z.style, z.small, dt, z.fxAccum);
-        } else if (z.element == Element::Glacial) {  // Mythical Glacial: frozen ground, blizzard, the Qilin ice trail
-            vfx::GlacialFieldTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.3f, z.remaining / 0.6f}), z.small, dt, z.fxAccum);
+        if (vfx::IsMythicPet(z.signature)) {
+            vfx::MythicFieldTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.3f, z.remaining / 0.6f}), z.style, z.small, dt);
         } else if (z.style == 1) {
             vfx::WebZoneTick(effects, z.position, z.radius, std::min({1.0f, z.age / 0.5f, z.remaining / 0.6f}), dt, z.fxAccum);
         } else if (z.style == 2) {
@@ -718,10 +686,7 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
         }
         if (z.remaining <= 0.0f && z.endBurst) {  // Maelstrom: the whirlpool collapses in a burst of water pressure
             HitCircle(z.position, z.radius, z.endHit, units, effects);
-            if (z.element == Element::Thunder) vfx::ThunderClap(effects, z.position, z.radius);
-            else if (z.element == Element::Quake) vfx::QuakeCollapse(effects, z.position, z.radius, z.style);  // Fortress Shell
-            else if (z.element == Element::Venom) vfx::VenomBurst(effects, z.position, z.radius, z.style);
-            else vfx::TidalCollapse(effects, z.position, z.radius);
+            vfx::MythicZoneBurst(effects, z.position, z.radius, z.style);
         }
         if (z.remaining <= 0.0f && z.endFreeze > 0.0f) {
             HitPayload freeze;
@@ -735,6 +700,16 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
     }
     zones_.erase(std::remove_if(zones_.begin(), zones_.end(), [](const GroundZone& z) { return z.remaining <= 0.0f; }),
                  zones_.end());
+
+    lavaTimer_ -= dt;
+    const bool burn = lavaTimer_ <= 0.0f;
+    if (burn) lavaTimer_ = 0.25f;
+    for (Lava& pool : lava_) {
+        if ((pool.delay -= dt) > 0.0f) continue;
+        if (burn) HitCircle(pool.at, pool.radius, pool.burn, units, effects);  // Inferno never stacks: pools over pools burn like one
+        pool.remaining -= dt;
+    }
+    lava_.erase(std::remove_if(lava_.begin(), lava_.end(), [](const Lava& pool) { return pool.remaining <= 0.0f; }), lava_.end());
     return events;
 }
 

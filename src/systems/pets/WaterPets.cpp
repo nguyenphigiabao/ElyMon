@@ -13,9 +13,8 @@ using namespace kit;
 using S = VfxSprite;
 using R = VfxRamp;
 
-namespace {
 // A real splash: a torn crown, jets leaning outwards, drops that fall and wet the ground.
-void Splash(EffectsSystem& fx, Vector2 at, float size, R ramp, float power = 1.0f) {
+void Splash(EffectsSystem& fx, Vector2 at, float size, R ramp, float power) {
     Blast(fx, at, size, ramp, {0.42f, 0.35f, 1.0f, 0.3f, 0.3f, 1}, 0.8f);
     Geyser(fx, at, size * 1.5f * power, ramp, 3, 2.0f, {0.4f, 0.4f, 0.95f, 0.2f, 0.35f, 2});
     Throw(fx, at, 7 + static_cast<int>(size * 0.12f), Matter::Water, ramp, {std::min(7.0f, 2.8f + size * 0.035f), size * 2.6f, 250.0f * power, 0.0f, kTau, size * 0.15f, 0.9f});
@@ -23,7 +22,7 @@ void Splash(EffectsSystem& fx, Vector2 at, float size, R ramp, float power = 1.0
 }
 
 // A wave front with foam riding on its crest.
-void Wave(EffectsSystem& fx, Vector2 at, float radius, R ramp, float life, float thick, float angle = 0.0f, float spread = 0.0f) {
+void Wave(EffectsSystem& fx, Vector2 at, float radius, R ramp, float life, float thick, float angle, float spread) {
     Front(fx, at, radius, ramp, {life, 0.3f, 1.0f, 0.3f, 0.3f, 1}, angle, spread, thick);
     Front(fx, at, radius * 1.03f, R::Foam, {life * 0.95f, 0.3f, 0.9f, 0.2f, 0.7f, 1}, angle, spread, thick * 0.32f);
     const float fan = spread > 0.0f ? spread : kTau;
@@ -33,7 +32,6 @@ void Wave(EffectsSystem& fx, Vector2 at, float radius, R ramp, float life, float
         Throw(fx, At(at, a, radius * 0.45f), 3, Matter::Water, ramp, {4.2f, radius * 1.5f / std::max(0.35f, life) * 0.45f, 170.0f, a, 0.6f, 8.0f, 0.8f});
     }
 }
-}  // namespace
 
 // ---- Otter: play. Clear bubbles, quick small splashes, water that skips. ------------------------------------------------
 void Otter(EffectsSystem& fx, const Cue& c) {

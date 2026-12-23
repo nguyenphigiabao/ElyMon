@@ -90,7 +90,7 @@ trong yêu cầu này, không mở D5-B/C/D/D6/D7.
 |---|---|---|
 | Nhắm / phát | Tự tâm pet, bung tinh thể quanh Owl | Cầu lửa bay thẳng, hướng khóa từ đầu tụ |
 | Tụ | 0.35s, tâm theo pet khi bị đẩy | 0.35s, đạn phát từ vị trí pet sau tụ |
-| Tầm / tốc độ / bán kính đạn | Không chọn điểm xa | 620 / 520 / 28 |
+| Tầm / tốc độ / bán kính đạn | Không chọn điểm xa | 620 / 520 (từ 2026-12-23: 900) / 28 |
 | Bán kính rank1/2/3 | 180 / 200 / 220 | Nổ170 / 190 / 210 |
 | Damage tức thời | 70 / 100 / 130 +60%ATK (giữ cũ) | 80 / 120 / 160 +80%ATK (giữ cũ) |
 | Trạng thái | Freeze1 / 1.2 / 1.4s; sương3s Slow40% | Inferno7s, DPS10 / 14 / 18 |

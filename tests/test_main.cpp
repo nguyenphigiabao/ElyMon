@@ -1463,6 +1463,7 @@ void TestInfernoProjectile(const PetDatabase& db) {
     Check(combat.Projectiles().empty() && combat.Zones().empty() && target->hp == 10000.0f, "Inferno charge has no early projectile or damage");
     skills.UpdateCharge(fox, 0.02f, player, units, combat, fx);
     Check(combat.Projectiles().size() == 1 && combat.Projectiles()[0].look == ProjectileLook::InfernoOrb && combat.Zones().empty(), "charged R launches a separate massive orb");
+    Check(!combat.Projectiles().empty() && Length(combat.Projectiles()[0].velocity) * 0.7f >= combat.Projectiles()[0].range, "the orb is fast: its whole range in 0.7 s (owner, 2026-12-23)");
     for (int i = 0; i < 6 && combat.Zones().empty(); ++i) combat.Update(0.1f, world, units, &fox, fx);
     Check(combat.Projectiles().empty() && combat.Zones().size() == 1 && target->hp < 10000.0f, "first enemy contact detonates exactly once");
     Check(behind->hp == 10000.0f, "Inferno no longer explodes around the caster");
@@ -2264,9 +2265,10 @@ void TestThunderMechanics(const PetDatabase& db) {
         std::vector<std::string> s;
         float hp = 1.0f;
         lab("thunderbird", SkillSlot::R, 6.5f, s, hp);
-        Check(count(s, "thunder/strike") + count(s, "thunder/crack") >= 6 && count(s, "thunder/clap_huge") >= 1 && hp < 1.0f,
+        const int bolts = count(s, "thunder/clap");  // one for each bolt of the great storm (13 pulses at rank 3)
+        Check(bolts >= 13 && count(s, "thunder/clap_huge") >= 1 && hp < 1.0f,
               "Wrath of the Storm: bolts strike one after another with thunder, then a huge thunderclap (" +
-                  std::to_string(count(s, "thunder/strike") + count(s, "thunder/crack")) + " strikes, " + std::to_string(count(s, "thunder/clap_huge")) + " clap)");
+                  std::to_string(bolts) + " strikes, " + std::to_string(count(s, "thunder/clap_huge")) + " clap)");
     }
     {
         std::vector<std::string> s;
@@ -2318,6 +2320,121 @@ void TestThunderMechanics(const PetDatabase& db) {
 
 // Mythical Venom (2026-12-13): the toxic storm, the Death Stare, Plague Execution, the barrage of heads, the venom
 // pool of Venom Strike and the waves of corrosion sound that come with every Venom poison tick.
+// Owner 2026-12-23: every pool of lava the three Magma Mythicals leave burns whoever stands on it, and it hurts.
+void TestLavaBurns(const PetDatabase& db) {
+    std::printf("\n== Magma Mythicals: lava burns the enemies standing on it ==\n");
+    GameConfig cfg;
+    LoadGameConfig(Paths::Data("balance.json"), cfg);
+    EquipmentConfig eq;
+    LoadEquipmentConfig(Paths::Data("equipment.json"), eq);
+    World world;
+    world.Generate(cfg.world);
+    const Vector2 c = world.TrainingCenter();
+    UnitSystem units;
+    units.SpawnTrainingGround(world, cfg.world.training);
+    for (const auto& view : units.Units()) units.Get(view.id)->position = units.Get(view.id)->home = Add(c, {5000.0f, 5000.0f});
+    Unit* walker = units.Get(0);  // it walks in after the blow: only the ground can set it alight
+    walker->hp = walker->maxHp = 100000.0f;
+    walker->defense = 0.0f;
+    EffectsSystem quiet;
+    const auto burns = [&](const GameSession& session, Vector2 at) {
+        CombatSystem ground = session.Combat();
+        walker->position = walker->home = at;
+        walker->status.Clear();
+        for (int i = 0; i < 33; ++i) ground.Update(1.0f / 60.0f, world, units, nullptr, quiet);
+        const StatusEffect* fire = walker->status.Find(StatusType::Inferno);
+        return fire != nullptr && fire->strength >= 100.0f;
+    };
+    std::set<std::string> left;  // which blows left lava
+    std::string cold;
+    bool spared = true;
+    for (const char* pet : {"phoenix", "magma_chimera", "cerberus"}) {
+        for (int slot = -1; slot < kSkillSlotCount; ++slot) {  // -1: basic attacks only
+            GameSession session;
+            session.Init(cfg, eq, &db, world, nullptr);
+            session.StartNewRun(world, pet);
+            session.DevPrepareLab(40, {c.x - 250.0f, c.y + 60.0f}, world);
+            GameSession::FrameInput in;
+            in.castMode = CastMode::Instant;
+            const Unit* dummy = &session.Units().Units()[0];
+            for (const Unit& u : session.Units().Units()) {
+                if (u.alive && Distance(u.position, session.ActivePet().position) < Distance(dummy->position, session.ActivePet().position)) dummy = &u;
+            }
+            if (slot >= 0) session.DevCast(static_cast<SkillSlot>(slot), dummy->position);
+            const std::string key = std::string(pet) + (slot < 0 ? "" : SkillSlotKey(static_cast<SkillSlot>(slot)));
+            for (int frame = 0; frame < 150; ++frame) {
+                Tap(session, world, in);
+                if (frame % 50 != 49) continue;
+                std::vector<Vector2> pools;  // what is on the screen, seen where the drawing puts it
+                for (const VfxField& f : session.Effects().Fields()) if (f.shape == FieldShape::Lava && f.age > 0.0f && f.age < f.life - 0.6f) pools.push_back(f.position);
+                for (const GroundZone& z : session.Combat().Zones()) if (z.element == Element::Magma && z.remaining > 0.6f) pools.push_back(z.position);
+                for (Vector2 at : pools) if (burns(session, at)) left.insert(key); else cold = key;
+                if (!pools.empty()) spared = spared && !burns(session, Add(c, {0.0f, 1500.0f}));
+            }
+        }
+    }
+    std::string names;
+    for (const std::string& k : left) names += k + " ";
+    Check(cold.empty() && spared, "every pool of lava on the ground burns who steps in, nobody outside (" + cold + ")");
+    Check(left.count("phoenixQ") + left.count("phoenixE") + left.count("phoenixF") + left.count("phoenixR") + left.count("magma_chimeraQ") + left.count("magma_chimeraF") +
+              left.count("magma_chimeraR") + left.count("cerberusE") + left.count("cerberusR") == 9, "...after each of the nine skills that leave lava (" + names + ")");
+    // How much: two pools over each other burn like one, about 120 a second, and the fire goes out 2 s after stepping off.
+    CollisionSystem collision;
+    Player player;
+    CombatSystem combat;
+    HitPayload fire;
+    fire.element = Element::Magma;
+    fire.infernoDps = db.Skill("flame_wings")->Get("infernoDps", 4);
+    fire.infernoDuration = db.Skill("flame_wings")->Get("infernoDuration", 4);
+    walker->position = walker->home = c;
+    walker->status.Clear();
+    walker->hp = walker->maxHp;
+    combat.LeaveLava(c, 120.0f, 3.0f, fire, quiet);
+    combat.LeaveLava(Add(c, {30.0f, 0.0f}), 120.0f, 3.0f, fire, quiet);
+    const auto run = [&](float seconds) {
+        const float before = walker->hp;
+        for (float t = 0.0f; t < seconds; t += 1.0f / 60.0f) {
+            combat.Update(1.0f / 60.0f, world, units, nullptr, quiet);
+            units.Update(1.0f / 60.0f, world, collision, player, quiet);
+        }
+        return before - walker->hp;
+    };
+    const float inside = run(2.5f);
+    walker->position = walker->home = Add(c, {600.0f, 0.0f});
+    run(2.6f);
+    const float after = run(1.5f);
+    Check(inside > 230.0f && inside < 330.0f && after == 0.0f, "lava hurts (" + std::to_string(inside) + " in 2.5 s), pools never add up, and it stops after stepping off");
+    // Real enemies: a wolf and a boss.
+    WildlifeDatabase wdb;
+    BossDatabase bdb;
+    Check(wdb.Load(Paths::Data("wildlife.json")) && bdb.Load(Paths::Data("bosses.json")), "wildlife and bosses load for the lava test");
+    GameSession session;
+    session.SetWildlife(&wdb);
+    session.SetBosses(&bdb);
+    session.Init(cfg, eq, &db, world, nullptr);
+    session.StartNewRun(world, "phoenix");
+    session.DevPrepareLab(40, {c.x - 250.0f, c.y + 60.0f}, world);
+    session.DevSpawnBoss("brambleback", world);
+    const int wolf = session.DevSpawnWild("wolf", {c.x, c.y + 300.0f});
+    int boss = -1;
+    for (const Boss& b : session.Bosses().Bosses()) if (b.def == bdb.IndexOf("brambleback")) boss = b.unit;
+    UnitSystem mobs = session.Units();
+    for (const Unit& u : session.Units().Units()) if (u.id != wolf && u.id != boss) mobs.Get(u.id)->alive = false;
+    float burnt[2] = {0.0f, 0.0f};
+    if (wolf >= 0 && boss >= 0) {
+        combat.Clear();
+        mobs.Get(boss)->damageTaken = 1.0f;  // it is still rising: nothing hurts it yet
+        for (int id : {wolf, boss}) combat.LeaveLava(mobs.Get(id)->position, 120.0f, 3.0f, fire, quiet);
+        for (int i = 0; i < 60; ++i) {
+            combat.Update(1.0f / 60.0f, world, mobs, nullptr, quiet);
+            mobs.Update(1.0f / 60.0f, world, collision, player, quiet);
+        }
+        burnt[0] = mobs.Get(wolf)->maxHp - mobs.Get(wolf)->hp;
+        burnt[1] = mobs.Get(boss)->maxHp - mobs.Get(boss)->hp;
+    }
+    Check(burnt[0] > 40.0f && burnt[1] > 40.0f, "a wolf and a boss burn in it too (" + std::to_string(burnt[0]) + ", " + std::to_string(burnt[1]) + " in a second)");
+}
+
 void TestVenomMechanics(const PetDatabase& db) {
     std::printf("\n== Mythical Venom: toxic storm, Death Stare, Plague Execution, Serpent Barrage, venom pool, poison ticks ==\n");
     GameConfig cfg;
@@ -2558,15 +2675,15 @@ void TestQuakeMechanics(const PetDatabase& db) {
     auto count = [](const std::vector<std::string>& v, const char* name) {
         return static_cast<int>(std::count(v.begin(), v.end(), std::string(name)));
     };
-    // Owner 2026-12-13: the broken ground, rock and walls of the Ultimates stay 10 s (Behemoth, World Turtle) and
-    // 7 s (Gargoyle), as a visual-only zone (the damage numbers are unchanged).
+    // Owner 2026-12-23: the broken ground, blocks and spikes of the three Ultimates stay about 7 s (the Behemoth's from its
+    // last blow, 3 s in), as a visual-only zone (the damage numbers are unchanged).
     {
         std::vector<std::string> s;
         float hp = 1.0f;
         lab("behemoth", SkillSlot::R, 12.0f, s, hp);
-        Check(ruins > 9.0f && ruins < 11.5f, "Worldbreaker: the broken ground and jutting rock stay about 10 s (" + std::to_string(ruins) + " s)");
+        Check(ruins > 9.0f && ruins < 11.5f, "Worldbreaker: the broken ground stays about 7 s after the last blow (" + std::to_string(ruins) + " s)");
         lab("world_turtle", SkillSlot::R, 12.0f, s, hp);
-        Check(ruins > 9.0f && ruins < 11.5f, "Continental Collapse: the deformed battlefield stays about 10 s (" + std::to_string(ruins) + " s)");
+        Check(ruins > 6.0f && ruins < 8.5f, "Continental Collapse: the deformed battlefield and its blocks stay about 7 s (" + std::to_string(ruins) + " s)");
         lab("gargoyle", SkillSlot::R, 10.0f, s, hp);
         Check(ruins > 6.0f && ruins < 8.5f, "Colossus Awakening: the shattered ground and the pillars stay about 7 s (" + std::to_string(ruins) + " s)");
     }
@@ -8691,23 +8808,23 @@ void TestVfxFoundation() {
     }
 }
 
-// Every skill of the 30 Base Pets draws something, nothing it draws is broken, and all of it ends.
+// Every skill of the 30 Base Pets and the 18 Mythical Pets draws something, nothing it draws is broken, and all of it ends.
 void TestPetEffects(const PetDatabase& db) {
     using namespace vfx;
     const Vector2 P{100.0f, 100.0f}, T{300.0f, 140.0f};
-    int skills = 0, seen = 0, ended = 0, sane = 0, pets = 0;
+    int skills = 0, seen = 0, ended = 0, sane = 0, pets = 0, mythics = 0;
     std::string silent, endless, spoilt, liquid;
     std::set<int> ramps;
     std::set<std::string> breakers;  // pets whose effects break the ground
     for (const PetData& pet : db.Pets()) {
-        if (pet.IsMythicalForm()) continue;
-        ++pets;
-        if (!pet.starter) ramps.insert(static_cast<int>(PetRamp(pet.id, VfxRamp::White)));
+        const bool mythic = pet.IsMythicalForm();
+        ++(mythic ? mythics : pets);
+        if (!pet.starter || mythic) ramps.insert(static_cast<int>(PetRamp(pet.id, VfxRamp::White)));
         std::vector<std::string> ids{pet.basicAttack};
         ids.insert(ids.end(), pet.skills.begin(), pet.skills.end());
         for (const std::string& id : ids) {
             const SkillData* s = db.Skill(id);
-            if (s == nullptr) continue;
+            if (s == nullptr || (mythic && s->fx.empty())) continue;
             for (int q : {0, 3}) {
                 ++skills;
                 EffectsSystem fx;
@@ -8724,7 +8841,7 @@ void TestPetEffects(const PetDatabase& db) {
                         case SkillBehavior::Cone: BeastCone(fx, fxId, e, P, 0.3f, 1.4f, 220.0f); break;
                         case SkillBehavior::Dash:
                             BeastDashStart(fx, fxId, e, P, 0.3f, true);
-                            for (int i = 0; i < 20; ++i) BeastDashStep(fx, fxId, e, {P.x + 12.0f * i, P.y}, 0.3f, true, 1.0f / 60.0f, acc);
+                            for (int i = 0; i < 20; ++i) BeastDashStep(fx, fxId, e, {P.x + 12.0f * i, P.y}, 0.3f, true, 1.0f / 60.0f);
                             BeastDashHit(fx, fxId, e, T);
                             BeastImpact(fx, fxId, e, T, 120.0f);
                             break;
@@ -8739,6 +8856,17 @@ void TestPetEffects(const PetDatabase& db) {
                         default: BeastBuff(fx, fxId, e, P, 90.0f); break;
                     }
                     if (s->slot == "R") BeastChargeStart(fx, fxId, e, P);
+                    if (mythic) {  // what only they have: later blows, storms over an area and their last blow, living ground, an aura
+                        float acc2 = 0.0f, step = 0.0f;
+                        BeastShot(fx, fxId, e, P, 0.3f);
+                        for (int k = 1; k <= 3; ++k) MythicFollowUpBite(fx, fxId, k, P, T, 28.0f);
+                        for (int style = 0; style <= 9; ++style) {
+                            for (int i = 0; i < 12; ++i) MythicFieldTick(fx, T, 200.0f, 1.0f, style, i % 2 == 0, 1.0f / 60.0f);
+                            if (s->slot == "R") { MythicStrikeFall(fx, T, 1.0f, style); MythicZoneBurst(fx, T, 200.0f, style); }
+                        }
+                        for (int i = 0; i < 40; ++i) MythicAuraTick(fx, pet.id, P, 44.0f, 0.4f, 1.0f, 1.0f, 1.0f / 60.0f, step);
+                        if (s->slot == "R") for (int i = 0; i < 30; ++i) BeastCharge(fx, fxId, e, P, 300.0f, static_cast<float>(i) / 30.0f, 1.0f / 60.0f, acc2);
+                    }
                 } else {  // the six starters go through their own names
                     const bool basic = s->slot == "Basic";
                     if (e == Element::Fire) { FlameShotCast(fx, P, 0.0f); FlameShotHit(fx, T); FireballExplode(fx, T, 90.0f); FlameWave(fx, P, 0.0f, 1.0f, 220.0f); BlazingDashStart(fx, P, 0.0f); BlazingDashEnd(fx, T); InfernoBurst(fx, T, 190.0f, 7.0f); }
@@ -8750,9 +8878,11 @@ void TestPetEffects(const PetDatabase& db) {
                 const std::size_t bodies = fx.Fields().size() + fx.Bolts().size() + fx.Breaks().size();
                 if (!fx.Breaks().empty()) {
                     breakers.insert(pet.id);
-                    if (pet.element != Element::Earth && pet.id != "polar_bear") spoilt = id;
+                    if (pet.element != Element::Earth && pet.element != Element::Quake && pet.id != "polar_bear" && pet.id != "yeti") spoilt = id;
                 }
-                for (const VfxField& f : fx.Fields()) if (f.layer == static_cast<std::uint8_t>(VfxLayer::Ground) && f.shape != FieldShape::Stain) liquid = id;
+                for (const VfxField& f : fx.Fields()) if (f.layer == static_cast<std::uint8_t>(VfxLayer::Ground) && f.shape != FieldShape::Stain) {
+                    liquid = id;  // the Magma Mythicals' lava comes from the gameplay (TestLavaBurns)
+                }
                 for (const Particle& p : fx.Particles()) {
                     using S = VfxSprite;
                     if (p.alive && p.layer == VfxLayer::Ground && (p.sprite == S::Splash || p.sprite == S::CorrodeMark || p.sprite == S::WetGround || p.sprite == S::FrozenGround || p.sprite == S::LightningScorch)) liquid = id;
@@ -8761,18 +8891,34 @@ void TestPetEffects(const PetDatabase& db) {
                 bool ok = true;
                 for (const VfxField& f : fx.Fields()) ok = ok && std::isfinite(f.position.x + f.position.y + f.rotation) && f.size > 0.0f && f.size < 900.0f && f.life > 0.0f && f.life < 6.0f && f.alpha > 0.0f;
                 for (const Particle& p : fx.Particles()) ok = ok && (!p.alive || (std::isfinite(p.position.x + p.position.y + p.velocity.x) && p.maxLife > 0.0f));
-                for (const VfxBreak& b : fx.Breaks()) ok = ok && b.radius > 5.0f && b.life < 8.0f;
+                for (const VfxBreak& b : fx.Breaks()) ok = ok && b.radius > 5.0f && b.life < (mythic ? 12.0f : 8.0f);
                 sane += ok ? 1 : 0;
                 const auto over = [&] { return fx.AliveParticles() == 0 && fx.Fields().empty() && fx.Breaks().empty() && fx.Bolts().empty(); };
-                for (int i = 0; i < 270 && !over(); ++i) fx.Update(1.0f / 30.0f);
+                for (int i = 0; i < (mythic ? 420 : 270) && !over(); ++i) fx.Update(1.0f / 30.0f);
                 if (over()) ++ended; else if (endless.empty()) endless = id;
             }
         }
     }
-    Check(pets == 30 && ramps.size() == 24 && ramps.count(static_cast<int>(VfxRamp::White)) == 0, "VFX: every Base Pet has colours of its own");
-    Check(spoilt.empty() && breakers.size() == 6 && breakers.count("polar_bear") == 1,
-          "VFX: only the five Earth pets and the Polar Bear break the ground (" + std::to_string(breakers.size()) + " " + spoilt + ")");
-    Check(liquid.empty(), "VFX: nothing a Base Pet leaves on the ground is liquid, only soft stains (" + liquid + ")");
+    Check(pets == 30 && mythics == 18 && ramps.size() == 42 && ramps.count(static_cast<int>(VfxRamp::White)) == 0, "VFX: every Base Pet and every Mythical Pet has colours of its own");
+    Check(spoilt.empty() && breakers.size() == 10 && breakers.count("polar_bear") == 1 && breakers.count("yeti") == 1,
+          "VFX: only the Earth pets, the Quake Mythicals, the Polar Bear and the Yeti break the ground (" + std::to_string(breakers.size()) + " " + spoilt + ")");
+    Check(liquid.empty(), "VFX: nothing a pet's art leaves on the ground is liquid, only soft stains (" + liquid + ")");
+    {  // Low draws one broken patch: the small ones of the follow-up blows must not close the Ultimate's crater
+        EffectsSystem fx;
+        fx.SetQuality(0);
+        VfxBreak crater, chip;
+        crater.radius = 200.0f;
+        crater.life = 8.0f;
+        chip.radius = 40.0f;
+        chip.life = 2.0f;
+        fx.Break(crater);
+        fx.Break(chip);
+        const bool kept = fx.Breaks().size() == 1 && fx.Breaks()[0].radius == 200.0f;
+        crater.radius = 320.0f;  // the last, larger collapse does replace the first one, even if it closes a little sooner
+        crater.life = 7.0f;
+        fx.Break(crater);
+        Check(kept && fx.Breaks().size() == 1 && fx.Breaks()[0].radius == 320.0f, "VFX: a small broken patch never closes a great crater that outlives it, a larger one does");
+    }
     {  // a stain has a few live bits of its element on it, and both are gone after its time
         int good = 0;
         const VfxRamp kinds[] = {VfxRamp::FoxFire, VfxRamp::OwlFrost, VfxRamp::OtterBubble, VfxRamp::OctoInk, VfxRamp::BoarMud, VfxRamp::JaguarStorm, VfxRamp::CobraViolet, VfxRamp::StaffNature};
@@ -8816,7 +8962,7 @@ void TestPetEffects(const PetDatabase& db) {
         weaponvfx::Slam(hammer, T, 280.0f, true);
         Check(plain && hammer.Breaks().size() == 1, "VFX: the Warhammer breaks the ground with Earthshatter only");
     }
-    Check(seen == skills && skills > 200, "VFX: every Base Pet skill has a body and particles, at Low and at Ultra (" + std::to_string(seen) + "/" + std::to_string(skills) + " " + silent + ")");
+    Check(seen == skills && skills > 200, "VFX: every pet skill has a body and particles, at Low and at Ultra (" + std::to_string(seen) + "/" + std::to_string(skills) + " " + silent + ")");
     Check(sane == skills, "VFX: no broken number in any of them (" + std::to_string(sane) + ")");
     Check(ended == skills, "VFX: all of it is gone within 9 s (" + std::to_string(ended) + " " + endless + ")");
 }
@@ -9009,6 +9155,7 @@ int main() {
         TestThunderMechanics(db);
         TestQuakeMechanics(db);
         TestVenomMechanics(db);
+        TestLavaBurns(db);
         TestMythicSoundSynthesis();
         std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
         return g_failures == 0 ? 0 : 1;
@@ -9059,6 +9206,7 @@ int main() {
     if (mine()) TestSharedShields(db);
     if (mine()) TestIceStatusAudio(db);
     if (mine()) TestInfernoProjectile(db);
+    if (mine()) TestLavaBurns(db);
     if (mine()) TestCombatSync(db);
     if (mine()) TestD7Regression(db);
     if (mine()) TestTerrain();

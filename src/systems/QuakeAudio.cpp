@@ -7,7 +7,7 @@
 #include "systems/SfxSynth.h"
 
 // Mythical Pets, QUAKE batch (2026-12-11, docs/MYTHICAL_PETS_DESIGN.md §16): original layered synthesis for the
-// Behemoth, the World Turtle and the Gargoyle ("quake/*", QuakeVfx plays them through EffectsSystem). Owner brief:
+// Behemoth, the World Turtle and the Gargoyle ("quake/*", pets/QuakePets.cpp plays them through EffectsSystem). Owner brief:
 // grinding stone, cracking strata, deep heavy impacts, quake rumble; the Gargoyle adds stone armour joints, stone
 // wing beats and dive wind; the Ultimates need a very strong impact, the ground cracking and giant rocks rising.
 // Built like the 2026-12-11 thunder and volcano rework (systems/SfxHeavy): the weight sits at 90-400 Hz where a

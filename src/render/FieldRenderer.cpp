@@ -47,6 +47,27 @@ const float PI = 3.14159265;
 vec4 nz(vec2 p) { return textureLod(texture0, p, 0.0); }
 float out3(float x) { x = 1.0 - clamp(x, 0.0, 1.0); return 1.0 - x * x * x; }
 
+vec2 hash2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
+// Plates that jostle: x = distance to the nearest crack, yz = the way to it, w = the plate's own number.
+vec4 plates(vec2 x, float drift) {
+    vec2 n = floor(x), f = fract(x), home = vec2(0.0), mr = vec2(8.0);
+    for (int k = 0; k < 9; ++k) {
+        vec2 g = vec2(k % 3 - 1, k / 3 - 1), q = g + 0.5 + 0.40 * sin(drift + 6.2831 * hash2(n + g)) - f;
+        if (dot(q, q) < dot(mr, mr)) { mr = q; home = g; }
+    }
+    vec4 best = vec4(8.0, 0.0, 0.0, hash2(n + home + 17.0).x);
+    float sum = 0.0;                                    // a soft minimum: corners are worn round, so the fire pools where cracks meet
+    for (int k = 0; k < 9; ++k) {
+        if (k == 4) continue;
+        vec2 g = home + vec2(k % 3 - 1, k / 3 - 1), q = g + 0.5 + 0.40 * sin(drift + 6.2831 * hash2(n + g)) - f, e = normalize(q - mr);
+        float near = dot(0.5 * (mr + q), e);
+        if (near < best.x) best.xyz = vec3(near, e);
+        sum += exp(-13.0 * near);
+    }
+    best.x = -log(sum) / 13.0;
+    return best;
+}
+
 void main() {
     float t = info.x, s = info.y;
     float code = floor(info.z);
@@ -186,6 +207,46 @@ void main() {
         float tail = x < 0.52 && k < 1.0 ? (w - abs(uv.y + (n - 0.5) * 0.35 * k)) / max(0.06, w) * 1.2 - k * 0.55 + (m - 0.5) * 1.6 * k : -1.0;
         v = max(head + (m - 0.5) * 0.5, tail);
         soft = 0.45;
+    } else if (shape == 12) {                           // Lava (owner's picture, 2026-12-23): black crust broken into plates, fire in the cracks between them
+        float px = c * 600.0, big = 21.0 + px * 0.048;  // everything inside is in world units, so a puddle and a lake have one grain
+        float open = clamp(t / max(a, 0.004), 0.0, 1.0), cool = smoothstep(1.0 - b, 1.0, t);
+        float sn = sin(s * 40.0), cs = cos(s * 40.0);
+        mat2 spin = mat2(cs, sn, -sn, cs);              // no two pools show the same plates
+        vec2 p = spin * uv * px, light = spin * vec2(-0.55, -0.83);
+        vec2 w = p / big + o + 0.9 * (vec2(nz(p / (big * 9.0) + o).r, nz(p.yx / (big * 9.0) - o).r) - 0.5) + 0.26 * (vec2(nz(p / (big * 3.6) - o).r, nz(p.yx / (big * 3.6) + o).r) - 0.5);
+        float wob = 0.60 * sin(an * 2.0 + s * 17.0) + 0.40 * sin(an * 3.0 - s * 29.0);
+        float d = ((0.76 + 0.07 * wob) * out3(open) * (1.0 + 0.08 * sin(PI * open)) * (1.0 - 0.10 * cool) - r) * px;
+        if (d < -0.10 * px - 6.0 - big * 0.4) discard;  // more than half of the square lies outside: the plates are the costly part
+        vec4 A = plates(w, time * 0.40), B = plates(w * 2.15 + 5.0, time * 0.55);
+        d += (A.w - 0.5) * big * 0.75;                  // whole plates stick out of the shore
+        // Heat wanders below: wide yellow rivers where it is hot, hairline cracks in heavy slabs where it is not.
+        float heat = smoothstep(0.30, 0.74, nz(p / (big * 13.0) - o + vec2(time * 0.012, -time * 0.009)).r);
+        heat = clamp(0.92 * heat + 0.6 * (1.0 - smoothstep(0.0, a + 0.20, t)), 0.0, 1.0) + 0.34 * (1.0 - smoothstep(0.10, 0.62, r));   // hottest in the middle, where a black beast often stands
+        heat = min(heat, 1.0) * (1.0 - cool) * smoothstep(-2.0, big * 0.9, d);
+        float h = min(A.x * big - mix(1.0, big * 0.115, heat), B.x * big / 2.15 - mix(-1.8, big * 0.040, heat));   // height over the fire
+        float flow = nz(p / (big * 7.0) + vec2(time * 0.06, -time * 0.045)).r;
+        float hot = -h / (big * 0.085) * (0.75 + 0.5 * flow) + (heat - 0.45) * 0.5 + (flow - 0.5) * 0.9 - 1.6 * cool;
+        vec3 ember = mix(texelFetch(rampMap, ivec2(0, row), 0).rgb, vec3(0.50, 0.05, 0.02), 0.6);   // lava first, the pet's own colour second
+        vec3 red = mix(texelFetch(rampMap, ivec2(1, row), 0).rgb, vec3(0.93, 0.20, 0.02), 0.7);
+        vec3 orange = mix(texelFetch(rampMap, ivec2(2, row), 0).rgb, vec3(1.00, 0.46, 0.01), 0.85);
+        vec3 yellow = mix(texelFetch(rampMap, ivec2(3, row), 0).rgb, vec3(1.00, 0.80, 0.06), 0.90);   // next to no blue: it stays gold under the blue light of night
+        vec3 fire = mix(ember, red, smoothstep(-0.35, 0.05, hot));
+        fire = mix(fire, orange, smoothstep(0.22, 0.42, hot));
+        fire = mix(fire, yellow, smoothstep(0.72, 1.00, hot));
+        // The crust: charred rock in three flat tones, each plate lit along its upper left edge, still red where the fire licks it.
+        bool large = A.x * big < B.x * big / 2.15 + 2.0;
+        float face = dot(large ? A.yz : B.yz, light), grain = 0.65 * nz(p / 62.0 + o).g + 0.35 * nz(p.yx / 27.0 - o).r + (B.w - 0.5) * 0.22;
+        vec3 rock = mix(vec3(0.085, 0.055, 0.055), vec3(0.165, 0.112, 0.102), smoothstep(0.40, 0.46, grain));
+        rock = mix(rock, vec3(0.27, 0.195, 0.175), smoothstep(0.66, 0.72, grain + 0.30 * face * (1.0 - smoothstep(big * 0.10, big * 0.26, h))));
+        rock *= 1.0 - 0.45 * smoothstep(0.1, 0.5, -face) * (1.0 - smoothstep(big * 0.08, big * 0.20, h));
+        rock = mix(rock, ember, 0.85 * (0.35 + 0.65 * heat) * (1.0 - cool) * (1.0 - smoothstep(0.0, 1.6 + big * 0.10, h)));
+        vec3 col = mix(fire, rock, smoothstep(-0.7, 0.7, h));
+        col = mix(col, vec3(0.075, 0.040, 0.038), 1.0 - smoothstep(1.6, 3.0, d));
+        float cover = smoothstep(-0.8, 0.8, d) * (1.0 - cool * cool * cool) * par.w;
+        float out1 = 1.0 - smoothstep(-0.8, 0.8, d), char1 = smoothstep(-0.10 * px - 6.0, 0.0, d) * out1 * (1.0 - cool) * par.w;   // the ground round it is singed and lit
+        finalColor = vec4(col * cover + red * 0.30 * glow * char1 * char1, cover + 0.50 * char1);
+        if (finalColor.a + finalColor.r < 0.004) discard;
+        return;
     } else {                                            // Dome
         float n = nz(uv * 0.5 + o + vec2(time * 0.06, time * 0.03)).r, m = nz(uv * 0.9 - o - vec2(time * 0.09, 0.0)).g;
         float g = out3(t * 5.0), edge = 0.88 * g;

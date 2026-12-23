@@ -14,22 +14,22 @@ using namespace kit;
 using S = VfxSprite;
 using R = VfxRamp;
 
-namespace {
 // Venom hits something: a round-lobed splat, drops that fall, a stain that eats in, fumes off it.
-void Venom(EffectsSystem& fx, Vector2 at, float size, R ramp, int drops, float power = 1.0f) {
+void Venom(EffectsSystem& fx, Vector2 at, float size, R ramp, int drops, float power) {
     Blast(fx, at, size, ramp, {0.45f, 0.35f, 1.0f, 0.4f, 0.2f, 1}, 0.8f);
     Throw(fx, at, drops, Matter::Slime, ramp, {std::min(6.5f, 2.6f + size * 0.04f), size * 2.8f, 230.0f * power, 0.0f, kTau, size * 0.12f, 0.8f});
     if (size > 24.0f) Trace(fx, at, size * 0.6f, ramp, 2.0f);
     Haze(fx, at, size * 1.2f, 2, ramp, 0.4f);
 }
 
-void Fumes(EffectsSystem& fx, Vector2 at, float radius, int puffs, R ramp, float life = 1.4f) {
+void Fumes(EffectsSystem& fx, Vector2 at, float radius, int puffs, R ramp, float life) {
     for (int i = 0; i < puffs; ++i) {
         const Vector2 out = FromAngle(Rnd(fx, 0.0f, kTau));
         Cloud(fx, Add(at, Scale(out, radius * Rnd(fx, 0.15f, 0.55f))), radius * Rnd(fx, 0.26f, 0.42f), ramp, {life * Rnd(fx, 0.8f, 1.2f), 0.12f, 0.62f, 0.0f, 0.55f, 1}, Scale(out, radius * Rnd(fx, 0.3f, 0.7f)));
     }
 }
 
+namespace {
 // A skull of miasma lifting off the ground (the deadly air of the poison Ultimates).
 void Skull(EffectsSystem& fx, Vector2 at, float size, Color c, R ramp) {
     Travel(fx, S::SoftGlow, at, size * 1.1f, -kPi * 0.5f, 55.0f, 0.6f, 1.0f, false, RampTone(ramp, 1), VfxLayer::Over, VfxBlend::Additive, 0.3f, 1.3f);
