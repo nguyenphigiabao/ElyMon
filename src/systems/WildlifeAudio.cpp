@@ -173,6 +173,43 @@ Buffer Coin(Rng& rng) {
     return b;
 }
 
+// UI sounds (2026-12-22): one family, soft round "pops" (a sine that slides fast) with a tiny glassy sparkle on top.
+// Click: ~95 ms, one rising bubble pop. Three close voicings so repeated clicks do not sound machine-made.
+Buffer UiClick(int variation) {
+    const float k = variation == 0 ? 1.0f : variation == 1 ? 1.06f : 0.95f;
+    Buffer b = Make(0.095f);
+    Tone(b, 0.0f, 0.06f, 430.0f * k, 1010.0f * k, 0.6f, {0.003f, 0.012f, 0.016f});
+    Tone(b, 0.0f, 0.05f, 215.0f * k, 330.0f * k, 0.28f, {0.003f, 0.008f, 0.014f});  // soft body
+    Tone(b, 0.018f, 0.07f, 2350.0f * k, 2640.0f * k, 0.12f, {0.003f, 0.004f, 0.018f});
+    FadeOut(b, 0.02f);
+    Normalize(b, 0.5f);
+    return b;
+}
+
+// Confirm: ~200 ms, two pops a fifth apart, the second brighter, then a two-note sparkle.
+Buffer UiConfirm() {
+    Buffer b = Make(0.2f);
+    Tone(b, 0.0f, 0.06f, 470.0f, 1047.0f, 0.5f, {0.003f, 0.014f, 0.016f});
+    Tone(b, 0.0f, 0.05f, 235.0f, 350.0f, 0.24f, {0.003f, 0.008f, 0.014f});
+    Tone(b, 0.055f, 0.1f, 780.0f, 1568.0f, 0.5f, {0.003f, 0.018f, 0.026f});
+    Tone(b, 0.07f, 0.12f, 3136.0f, 3136.0f, 0.1f, {0.004f, 0.006f, 0.032f});
+    Tone(b, 0.095f, 0.1f, 4186.0f, 4186.0f, 0.06f, {0.004f, 0.006f, 0.03f});
+    FadeOut(b, 0.04f);
+    Normalize(b, 0.55f);
+    return b;
+}
+
+// Back: ~90 ms, the click turned round: a falling pop with a breath of air instead of the sparkle.
+Buffer UiBack(Rng& rng) {
+    Buffer b = Make(0.09f);
+    Tone(b, 0.0f, 0.07f, 820.0f, 390.0f, 0.55f, {0.004f, 0.012f, 0.018f});
+    Tone(b, 0.0f, 0.05f, 320.0f, 200.0f, 0.22f, {0.004f, 0.008f, 0.014f});
+    Noise(b, rng, 0.0f, 0.07f, 0.05f, {0.008f, 0.01f, 0.018f}, Filter::BandPass, 2200.0f, 900.0f, 0.9f);
+    FadeOut(b, 0.025f);
+    Normalize(b, 0.45f);
+    return b;
+}
+
 // Player Death (2026-12-17): ~1.8 s, low and falling. A soft cinematic hit, then a dark low brass line sinks
 // D - Bb - G (minor, ending on a sagging G) over a low swell; a short tail of room, no long lament.
 Buffer PlayerDeath(Rng& rng) {
@@ -336,6 +373,9 @@ std::vector<SkillSoundRecipe> WildlifeSoundRecipes() {
         {"bow/shoot", [](Rng& rng, int) { return BowShoot(rng); }, 2},
         {"bow/hit", [](Rng& rng, int) { return BowHit(rng); }, 2},
         {"ui/coin", [](Rng& rng, int) { return Coin(rng); }, 1},
+        {"ui/click", [](Rng&, int variation) { return UiClick(variation); }, 3},
+        {"ui/confirm", [](Rng&, int) { return UiConfirm(); }, 1},
+        {"ui/back", [](Rng& rng, int) { return UiBack(rng); }, 1},
         {"player/death", [](Rng& rng, int) { return PlayerDeath(rng); }, 1},
         {"pet/death", [](Rng& rng, int) { return PetDeath(rng); }, 1},
         {"ui/respawn", [](Rng& rng, int) { return Respawn(rng); }, 1},

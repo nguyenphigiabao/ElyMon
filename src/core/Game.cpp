@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <random>
 #include <utility>
 
 #include "core/ProcessStats.h"
@@ -94,6 +95,9 @@ Game::Game(GameConfig config, LaunchOptions options)
     settings_.showFps = config_.ui.showFps;
     settings_.uiScale = config_.ui.baseScale;
     LoadSettings(Paths::Saves("settings.json"), settings_);  // saved choices override the defaults
+    EnvironmentConfig environment;
+    if (!LoadEnvironmentConfig(Paths::Data("environment.json"), environment)) TraceLog(LOG_WARNING, "ENVIRONMENT: data/environment.json not read, using defaults");
+    environment_.SetConfig(environment);
     input_.ApplyOverrides(settings_.keyBinds);
     if (settings_.fullscreen != window_.IsFullscreen()) window_.ToggleFullscreen();
     ApplyFrameLimit();
@@ -107,6 +111,8 @@ Game::Game(GameConfig config, LaunchOptions options)
     RegisterArmorArt(assets_);  // Player Equipment: armour layers, icons, HUD Shop button
     RegisterBossArt(assets_, Paths::Assets());  // Phase 4G boss parts + Heartseed icon
     RegisterWeaponArt(assets_, Paths::Assets());  // Weapon Expansion: 7 weapons, held sprites, projectiles
+    RegisterSvgSprite(assets_, Paths::Assets("svg/ui/cursor.svg"), ui::kCursorSprite, 6.0f, 16.0f);
+    RegisterSvgSprite(assets_, Paths::Assets("svg/ui/cursor_hover.svg"), ui::kCursorHoverSprite, 6.0f, 16.0f);
     RegisterNpcArt(assets_, Paths::Assets());  // NPCs & Quests: 12 quest givers, four layers each
     phase("register sprites");
     assets_.LoadFonts();
@@ -132,6 +138,7 @@ Game::Game(GameConfig config, LaunchOptions options)
     session_.Init(config_, equipmentConfig_, &pets_, world_, &audio_);
     phase("world + session");
     worldAa_.Init();
+    worldPost_.Init(environment_.Config());
     worldRenderer_.Init(assets_, config_.world.greenForest);
     worldRenderer_.InitTerrain(world_, config_.world.terrain);
     minimap_.Init(world_, config_.world.terrain);
@@ -139,6 +146,7 @@ Game::Game(GameConfig config, LaunchOptions options)
     phase("renderer + VFX atlas");
     for (const auto& [petId, variant] : options_.petVariants) worldRenderer_.SetPetVariant(petId, variant);
     hud_.Init(assets_);
+    cursor_.Init(assets_);
     petCollection_.Init(assets_);
     inventoryScreen_.Init(assets_);
     craftingMenu_.Init(assets_);
@@ -294,12 +302,12 @@ Game::Game(GameConfig config, LaunchOptions options)
         if (options_.staffTest) {
             session_.DevStaffKit();
             session_.DevStaffTargets();
-            session_.Notifications().Push("Staff Test: 1 ElemenStaff (press 1 again = next element, hold LMB = Elemental Orb), 2 Arcane Staff "
-                                          "(200/200), 3 Crystal Launcher. N = more animals.", Color{200, 150, 255, 255}, 12.0f);
+            session_.Notifications().Push("Staff Test: 1 ElemenStaff (press 1 again = next element, hold LMB = Elemental Orb), "
+                                          "2 Starfall Glaive, 3 Crystal Launcher. N = more animals.", Color{200, 150, 255, 255}, 12.0f);
         }
         if (options_.rideTest) {
             session_.DevRideKit();
-            session_.Notifications().Push("Ride Test: Left Ctrl near your pet = ride / get off, Shift = gallop. P = swap pet. Tab = armour and weapons.",
+            session_.Notifications().Push("Ride Test: Left Ctrl near your pet = ride / get off, Shift = gallop. P = swap pet. 9 = Starfall Glaive. Tab = armour and weapons.",
                                           Color{150, 220, 255, 255}, 10.0f);
         }
         if (options_.viewSpot == "rock-hit" || options_.viewSpot == "tree-hit") {
@@ -396,11 +404,12 @@ Game::Game(GameConfig config, LaunchOptions options)
         if (options_.waterGear) session_.DevWaterGear();
         if (options_.shopSample) session_.DevShopSample();
         if (!options_.weapon.empty()) {
-            const char* keys[] = {"", "heavy_crossbow", "arcane_staff", "crystal_launcher", "greatsword", "dual_daggers", "warhammer", "spear", "elemenstaff"};
+            const char* keys[] = {"", "heavy_crossbow", "arcane_staff", "crystal_launcher", "greatsword", "dual_daggers", "warhammer", "spear", "elemenstaff", "starfall_glaive"};
             for (int w = kWeaponCount; w >= 1; --w) {
                 if (options_.weapon == "all" || options_.weapon == keys[w]) session_.DevGiveWeapon(static_cast<WeaponKind>(w), options_.weapon == keys[w] || w == 1);
             }
         }
+        if (options_.glaiveEnergy > 0) session_.DevGlaiveEnergy(std::min(options_.glaiveEnergy, kGlaiveEnergyMax));
         if (options_.staffStacks >= 0) session_.DevStaffStacks(options_.staffStacks);
         for (int e = 0; e < options_.staffElement; ++e) session_.CycleStaffElement();
         if (options_.minimapZoom > 0.0f) minimap_.SetZoom(options_.minimapZoom);
@@ -420,7 +429,12 @@ Game::Game(GameConfig config, LaunchOptions options)
         }
         if (options_.questDemo) session_.DevQuestDemo(world_);
         if (!options_.meetNpc.empty()) session_.DevMeetNpc(NpcIndex(options_.meetNpc), world_);
-        if (options_.openMap) states_.Push(GameState::WorldMap);
+        if (options_.openMap) {
+            const Rectangle b = world_.Bounds();
+            const Vector2 p = session_.GetPlayer().Position();
+            minimap_.SetWorldMapView(options_.mapZoom, {(p.x - b.x) / b.width, (p.y - b.y) / b.height});
+            states_.Push(GameState::WorldMap);
+        }
         if (options_.openCrafting) {
             craftingMenu_.Reset();
             states_.Push(GameState::Crafting);
@@ -457,6 +471,7 @@ Game::Game(GameConfig config, LaunchOptions options)
     if (options_.openSettings && !galleryActive_) {
         settingsMenu_.Reset();
         if (options_.openKeyBindings) settingsMenu_.OpenKeys();
+        if (options_.openGraphics) settingsMenu_.OpenGraphics();
         states_.Push(GameState::Settings);
     }
 }
@@ -471,7 +486,7 @@ void Game::ApplyFrameLimit() {
 void Game::SaveSettingsNow() {
     // Automatic screenshot / benchmark runs never write the player's settings: a stray click on
     // their window (or a temporary --lab-quality) must not change the saved Master Volume etc.
-    if (!options_.screenshotPath.empty() || options_.benchFrames > 0 || options_.benchSeconds > 0.0f) return;
+    if (!options_.screenshotPath.empty() || !options_.labSheet.empty() || options_.benchFrames > 0 || options_.benchSeconds > 0.0f) return;
     settings_.fullscreen = window_.IsFullscreen();
     SaveSettings(Paths::Saves("settings.json"), settings_);
 }
@@ -505,13 +520,77 @@ void Game::SetUpVfxLab(const std::string& petId) {
     session_.DevPrepareLab(40, {c.x - (selfUltimate ? 100.0f : 250.0f), c.y + 60.0f}, world_);
     // Pet Test (2026-12-08): every lab pet is in the collection, so P (or `) opens it and Equip swaps at once.
     for (const PetData& p : all) session_.DevOwnPet(p.id, 40, true);
+    session_.DevArsenal();  // owner 2026-12-23: every weapon in the same test run
+    if (labSecondRow_) session_.DevSwapHotbar();
+    session_.SelectSlot(labSlot_);  // a new pet keeps the weapon in hand
     camera_.SnapTo(session_.GetPlayer().Position(), world_.Bounds(), GetScreenWidth(), GetScreenHeight());
     hintTimer_ = 0.0f;
     fade_ = 0.0f;
 }
 
+namespace {
+// --lab-sheet: the moments of each key worth looking at, frames after the cast (R charges for 21 frames first).
+constexpr char kSheetKeys[] = {'B', 'Q', 'E', 'F', 'R'};
+constexpr int kSheetFrames[5][4] = {{6, 12, 18, 30}, {6, 16, 28, 50}, {5, 13, 25, 48}, {5, 13, 25, 48}, {15, 32, 54, 90}};
+constexpr int kSheetCellW = 480, kSheetCellH = 330, kSheetSettle = 20;
+}  // namespace
+
+void Game::UpdateLabSheet() {
+    if (sheetPets_.empty() && sheetFrame_ == 0) {
+        for (const PetData& p : pets_.Pets()) {
+            const bool named = ("," + options_.labSheet + ",").find("," + p.id + ",") != std::string::npos;
+            if (named || (options_.labSheet == "all" ? !p.IsMythicalForm() : options_.labSheet == ElementName(p.element))) sheetPets_.insert(sheetPets_.begin(), p.id);
+        }
+        if (sheetPets_.empty()) { quit_ = true; return; }
+        sheet_ = GenImageColor(kSheetCellW * 4, kSheetCellH * 5, BLACK);
+    }
+    if (sheetFrame_ == 0) SetUpVfxLab(sheetPets_.back());
+    ++sheetFrame_;
+    if (sheetFrame_ != kSheetSettle) return;
+    const Unit* target = nullptr;
+    for (const Unit& u : session_.Units().Units()) {
+        if (u.alive && u.kind == UnitKind::TrainingDummy && (target == nullptr || DistanceSq(u.position, session_.ActivePet().position) < DistanceSq(target->position, session_.ActivePet().position))) target = &u;
+    }
+    if (target == nullptr) return;
+    const SkillData* q = pets_.Skill(session_.ActivePet().Data()->skills[0]);
+    if (sheetKey_ == 0 || sheetKey_ == 2 || sheetKey_ == 3 || (sheetKey_ == 1 && q != nullptr && q->behavior == SkillBehavior::TargetDebuff)) {
+        // From close by: a basic attack would be all walking, short skills would miss.
+        session_.ActivePet().position = {target->position.x - session_.ActivePet().Radius() - (sheetKey_ == 0 ? 60.0f : 95.0f), target->position.y - 10.0f};
+    }
+    if (sheetKey_ == 0) session_.DevAttack(target->id);
+    else session_.DevCast(static_cast<SkillSlot>(static_cast<int>(SkillSlot::Q) + sheetKey_ - 1), target->position);
+}
+
+void Game::CaptureLabSheet() {
+    if (options_.labSheet.empty() || sheetPets_.empty()) return;
+    const auto& moments = kSheetFrames[sheetKey_];
+    for (int i = 0; i < 4; ++i) {
+        if (sheetFrame_ != kSheetSettle + moments[i]) continue;
+        rlDrawRenderBatchActive();
+        Image shot = LoadImageFromScreen();
+        const float h = static_cast<float>(shot.height) * 0.76f, w = h * static_cast<float>(kSheetCellW) / static_cast<float>(kSheetCellH);
+        ImageCrop(&shot, {(static_cast<float>(shot.width) - w) * 0.5f, static_cast<float>(shot.height) * 0.12f, w, h});
+        ImageResize(&shot, kSheetCellW - 3, kSheetCellH - 3);
+        const Vector2 corner{static_cast<float>(i * kSheetCellW), static_cast<float>(sheetKey_ * kSheetCellH)};
+        ImageDrawImageRec(&sheet_, shot, {0.0f, 0.0f, static_cast<float>(shot.width), static_cast<float>(shot.height)}, corner, WHITE);
+        const char label[] = {kSheetKeys[sheetKey_], '\0'};
+        ImageDrawText(&sheet_, TextFormat("%s +%d", label, moments[i]), static_cast<int>(corner.x) + 6, static_cast<int>(corner.y) + 4, 20, WHITE);
+        UnloadImage(shot);
+    }
+    if (sheetFrame_ <= kSheetSettle + moments[3]) return;
+    sheetFrame_ = 0;
+    if (++sheetKey_ < 5) return;
+    sheetKey_ = 0;
+    ExportImage(sheet_, (options_.labSheetDir + "/" + sheetPets_.back() + ".png").c_str());
+    sheetPets_.pop_back();
+    if (!sheetPets_.empty()) return;
+    UnloadImage(sheet_);
+    quit_ = true;
+}
+
 void Game::UpdateVfxLab() {
     if (!labActive_ || states_.Current() != GameState::Playing) return;
+    if (!options_.labSheet.empty()) UpdateLabSheet();
     if (IsKeyPressed(KEY_LEFT_BRACKET) || IsKeyPressed(KEY_RIGHT_BRACKET)) {
         const int count = std::max(1, static_cast<int>(pets_.Pets().size()));
         labPet_ = (labPet_ + (IsKeyPressed(KEY_RIGHT_BRACKET) ? 1 : count - 1)) % count;
@@ -522,6 +601,11 @@ void Game::UpdateVfxLab() {
         SetUpVfxLab(pets_.Pets()[static_cast<std::size_t>(labPet_)].id);
     }
     if (IsKeyPressed(KEY_T)) labSpeed_ = (labSpeed_ + 1) % 3;
+    if (IsKeyPressed(KEY_K)) {
+        labSecondRow_ = !labSecondRow_;
+        session_.DevSwapHotbar();
+    }
+    labSlot_ = session_.SelectedSlot();
     // Pause on Backspace: O sat next to P (the Pet Collection) and was hit by mistake (owner, 2026-12-08).
     if (IsKeyPressed(KEY_BACKSPACE)) labPaused_ = !labPaused_;
     if (options_.labPauseAt >= 0 && frameIndex_ == options_.labPauseAt) labPaused_ = true;
@@ -624,8 +708,10 @@ void Game::SetUpHudDemo() {
 }
 
 void Game::CaptureScreenshotIfRequested() {
+    CaptureLabSheet();
     // Development aid (--shot): grabs the finished back buffer before it is presented.
-    if (options_.screenshotPath.empty() || frameIndex_ != options_.screenshotFrame) return;
+    const std::vector<int>& frames = options_.screenshotFrames;
+    if (options_.screenshotPath.empty() || std::find(frames.begin(), frames.end(), frameIndex_) == frames.end()) return;
     rlDrawRenderBatchActive();  // flush queued UI draws, or they are missing from the capture
     Image image = LoadImageFromScreen();
     if (options_.shotCropW > 0.0f && options_.shotCropH > 0.0f) {
@@ -635,11 +721,13 @@ void Game::CaptureScreenshotIfRequested() {
         ImageResize(&image, static_cast<int>(static_cast<float>(image.width) * k),
                     static_cast<int>(static_cast<float>(image.height) * k));
     }
-    if (ExportImage(image, options_.screenshotPath.c_str())) {
-        TraceLog(LOG_INFO, "ELYMON: Screenshot saved to '%s'", options_.screenshotPath.c_str());
+    std::string path = options_.screenshotPath;
+    if (frames.size() > 1) path.insert(path.rfind('.'), "_" + std::to_string(frameIndex_));
+    if (ExportImage(image, path.c_str())) {
+        TraceLog(LOG_INFO, "ELYMON: Screenshot saved to '%s'", path.c_str());
     }
     UnloadImage(image);
-    quit_ = true;
+    quit_ = frameIndex_ >= *std::max_element(frames.begin(), frames.end());
 }
 
 void Game::DrawLoadingFrame() {
@@ -701,9 +789,17 @@ int Game::Run() {
         audio_.SetListener(camera_.Camera().target);
         // A run that is not being simulated (menus over it, VFX Lab pause) is silent and still.
         const bool inRun = states_.Contains(GameState::Playing);
-        const bool frozen = inRun && (states_.Current() != GameState::Playing || (labActive_ && labPaused_));
+        const bool frozen = inRun && (!WorldRunning() || (labActive_ && labPaused_));
         audio_.SetWorldPaused(frozen);
-        if (inRun && !frozen) ambient_.Update(dt, audio_, world_, camera_.Camera().target);
+        if (inRun && !frozen) {
+            // World time: Pause stops the day, the weather and their sounds together. A biome shift only moves weights.
+            const Vector2 here = camera_.Camera().target;
+            const GraphicsOptions gfx = Graphics();
+            std::array<float, kBiomes> weights{};
+            for (int b = 0; b < kBiomes; ++b) weights[static_cast<std::size_t>(b)] = world_.GetTerrain().BiomeWeight(here, static_cast<Biome>(b));
+            environment_.Update(dt, weights, gfx.dayNight, gfx.weather);
+            ambient_.Update(dt, audio_, world_, here, environment_.State(), environment_.TakeThunder());
+        }
         audio_.Update(dt);
         // Music (2026-12-17): the fight's track in a run (silent under the Death Screen), the explorer's theme
         // in the menus. It keeps playing under Pause / Settings so the Music slider is heard as it moves.
@@ -711,7 +807,7 @@ int Game::Run() {
                         : session_.PlayerDead() ? MusicTrack::None
                                                 : session_.Music());
         audio_.UpdateMusic(rawDt);
-        if (inRun && states_.Current() != GameState::Playing) {
+        if (inRun && !WorldRunning()) {
             // Window size / fullscreen changes made from Settings must re-centre the paused view.
             camera_.Update(0.0f, session_.GetPlayer().Position(), world_.Bounds(), GetScreenWidth(), GetScreenHeight());
         }
@@ -723,6 +819,7 @@ int Game::Run() {
 
         Render(dt);
         ExecuteCommand();
+        PlayUiCue();
         const double renderEnd = GetTime();
         if (profiling) {
             // Long frames: say which part took the time (the next frame's rawDt is this whole frame).
@@ -883,6 +980,10 @@ void Game::Update(float dt) {
     if (labActive_ && options_.swapAtFrame > 0 && frameIndex_ == options_.swapAtFrame && states_.Current() == GameState::Collection) {
         pending_ = Command::EquipPet;
     }
+    auto closeByKey = [this] {
+        states_.Pop();
+        uiCue_ = ui::Sound::Back;
+    };
     switch (states_.Current()) {
         case GameState::Playing:
             if (!options_.celestialTest.empty() && !inventoryOpen_ && !shopOpen_ && IsKeyPressed(KEY_N)) {
@@ -896,6 +997,7 @@ void Game::Update(float dt) {
             }
             if (!labActive_ && input_.IsPressed(Action::Build)) {
                 buildMode_ = buildMode_ == BuildMode::Closed ? BuildMode::Menu : BuildMode::Closed;
+                uiCue_ = buildMode_ == BuildMode::Closed ? ui::Sound::Back : ui::Sound::Click;
                 inventoryOpen_ = false;
                 session_.CancelAim();
             } else if (!labActive_ && !inventoryOpen_ && !shopOpen_ && buildMode_ == BuildMode::Closed &&
@@ -907,11 +1009,15 @@ void Game::Update(float dt) {
                 journal_.Reset();
                 journalOpenedThisFrame_ = true;
                 states_.Push(GameState::Journal);
+                uiCue_ = ui::Sound::Click;
                 break;
             } else if (!labActive_ && !inventoryOpen_ && input_.IsPressed(Action::Interact)) {
-                if (buildMode_ == BuildMode::Chest) buildMode_ = BuildMode::Closed;
-                else if (buildMode_ == BuildMode::Closed && (chestId_ = session_.NearbyChest(world_)) >= 0) {
+                if (buildMode_ == BuildMode::Chest) {
+                    buildMode_ = BuildMode::Closed;
+                    uiCue_ = ui::Sound::Back;
+                } else if (buildMode_ == BuildMode::Closed && (chestId_ = session_.NearbyChest(world_)) >= 0) {
                     buildMode_ = BuildMode::Chest;
+                    uiCue_ = ui::Sound::Click;
                     session_.CancelAim();
                 } else if (buildMode_ == BuildMode::Closed && session_.NearbyShrine(world_) >= 0) {
                     session_.OfferSummonItem(world_);  // Phase 4G
@@ -923,11 +1029,15 @@ void Game::Update(float dt) {
                 const bool cancel = input_.IsPressed(Action::Pause) || input_.IsPressed(Action::CommandPet);
                 HandleDevTools();
                 UpdateGameplay(dt);
-                if (cancel) buildMode_ = BuildMode::Closed;
+                if (cancel) {
+                    buildMode_ = BuildMode::Closed;
+                    uiCue_ = ui::Sound::Back;
+                }
                 break;
             }
             if (input_.IsPressed(Action::Pause) && shopOpen_) {
                 shopOpen_ = false;  // Esc closes the Shop first; the next Esc pauses
+                uiCue_ = ui::Sound::Back;
                 HandleDevTools();
                 UpdateGameplay(dt);
                 break;
@@ -952,23 +1062,28 @@ void Game::Update(float dt) {
                 session_.CancelAim();
                 pauseMenu_.Reset();
                 states_.Push(GameState::Paused);
+                uiCue_ = ui::Sound::Click;
                 break;
             }
             if (input_.IsPressed(Action::Crafting)) {
                 session_.CancelAim();
                 craftingMenu_.Reset();
                 states_.Push(GameState::Crafting);
+                uiCue_ = ui::Sound::Click;
                 break;
             }
             if (input_.IsPressed(Action::PetCollection)) {  // VFX Lab too: the Pet Test swaps pets here
                 session_.CancelAim();
                 petCollection_.Reset(session_, labActive_ || !options_.celestialTest.empty() || options_.rideTest);  // Celestial Test: every form
                 states_.Push(GameState::Collection);
+                uiCue_ = ui::Sound::Click;
                 break;
             }
             if (input_.IsPressed(Action::WorldMap) && !labActive_) {  // Phase 4A-2 (VFX Lab keeps M = mute)
                 session_.CancelAim();
+                minimap_.ResetWorldMap();
                 states_.Push(GameState::WorldMap);
+                uiCue_ = ui::Sound::Click;
                 break;
             }
             HandleDevTools();
@@ -977,20 +1092,24 @@ void Game::Update(float dt) {
             UpdateGameplay(labActive_ ? (labPaused_ ? 0.0f : dt * kLabSpeeds[labSpeed_]) : dt);
             break;
         case GameState::Paused:
-            if (input_.IsPressed(Action::Pause)) states_.Pop();
+            if (input_.IsPressed(Action::Pause)) closeByKey();
             break;
         case GameState::Settings:
-            if (input_.IsPressed(Action::MenuBack) && !settingsMenu_.OnKeysPage()) states_.Pop();  // Esc there goes back a page
+            if (input_.IsPressed(Action::MenuBack) && !settingsMenu_.OnSubPage()) closeByKey();  // Esc there goes back a page
             break;
         case GameState::Crafting:
-            if (input_.IsPressed(Action::MenuBack) || input_.IsPressed(Action::Crafting)) states_.Pop();
+            if (input_.IsPressed(Action::MenuBack) || input_.IsPressed(Action::Crafting)) closeByKey();
             break;
         case GameState::Collection:
-            if (input_.IsPressed(Action::MenuBack) || input_.IsPressed(Action::PetCollection)) states_.Pop();
+            if (input_.IsPressed(Action::MenuBack) || input_.IsPressed(Action::PetCollection)) closeByKey();
             break;
-        case GameState::WorldMap:
-            if (input_.IsPressed(Action::MenuBack) || input_.IsPressed(Action::WorldMap)) states_.Pop();
+        case GameState::WorldMap: {
+            // 2026-12-22: the world keeps running under the map (only walking reaches the player, see UpdateGameplay).
+            const bool close = input_.IsPressed(Action::MenuBack) || input_.IsPressed(Action::WorldMap);
+            UpdateGameplay(dt);
+            if (close && states_.Current() == GameState::WorldMap) closeByKey();
             break;
+        }
         case GameState::Dialogue:
         case GameState::Journal:
             break;  // their panels read the keys (Esc closes; J closes the Journal)
@@ -1002,7 +1121,7 @@ void Game::Update(float dt) {
     }
 
     // Auto-save on world time (Pause, menus and the Death Screen stop it).
-    if (states_.Current() == GameState::Playing && !labActive_ && SavingAllowed()) {
+    if (WorldRunning() && !labActive_ && SavingAllowed()) {
         autosaveTimer_ += dt;
         if (autosaveTimer_ >= (options_.autosaveSeconds > 0.0f ? options_.autosaveSeconds : kAutosaveSeconds)) SaveGameNow(false);
     }
@@ -1014,7 +1133,8 @@ void Game::Update(float dt) {
 void Game::UpdateGameplay(float dt) {
     const ui::Context ctx = MakeUIContext(dt);
     const Vector2 mouse = input_.MouseScreen();
-    if (!labActive_) UpdateMinimapInput(ctx, mouse, dt);
+    const bool onMap = states_.Current() == GameState::WorldMap;  // the World Map is open over the running world
+    if (!labActive_ && !onMap) UpdateMinimapInput(ctx, mouse, dt);
     // The open Shop takes every click (it is a modal panel over a running world); the HUD Shop button and the minimap too.
     const bool overHud = HUD::IsOverHud(ctx, mouse, session_.HasPet()) || shopOpen_ ||
                          (!labActive_ && (CheckCollisionPointRec(mouse, ShopButtonRect(ctx)) || OverMinimap(ctx, mouse))) ||
@@ -1035,6 +1155,10 @@ void Game::UpdateGameplay(float dt) {
     if (options_.holdUseFrom >= 0 && frameIndex_ >= options_.holdUseFrom && frameIndex_ < options_.holdUseTo) {
         frame.useHeld = true;
         frame.usePressed = frameIndex_ == options_.holdUseFrom;
+        if (options_.tapEvery > 0) {
+            frame.usePressed = (frameIndex_ - options_.holdUseFrom) % options_.tapEvery == 0;
+            frame.useHeld = frame.usePressed;
+        }
         const Vector2 p = session_.GetPlayer().Position();
         frame.aimWorld = {p.x + 450.0f, p.y - 40.0f};
     } else if (options_.holdUseFrom >= 0 && frameIndex_ >= options_.holdUseTo && frameIndex_ < options_.holdUseTo + 120) {
@@ -1048,10 +1172,10 @@ void Game::UpdateGameplay(float dt) {
     for (int i = 0; i < HUD::kHotbarSlots; ++i) {
         if (input_.IsPressed(itemKeys[i])) frame.selectItem = i;  // hotbar slot (keys 1-9)
     }
-    if (buildMode_ == BuildMode::Closed && hoveredSlot >= 0 && leftPressed) frame.selectItem = hoveredSlot;
+    if (buildMode_ == BuildMode::Closed && hoveredSlot >= 0 && leftPressed && !onMap) frame.selectItem = hoveredSlot;
 
     // "+" buttons on the skill bar spend a Skill Point (same as Ctrl+key).
-    if (leftPressed && buildMode_ == BuildMode::Closed) {
+    if (leftPressed && buildMode_ == BuildMode::Closed && !onMap) {
         const int plus = HUD::SkillPlusAt(ctx, mouse, session_);
         if (plus >= 0) session_.UpgradeSkill(static_cast<SkillSlot>(plus));
     }
@@ -1079,7 +1203,15 @@ void Game::UpdateGameplay(float dt) {
     if (frameIndex_ == options_.mountAtFrame) session_.DevMount();
     frame.castMode = settings_.castWithIndicator ? CastMode::Indicator : CastMode::Instant;
 
-    if (buildMode_ != BuildMode::Closed) {
+    if (onMap) {  // clicks and keys belong to the map; the player can still walk
+        const Vector2 move = frame.move;
+        const bool sprint = frame.sprint;
+        frame = {};
+        frame.cancelBowDraw = true;
+        frame.aimWorld = camera_.ScreenToWorld(mouse);
+        frame.move = move;
+        frame.sprint = sprint;
+    } else if (buildMode_ != BuildMode::Closed) {
         const Vector2 move = frame.move;
         frame = {};
         frame.cancelBowDraw = true;
@@ -1133,8 +1265,9 @@ void Game::UpdateGameplay(float dt) {
             session_.EquipPet(options_.swapPet, world_);
         }
     }
-    if (session_.PlayerDead() && states_.Current() == GameState::Playing) {
+    if (session_.PlayerDead() && WorldRunning()) {
         // Phase 4B: the world stops under the Death Screen (simulation and world sounds).
+        if (states_.Current() == GameState::WorldMap) states_.Pop();
         session_.CancelAim();
         buildMode_ = BuildMode::Closed;
         shopOpen_ = false;
@@ -1215,6 +1348,11 @@ ui::Context Game::MakeUIContext(float dt) const {
     if (options_.uiMouseX >= 0.0f) ctx.mouse = {options_.uiMouseX, options_.uiMouseY};  // --ui-mouse (screenshots)
     ctx.mousePressed = IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
     ctx.mouseDown = IsMouseButtonDown(MOUSE_BUTTON_LEFT);
+    if (options_.uiMouseX >= 0.0f && frameIndex_ >= options_.holdUseFrom && frameIndex_ < options_.holdUseTo) {  // dev: a real UI click
+        const long long n = frameIndex_ - options_.holdUseFrom;
+        ctx.mousePressed = options_.tapEvery > 0 ? n % options_.tapEvery == 0 : n == 0;
+        ctx.mouseDown = options_.tapEvery <= 0 || ctx.mousePressed;
+    }
     return ctx;
 }
 
@@ -1232,11 +1370,31 @@ RenderScene Game::MakeScene(bool inSession) const {
     return scene;
 }
 
+GraphicsOptions Game::Graphics() const {
+    GraphicsOptions o = settings_.graphics;
+    if (options_.graphicsQuality >= 0) o.quality = static_cast<VfxQuality>(options_.graphicsQuality);
+    if (!options_.graphicsOff.empty()) {
+        auto off = [&](const char* name, bool& value) {
+            if (options_.graphicsOff == "all" || options_.graphicsOff.find(name) != std::string::npos) value = false;
+        };
+        off("lighting", o.lighting);
+        off("bloom", o.bloom);
+        off("shadows", o.shadows);
+        off("fog", o.fog);
+        off("weather", o.weather);
+        off("particles", o.particles);
+        off("post", o.post);
+        off("day", o.dayNight);
+    }
+    return o;
+}
+
 void Game::Render(float dt) {
     ui::Context ctx = MakeUIContext(dt);
     if (galleryActive_) {
         BeginDrawing();
         gallery_.Draw(ctx, worldRenderer_, time_, dt);
+        cursor_.Draw(ctx, options_.uiMouseX >= 0.0f);
         CaptureScreenshotIfRequested();
         EndDrawing();
         return;
@@ -1249,8 +1407,13 @@ void Game::Render(float dt) {
 
     const RenderScene scene = MakeScene(inSession);
     const CameraController& view = inSession ? camera_ : menuCamera_;
+    static const EnvironmentState kFairDay;  // the main menu
+    const GraphicsOptions gfx = Graphics();
+    const bool lit = worldPost_.Ready() && (gfx.lighting || gfx.fog || gfx.post || (inSession && (gfx.dayNight || gfx.weather)));
+    worldRenderer_.SetEnvironment(inSession ? environment_.State() : kFairDay, gfx, lit);
     worldRenderer_.Render(world_, view, scene, time_, dt);
     worldAa_.End();  // texts and the UI below are drawn straight to the screen, never through FXAA
+    if (lit) worldPost_.Apply(worldRenderer_.MakePostFrame(world_, view, scene, time_));
     worldRenderer_.RenderOverlays(world_, view, scene, time_, inSession && settings_.showDebug);
 
     if (inSession) {
@@ -1288,6 +1451,7 @@ void Game::Render(float dt) {
         if (states_.Current() != GameState::Collection) hud_.Draw(ctx, session_, info);
         if (inventoryOpen_ && states_.Current() == GameState::Playing) {
             const InventoryScreen::Request r = inventoryScreen_.Draw(ctx, input_, session_);
+            ctx.sound = ui::Sound::None;  // the inventory has no UI sounds, its Sort button included
             switch (r.kind) {
                 case InventoryScreen::Request::Kind::Move: session_.InventoryMove(r.from, r.to); break;
                 case InventoryScreen::Request::Kind::QuickMove: session_.InventoryQuickMove(r.from); break;
@@ -1318,7 +1482,10 @@ void Game::Render(float dt) {
         if (shopOpen_ && states_.Current() == GameState::Playing) {
             ui::DimScreen(ctx, 0.22f);  // light: the world keeps running behind the Shop
             pendingOffer_ = shopMenu_.Draw(ctx, session_.GetPlayer().Items(), shopOffers_, assets_, &session_);
-            if (pendingOffer_ == ShopMenu::kBack) shopOpen_ = false;
+            if (pendingOffer_ == ShopMenu::kBack) {
+                shopOpen_ = false;
+                ctx.sound = ui::Sound::Back;
+            }
             if (pendingOffer_ == ShopMenu::kBuyPet) pending_ = Command::BuyPet;
             if (pendingOffer_ >= 0) pending_ = Command::TradeLot;
         }
@@ -1387,18 +1554,17 @@ void Game::Render(float dt) {
             Minimap::Markers m = MapMarkers();
             Minimap::AddBosses(m, world_, session_);
             minimap_.UpdateFog(session_.Explored(), session_.ExploredColumns(), session_.ExploredRevision());
+            ctx.tooltip.clear();  // the HUD under the map (hotbar hover) must not show its tooltip over the map
+            minimap_.ZoomWorldMap(ctx, GetMouseWheelMove());
             if (minimap_.DrawWorldMap(ctx, world_, session_, m)) pending_ = Command::CloseOverlay;
             // 2026-12-15: left click on the World Map sets the waypoint (the HUD arrow then guides you), right click clears it.
             if (CheckCollisionPointRec(ctx.mouse, Minimap::WorldMapArea(ctx))) {
                 const Rectangle b = world_.Bounds();
                 if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-                    const Vector2 w = Minimap::WorldMapToWorld(ctx, b, ctx.mouse);
+                    const Vector2 w = minimap_.WorldMapToWorld(ctx, b, ctx.mouse);
                     session_.SetWaypoint({Clamp(w.x, b.x, b.x + b.width), Clamp(w.y, b.y, b.y + b.height)});
                     session_.Notifications().Push("Waypoint set", Color{120, 230, 255, 255}, 1.6f);
-                    SoundParams p;
-                    p.priority = SoundPriority::Ui;
-                    p.volume = 0.6f;
-                    audio_.Play("ui/click", p);
+                    ctx.sound = ui::Sound::Click;
                 } else if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT) && session_.HasWaypoint()) {
                     session_.ClearWaypoint();
                     session_.Notifications().Push("Waypoint cleared", Color{200, 210, 230, 255}, 1.4f);
@@ -1422,19 +1588,46 @@ void Game::Render(float dt) {
 
     ui::DrawTooltip(ctx);
     if (fade_ > 0.0f) ui::DimScreen(ctx, fade_);
+    cursor_.Draw(ctx, options_.uiMouseX >= 0.0f);
     CaptureScreenshotIfRequested();
     EndDrawing();
+    const ui::Sound cue = CommandSound(pending_, ctx.sound);
+    if (cue != ui::Sound::None) uiCue_ = cue;
+}
 
-    const int cursor = ctx.wantsHandCursor ? MOUSE_CURSOR_POINTING_HAND : MOUSE_CURSOR_DEFAULT;
-    if (cursor != lastCursor_) {
-        SetMouseCursor(cursor);
-        lastCursor_ = cursor;
+// The sound of a menu command, the same for the mouse and the keyboard. None: the action answers with its own sound.
+ui::Sound Game::CommandSound(Command command, ui::Sound asked) const {
+    switch (command) {
+        case Command::None: return asked;
+        case Command::CloseOverlay: return states_.Current() == GameState::Paused ? ui::Sound::Click : ui::Sound::Back;  // Resume clicks
+        case Command::StartRun:
+        case Command::TradeLot:
+        case Command::SaveGame:
+        case Command::SaveAndMenu:
+        case Command::ToMainMenu: return ui::Sound::Confirm;
+        case Command::BuyPet:
+        case Command::EquipPet:
+        case Command::Craft:
+        case Command::Respawn: return ui::Sound::None;
+        default: return asked != ui::Sound::None ? asked : ui::Sound::Click;
     }
+}
+
+void Game::PlayUiCue() {
+    const ui::Sound cue = std::exchange(uiCue_, ui::Sound::None);
+    if (cue == ui::Sound::None) return;
+    const char* name = cue == ui::Sound::Confirm ? "ui/confirm" : cue == ui::Sound::Back ? "ui/back" : "ui/click";
+    SoundParams p;
+    p.priority = SoundPriority::Ui;
+    p.volume = 0.6f;
+    p.pitchJitter = 0.03f;
+    const bool heard = audio_.Play(name, p);
+    if (options_.uiMouseX >= 0.0f) TraceLog(LOG_INFO, "UI SOUND: frame %lld %s%s", frameIndex_, name, heard ? "" : " (not played)");
+    if (quit_ && heard) WaitTime(0.12);  // Exit Game: let the click end before the audio device closes
 }
 
 void Game::ExecuteCommand() {
     const Command command = std::exchange(pending_, Command::None);
-    if (command != Command::None && command != Command::Craft) audio_.Play(SoundId::UiClick, 0.6f, 0.0f);
     switch (command) {
         case Command::None: break;
         case Command::NewGame:
@@ -1457,7 +1650,11 @@ void Game::ExecuteCommand() {
             const ShopOffer& offer = shopOffers_.at(static_cast<std::size_t>(pendingOffer_));
             const TradeResult result = session_.TradeAtShop(offer, shopMenu_.Side());
             if (result == TradeResult::Success) shopMenu_.Confirm(offer);
-            else shopMenu_.Refuse(result);
+            else {
+                shopMenu_.Refuse(result);
+                uiCue_ = ui::Sound::None;
+                audio_.Play(SoundId::Deny, 0.5f);
+            }
             break;
         }
         case Command::BuyPet: {
@@ -1468,6 +1665,7 @@ void Game::ExecuteCommand() {
                                      ? "Bought " + data->name + "! Press P to equip it."
                                      : session_.PetBuyMessage(result, id),
                                  result == PetBuyResult::Success);
+            if (result != PetBuyResult::Success) audio_.Play(SoundId::Deny, 0.5f);
             break;
         }
         case Command::EquipPet: {
@@ -1641,6 +1839,7 @@ void Game::UpdateMinimapInput(const ui::Context& ctx, Vector2 mouse, float dt) {
         const Vector2 bc = Minimap::ZoomButton(area, i, &br);
         if (Length(Sub(mouse, bc)) <= br + 2.0f && input_.IsPressed(Action::UseTool)) {
             minimap_.ZoomBy(i == 0 ? 1.5f : 1.0f / 1.5f);
+            uiCue_ = ui::Sound::Click;
             return;
         }
     }
@@ -1649,6 +1848,7 @@ void Game::UpdateMinimapInput(const ui::Context& ctx, Vector2 mouse, float dt) {
         const Vector2 w = minimap_.ScreenToWorld(area, player, kMinimapSpan, mouse);
         session_.SetWaypoint({Clamp(w.x, b.x, b.x + b.width), Clamp(w.y, b.y, b.y + b.height)});  // replaces the old one
         session_.Notifications().Push("Waypoint set", Color{120, 230, 255, 255}, 1.6f);
+        uiCue_ = ui::Sound::Click;
     } else if (over && session_.HasWaypoint() && input_.IsPressed(Action::CommandPet)) {
         session_.ClearWaypoint();
         session_.Notifications().Push("Waypoint cleared", Color{200, 210, 230, 255}, 1.4f);
@@ -1734,12 +1934,9 @@ void Game::DrawShopButton(ui::Context& ctx) {
     }
     if (hovered && ctx.mousePressed) {
         a.press = 1.0f;
+        ctx.sound = shopOpen_ ? ui::Sound::Back : ui::Sound::Click;
         if (shopOpen_) shopOpen_ = false;
         else OpenShopOverlay();
-        SoundParams p;
-        p.priority = SoundPriority::Ui;
-        p.volume = 0.6f;
-        audio_.Play("ui/click", p);
     }
     const float grow = 1.0f + 0.07f * a.hover - 0.08f * a.press;
     const Vector2 c{r.x + r.width * 0.5f, r.y + r.height * 0.5f};
@@ -1762,6 +1959,8 @@ void Game::StartNewGame(const std::string& petId, const std::string& playerName)
     // Crossbow and the chosen starter pet at Level 1 (Phase 3).
     session_.SetEvolutionEnabled(true);
     session_.StartNewRun(world_, petId, playerName);
+    environment_.Reset(static_cast<std::uint32_t>(std::random_device{}()));
+    ApplyEnvironmentFlags();
     camera_.SnapTo(session_.GetPlayer().Position(), world_.Bounds(), GetScreenWidth(), GetScreenHeight());
     hintTimer_ = config_.ui.controlsHintSeconds;
     fade_ = 1.0f;
@@ -1774,6 +1973,11 @@ void Game::StartNewGame(const std::string& petId, const std::string& playerName)
 // Demo Save System (docs/SAVE_SYSTEM.md): one slot, auto-save every 60 s of play, Save Game and
 // Save & Return to Menu (Pause, Death Screen), Continue (Main Menu), a save right after death.
 // ---------------------------------------------------------------------------------------------
+void Game::ApplyEnvironmentFlags() {
+    if (options_.dayClock >= 0.0f) environment_.DevSetClock(options_.dayClock);
+    if (!options_.weather.empty()) environment_.DevForceWeather(WeatherFromId(options_.weather));
+}
+
 bool Game::SavingAllowed() const {
     if (labActive_ || galleryActive_) return false;
     if (!options_.saveDir.empty()) return true;  // test runs with their own folder
@@ -1852,6 +2056,8 @@ void Game::EnterLoadedRun() {
     buildMode_ = BuildMode::Closed;
     autosaveTimer_ = 0.0f;
     hintTimer_ = 0.0f;
+    environment_.Reset(static_cast<std::uint32_t>(std::random_device{}()));  // the day is not part of the save
+    ApplyEnvironmentFlags();
     camera_.SnapTo(session_.GetPlayer().Position(), world_.Bounds(), GetScreenWidth(), GetScreenHeight());
     fade_ = 1.0f;
     states_.Reset(GameState::Playing);
@@ -1900,21 +2106,24 @@ void Game::DrawVfxLabOverlay(ui::Context& ctx) {
     // Info panel, top centre.
     const EffectsSystem& fx = session_.Effects();
     char line1[192];
-    std::snprintf(line1, sizeof(line1), "VFX LAB  -  %s (Lv %d, Base form)   %s%s   VFX %s   particles %d/%d   voices %d   %d FPS",
-                  pet.Data()->name.c_str(), pet.Level(), labPaused_ ? "PAUSED " : "",
+    std::snprintf(line1, sizeof(line1), "VFX LAB  -  %s (Lv %d, %s form)   %s%s   VFX %s   particles %d/%d   voices %d   %d FPS",
+                  pet.Data()->name.c_str(), pet.Level(), pet.Data()->IsMythicalForm() ? "Mythical" : "Base", labPaused_ ? "PAUSED " : "",
                   labSpeed_ == 0 ? "1x" : (labSpeed_ == 1 ? "0.5x" : "0.25x"), VfxQualityName(static_cast<VfxQuality>(fx.Quality())),
                   fx.AliveParticles(), fx.Capacity(), audio_.ActiveVoices(), GetFPS());
     const char* line2 =
         "P / [ ] change pet   Q/E/F/R skills   RMB basic   J replay   X petrify   Y freeze   V demo   "
         "T speed   Backspace pause   M mute   H ranges   ESC menu";
+    const char* line3 = "1-9 weapons   K other weapons   LMB attack, hold LMB = charged attack   8 again = next ElemenStaff element";
     const float w = std::max(ui::MeasureText(*ctx.font, line1, ctx.S(18.0f)).x, ui::MeasureText(*ctx.font, line2, ctx.S(15.0f)).x) +
                     ctx.S(36.0f);
-    const Rectangle panel{static_cast<float>(ctx.screenWidth) * 0.5f - w * 0.5f, ctx.S(12.0f), w, ctx.S(62.0f)};
+    const Rectangle panel{static_cast<float>(ctx.screenWidth) * 0.5f - w * 0.5f, ctx.S(12.0f), w, ctx.S(84.0f)};
     ui::DrawPanel(panel, ctx.S(12.0f), ctx.S(2.0f), Color{14, 16, 22, 225}, ui::theme::kBorder);
     ui::DrawTextOutlined(*ctx.font, line1, {panel.x + ctx.S(18.0f), panel.y + ctx.S(8.0f)}, ctx.S(18.0f), ui::theme::kGold,
                          ui::theme::kOutline, ctx.S(1.5f));
     ui::DrawTextOutlined(*ctx.font, line2, {panel.x + ctx.S(18.0f), panel.y + ctx.S(35.0f)}, ctx.S(15.0f),
                          audio_.Muted() ? ui::theme::kBad : ui::theme::kTextMuted, ui::theme::kOutline, ctx.S(1.0f));
+    ui::DrawTextOutlined(*ctx.font, line3, {panel.x + ctx.S(18.0f), panel.y + ctx.S(57.0f)}, ctx.S(15.0f), ui::theme::kTextMuted,
+                         ui::theme::kOutline, ctx.S(1.0f));
     // Impossible to miss: a paused lab looks like a frozen game, a muted one like lost sound (owner, 2026-12-08).
     float bannerY = panel.y + panel.height + ctx.S(14.0f);
     auto banner = [&](const char* text) {
@@ -1936,10 +2145,7 @@ void Game::OpenDialogue(int npc, int page) {
     session_.SetTalkingNpc(npc);
     dialogue_.Open(npc, page);
     states_.Push(GameState::Dialogue);
-    SoundParams p;
-    p.priority = SoundPriority::Ui;
-    p.volume = 0.6f;
-    audio_.Play("ui/click", p);
+    uiCue_ = ui::Sound::Click;
 }
 
 void Game::CloseDialogue() {
@@ -1951,17 +2157,25 @@ void Game::DrawQuestUI(ui::Context& ctx) {
     if (states_.Current() == GameState::Journal) {
         const JournalScreen::Result r = journal_.Draw(ctx, input_, session_);
         if (r.kind == JournalScreen::Result::Kind::Abandon) session_.AbandonQuest(r.npc);
-        if (r.kind == JournalScreen::Result::Kind::Close || (input_.IsPressed(Action::Journal) && !journalOpenedThisFrame_)) states_.Pop();
+        if (r.kind == JournalScreen::Result::Kind::Close || (input_.IsPressed(Action::Journal) && !journalOpenedThisFrame_)) {
+            states_.Pop();
+            ctx.sound = ui::Sound::Back;
+        }
         journalOpenedThisFrame_ = false;
         return;
     }
     const int npc = dialogue_.Npc();
     switch (dialogue_.Draw(ctx, input_, session_)) {
-        case DialogueScreen::Action::Close: CloseDialogue(); break;
+        case DialogueScreen::Action::Close:
+            CloseDialogue();
+            ctx.sound = ui::Sound::Back;
+            break;
         case DialogueScreen::Action::Accept:
+            ctx.sound = ui::Sound::None;  // accepting and turning in have their own sounds
             if (session_.AcceptQuest(npc, world_)) CloseDialogue();
             break;
         case DialogueScreen::Action::TurnIn: {
+            ctx.sound = ui::Sound::None;
             const QuestDef* q = session_.Quests().Current(npc);
             const std::string thanks = q != nullptr ? q->thanks : std::string();
             if (session_.TurnInQuest(npc)) dialogue_.AfterTurnIn(thanks);

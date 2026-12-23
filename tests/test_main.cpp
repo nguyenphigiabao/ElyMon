@@ -16,6 +16,7 @@
 
 #include "core/Config.h"
 #include "core/Armor.h"
+#include "render/NovaScar.h"
 #include "render/Minimap.h"
 #include "core/Economy.h"
 #include <limits>
@@ -31,8 +32,13 @@
 #include "systems/CombatSystem.h"
 #include "systems/EffectsSystem.h"
 #include "systems/BeastVfx.h"
+#include "systems/ElementVfx.h"
+#include "systems/VfxKit.h"
+#include "systems/WeaponVfx.h"
+#include "systems/VfxLibrary.h"
 #include "systems/UnitSystem.h"
 #include "combat/StatusEffects.h"
+#include "gfx/SvgLite.h"
 #include "data/PetDatabase.h"
 #include "data/WildlifeDatabase.h"
 #include "entities/Pet.h"
@@ -42,6 +48,7 @@
 #include "systems/EquipmentSystem.h"
 #include "systems/ResourceSystem.h"
 #include "systems/AmbientAudio.h"
+#include "systems/EnvironmentSystem.h"
 #include "systems/SkillAudio.h"
 #include "systems/BeastAudio.h"
 #include "systems/MythicAudio.h"
@@ -1023,7 +1030,7 @@ void TestOwlKit(const PetDatabase& db) {
         for (int i = 0; i < 310; ++i) combat.Update(0.01f, world, units, &pet, fx);
         Check(combat.Zones().empty() && std::fabs(10000.0f - target->hp - expectedDamage) < 0.01f,
               "mist expires after three seconds and never deals extra damage");
-        fx.Update(8.0f);
+        for (int i = 0; i < 480; ++i) fx.Update(1.0f / 60.0f);  // 8 s in frames: later beats wait for their turn
         Check(fx.AliveParticles() == 0 && fx.Decals().empty(), "R presentation leaves no permanent particles or decals");
         fx.Clear();
     }
@@ -2068,7 +2075,9 @@ void TestMythicSoundSynthesis() {
     };
     int quiet = 0;
     std::string firstQuiet;
-    for (const auto& r : recipes) {
+    auto booms = recipes;
+    for (const auto& r : EnvironmentSoundRecipes()) booms.push_back(r);
+    for (const auto& r : booms) {
         const std::string name = r.name;
         static const char* kHeavy[] = {"thunder/clap", "thunder/clap_huge", "thunder/strike", "thunder/crack", "thunder/arc",
                                        "thunder/claw", "thunder/flash", "thunder/bolt_hit", "thunder/talon", "mythic/explosion",
@@ -2077,7 +2086,8 @@ void TestMythicSoundSynthesis() {
                                        "mythic/fang_hit", "mythic/bite", "mythic/feather_hit", "mythic/bolt_burst",
                                        // Quake (2026-12-11): the deep impacts, the quake and the collapse
                                        "quake/slam", "quake/stomp", "quake/impact", "quake/boulder", "quake/pillar",
-                                       "quake/collapse", "quake/dive_crash", "quake/shell_burst", "quake/rumble", "quake/crack"};
+                                       "quake/collapse", "quake/dive_crash", "quake/shell_burst", "quake/rumble", "quake/crack",
+                                       "weather/thunder"};
         bool heavy = false;
         for (const char* k : kHeavy) heavy = heavy || name == k;
         if (!heavy) continue;
@@ -2813,10 +2823,124 @@ void TestTerrain() {
     Check(worst < 1.5f, "walking into the lake slides along the shore");
 }
 
+// Day & night and weather (2026-12-22): timing, smoothness, readable nights, staged weather, settings.
+void TestDayNightWeather() {
+    std::printf("[Day & night, weather]\n");
+    EnvironmentConfig cfg;
+    Check(LoadEnvironmentConfig(Paths::Data("environment.json"), cfg), "data/environment.json loads");
+    Check(std::fabs(cfg.DayLength() - 900.0f) < 0.01f && cfg.sunrise == 120.0f && cfg.day == 360.0f && cfg.sunset == 120.0f && cfg.night == 300.0f,
+          "a day lasts 15 minutes: 2 sunrise, 6 day, 2 sunset, 5 night");
+
+    float jump = 0.0f, darkest = 1.0f;
+    Vector3 last = EnvironmentSystem::AmbientAt(cfg.DayLength() - 0.1f, cfg);
+    for (float t = 0.0f; t < cfg.DayLength(); t += 0.1f) {
+        const Vector3 a = EnvironmentSystem::AmbientAt(t, cfg);
+        jump = std::max({jump, std::fabs(a.x - last.x), std::fabs(a.y - last.y), std::fabs(a.z - last.z)});
+        darkest = std::min(darkest, a.x * 0.299f + a.y * 0.587f + a.z * 0.114f);
+        last = a;
+    }
+    Check(jump < 0.003f, "the light never jumps, also where the day starts over");
+    Check(darkest >= 0.42f, "the night stays bright enough to play");
+
+    const std::array<float, kBiomes> forest{1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+    auto after = [&](float dt, int steps) {
+        EnvironmentSystem e;
+        e.SetConfig(cfg);
+        e.Reset(5u);
+        for (int i = 0; i < steps; ++i) e.Update(dt, forest, true, true);
+        return e.State().clock;
+    };
+    Check(std::fabs(after(1.0f / 30.0f, 6000) - after(1.0f / 240.0f, 48000)) < 0.5f, "the day runs at the same speed at 30 and 240 FPS");
+
+    // Two hours of weather in every biome at once, the camera standing in all six.
+    std::array<float, kBiomes> everywhere{};
+    everywhere.fill(1.0f / static_cast<float>(kBiomes));
+    EnvironmentSystem sky;
+    sky.SetConfig(cfg);
+    sky.Reset(11u);
+    std::array<Weather, kBiomes> now{};
+    std::array<float, kBiomes> held{};
+    std::array<std::set<Weather>, kBiomes> seen;
+    for (int b = 0; b < kBiomes; ++b) now[static_cast<std::size_t>(b)] = sky.WeatherOf(static_cast<Biome>(b));
+    bool staged = true, lengths = true, bounded = true;
+    float lookJump = 0.0f, lastRain = 0.0f;
+    const float dt = 0.1f;
+    for (int i = 0; i < 72000; ++i) {
+        sky.Update(dt, everywhere, true, true);
+        const EnvironmentState& s = sky.State();
+        if (i > 0) lookJump = std::max(lookJump, std::fabs(s.weather.rain - lastRain));
+        lastRain = s.weather.rain;
+        bounded = bounded && s.fog.w <= 0.6f && s.weather.rain <= 1.0f && s.weather.snow <= 1.0f && s.ambient.x * 0.299f + s.ambient.y * 0.587f + s.ambient.z * 0.114f >= 0.419f;
+        for (int b = 0; b < kBiomes; ++b) {
+            const std::size_t k = static_cast<std::size_t>(b);
+            const Weather w = sky.WeatherOf(static_cast<Biome>(b));
+            held[k] += dt;
+            if (w == now[k]) continue;
+            staged = staged && EnvironmentSystem::StepToward(now[k], w) == w;
+            lengths = lengths && (now[k] == Weather::Clear || held[k] <= cfg.spellMax + 0.2f) && (i < 3000 || held[k] >= cfg.stepMin - 0.2f);
+            seen[k].insert(w);
+            now[k] = w;
+            held[k] = 0.0f;
+        }
+    }
+    Check(staged, "weather moves one stage at a time");
+    Check(EnvironmentSystem::StepToward(Weather::Clear, Weather::HeavyRain) == Weather::Rain && EnvironmentSystem::StepToward(Weather::Thunderstorm, Weather::Clear) == Weather::HeavyRain &&
+              EnvironmentSystem::StepToward(Weather::Clear, Weather::Blizzard) == Weather::Snow,
+          "clear sky never turns straight into a storm, nor back");
+    Check(lengths, "every stage and spell keeps to its configured length");
+    Check(bounded, "fog, rain, snow and darkness stay within bounds in every mix");
+    Check(lookJump < 0.02f, "rain swells and fades instead of switching");
+    {
+        EnvironmentSystem storm;
+        storm.SetConfig(cfg);
+        storm.Reset(3u);
+        storm.DevForceWeather(Weather::Thunderstorm);
+        int flashes = 0, claps = 0;
+        float since = 1000.0f, shortest = 1000.0f, last2 = 0.0f;
+        for (int i = 0; i < 6000; ++i) {
+            storm.Update(dt, forest, true, true);
+            claps += storm.TakeThunder() > 0.0f ? 1 : 0;
+            since += dt;
+            if (storm.State().flash > last2) {
+                ++flashes;
+                shortest = std::min(shortest, since);
+                since = 0.0f;
+            }
+            last2 = storm.State().flash;
+        }
+        Check(flashes > 20 && std::abs(flashes - claps) <= 1 && shortest >= cfg.thunderMin - 0.2f, "every flash has its thunder, and lightning never flickers");
+    }
+    auto only = [&](Biome b, std::set<Weather> allowed) {
+        for (Weather w : seen[static_cast<std::size_t>(b)]) {
+            if (allowed.count(w) == 0) return false;
+        }
+        return !seen[static_cast<std::size_t>(b)].empty();
+    };
+    using W = Weather;
+    Check(only(Biome::VerdantForest, {W::Clear, W::Rain, W::Fog}) && only(Biome::FrozenTundra, {W::Clear, W::Snow, W::Blizzard, W::Fog}) &&
+              only(Biome::ShadowWoods, {W::Clear, W::Fog, W::LightRain}) && only(Biome::GoldenDunes, {W::Clear, W::HeatHaze}) &&
+              only(Biome::AzureCoast, {W::Clear, W::Rain, W::HeavyRain, W::Thunderstorm}) && only(Biome::InfernoHighlands, {W::Clear, W::Ashfall, W::HeatHaze}),
+          "each biome only has its own weathers");
+
+    // Switched off: steady daylight and still air, while the clock keeps its place.
+    for (int i = 0; i < 300; ++i) sky.Update(dt, everywhere, false, false);
+    const EnvironmentState& off = sky.State();
+    Check(off.night == 0.0f && off.ambient.x > 0.99f && off.weather.rain < 0.01f && off.weather.fog < 0.01f, "both switches off: plain daylight, no weather");
+
+    GameSettings a;
+    a.graphics = {VfxQuality::Low, false, true, false, true, false, true, false, false};
+    const std::string path = Paths::Saves("graphics_settings_test.json");
+    GameSettings b;
+    Check(SaveSettings(path, a) && LoadSettings(path, b) && b.graphics.quality == VfxQuality::Low && !b.graphics.lighting && b.graphics.bloom && !b.graphics.shadows &&
+              b.graphics.fog && !b.graphics.weather && b.graphics.particles && !b.graphics.post && !b.graphics.dayNight,
+          "the Lighting & Weather settings are saved and restored");
+    std::filesystem::remove(path);
+}
+
 void TestEnvironmentAudio() {
     std::printf("[Phase 4A environment sound]\n");
     const auto recipes = EnvironmentSoundRecipes();
-    Check(recipes.size() == 14, "Verdant + biome beds, calls, discovery and biome-shift sounds");
+    Check(recipes.size() == 19, "Verdant + biome beds, calls, discovery, biome-shift, weather and night sounds");
     for (const auto& recipe : recipes) {
         for (int v = 0; v < recipe.variations; ++v) {
             sfx::Rng rng(static_cast<std::uint32_t>(std::hash<std::string>{}(recipe.name)) + 7919u * static_cast<unsigned>(v + 1));
@@ -3806,7 +3930,7 @@ void TestInventory(PetDatabase& db) {
     Check(meatSlot >= 0 && player.Hp() > hp0 + 20.0f && player.Items().Count(ItemId::Meat) == 1, "eating Meat heals and uses one");
 
     const auto offers = LoadShopOffers(Paths::Data("economy.json"));
-    Check(offers.size() == 58, "shop loads the Saddle, the ElemenStaff, the 7 weapons, the 20 armour pieces, the six attuned element shards, supplies, taming foods, water gear, the Serpent Fang, the Execution Cleaver and sell-only materials");
+    Check(offers.size() == 59, "shop loads the Starfall Glaive, the Saddle, the ElemenStaff, the 7 weapons, the 20 armour pieces, the six attuned element shards, supplies, taming foods, water gear, the Serpent Fang, the Execution Cleaver and sell-only materials");
     for (auto food : {ItemId::Berries, ItemId::Fish, ItemId::FrostBerry, ItemId::GlowGrub, ItemId::DesertEgg, ItemId::CactusFruit})
         Check(std::any_of(offers.begin(), offers.end(), [food](const ShopOffer& o) {
             return o.item == food && o.buyGold > 0;
@@ -6768,6 +6892,24 @@ void TestWeapons(const PetDatabase& db) {
     world.Generate(cfg.world);
     const Vector2 spot = WildTestSpot(world);
 
+    {   // VFX Lab arsenal (Test Pets.cmd): nine weapons on the hotbar, K swaps in the other arms and back.
+        GameSession lab;
+        lab.Init(cfg, EquipmentConfig::Defaults(), &db, world, nullptr);
+        lab.StartNewRun(world, "red_fox");
+        lab.DevArsenal();
+        const Inventory& inv = lab.GetPlayer().Items();
+        bool all = lab.HeldWeapon() == WeaponKind::Greatsword;
+        for (int w = 1; w <= kWeaponCount; ++w) {
+            bool onBar = false;
+            for (int i = 0; i < Inventory::kHotbar; ++i) onBar = onBar || inv.Slot(i).id == GetWeaponDef(static_cast<WeaponKind>(w)).item;
+            all = all && onBar;
+        }
+        lab.DevSwapHotbar();
+        const bool other = inv.Slot(0).id == ItemId::SerpentFang && inv.Slot(3).id == ItemId::Bow && lab.HeldWeapon() == WeaponKind::None;
+        lab.DevSwapHotbar();
+        Check(all && other && lab.HeldWeapon() == WeaponKind::Greatsword, "VFX Lab: all nine weapons on keys 1-9, K = the other arms and back");
+    }
+
     // --- Data and shop ---
     bool data = true;
     for (int w = 1; w <= kWeaponCount; ++w) {
@@ -6927,6 +7069,147 @@ void TestWeapons(const PetDatabase& db) {
         Check(sparks >= 6 && left == 0, "Crystal Launcher: the shell scatters crystal sparks and each one bursts (" + std::to_string(sparks) + ")");
     }
 
+    // --- Starfall Glaive (2026-12-22) ---
+    {
+        const ShopOffer* o = nullptr;
+        for (const ShopOffer& offer : offers) {
+            if (offer.item == ItemId::StarfallGlaive) o = &offer;
+        }
+        Check(o != nullptr && o->group == "weapon" && o->level == 40 && o->buyGold == 5500 && o->costItem == ItemId::CelestialShard && o->costCount == 20 &&
+                  o->costItem2 == ItemId::ElementalCore && o->costCount2 == 2 && o->costItem3 == ItemId::CrystalEssence && o->costCount3 == 1,
+              "Starfall Glaive: in the Weapons group, Lv 40, 5500 gold + 20 Celestial Shard + 2 Elemental Core + 1 Crystal Essence (owner's price)");
+        if (o != nullptr) {
+            Inventory inv;
+            inv.gold = o->buyGold;
+            inv.Add(ItemId::CelestialShard, o->costCount);
+            inv.Add(ItemId::ElementalCore, o->costCount2);
+            Check(Trade(inv, *o, TradeSide::Buy) == TradeResult::InsufficientItems && inv.gold == o->buyGold, "without the Crystal Essence it is not forged, nothing is spent");
+            inv.Add(ItemId::CrystalEssence, o->costCount3);
+            Check(Trade(inv, *o, TradeSide::Buy) == TradeResult::Success && inv.gold == 0 && inv.Count(ItemId::StarfallGlaive) == 1 &&
+                      inv.Count(ItemId::CelestialShard) == 0 && inv.Count(ItemId::CrystalEssence) == 0, "with everything it is forged once and the materials are used");
+            Check(Trade(inv, *o, TradeSide::Buy) == TradeResult::AlreadyOwned, "it is not sold twice");
+        }
+    }
+    {  // Combo: two sweeps in front, then a spin that reaches behind. One energy per swing that hits, however many it hit.
+        GameSession s;
+        fresh(s, WeaponKind::StarfallGlaive);
+        const Vector2 P = s.GetPlayer().Position();
+        const Vector2 aim{P.x + 400.0f, P.y};
+        attack(s, aim, 1.0f);
+        Check(s.GlaiveEnergy() == 0, "Starfall Glaive: a swing that hits nothing stores no energy");
+        Run(s, world, GameSession::FrameInput{}, 2.0f);  // the combo starts over after a pause
+        const int front = s.DevSpawnWild("bear", {P.x + 120.0f, P.y - 30.0f});
+        const int front2 = s.DevSpawnWild("bear", {P.x + 80.0f, P.y + 90.0f});
+        const int back = s.DevSpawnWild("deer", {P.x - 125.0f, P.y});
+        attack(s, aim, 0.3f);
+        Check(hurt(s, front) && hurt(s, front2) && !hurt(s, back) && s.GlaiveEnergy() == 1 && s.Weapon().step == 0,
+              "Starfall Glaive: the first sweep hits everything in front, not behind, and stores one energy");
+    }
+    {
+        GameSession s;
+        fresh(s, WeaponKind::StarfallGlaive);
+        const Vector2 P = s.GetPlayer().Position();
+        const Vector2 aim{P.x + 400.0f, P.y};
+        for (int i = 0; i < 2; ++i) attack(s, aim, 1.0f);
+        const int back = s.DevSpawnWild("deer", {P.x - 125.0f, P.y});
+        attack(s, aim, 0.3f);
+        Check(s.Weapon().step == 2 && hurt(s, back), "Starfall Glaive: the third swing spins and hits behind too");
+    }
+    {  // Astral Resonance: full energy = the next swing releases one wave that reaches far, energy back to 0.
+        GameSession s;
+        fresh(s, WeaponKind::StarfallGlaive);
+        const Vector2 P = s.GetPlayer().Position();
+        const Vector2 aim{P.x + 400.0f, P.y};
+        const int far = s.DevSpawnWild("bear", {P.x + 380.0f, P.y});
+        s.DevGlaiveEnergy(kGlaiveEnergyMax);
+        const int near = s.DevSpawnWild("bear", {P.x + 110.0f, P.y});
+        const float farHp = s.Units().Get(far)->hp;
+        GameSession::FrameInput in;
+        in.aimWorld = aim;
+        in.usePressed = in.useHeld = true;
+        s.Update(kStep, in, world);
+        in.usePressed = in.useHeld = false;
+        int waves = 0;
+        for (int i = 0; i < 48; ++i) {
+            s.Update(kStep, in, world);
+            int now = 0;
+            for (const auto& sh : s.WeaponShots()) now += sh.kind == GameSession::ShotKind::Wave && !sh.done ? 1 : 0;
+            waves = std::max(waves, now);
+        }
+        const Unit* f = s.Units().Get(far);
+        const float dealt = f == nullptr ? 0.0f : farHp - f->hp;
+        Check(waves == 1 && hurt(s, near) && dealt > 1.0f && dealt < kAstralWaveDamage * 1.7f, "Astral Resonance: one wave, passing through, hits the far enemy once (" +
+                                                                                                 std::to_string(static_cast<int>(dealt)) + ")");
+        Check(s.GlaiveEnergy() == 0, "Astral Resonance: the release empties the core and stores nothing itself");
+    }
+    {  // Starfall Nova: everything round the player once, then 12 s of cooldown; energy and cooldown go through the save.
+        GameSession s;
+        fresh(s, WeaponKind::StarfallGlaive);
+        const Vector2 P = s.GetPlayer().Position();
+        const Vector2 aim{P.x + 400.0f, P.y};
+        const int behind = s.DevSpawnWild("bear", {P.x - 230.0f, P.y});
+        const int away = s.DevSpawnWild("deer", {P.x, P.y + 460.0f});
+        const float maxHp = s.Units().Get(behind)->maxHp;
+        s.DevGlaiveEnergy(3);
+        charged(s, aim, 0.65f);
+        const Unit* early = s.Units().Get(behind);
+        const bool notYet = early != nullptr && early->hp >= maxHp - 0.5f && s.LastNova().age > 100.0f;
+        Run(s, world, GameSession::FrameInput{}, 1.0f);
+        const Unit* u = s.Units().Get(behind);
+        const float dealt = u == nullptr ? 0.0f : maxHp - u->hp;
+        const WeaponDef& w = GetWeaponDef(WeaponKind::StarfallGlaive);
+        Check(notYet && dealt > 100.0f && dealt < w.chargedDamage * w.critMultiplier + 1.0f && !hurt(s, away),
+              "Starfall Nova: hits all round once, at the burst and not before, nothing outside the circle (" + std::to_string(static_cast<int>(dealt)) + ")");
+        Check(s.NovaCooldown() > 9.0f && s.NovaCooldown() <= kNovaCooldown, "Starfall Nova: a 12 s cooldown runs");
+        const GameSession::NovaBlast& blast = s.LastNova();
+        Check(blast.age > 0.4f && blast.age < 1.1f && math::Distance(blast.at, P) < 1.0f && blast.seed > 0.0f, "Starfall Nova: the burst leaves its mark where the player stood");
+        {  // The broken ground (drawing only): same seed = same plates, none on water, whole again at the end.
+            NovaScar a, b, wet, shore;
+            const auto land = [](Vector2) { return true; };
+            a.Build(P, 7.0f, w.chargedAoe, land);
+            b.Build(P, 7.0f, w.chargedAoe, land);
+            wet.Build(P, 7.0f, w.chargedAoe, [](Vector2) { return false; });
+            shore.Build(P, 7.0f, w.chargedAoe, [&](Vector2 p) { return p.x < P.x; });
+            bool same = a.plates.size() == b.plates.size(), inside = true, thrown = false, closed = true;
+            for (std::size_t i = 0; i < a.plates.size(); ++i) {
+                const NovaScar::Plate& p = a.plates[i];
+                same = same && p.poly.size() == b.plates[i].poly.size() && p.centre.x == b.plates[i].centre.x;
+                inside = inside && p.poly.size() >= 3 && p.chip.size() == p.poly.size();
+                for (const Vector2& v : p.poly) inside = inside && math::Distance(v, P) < w.chargedAoe;
+                thrown = thrown || PoseNovaPlate(p, 0.3f).height > 40.0f;
+                const NovaPlatePose end = PoseNovaPlate(p, kNovaScarLife);
+                closed = closed && std::fabs(end.height) < 0.01f && math::Length(end.shift) < 0.01f && std::fabs(end.turn) < 0.001f && end.size > 0.999f && end.broken < 0.001f;
+            }
+            Check(same && inside && a.plates.size() > 40 && a.cracks.size() > 6, "Starfall Nova: the ground breaks into plates inside the circle, the same for one seed");
+            Check(thrown && closed, "Starfall Nova: plates fly up and are all back in place when the scar ends");
+            Check(wet.plates.empty() && wet.cracks.empty() && !shore.plates.empty() && shore.plates.size() < a.plates.size(), "Starfall Nova: water does not break");
+        }
+        GameSession::FrameInput hold;
+        hold.aimWorld = aim;
+        hold.usePressed = hold.useHeld = true;
+        s.Update(kStep, hold, world);
+        hold.usePressed = false;
+        Run(s, world, hold, 2.5f);
+        Check(!s.Weapon().charging && s.Weapon().charge <= 0.0f, "Starfall Nova: holding LMB does not charge during the cooldown");
+
+        const nlohmann::json save = s.CaptureSave(world);
+        World world2;
+        world2.Generate(cfg.world);
+        GameSession o;
+        o.SetWildlife(&wdb);
+        o.Init(cfg, EquipmentConfig::Defaults(), &db, world2, nullptr);
+        std::string err;
+        Check(o.RestoreSave(save, world2, &err) && o.HeldWeapon() == WeaponKind::StarfallGlaive && o.GetPlayer().Items().Count(ItemId::StarfallGlaive) == 1 &&
+                  o.GlaiveEnergy() == s.GlaiveEnergy() && o.GlaiveEnergy() >= 3 && std::fabs(o.NovaCooldown() - s.NovaCooldown()) < 0.2f,
+              "save: one glaive, still in hand, its energy and Nova cooldown are kept " + err);
+        nlohmann::json old = save;
+        old.erase("glaive");
+        GameSession p;
+        p.SetWildlife(&wdb);
+        p.Init(cfg, EquipmentConfig::Defaults(), &db, world2, nullptr);
+        Check(p.RestoreSave(old, world2, &err) && p.GlaiveEnergy() == 0 && p.NovaCooldown() <= 0.0f, "an older save without it still opens " + err);
+    }
+
     // --- Arcane Staff evolution and the ElemenStaff (2026-12-21) ---
     {
         const WildSpecies* deer = wdb.Find("deer");
@@ -6979,6 +7262,10 @@ void TestWeapons(const PetDatabase& db) {
         Check(s.TradeAtShop(*elemen, TradeSide::Buy) == TradeResult::Success && inv.Slot(staffSlot).id == ItemId::ElemenStaff &&
                   !inv.Has(ItemId::ArcaneStaff) && inv.Count(ItemId::ElementalShard) == 0 && inv.gold == 3000,
               "at 200 stacks: the ElemenStaff replaces the Arcane Staff in its slot");
+        const ShopOffer* arcane = nullptr;
+        for (const ShopOffer& o : offers) arcane = o.item == ItemId::ArcaneStaff ? &o : arcane;
+        Check(arcane != nullptr && s.TradeAtShop(*arcane, TradeSide::Buy) == TradeResult::AlreadyOwned && !inv.Has(ItemId::ArcaneStaff),
+              "with the ElemenStaff the Shop does not sell the Arcane Staff again (never both)");
         s.SelectSlot(staffSlot);
         GameSession::FrameInput press;
         press.selectItem = staffSlot;
@@ -7710,8 +7997,9 @@ void TestBasePets(const PetDatabase& db) {
     Check(session.CheckBuyPet("arctic_fox") == PetBuyResult::Owned, "a tamed pet cannot be bought again");
     const GameSession::OwnedPetRecord* bear = nullptr;
     for (const auto& r : session.PetCollection()) if (r.id == "polar_bear") bear = &r;
-    Check(bear != nullptr && bear->level == 1 && bear->origin == PetOrigin::Purchased,
-          "the bought pet joins the collection at Lv 1 as Purchased");
+    Check(bear != nullptr && bear->level == GameSession::kShopPetLevel && bear->origin == PetOrigin::Purchased &&
+              std::abs(session.BuildPet(*bear).MaxHp() - bear->hp) < 0.01f && session.BuildPet(*bear).AvailableSkillPoints() > 0,
+          "the bought pet joins the collection at Lv 25 as Purchased, full HP, Skill Points to spend");
 
     // 5. Save/load keeps the open pages and the Purchased origin; old saves rebuild the pages.
     const nlohmann::json saved = session.CaptureSave(world);
@@ -7725,6 +8013,21 @@ void TestBasePets(const PetDatabase& db) {
     bool purchased = false;
     for (const auto& r : loaded.PetCollection()) purchased |= r.id == "polar_bear" && r.origin == PetOrigin::Purchased;
     Check(purchased, "save/load keeps the Purchased origin");
+    // Shop pets bought when they still joined at Lv 1 catch up on load; tamed pets keep their level.
+    nlohmann::json early = saved;
+    for (auto& e : early["collection"]) {
+        if (e["id"] == "polar_bear") { e["level"] = 9; e["experience"] = 675; e["hp"] = 5.0f; e["ranks"] = {1, 1, 0, 0}; e["knockedOutFor"] = 8.0f; }
+    }
+    GameSession caught;
+    caught.SetWildlife(&wdb);
+    caught.Init(cfg, eq, &db, world, nullptr);
+    Check(caught.RestoreSave(early, world, &err), "a save with a low-level shop pet loads: " + err);
+    const GameSession::OwnedPetRecord* grown = caught.PetRecord("polar_bear");
+    const GameSession::OwnedPetRecord* tamed = caught.PetRecord("arctic_fox");
+    Check(grown != nullptr && grown->level == GameSession::kShopPetLevel && grown->experience == 0 && grown->knockedOutFor == 0.0f &&
+              std::abs(caught.BuildPet(*grown).MaxHp() - grown->hp) < 0.01f && caught.BuildPet(*grown).SkillRank(SkillSlot::E) == 1,
+          "a shop pet saved below Lv 25 is raised to Lv 25, healed, with its spent ranks kept");
+    Check(tamed != nullptr && tamed->level == 24, "a tamed pet keeps its own level");
     nlohmann::json legacy = saved;
     legacy.erase("petShop");
     GameSession old;
@@ -8317,6 +8620,264 @@ void TestLavaCrossing(const PetDatabase& db) {
     Check(!hydra.lavaWalk && t.WalkerFree(hydra.position) >= hydra.Radius() - 1.0f, "the Hydra is pushed out of the lava as before");
 }
 
+// UI sounds (2026-12-22): short, soft at both ends, never harsh; Confirm longest and strongest, Back softest and falling.
+// VFX Overhaul (2026-12-22): fields of energy, ground that breaks, thrown matter. Drawing only, but it must end.
+void TestVfxFoundation() {
+    using namespace vfx;
+    const auto run = [](EffectsSystem& fx, float seconds) { for (float t = 0.0f; t < seconds; t += 1.0f / 60.0f) fx.Update(1.0f / 60.0f); };
+    {
+        EffectsSystem fx;
+        std::size_t most[4]{}, holes[4]{};
+        for (int q = 0; q < 4; ++q) {
+            fx.Clear();
+            fx.SetQuality(q);
+            for (int i = 0; i < 400; ++i) { kit::Blast(fx, {0.0f, 0.0f}, 50.0f, VfxRamp::FoxFire); kit::Shatter(fx, {0.0f, 0.0f}, 60.0f); }
+            most[q] = fx.Fields().size();
+            holes[q] = fx.Breaks().size();
+        }
+        Check(most[0] >= 40 && most[0] < most[1] && most[1] < most[2] && most[2] < most[3] && most[3] <= 220 && holes[0] >= 1 && holes[0] < holes[3] && holes[3] <= 9,
+              "VFX: fields and broken ground are capped, lower with the quality");
+        fx.Clear();
+        Check(fx.Fields().empty() && fx.Breaks().empty() && fx.AliveParticles() == 0, "VFX: Clear leaves nothing behind");
+        {
+            const kit::Beat later(fx, 0.5f);
+            kit::Blast(fx, {0.0f, 0.0f}, 50.0f, VfxRamp::FoxFire, {0.4f});
+            kit::Shatter(fx, {0.0f, 0.0f}, 50.0f, {1.0f, 1.0f});
+        }
+        run(fx, 0.4f);
+        const bool waiting = fx.Fields().size() == 1 && fx.Fields()[0].age == 0.0f && fx.Breaks()[0].age == 0.0f;
+        run(fx, 0.3f);
+        const bool started = fx.Fields().size() == 1 && fx.Fields()[0].age > 0.05f && fx.Breaks()[0].age > 0.05f;
+        run(fx, 1.2f);
+        Check(waiting && started && fx.Fields().empty() && fx.Breaks().empty() && fx.EmitDelay() == 0.0f, "VFX: a later beat waits, plays and is gone");
+    }
+    {
+        EffectsSystem fx;
+        kit::Throw(fx, {0.0f, 0.0f}, 40, kit::Matter::Stone, VfxRamp::RhinoStone, {5.0f, 150.0f, 230.0f, 0.0f, 6.28f, 0.0f, 3.0f});
+        float highest = 0.0f;
+        for (int i = 0; i < 30; ++i) {
+            fx.Update(1.0f / 60.0f);
+            for (const Particle& p : fx.Particles()) if (p.alive) highest = std::max(highest, p.z);
+        }
+        run(fx, 1.1f);
+        int lying = 0, alive = 0;
+        for (const Particle& p : fx.Particles()) {
+            if (!p.alive) continue;
+            ++alive;
+            lying += p.landed && p.z <= 0.01f && Length(p.velocity) < 1.0f ? 1 : 0;
+        }
+        Check(highest > 25.0f && alive > 20 && lying == alive, "VFX: thrown stones fly, fall and lie still (" + std::to_string(lying) + "/" + std::to_string(alive) + ")");
+    }
+    {
+        const auto land = [](Vector2) { return true; };
+        ScarShape fan, line;
+        fan.broken = 200.0f; fan.reach = 300.0f; fan.plates = 90; fan.cracks = 8; fan.arcCenter = 0.6f; fan.arcSpread = 1.4f;
+        line.broken = 30.0f; line.reach = 45.0f; line.plates = 16; line.cracks = 5; line.line = true; line.to = {300.0f, 80.0f};
+        NovaScar f, g, l;
+        f.Build({0.0f, 0.0f}, 5.0f, fan, land);
+        g.Build({0.0f, 0.0f}, 5.0f, fan, land);
+        l.Build({0.0f, 0.0f}, 5.0f, line, land);
+        bool same = f.plates.size() == g.plates.size(), inFan = true, onLine = true, flat = true;
+        for (std::size_t i = 0; i < f.plates.size() && same; ++i) same = f.plates[i].centre.x == g.plates[i].centre.x;
+        for (const auto& p : f.plates) inFan = inFan && std::fabs(std::atan2(p.centre.y, p.centre.x) - 0.6f) < 0.95f && Length(p.centre) < 240.0f;
+        for (const auto& p : l.plates) onLine = onLine && std::fabs(p.centre.x * 80.0f - p.centre.y * 300.0f) / 310.5f < 40.0f && p.centre.x > -40.0f && p.centre.x < 340.0f;
+        for (const NovaScar* s : {&f, &l}) {
+            for (const auto& p : s->plates) {
+                const NovaPlatePose end = PoseNovaPlate(p, 3.0f, {1.0f, 1.0f, 3.0f});
+                flat = flat && std::fabs(end.height) < 0.5f;
+            }
+        }
+        Check(same && inFan && onLine && flat && f.plates.size() >= 8 && l.plates.size() >= 8, "VFX: a fan breaks only its fan, a furrow only its line, and both close (" + std::to_string(f.plates.size()) + ", " + std::to_string(l.plates.size()) + ")");
+    }
+}
+
+// Every skill of the 30 Base Pets draws something, nothing it draws is broken, and all of it ends.
+void TestPetEffects(const PetDatabase& db) {
+    using namespace vfx;
+    const Vector2 P{100.0f, 100.0f}, T{300.0f, 140.0f};
+    int skills = 0, seen = 0, ended = 0, sane = 0, pets = 0;
+    std::string silent, endless, spoilt, liquid;
+    std::set<int> ramps;
+    std::set<std::string> breakers;  // pets whose effects break the ground
+    for (const PetData& pet : db.Pets()) {
+        if (pet.IsMythicalForm()) continue;
+        ++pets;
+        if (!pet.starter) ramps.insert(static_cast<int>(PetRamp(pet.id, VfxRamp::White)));
+        std::vector<std::string> ids{pet.basicAttack};
+        ids.insert(ids.end(), pet.skills.begin(), pet.skills.end());
+        for (const std::string& id : ids) {
+            const SkillData* s = db.Skill(id);
+            if (s == nullptr) continue;
+            for (int q : {0, 3}) {
+                ++skills;
+                EffectsSystem fx;
+                fx.SetQuality(q);
+                const BeastSignature scope(pet.id, s->slot == "R");
+                const Element e = s->element;
+                const std::string& fxId = s->fx;
+                float acc = 0.0f;
+                if (!fxId.empty()) {
+                    switch (s->behavior) {
+                        case SkillBehavior::BasicMelee: BeastStrike(fx, fxId, e, P, T, 36.0f, false); break;
+                        case SkillBehavior::BasicRanged:
+                        case SkillBehavior::Projectile: BeastCast(fx, fxId, e, P, 0.3f, 36.0f); BeastSignatureHit(fx, e, T, 0.3f, 30.0f, 1.0f); break;
+                        case SkillBehavior::Cone: BeastCone(fx, fxId, e, P, 0.3f, 1.4f, 220.0f); break;
+                        case SkillBehavior::Dash:
+                            BeastDashStart(fx, fxId, e, P, 0.3f, true);
+                            for (int i = 0; i < 20; ++i) BeastDashStep(fx, fxId, e, {P.x + 12.0f * i, P.y}, 0.3f, true, 1.0f / 60.0f, acc);
+                            BeastDashHit(fx, fxId, e, T);
+                            BeastImpact(fx, fxId, e, T, 120.0f);
+                            break;
+                        case SkillBehavior::GroundZone:
+                            BeastZoneStart(fx, fxId, e, T, 170.0f, 4.0f);
+                            for (int style = 3; style <= 6; ++style) for (int i = 0; i < 30; ++i) BeastStyleZoneTick(fx, style, T, 170.0f, 1.0f, 1.0f / 60.0f);
+                            break;
+                        case SkillBehavior::SelfPulse: BeastPulse(fx, fxId, e, P, 170.0f); break;
+                        case SkillBehavior::ChainLightning: BeastChain(fx, fxId, e, P, T, true); break;
+                        case SkillBehavior::TargetDebuff: BeastBite(fx, fxId, e, P, T, 28.0f); break;
+                        case SkillBehavior::Nova: BeastNova(fx, fxId, e, P, 230.0f); break;
+                        default: BeastBuff(fx, fxId, e, P, 90.0f); break;
+                    }
+                    if (s->slot == "R") BeastChargeStart(fx, fxId, e, P);
+                } else {  // the six starters go through their own names
+                    const bool basic = s->slot == "Basic";
+                    if (e == Element::Fire) { FlameShotCast(fx, P, 0.0f); FlameShotHit(fx, T); FireballExplode(fx, T, 90.0f); FlameWave(fx, P, 0.0f, 1.0f, 220.0f); BlazingDashStart(fx, P, 0.0f); BlazingDashEnd(fx, T); InfernoBurst(fx, T, 190.0f, 7.0f); }
+                    else if (e == Element::Poison) { VenomShotHit(fx, T); PoisonOrbBurst(fx, T, 90.0f); ToxicPoolStart(fx, T, 120.0f, 4.0f); VenomCurse(fx, P, T, 28.0f); PetrifyingVenom(fx, P, 0.0f, 1.3f, 340.0f); PetrifyOn(fx, T, 28.0f); PetrifyBreak(fx, T, 28.0f); }
+                    else if (e == Element::Ice) { IceCast(fx, P, 0.0f, true); IceHit(fx, T, true); FrostWind(fx, P, 0.0f, 1.2f, 240.0f); FrozenFieldStart(fx, T, 130.0f, 4.0f); FrozenFieldEnd(fx, T, 130.0f); GlacialBloom(fx, P, 200.0f, 3.0f); FreezeOn(fx, T, 28.0f); FreezeBreak(fx, T, 28.0f); }
+                    else { ElementCast(fx, e, P, 0.0f, basic); ElementHit(fx, e, T, basic); ElementBuff(fx, e, P, 28.0f); ElementBuff(fx, e, P, 28.0f, true); ElementChargeStart(fx, e, P); if (e == Element::Earth) { EarthSlam(fx, P, 170.0f); EarthSlam(fx, P, 370.0f, 0.4f, 1.9f); } if (e == Element::Lightning) { ElectricStrike(fx, P, T); ElectricStrike(fx, P, T, true); DashArrive(fx, T); } if (e == Element::Water) { WaterHeal(fx, P, 28.0f); WaterHealWave(fx, P, 400.0f); TidalLaunch(fx, P, 0.0f); } }
+                }
+                fx.Update(1.0f / 60.0f);  // particles are counted as they move
+                const std::size_t bodies = fx.Fields().size() + fx.Bolts().size() + fx.Breaks().size();
+                if (!fx.Breaks().empty()) {
+                    breakers.insert(pet.id);
+                    if (pet.element != Element::Earth && pet.id != "polar_bear") spoilt = id;
+                }
+                for (const VfxField& f : fx.Fields()) if (f.layer == static_cast<std::uint8_t>(VfxLayer::Ground) && f.shape != FieldShape::Stain) liquid = id;
+                for (const Particle& p : fx.Particles()) {
+                    using S = VfxSprite;
+                    if (p.alive && p.layer == VfxLayer::Ground && (p.sprite == S::Splash || p.sprite == S::CorrodeMark || p.sprite == S::WetGround || p.sprite == S::FrozenGround || p.sprite == S::LightningScorch)) liquid = id;
+                }
+                if (fx.AliveParticles() > 0 && bodies > 0) ++seen; else if (silent.empty()) silent = id;
+                bool ok = true;
+                for (const VfxField& f : fx.Fields()) ok = ok && std::isfinite(f.position.x + f.position.y + f.rotation) && f.size > 0.0f && f.size < 900.0f && f.life > 0.0f && f.life < 6.0f && f.alpha > 0.0f;
+                for (const Particle& p : fx.Particles()) ok = ok && (!p.alive || (std::isfinite(p.position.x + p.position.y + p.velocity.x) && p.maxLife > 0.0f));
+                for (const VfxBreak& b : fx.Breaks()) ok = ok && b.radius > 5.0f && b.life < 8.0f;
+                sane += ok ? 1 : 0;
+                const auto over = [&] { return fx.AliveParticles() == 0 && fx.Fields().empty() && fx.Breaks().empty() && fx.Bolts().empty(); };
+                for (int i = 0; i < 270 && !over(); ++i) fx.Update(1.0f / 30.0f);
+                if (over()) ++ended; else if (endless.empty()) endless = id;
+            }
+        }
+    }
+    Check(pets == 30 && ramps.size() == 24 && ramps.count(static_cast<int>(VfxRamp::White)) == 0, "VFX: every Base Pet has colours of its own");
+    Check(spoilt.empty() && breakers.size() == 6 && breakers.count("polar_bear") == 1,
+          "VFX: only the five Earth pets and the Polar Bear break the ground (" + std::to_string(breakers.size()) + " " + spoilt + ")");
+    Check(liquid.empty(), "VFX: nothing a Base Pet leaves on the ground is liquid, only soft stains (" + liquid + ")");
+    {  // a stain has a few live bits of its element on it, and both are gone after its time
+        int good = 0;
+        const VfxRamp kinds[] = {VfxRamp::FoxFire, VfxRamp::OwlFrost, VfxRamp::OtterBubble, VfxRamp::OctoInk, VfxRamp::BoarMud, VfxRamp::JaguarStorm, VfxRamp::CobraViolet, VfxRamp::StaffNature};
+        for (VfxRamp ramp : kinds) {
+            EffectsSystem fx;
+            fx.SetQuality(3);
+            kit::Trace(fx, T, 120.0f, ramp, 2.0f);
+            const bool one = std::count_if(fx.Fields().begin(), fx.Fields().end(), [](const VfxField& f) { return f.shape == FieldShape::Stain; }) == 1;
+            int busy = 0;  // frames with something alive on it: the bits come one after another
+            for (int i = 0; i < 150; ++i) {
+                fx.Update(1.0f / 30.0f);
+                busy += fx.Fields().size() > 1 || !fx.Bolts().empty() || fx.AliveParticles() > 0 ? 1 : 0;
+            }
+            good += one && busy > 15 && fx.Fields().empty() && fx.Bolts().empty() && fx.AliveParticles() == 0 ? 1 : 0;
+        }
+        Check(good == 8, "VFX: every element's ground mark is one stain with live bits, and it ends (" + std::to_string(good) + "/8)");
+    }
+    {  // the ElemenStaff: seven elements in seven colours, only its Earth breaks the ground, only when charged; all of it ends
+        int fine = 0, broken = 0;
+        std::set<int> used;
+        for (int element = 0; element < kStaffElements; ++element) {
+            for (bool charged : {false, true}) {
+                EffectsSystem staff;
+                staff.SetQuality(2);
+                weaponvfx::ElemenBurst(staff, element, T, charged ? 230.0f : 140.0f, charged);
+                staff.Update(1.0f / 60.0f);
+                bool own = false;
+                for (const VfxField& f : staff.Fields()) own = own || f.ramp == weaponvfx::ElemenRamp(element);
+                if (!staff.Breaks().empty()) broken += element == static_cast<int>(StaffElement::Earth) && charged ? 1 : 100;
+                const bool body = own && staff.AliveParticles() > 0;
+                for (int i = 0; i < 240; ++i) staff.Update(1.0f / 30.0f);
+                fine += body && staff.AliveParticles() == 0 && staff.Fields().empty() && staff.Bolts().empty() && staff.Breaks().empty() ? 1 : 0;
+            }
+            used.insert(static_cast<int>(weaponvfx::ElemenRamp(element)));
+        }
+        Check(fine == 2 * kStaffElements && used.size() == kStaffElements && broken == 1,
+              "VFX: the ElemenStaff's seven elements each burst in their own colours (" + std::to_string(fine) + "/" + std::to_string(broken) + ")");
+        EffectsSystem hammer;
+        weaponvfx::Slam(hammer, T, 95.0f, false);
+        const bool plain = hammer.Breaks().empty() && !hammer.Fields().empty();
+        weaponvfx::Slam(hammer, T, 280.0f, true);
+        Check(plain && hammer.Breaks().size() == 1, "VFX: the Warhammer breaks the ground with Earthshatter only");
+    }
+    Check(seen == skills && skills > 200, "VFX: every Base Pet skill has a body and particles, at Low and at Ultra (" + std::to_string(seen) + "/" + std::to_string(skills) + " " + silent + ")");
+    Check(sane == skills, "VFX: no broken number in any of them (" + std::to_string(sane) + ")");
+    Check(ended == skills, "VFX: all of it is gone within 9 s (" + std::to_string(ended) + " " + endless + ")");
+}
+
+void TestUiSounds() {
+    std::printf("[UI sounds & cursor]\n");
+    struct Cue {
+        float ms = 0.0f, peak = 0.0f, edge = 0.0f, bright = 0.0f;  // bright: share of energy above ~4 kHz
+        float early = 0.0f, late = 0.0f;                            // zero crossings per second in the first / later pop
+        int variations = 0;
+    };
+    auto measure = [](const std::string& name) {
+        Cue c;
+        for (const SkillSoundRecipe& rec : WildlifeSoundRecipes()) {
+            if (rec.name != name) continue;
+            c.variations = rec.variations;
+            for (int v = 0; v < rec.variations; ++v) {
+                sfx::Rng rng(7u + static_cast<std::uint32_t>(v));
+                const sfx::Buffer b = rec.render(rng, v);
+                c.ms = std::max(c.ms, sfx::Duration(b) * 1000.0f);
+                c.edge = std::max({c.edge, std::fabs(b.front()), std::fabs(b.back())});
+                float total = 0.0f, high = 0.0f, low = 0.0f;
+                const float k = 1.0f - std::exp(-2.0f * 3.14159265f * 4000.0f / static_cast<float>(sfx::kRate));
+                for (float s : b) {
+                    c.peak = std::isfinite(s) ? std::max(c.peak, std::fabs(s)) : 99.0f;
+                    low += k * (s - low);
+                    total += s * s;
+                    high += (s - low) * (s - low);
+                }
+                c.bright = std::max(c.bright, high / std::max(1e-9f, total));
+                auto crossings = [&b](float from, float to) {
+                    int n = 0;
+                    for (std::size_t i = static_cast<std::size_t>(from * sfx::kRate) + 1; i < static_cast<std::size_t>(to * sfx::kRate); ++i) {
+                        n += (b[i] > 0.0f) != (b[i - 1] > 0.0f) ? 1 : 0;
+                    }
+                    return static_cast<float>(n) / (to - from);
+                };
+                c.early = crossings(0.0f, 0.012f);
+                c.late = crossings(0.025f, 0.045f);
+            }
+        }
+        return c;
+    };
+    const Cue click = measure("ui/click"), confirm = measure("ui/confirm"), back = measure("ui/back");
+    for (const auto& [name, c] : {std::pair<const char*, const Cue&>{"click", click}, {"confirm", confirm}, {"back", back}}) {
+        std::printf("    ui/%s: %.0f ms, peak %.2f, edges %.3f, above 4 kHz %.0f %%, pitch %.0f -> %.0f\n", name, c.ms, c.peak, c.edge,
+                    c.bright * 100.0f, c.early * 0.5f, c.late * 0.5f);
+    }
+    Check(click.variations >= 2 && confirm.variations >= 1 && back.variations >= 1, "click, confirm and back exist");
+    Check(click.ms >= 50.0f && click.ms <= 120.0f && back.ms >= 50.0f && back.ms <= 120.0f && confirm.ms <= 250.0f, "UI sounds are short");
+    Check(back.peak > 0.1f && back.peak < click.peak && click.peak < confirm.peak && confirm.peak < 0.7f, "back is the softest, confirm the clearest, none is loud");
+    Check(std::max({click.edge, confirm.edge, back.edge}) < 0.02f, "UI sounds start and end without a tick");
+    Check(std::max({click.bright, confirm.bright, back.bright}) < 0.25f, "UI sounds are not sharp");
+    Check(click.late > click.early && back.late < back.early, "a click rises, going back falls");
+    for (const char* file : {"cursor", "cursor_hover"}) {
+        const svg::Document doc = svg::Load(Paths::Assets(std::string("svg/ui/") + file + ".svg"));
+        Check(doc.ok && doc.pivot.x < 0.0f && doc.pivot.x > -4.0f && doc.pivot.y < 0.0f && doc.pivot.y > -6.0f,
+              std::string(file) + ": the hotspot is the point of the arrow");
+    }
+}
+
 void TestMusicAndDeathSounds(const PetDatabase& db) {
     std::printf("[Music & death sounds]\n");
     GameSettings defaults;
@@ -8452,63 +9013,91 @@ int main() {
         std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
         return g_failures == 0 ? 0 : 1;
     }
+    // ELYMON_TEST_ONLY=environment: only day & night, weather and their sounds.
+    if (const char* only = std::getenv("ELYMON_TEST_ONLY"); only != nullptr && std::string(only) == "environment") {
+        TestDayNightWeather();
+        TestEnvironmentAudio();
+        std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
+        return g_failures == 0 ? 0 : 1;
+    }
+    if (const char* only = std::getenv("ELYMON_TEST_ONLY"); only != nullptr && std::string(only) == "ui") {
+        TestUiSounds();
+        std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
+        return g_failures == 0 ? 0 : 1;
+    }
     // ELYMON_TEST_ONLY=weapons: only the Shop weapon / ElemenStaff / key binding checks.
     if (const char* only = std::getenv("ELYMON_TEST_ONLY"); only != nullptr && std::string(only) == "weapons") {
         TestWeapons(db);
         std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
         return g_failures == 0 ? 0 : 1;
     }
-    TestPetProgression(db);
-    TestStatusEffects();
-    TestItemsAndPet(db);
-    TestEverySkillCasts(db);
-    TestUltimateCharge(db);
-    TestCobraUltimate(db);
-    TestOwlKit(db);
-    TestIceAudio();
-    TestRemainingAudio();
-    TestRemainingUltimates(db);
-    TestRemainingEdges(db);
-    TestSharedShields(db);
-    TestIceStatusAudio(db);
-    TestInfernoProjectile(db);
-    TestCombatSync(db);
-    TestD7Regression(db);
-    TestTerrain();
-    TestEnvironmentAudio();
-    TestBiomes();
-    TestBiomeRotation();
-    TestWildlife(db);
-    TestInventory(db);
-    TestShopTransactions();
-    TestBuildings(db);
-    TestSaveSystem(db);
-    TestWorldExpansion(db);
-    TestTaming(db);
-    TestPetSwap(db);
-    TestBasePets(db);
-    TestMythicPets(db);
-    TestGlacialFreeze(db);
-    TestTidalMechanics(db);
-    TestThunderMechanics(db);
-    TestQuakeMechanics(db);
-    TestVenomMechanics(db);
-    TestMythicSoundSynthesis();
-    TestBosses(db);
-    TestStamina();
-    TestTundraBosses(db);
-    TestShadowBosses(db);
-    TestDunesBosses(db);
-    TestCoastBosses(db);
-    TestInfernoBosses(db);
-    TestCelestialCrystals(db);
-    TestBossBuffs(db);
-    TestPlayerArmor(db);
-    TestWeapons(db);
-    TestNpcQuests(db);
-    TestMusicAndDeathSounds(db);
-    TestRound1219(db);
-    TestLavaCrossing(db);
+    // ELYMON_TEST_ONLY=vfx: only the energy fields, broken ground and the 30 Base Pets' effects.
+    if (const char* only = std::getenv("ELYMON_TEST_ONLY"); only != nullptr && std::string(only) == "vfx") {
+        TestVfxFoundation();
+        TestPetEffects(db);
+        std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
+        return g_failures == 0 ? 0 : 1;
+    }
+    // ELYMON_TEST_PART=k/n runs every n-th group below, starting at k (0-based): n processes cover the whole suite
+    // at once. Give each its own TMP, some groups write scratch files there.
+    int part = 0, parts = 1, group = 0;
+    if (const char* p = std::getenv("ELYMON_TEST_PART"); p != nullptr && (std::sscanf(p, "%d/%d", &part, &parts) != 2 || parts < 1)) return 2;
+    const auto mine = [&] { return group++ % parts == part; };
+    if (mine()) TestPetProgression(db);
+    if (mine()) TestVfxFoundation();
+    if (mine()) TestPetEffects(db);
+    if (mine()) TestStatusEffects();
+    if (mine()) TestItemsAndPet(db);
+    if (mine()) TestEverySkillCasts(db);
+    if (mine()) TestUltimateCharge(db);
+    if (mine()) TestCobraUltimate(db);
+    if (mine()) TestOwlKit(db);
+    if (mine()) TestIceAudio();
+    if (mine()) TestRemainingAudio();
+    if (mine()) TestRemainingUltimates(db);
+    if (mine()) TestRemainingEdges(db);
+    if (mine()) TestSharedShields(db);
+    if (mine()) TestIceStatusAudio(db);
+    if (mine()) TestInfernoProjectile(db);
+    if (mine()) TestCombatSync(db);
+    if (mine()) TestD7Regression(db);
+    if (mine()) TestTerrain();
+    if (mine()) TestDayNightWeather();
+    if (mine()) TestEnvironmentAudio();
+    if (mine()) TestBiomes();
+    if (mine()) TestBiomeRotation();
+    if (mine()) TestWildlife(db);
+    if (mine()) TestInventory(db);
+    if (mine()) TestShopTransactions();
+    if (mine()) TestBuildings(db);
+    if (mine()) TestSaveSystem(db);
+    if (mine()) TestWorldExpansion(db);
+    if (mine()) TestTaming(db);
+    if (mine()) TestPetSwap(db);
+    if (mine()) TestBasePets(db);
+    if (mine()) TestMythicPets(db);
+    if (mine()) TestGlacialFreeze(db);
+    if (mine()) TestTidalMechanics(db);
+    if (mine()) TestThunderMechanics(db);
+    if (mine()) TestQuakeMechanics(db);
+    if (mine()) TestVenomMechanics(db);
+    if (mine()) TestMythicSoundSynthesis();
+    if (mine()) TestBosses(db);
+    if (mine()) TestStamina();
+    if (mine()) TestTundraBosses(db);
+    if (mine()) TestShadowBosses(db);
+    if (mine()) TestDunesBosses(db);
+    if (mine()) TestCoastBosses(db);
+    if (mine()) TestInfernoBosses(db);
+    if (mine()) TestCelestialCrystals(db);
+    if (mine()) TestBossBuffs(db);
+    if (mine()) TestPlayerArmor(db);
+    if (mine()) TestWeapons(db);
+    if (mine()) TestNpcQuests(db);
+    if (mine()) TestMusicAndDeathSounds(db);
+    if (mine()) TestUiSounds();
+    if (mine()) TestRound1219(db);
+    if (mine()) TestLavaCrossing(db);
     std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

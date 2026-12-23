@@ -203,7 +203,10 @@ void PetCollectionScreen::DrawCard(ui::Context& ctx, const GameSession& session,
     }
     if (hovered) {
         ctx.wantsHandCursor = true;
-        if (ctx.mousePressed) selected_ = species.id;
+        if (ctx.mousePressed) {
+            selected_ = species.id;
+            ctx.sound = ui::Sound::Click;
+        }
     }
 }
 
@@ -452,7 +455,10 @@ void PetCollectionScreen::DrawMythicCard(ui::Context& ctx, const GameSession& se
     }
     if (hovered) {
         ctx.wantsHandCursor = true;
-        if (ctx.mousePressed) selected_ = data.id;
+        if (ctx.mousePressed) {
+            selected_ = data.id;
+            ctx.sound = ui::Sound::Click;
+        }
     }
 }
 
@@ -552,6 +558,7 @@ PetCollectionScreen::Action PetCollectionScreen::Draw(ui::Context& ctx, const In
     ui::DimScreen(ctx, 0.74f * appear_);
     if (!mythicPets.empty()) DrawTabs(ctx, session, static_cast<int>(mythicPets.size()));
     if (tab_ != before) {
+        ctx.sound = ui::Sound::Click;
         (before == Tab::Base ? selectedBase_ : selectedMythic_) = selected_;
         selected_ = tab_ == Tab::Base ? selectedBase_ : selectedMythic_;
     }

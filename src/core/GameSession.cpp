@@ -267,6 +267,7 @@ void GameSession::DevLabTick() {
         const SkillSlot slot = static_cast<SkillSlot>(i);
         if (pet_.CooldownRemaining(slot) > 0.0f) pet_.StartCooldown(slot, 0.0f);
     }
+    novaCooldown_ = 0.0f;  // the Starfall Nova as often as the pet's skills
     if (pet_.IsKnockedOut()) pet_.Revive();
     if (pet_.Hp() < pet_.MaxHp() * 0.5f) pet_.Heal(pet_.MaxHp());
 }
@@ -1798,13 +1799,15 @@ void GameSession::UpdateCelestialWard(float dt) {
 }
 
 void GameSession::DevShopSample() {
-    player_.SetLevel(30);
+    player_.SetLevel(40);
     Inventory& inv = player_.Items();
-    inv.gold += 2400;
+    inv.gold += 7900;
     inv.Add(ItemId::Feather, 40);
     inv.Add(ItemId::ElementalShard, 6);
     inv.Add(ItemId::GuardianEmblem, 1);
-    inv.Add(ItemId::CelestialShard, 9);
+    inv.Add(ItemId::CelestialShard, 24);
+    inv.Add(ItemId::ElementalCore, 4);
+    inv.Add(ItemId::CrystalEssence, 1);
     inv.gear[static_cast<std::size_t>(GearSlot::Helmet)] = ItemId::KnightHelmet;
     inv.gear[static_cast<std::size_t>(GearSlot::Chestplate)] = ItemId::KnightChestplate;
     inv.Add(ItemId::KnightPants, 1);

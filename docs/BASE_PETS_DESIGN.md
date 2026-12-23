@@ -142,7 +142,7 @@ Các nhánh code của starter giữ nguyên: skill không có `fx` đi đúng �
 - **Mua** (`GameSession::BuyPet`, `src/core/PetShop.cpp`):
   - Thứ tự kiểm tra: không bán (starter) → đã sở hữu → khoá → thiếu Gold → thiếu shard.
   - Trừ tiền một lần, sau khi mọi điều kiện đã qua.
-  - Pet vào bộ sưu tập ở Lv 1, nguồn "Purchased". Nếu chưa có pet nào thì nó thành pet đang dẫn.
+  - Pet vào bộ sưu tập ở **Lv 25** (từ 2026-12-22, trước là Lv 1; `kShopPetLevel`), đầy máu, điểm kỹ năng chưa cộng, nguồn "Purchased". Nếu chưa có pet nào thì nó thành pet đang dẫn.
   - Pet đã có (thuần hay mua) không mua lại được.
 - **Pet Collection.** 30 thẻ xếp 6 hàng theo hệ, mỗi hàng 5 thẻ. Pet chưa có hiện gợi ý cách thuần và trang Shop.
 
@@ -150,7 +150,7 @@ Các nhánh code của starter giữ nguyên: skill không có `fx` đi đúng �
 
 Save vẫn **v5**, chỉ thêm khoá tuỳ chọn:
 - `petShop`: mảng tên hệ đã mở.
-- Origin `"purchased"` trong `collection`.
+- Origin `"purchased"` trong `collection`. Pet nguồn này dưới Lv 25 (mua trước 2026-12-22) được nâng lên Lv 25 khi tải, hồi đầy máu, giữ chiêu đã học.
 
 Save cũ không có `petShop` thì lúc tải sẽ tự mở những trang mà pet Lv ≥ 25 đã đạt (không thông báo). New Game đóng mọi trang.
 
@@ -454,3 +454,13 @@ Kiểm chứng: Release/Debug 1661 checks/bản, 0 failures (+4 test, 2 test Sno
 
 Biome, tính cách (hung dữ / tự vệ / hiền) và chỉ số dạng hoang theo danh sách chủ dự án: xem `docs/WILDLIFE_DESIGN.md` §11.
 Không vẽ thêm rig (đã có từ §1–§9). Release/Debug 1668 checks/bản, 0 failures; ảnh `outputs/wild24/`.
+
+## 19. Làm lại VFX của cả 30 pet (2026-12-22, VFX Overhaul giai đoạn 2)
+
+Phần hình của các mục trước (§9–§16) được thay: mỗi pet một hàm trong `src/systems/pets/`, bảng ngôn ngữ từng pet ở
+`docs/VFX_OVERHAUL.md` §2. Số liệu, cơ chế, âm không đổi.
+
+**2026-12-23:** chỉ 5 pet hệ Earth và Polar Bear được làm vỡ mặt đất; các pet khác dùng hiệu ứng của nguyên tố mình (`docs/VFX_OVERHAUL.md` §2b).
+
+**2026-12-23 (lượt 3):** bỏ mọi mảng trông như chất lỏng dưới đất của 30 pet, thay bằng vết mềm một tông và vài chi tiết sống của nguyên tố
+(`docs/VFX_OVERHAUL.md` §2c).

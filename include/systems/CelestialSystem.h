@@ -31,13 +31,13 @@ struct CrystalRules {
     float summonChance = 0.7f;
     std::array<float, 3> activateRange{150.0f, 210.0f, 280.0f};
     float chargeSeconds = 0.7f;
-    int singles = 56;             // per region and cycle, before the biome's scale (owner 2026-12-21: more crystals)
-    int clusters = 8;
-    int large = 9;
+    int singles = 140;            // per region and cycle, before the biome's scale (owner 2026-12-21 and 2026-12-22: more crystals)
+    int clusters = 16;
+    int large = 22;
     float ancientChance = 0.35f;  // one lone Ancient crystal in a region
     float ancientClusterChance = 0.06f;
     std::array<float, 6> biomeScale{1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
-    float spacing = 1200.0f;
+    float spacing = 900.0f;
     float clusterSpread = 300.0f;
     float campDistance = 2600.0f;
     float fightRoom = 300.0f;

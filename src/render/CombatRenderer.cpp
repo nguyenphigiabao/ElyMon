@@ -18,6 +18,7 @@
 #include "gfx/Shapes.h"
 #include "render/SpriteDraw.h"
 #include "render/WorldRenderer.h"
+#include "systems/BeastVfx.h"
 #include "ui/UI.h"
 #include "world/World.h"
 
@@ -100,7 +101,7 @@ void WorldRenderer::DrawZones(const GameSession& session, float time) {
             continue;
         }
         if (z.element == Element::Poison && !z.small) {
-            DrawPoisonZone(z, fade, time);  // venom pool surface; bubbles and mist are particles
+            DrawPoisonZone(z, fade, time);  // the stain; bubbles and mist are particles
             continue;
         }
         if (z.element == Element::Ice) {
@@ -109,6 +110,16 @@ void WorldRenderer::DrawZones(const GameSession& session, float time) {
         }
         // The storm continues the charge telegraph at full strength (no fade-in blink).
         if (z.visual == 5) { DrawStormZone(z, std::min(1.0f, z.remaining / 0.4f), time); continue; }
+        if (z.element == Element::Earth && !z.small) {  // Titan Quake: the field goes on shaking, like the boar's
+            GroundZone quake = z;
+            quake.style = 4;
+            DrawBeastZone(quake, fade, time);
+            continue;
+        }
+        if (z.element == Element::Water) {  // Ink Cloud, Ancient Tide
+            DrawStain(z.position, z.radius, vfx::PetRamp(z.signature, VfxRamp::OctoInk), fade);
+            continue;
+        }
         const Color base = CombatSystem::ElementColor(z.element);
         const Color accent = CombatSystem::ElementAccent(z.element);
         DrawSprite(assets_->Get(softGlow_), z.position, z.radius * 1.1f, 0.0f, gfx::WithAlpha(base, 0.45f * fade));
@@ -709,17 +720,28 @@ void WorldRenderer::DrawCombatEffects(const EffectsSystem& effects) {
     for (const LightningBolt& b : effects.Bolts()) {
         if (b.delay > 0.0f) continue;  // a later beat
         const float t = b.life / b.maxLife;
+        const bool pale = b.color.r == 90 && b.color.g == 170 && b.color.b == 255;
+        // A discharge never stands still: its joints jump about 25 times a second, its ends stay where they struck.
+        const int jump = static_cast<int>(b.life * 25.0f);
+        const auto joint = [&](std::size_t i) {
+            Vector2 p = b.points[i];
+            if ((!pale && b.core.a == 0) || i == 0 || i + 1 == b.points.size()) return p;
+            const float reach = std::min(9.0f, 2.0f + b.width * 1.4f), n = static_cast<float>(i) * 12.9f + static_cast<float>(jump) * 78.2f + p.x;
+            p.x += (std::fmod(std::fabs(std::sin(n) * 4375.5f), 1.0f) - 0.5f) * 2.0f * reach;
+            p.y += (std::fmod(std::fabs(std::sin(n + 4.1f) * 4375.5f), 1.0f) - 0.5f) * 2.0f * reach;
+            return p;
+        };
         for (std::size_t i = 1; i < b.points.size(); ++i) {
-            DrawLineEx(b.points[i - 1], b.points[i], b.width * 2.6f, gfx::WithAlpha(b.color, 0.25f * t));
-            DrawLineEx(b.points[i - 1], b.points[i], b.width, gfx::WithAlpha(b.color, t));
-            if (b.color.r == 90 && b.color.g == 170 && b.color.b == 255)
-                DrawLineEx(b.points[i - 1], b.points[i], b.width * 0.43f, gfx::WithAlpha(Color{239,252,255,255}, t));
+            const Vector2 p0 = joint(i - 1), p1 = joint(i);
+            DrawLineEx(p0, p1, b.width * 2.6f, gfx::WithAlpha(b.color, 0.25f * t));
+            DrawLineEx(p0, p1, b.width, gfx::WithAlpha(b.color, t));
+            if (pale) DrawLineEx(p0, p1, b.width * 0.43f, gfx::WithAlpha(Color{239,252,255,255}, t));
         }
         if (b.core.a > 0) {  // Mythical Thunder: rounded joints and a white-hot core (flickers as it fades)
             const float flicker = t > 0.5f ? 1.0f : (0.55f + 0.45f * std::sin(b.life * 90.0f));
             for (std::size_t i = 0; i < b.points.size(); ++i) {
-                if (b.width >= 3.0f) DrawCircleV(b.points[i], b.width * 0.5f, gfx::WithAlpha(b.color, t));
-                if (i > 0) DrawLineEx(b.points[i - 1], b.points[i], b.width * 0.42f, gfx::WithAlpha(b.core, t * flicker));
+                if (b.width >= 3.0f) DrawCircleV(joint(i), b.width * 0.5f, gfx::WithAlpha(b.color, t));
+                if (i > 0) DrawLineEx(joint(i - 1), joint(i), b.width * 0.42f, gfx::WithAlpha(b.core, t * flicker));
             }
         }
     }
@@ -795,8 +817,7 @@ void WorldRenderer::DrawStatusVisuals(const StatusEffects& status, Vector2 p, fl
                 break;
             case StatusType::Shield:
                 if (element == Element::Water || element == Element::Earth) break;
-                FillCircleAlpha(p, radius + 9.0f, c, 0.16f);
-                RingAlpha(p, radius + 9.0f, 3.0f, c, 0.8f);
+                DrawShield(p, radius, element == Element::Fire ? VfxRamp::LionSun : element == Element::Lightning ? VfxRamp::CheetahVolt : element == Element::Poison ? VfxRamp::FrogAzure : VfxRamp::OwlFrost, time);
                 break;
             case StatusType::Fortify:
                 if (element == Element::Earth) break;

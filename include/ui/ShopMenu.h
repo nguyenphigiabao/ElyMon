@@ -33,6 +33,8 @@ private:
                       float left, float top, float scale);
     int DrawGearCard(ui::Context& ctx, const GameSession& session, const ShopOffer& offer, int index, const AssetManager& assets,
                      float left, float top, float scale, float x, float y);
+    int DrawGlaiveCard(ui::Context& ctx, const GameSession& session, const ShopOffer& offer, int index, const AssetManager& assets,
+                       float left, float top, float scale, float x, float y);  // the endgame weapon: a wide card, every fact on it
     int DrawPets(ui::Context& ctx, const GameSession& session, const AssetManager& assets, float left, float top, float scale);
 
     TradeSide side_ = TradeSide::Buy;

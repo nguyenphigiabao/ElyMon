@@ -66,7 +66,7 @@ std::string GameSession::PetBuyMessage(PetBuyResult result, const std::string& p
     const std::string element = data != nullptr ? ElementName(data->element) : "";
     const ItemId shard = data != nullptr ? ItemFromKey(data->shopItem) : ItemId::None;
     switch (result) {
-        case PetBuyResult::Success: return name + " is ready to join you.";
+        case PetBuyResult::Success: return name + " is ready to join you at Lv " + std::to_string(kShopPetLevel) + ".";
         case PetBuyResult::NotForSale: return name + " is not sold here.";
         case PetBuyResult::Locked: return "Locked: raise any " + element + " pet to Lv " + std::to_string(kPetShopUnlockLevel) + ".";
         case PetBuyResult::Owned: return "You already own " + name + ".";
@@ -90,10 +90,10 @@ PetBuyResult GameSession::BuyPet(const std::string& petId, World& world) {
     RefreshHeld();
 
     Pet fresh;
-    fresh.Init(data, config_.pets, 1);
+    fresh.Init(data, config_.pets, kShopPetLevel);
     OwnedPetRecord rec;
     rec.id = data->id;
-    rec.level = 1;
+    rec.level = kShopPetLevel;
     rec.hp = fresh.MaxHp();
     rec.origin = PetOrigin::Purchased;
     petCollection_.push_back(rec);
@@ -102,7 +102,7 @@ PetBuyResult GameSession::BuyPet(const std::string& petId, World& world) {
         petController_.PlaceNear(pet_, player_, world);
         units_.SetActivePet(pet_.Tag());
     }
-    notifications_.Push(data->name + " joined your collection! Press P to equip it.", kShopText, 5.0f);
+    notifications_.Push(data->name + " (Lv " + std::to_string(kShopPetLevel) + ") joined your collection! Press P to equip it.", kShopText, 5.0f);
     PlaySfx("tame/bond", player_.Position(), SoundPriority::Ui, 0.75f, 0.2f);
     return PetBuyResult::Success;
 }

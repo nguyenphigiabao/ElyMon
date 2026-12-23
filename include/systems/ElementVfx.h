@@ -5,6 +5,7 @@ namespace elymon { class EffectsSystem;
 namespace vfx {
 void ElementCast(EffectsSystem&, Element, Vector2, float angle, bool basic);
 void ElementTravel(EffectsSystem&, Element, Vector2, Vector2 velocity, bool basic, float dt, float& accumulator);
+void TidalSurgeTravel(EffectsSystem&, Vector2, Vector2 velocity, float radius, float dt);
 void ElementHit(EffectsSystem&, Element, Vector2, bool basic);
 void WaterHeal(EffectsSystem&, Vector2, float radius, bool passive = false);
 void WaterHealWave(EffectsSystem&, Vector2, float radius);

@@ -104,7 +104,15 @@ public:
     bool DrawWorldMap(ui::Context& ctx, const World& world, const GameSession& session, const Markers& markers) const;
     // The World Map's picture on screen, and a point on it in world coordinates (click -> waypoint, 2026-12-15).
     static Rectangle WorldMapArea(const ui::Context& ctx);
-    static Vector2 WorldMapToWorld(const ui::Context& ctx, Rectangle bounds, Vector2 screen);
+    Vector2 WorldMapToWorld(const ui::Context& ctx, Rectangle bounds, Vector2 screen) const;
+    // 2026-12-22: wheel zoom on the World Map (x1 whole world .. x8), about the cursor. Reset when the map opens.
+    static constexpr float kMapMaxZoom = 8.0f;
+    void ResetWorldMap() { mapZoom_ = 1.0f; mapCentre_ = {0.5f, 0.5f}; }
+    void SetWorldMapView(float zoom, Vector2 centre) { mapZoom_ = zoom < 1.0f ? 1.0f : zoom > kMapMaxZoom ? kMapMaxZoom : zoom; mapCentre_ = centre; }  // dev
+    void ZoomWorldMap(const ui::Context& ctx, float wheel);
+    float WorldMapZoom() const { return mapZoom_; }
+    // The part of the world shown, as fractions of the world (x, y, width, height in 0..1).
+    Rectangle WorldMapView() const;
 
 private:
     Texture2D texture_{};
@@ -117,6 +125,8 @@ private:
     Vector2 offset_{0.0f, 0.0f};  // view centre - player (world units)
     Vector2 anchor_{0.0f, 0.0f};  // screen point the wheel zoomed about
     bool anchored_ = false;
+    float mapZoom_ = 1.0f;
+    Vector2 mapCentre_{0.5f, 0.5f};  // World Map view centre, fractions of the world
     Picture queued_;
     int queuedRow_ = 0;
 };

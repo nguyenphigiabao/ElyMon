@@ -333,25 +333,52 @@ def hex_shell():
 
 
 def pincer():
-    # Blue crab claw snapping shut, pointing +X (solid: cel shade + ink).
-    fixed = poly([(6, 40), (40, 26), (84, 22), (120, 30), (150, 44), (122, 44), (90, 40), (50, 48), (20, 56)])
-    finger = poly([(52, 30), (86, 8), (124, 6), (148, 20), (122, 22), (92, 24), (64, 34)])
-    body = (f'<path d="{fixed}" fill="#2F6FC8"/>\n<path d="{finger}" fill="#3F86E0"/>\n'
-            '<path d="M 30,40 L 80,30 L 116,34" fill="none" stroke="#8CC8FF" stroke-width="4" stroke-linecap="round"/>\n'
-            '<path d="M 130,40 L 150,44 L 138,40 Z M 130,18 L 148,20 L 136,22 Z" fill="#F2E2C8"/>\n'
-            f'<path d="{fixed}" fill="none" stroke="{INK}" stroke-width="3" stroke-linejoin="round"/>\n'
-            f'<path d="{finger}" fill="none" stroke="{INK}" stroke-width="3" stroke-linejoin="round"/>\n')
-    write("pincer", body, "0 0 160 64")
+    # A crab's claw pointing +X, open, about to shut (solid: cel shade + ink). Pale shell: the pet tints it. The left
+    # claw is the same one mirrored, so a pair closes from both sides.
+    palm = "M 10,74 C 2,48 18,30 42,30 C 58,30 72,40 78,54 C 84,70 74,94 52,100 C 32,104 16,94 10,74 Z"
+    lower = "M 40,96 C 58,112 104,112 146,72 C 152,66 150,58 142,62 C 122,74 104,78 90,72 C 82,68 74,66 66,70 Z"
+    upper = "M 46,34 C 58,6 112,0 148,40 C 153,46 150,54 142,50 C 124,40 104,40 92,52 C 84,60 74,60 66,54 Z"
+    teeth = "M 98,75 L 103,65 L 109,77 L 115,64 L 121,73 L 126,61 L 132,67 Z"
+    teeth2 = "M 98,46 L 104,56 L 109,42 L 115,53 L 121,41 L 126,51 L 131,44 Z"
+    shade = ("M 14,80 C 20,98 38,104 54,99 C 74,92 84,74 78,56 C 76,74 58,88 38,88 C 28,88 20,86 14,80 Z",
+             "M 48,100 C 74,110 112,102 146,72 C 128,84 96,92 70,86 Z", "M 60,46 C 74,24 112,18 144,44 C 122,34 102,36 90,50 C 80,58 70,56 60,46 Z")
+    light = '<path d="M 20,62 C 20,46 32,38 46,38" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>\n' \
+            '<path d="M 70,24 C 88,12 112,14 130,28" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>\n' \
+            '<path d="M 74,96 C 92,98 112,92 126,82" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>\n'
+    spots = "".join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="#B9C2CE"/>\n' for x, y, r in ((38, 58, 5), (54, 70, 4), (44, 82, 3.4)))
+    body = ""
+    for d in (lower, upper, palm):
+        body += f'<path d="{d}" fill="#E6EBF1"/>\n'
+    for d in shade:
+        body += f'<path d="{d}" fill="#A9B4C2"/>\n'
+    body += light + spots
+    for d in (teeth, teeth2):
+        body += f'<path d="{d}" fill="#FFF6E2" stroke="{INK}" stroke-width="2" stroke-linejoin="round"/>\n'
+    for d in (lower, upper, palm):
+        body += f'<path d="{d}" fill="none" stroke="{INK}" stroke-width="4" stroke-linejoin="round"/>\n'
+    write("pincer", body, "0 -4 160 120")
+    write("pincer_left", f'<g transform="translate(0,112) scale(1,-1)">\n{body}</g>\n', "0 -4 160 120")
 
 
 def stinger():
-    # Scorpion stinger hook stabbing +X, a bead of venom at the tip (solid + liquid).
-    hook = poly([(6, 30), (40, 18), (84, 16), (118, 22), (140, 34), (152, 50), (138, 44), (118, 38), (86, 36), (44, 40), (10, 40)])
-    body = (f'<path d="{hook}" fill="#B07A3A"/>\n'
-            '<path d="M 14,30 L 44,22 L 86,20 L 116,26 L 134,36" fill="none" stroke="#E2B070" stroke-width="5" stroke-linecap="round"/>\n'
-            f'<path d="{hook}" fill="none" stroke="{INK}" stroke-width="3" stroke-linejoin="round"/>\n'
-            '<circle cx="153" cy="53" r="6" fill="#B8F060" stroke="#4E2488" stroke-width="2"/>\n')
-    write("stinger", body, "0 0 160 64")
+    # The scorpion's last two tail rings, the swollen gland and the hooked barb, striking +X (solid + a bead of venom).
+    ring1 = "M 4,36 C 8,20 28,18 36,30 C 42,42 34,58 20,58 C 8,58 0,48 4,36 Z"
+    ring2 = "M 30,30 C 40,14 62,16 68,32 C 72,46 60,58 46,56 C 32,54 24,42 30,30 Z"
+    gland = "M 60,34 C 66,10 104,8 116,30 C 124,46 112,64 90,64 C 70,64 56,52 60,34 Z"
+    barb = "M 104,20 C 132,14 152,34 156,66 C 157,72 152,72 149,67 C 140,50 128,46 110,52 C 118,42 116,28 104,20 Z"
+    body = ""
+    for d, c0, c1 in ((ring1, "#6E2C86", "#4A1C5E"), (ring2, "#7E3498", "#562268"), (barb, "#F2D6A0", "#C08A4A"), (gland, "#A446BE", "#6E2A88")):
+        body += f'<path d="{d}" fill="{c0}"/>\n'
+    body += ('<path d="M 6,44 C 14,54 28,54 36,44 C 34,56 24,60 16,57 C 10,54 6,50 6,44 Z" fill="#4A1C5E"/>\n'
+             '<path d="M 32,44 C 42,54 58,52 68,42 C 66,54 54,58 46,56 C 38,54 34,50 32,44 Z" fill="#562268"/>\n'
+             '<path d="M 62,46 C 76,60 104,58 118,42 C 114,60 100,66 88,64 C 72,64 64,56 62,46 Z" fill="#6E2A88"/>\n'
+             '<path d="M 122,46 C 138,46 148,56 154,70 C 146,54 136,50 112,52 Z" fill="#C08A4A"/>\n'
+             '<path d="M 70,28 C 76,18 92,16 102,22" fill="none" stroke="#F0A8F4" stroke-width="5" stroke-linecap="round"/>\n'
+             '<path d="M 12,32 C 16,27 22,26 27,29 M 38,29 C 44,23 52,23 58,28" fill="none" stroke="#C878DC" stroke-width="4" stroke-linecap="round"/>\n')
+    for d in (ring1, ring2, barb, gland):
+        body += f'<path d="{d}" fill="none" stroke="{INK}" stroke-width="3.6" stroke-linejoin="round"/>\n'
+    body += '<circle cx="153" cy="76" r="6" fill="#F6A6EA" stroke="#6A146E" stroke-width="2.4"/>\n'
+    write("stinger", body, "0 0 164 88")
 
 
 # ---------------------------------------------------------------------------------------------

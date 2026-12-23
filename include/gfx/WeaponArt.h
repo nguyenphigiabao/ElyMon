@@ -19,6 +19,8 @@ inline constexpr const char* kCrystalShell = "weapon/crystal_shell";
 inline constexpr const char* kCrystalShard = "weapon/crystal_shard";
 }  // namespace sprites
 
+// One SVG file as a sprite (pivot and size from the file). Missing file: a warning, nothing registered.
+void RegisterSvgSprite(AssetManager& assets, const std::string& path, const std::string& id, float supersample, float baseRadius);
 void RegisterWeaponArt(AssetManager& assets, const std::string& assetRoot);
 
 }  // namespace elymon

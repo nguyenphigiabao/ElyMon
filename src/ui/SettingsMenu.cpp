@@ -33,6 +33,7 @@ enum Row {
     kMaster,
     kSfx,
     kMusic,
+    kLighting,
     kKeys,
     kBack,
     kRowCount
@@ -41,7 +42,8 @@ enum Row {
 
 SettingsMenu::Action SettingsMenu::Draw(ui::Context& ctx, InputManager& input, GameSettings& settings,
                                         bool fullscreen, bool msaaAvailable) {
-    if (keysPage_) return DrawKeys(ctx, input);
+    if (page_ == Page::Keys) return DrawKeys(ctx, input);
+    if (page_ == Page::Graphics) return DrawGraphics(ctx, input, settings.graphics);
     ui::DimScreen(ctx, 0.5f);
 
     const float W = static_cast<float>(ctx.screenWidth);
@@ -98,7 +100,9 @@ SettingsMenu::Action SettingsMenu::Draw(ui::Context& ctx, InputManager& input, G
         label(row, text);
         const bool clicked = ui::Button(ctx, rowRect(row), value, anims_[static_cast<std::size_t>(anim)], focus_ == row,
                                         true, tip, 22.0f);
-        return clicked || (focus_ == row && (confirm || left || right));
+        const bool hit = clicked || (focus_ == row && (confirm || left || right));
+        if (hit) ctx.sound = ui::Sound::Click;
+        return hit;
     };
 
     // General
@@ -117,11 +121,13 @@ SettingsMenu::Action SettingsMenu::Draw(ui::Context& ctx, InputManager& input, G
                        nullptr, 28.0f) ||
             (focus_ == kScale && left)) {
             settings.uiScale = StepScale(settings.uiScale, -1.0f);
+            ctx.sound = ui::Sound::Click;
         }
         if (ui::Button(ctx, {r.x + r.width - small, r.y, small, rowH}, "+", anims_[3], false,
                        settings.uiScale < kMaxUiScale - 0.001f, nullptr, 28.0f) ||
             (focus_ == kScale && right)) {
             settings.uiScale = StepScale(settings.uiScale, 1.0f);
+            ctx.sound = ui::Sound::Click;
         }
         const std::string value = std::to_string(static_cast<int>(std::lround(settings.uiScale * 100.0f))) + "%";
         ui::DrawTextCentered(*ctx.font, value, {r.x + r.width * 0.5f, r.y + rowH * 0.5f}, ctx.S(24.0f),
@@ -149,7 +155,10 @@ SettingsMenu::Action SettingsMenu::Draw(ui::Context& ctx, InputManager& input, G
         int a = std::min(static_cast<int>(shown), modes - 1);
         if (clicked || (focus_ == kAntiAlias && (confirm || right))) a = (a + 1) % modes;
         if (focus_ == kAntiAlias && left) a = (a + modes - 1) % modes;
-        if (static_cast<AntiAliasing>(a) != shown) settings.antiAliasing = static_cast<AntiAliasing>(a);
+        if (static_cast<AntiAliasing>(a) != shown) {
+            settings.antiAliasing = static_cast<AntiAliasing>(a);
+            ctx.sound = ui::Sound::Click;
+        }
     }
     {
         label(kVfx, "VFX Quality");
@@ -159,6 +168,7 @@ SettingsMenu::Action SettingsMenu::Draw(ui::Context& ctx, InputManager& input, G
         int q = static_cast<int>(settings.vfxQuality);
         if (clicked || (focus_ == kVfx && (confirm || right))) q = (q + 1) % 4;
         if (focus_ == kVfx && left) q = (q + 3) % 4;
+        if (q != static_cast<int>(settings.vfxQuality)) ctx.sound = ui::Sound::Click;
         settings.vfxQuality = static_cast<VfxQuality>(q);
     }
     if (toggle(kShake, 8, "Screen Shake", settings.screenShake ? "On" : "Off",
@@ -180,17 +190,28 @@ SettingsMenu::Action SettingsMenu::Draw(ui::Context& ctx, InputManager& input, G
     slider(kSfx, "SFX Volume", settings.sfxVolume, dragging_[2]);
     slider(kMusic, "Music Volume", settings.musicVolume, dragging_[3]);
 
-    // Advanced: Key Bindings, then Back
+    // Lighting & Weather, Key Bindings, then Back
     {
-        const float bw = ctx.S(300.0f);
+        const float bw = ctx.S(330.0f);
         const float y = panel.y + panel.height - rowH - ctx.S(28.0f);
-        const Rectangle k{W * 0.5f - bw - ctx.S(10.0f), y, bw, rowH};
-        const Rectangle r{W * 0.5f + ctx.S(10.0f), y, bw, rowH};
+        const Rectangle g{W * 0.5f - bw * 1.5f - ctx.S(16.0f), y, bw, rowH};
+        const Rectangle k{W * 0.5f - bw * 0.5f, y, bw, rowH};
+        const Rectangle r{W * 0.5f + bw * 0.5f + ctx.S(16.0f), y, bw, rowH};
+        if (CheckCollisionPointRec(ctx.mouse, g)) focus_ = kLighting;
         if (CheckCollisionPointRec(ctx.mouse, k)) focus_ = kKeys;
         if (CheckCollisionPointRec(ctx.mouse, r)) focus_ = kBack;
+        if (ui::Button(ctx, g, "Lighting & Weather", anims_[13], focus_ == kLighting, true,
+                       "Graphics quality, lighting, day & night, weather and post-processing.", 24.0f) ||
+            (focus_ == kLighting && confirm)) {
+            page_ = Page::Graphics;
+            ctx.sound = ui::Sound::Click;
+            focus_ = 0;
+            return Action::None;
+        }
         if (ui::Button(ctx, k, "Advanced: Key Bindings", anims_[11], focus_ == kKeys, true, "Change the key of every action.", 24.0f) ||
             (focus_ == kKeys && confirm)) {
-            keysPage_ = true;
+            page_ = Page::Keys;
+            ctx.sound = ui::Sound::Click;
             capturing_ = -1;
             focus_ = 0;
             return Action::None;
@@ -198,6 +219,74 @@ SettingsMenu::Action SettingsMenu::Draw(ui::Context& ctx, InputManager& input, G
         if (ui::Button(ctx, r, "Back", anims_[9], focus_ == kBack) || (focus_ == kBack && confirm)) result = Action::Back;
     }
     return result;
+}
+
+SettingsMenu::Action SettingsMenu::DrawGraphics(ui::Context& ctx, InputManager& input, GraphicsOptions& o) {
+    using elymon::Action;
+    ui::DimScreen(ctx, 0.35f);  // lighter than the other pages: the world behind shows what a switch does
+    struct Switch {
+        const char* label;
+        bool GraphicsOptions::*value;
+        const char* tip;
+    };
+    static constexpr Switch kSwitches[] = {
+        {"Dynamic Lighting", &GraphicsOptions::lighting, "Crystals, lava, skills, bosses and Mythical pets light up what is around them."},
+        {"Bloom", &GraphicsOptions::bloom, "Soft glow around bright magic. Needs Dynamic Lighting."},
+        {"Shadows", &GraphicsOptions::shadows, "Soft shadows under characters, trees, rocks and buildings."},
+        {"Fog Effects", &GraphicsOptions::fog, "Drifting fog in some biomes and weathers. It always stays thin around you."},
+        {"Weather Effects", &GraphicsOptions::weather, "Rain, storms, snow, ash and heat haze, with their sounds."},
+        {"Environmental Particles", &GraphicsOptions::particles, "Leaves, butterflies, fireflies, dust and embers."},
+        {"Post-processing", &GraphicsOptions::post, "Colour grading, heat shimmer and a light vignette."},
+        {"Day & Night Cycle", &GraphicsOptions::dayNight, "A day lasts 15 minutes. Off: always daytime."}};
+    constexpr int kSwitchCount = static_cast<int>(std::size(kSwitches));
+    constexpr int kBackRow = kSwitchCount + 1;
+    const float W = static_cast<float>(ctx.screenWidth);
+    const float H = static_cast<float>(ctx.screenHeight);
+    const float rowH = ctx.S(52.0f);
+    const float gap = ctx.S(10.0f);
+    const float panelW = ctx.S(760.0f);
+    const float panelH = ctx.S(120.0f) + static_cast<float>(kSwitchCount + 1) * (rowH + gap) + rowH + ctx.S(46.0f);
+    const Rectangle panel{W * 0.5f - panelW * 0.5f, H * 0.5f - panelH * 0.5f, panelW, panelH};
+    ui::DrawPanel(panel, ctx.S(24.0f), ctx.S(2.5f), ui::theme::kPanelSolid);
+    ui::DrawTextCentered(*ctx.titleFont, "Lighting & Weather", {W * 0.5f, panel.y + ctx.S(54.0f)}, ctx.S(46.0f), ui::theme::kGold,
+                         ui::theme::kOutline, ctx.S(3.0f));
+    if (input.IsPressed(Action::MenuDown)) focus_ = (focus_ + 1) % (kBackRow + 1);
+    if (input.IsPressed(Action::MenuUp)) focus_ = (focus_ + kBackRow) % (kBackRow + 1);
+    const bool confirm = input.IsPressed(Action::MenuConfirm);
+    const bool left = input.IsPressed(Action::MenuLeft);
+    const bool right = input.IsPressed(Action::MenuRight);
+    // One row: label on the left, its button on the right. Returns -1 / +1 for a step back / forward, 0 for none.
+    auto row = [&](int index, const char* text, const char* value, const char* tip) {
+        const float x = panel.x + ctx.S(44.0f), w = panel.width - ctx.S(88.0f);
+        const float y = panel.y + ctx.S(104.0f) + static_cast<float>(index) * (rowH + gap);
+        if (CheckCollisionPointRec(ctx.mouse, {x, y, w, rowH})) focus_ = index;
+        const bool focused = focus_ == index;
+        const float size = ctx.S(24.0f);
+        ui::DrawTextOutlined(*ctx.font, text, {x, y + (rowH - size) * 0.5f}, size, focused ? ui::theme::kGold : ui::theme::kText,
+                             ui::theme::kOutline, ctx.S(2.0f));
+        const float bw = ctx.S(230.0f);
+        const bool clicked = ui::Button(ctx, {x + w - bw, y, bw, rowH}, value, graphicsAnims_[static_cast<std::size_t>(index)], focused, true, tip, 22.0f);
+        const int step = clicked || (focused && (confirm || right)) ? 1 : focused && left ? -1 : 0;
+        if (step != 0) ctx.sound = ui::Sound::Click;
+        return step;
+    };
+    const int step = row(0, "Graphics Quality", VfxQualityName(o.quality),
+                         "How many lights, raindrops and particles are drawn, and how fine the glow is. Skill effects have their own VFX Quality.");
+    o.quality = static_cast<VfxQuality>((static_cast<int>(o.quality) + step + 4) % 4);
+    for (int i = 0; i < kSwitchCount; ++i) {
+        bool& value = o.*kSwitches[i].value;
+        if (row(i + 1, kSwitches[i].label, value ? "On" : "Off", kSwitches[i].tip) != 0) value = !value;
+    }
+    const float bw = ctx.S(280.0f);
+    const Rectangle back{W * 0.5f - bw * 0.5f, panel.y + panel.height - rowH - ctx.S(26.0f), bw, rowH};
+    if (CheckCollisionPointRec(ctx.mouse, back)) focus_ = kBackRow;
+    if (ui::Button(ctx, back, "Back", graphicsAnims_[9], focus_ == kBackRow, true, nullptr, 24.0f) || (focus_ == kBackRow && confirm) ||
+        IsKeyPressed(KEY_ESCAPE)) {
+        page_ = Page::Main;
+        focus_ = kLighting;
+        ctx.sound = ui::Sound::Back;
+    }
+    return SettingsMenu::Action::None;
 }
 
 SettingsMenu::Action SettingsMenu::DrawKeys(ui::Context& ctx, InputManager& input) {
@@ -230,6 +319,7 @@ SettingsMenu::Action SettingsMenu::DrawKeys(ui::Context& ctx, InputManager& inpu
         const Action target = list[static_cast<std::size_t>(capturing_)];
         if (IsKeyPressed(KEY_ESCAPE)) {
             capturing_ = -1;
+            ctx.sound = ui::Sound::Back;
         } else if (const int key = GetKeyPressed(); key > 0) {
             if (input.Rebind(target, {InputBinding::Device::Keyboard, key})) changed = target;
             capturing_ = -1;
@@ -272,11 +362,15 @@ SettingsMenu::Action SettingsMenu::DrawKeys(ui::Context& ctx, InputManager& inpu
             capturing_ < 0) {
             capturing_ = i;
             captureArmed_ = false;
+            ctx.sound = ui::Sound::Click;
         }
     }
 
     SettingsMenu::Action result = SettingsMenu::Action::None;
-    if (changed != Action::Count) result = SettingsMenu::Action::KeysChanged;
+    if (changed != Action::Count) {
+        result = SettingsMenu::Action::KeysChanged;
+        ctx.sound = ui::Sound::Confirm;
+    }
     const float bw = ctx.S(280.0f);
     const float by = panel.y + panel.height - rowH - ctx.S(30.0f);
     const Rectangle resetR{W * 0.5f - bw - ctx.S(10.0f), by, bw, rowH + ctx.S(8.0f)};
@@ -285,11 +379,13 @@ SettingsMenu::Action SettingsMenu::DrawKeys(ui::Context& ctx, InputManager& inpu
     if (capturing_ < 0 && CheckCollisionPointRec(ctx.mouse, backR)) focus_ = count + 1;
     if (ui::Button(ctx, resetR, "Reset Defaults", keyAnims_[38], focus_ == count, true, nullptr, 24.0f) || (focus_ == count && confirm)) {
         input.ResetDefaults();
+        ctx.sound = ui::Sound::Confirm;
         result = SettingsMenu::Action::KeysChanged;
     }
     if (ui::Button(ctx, backR, "Back", keyAnims_[39], focus_ == count + 1, true, nullptr, 24.0f) || (focus_ == count + 1 && confirm) || back) {
-        keysPage_ = false;
+        page_ = Page::Main;
         focus_ = kKeys;
+        ctx.sound = ui::Sound::Back;
     }
     return result;
 }

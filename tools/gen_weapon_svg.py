@@ -396,3 +396,72 @@ for key, (main, dark, light) in ELEMENTS.items():
         held("elemenstaff", elemen(main, dark, light, False), -52, 118, 28)
         icon("elemenstaff", elemen(main, dark, light, True), -46, 134, fill=124.0, thick=1.35)
 print("elemenstaff x7")
+
+
+# --- Starfall Glaive (2026-12-22, Celestial endgame weapon) ------------------------------------------------------
+# A long navy haft with a cyan energy vein and gold fittings, a big curved silver blade whose edge glows ice blue, a
+# smaller counter-crescent, and one round Celestial crystal set in a gold four-point star. The floating crystals are
+# drawn by the renderer in the hand (they count the stored Celestial Energy); the icon shows a few of them still.
+NAVY, NAVY_LO, NAVY_HI = "#2C3E6E", "#18233F", "#5670B4"
+CYAN, CYAN_LO, CYAN_HI = "#5CD6FF", "#1E7FC4", "#DDF8FF"
+
+
+def glaive(floating):
+    b = ""
+    t = 36 if floating else 0  # the icon shortens the haft so the head stays big in a slot
+    # pommel: gold cap, cyan crystal point
+    b += '<g transform="translate(%d,0)">\n' % t
+    b += poly([(-74, 0), (-64, -5), (-58, 0), (-64, 5)], CYAN_LO, INK, 1.6)
+    b += poly([(-74, 0), (-64, -5), (-58, 0)], CYAN, None)
+    b += p("M-69,-1.2 L-63,-3.2", "none", CYAN_HI, 1.0)
+    b += poly([(-60, -4), (-54, -6.5), (-49, -4), (-49, 4), (-54, 6.5), (-60, 4)], GOLD, INK, 1.8)
+    b += p("M-57,-3.6 L-53,-5 L-50,-3", "none", GOLD_HI, 1.1)
+    b += "</g>\n"
+    # haft
+    b += p("M%d,-3.3 L70,-3.9 L70,3.9 L%d,3.3 Z" % (t - 50, t - 50), NAVY, INK, 2.0)
+    b += p("M%d,1.4 L70,1.8 L70,3.2 L%d,2.6 Z" % (t - 49, t - 49), NAVY_LO, None)
+    b += p("M%d,-2.1 L68,-2.6" % (t - 47), "none", NAVY_HI, 1.0)
+    for x in (26, 38, 50) if floating else (-32, -20, 26, 38, 50):                                              # energy runes along the haft
+        b += p("M%d,0 L%d,-1.6 L%d,0 L%d,1.6 Z" % (x, x + 4, x + 8, x + 4), CYAN, None)
+        b += p("M%d,0 L%d,0" % (x + 2, x + 6), "none", CYAN_HI, 0.8)
+    b += p("M-10,-3.7 L18,-3.9 L18,3.9 L-10,3.7 Z", "#3A2A4A", INK, 1.4)          # wrapped grip
+    for x in range(-7, 18, 5):
+        b += p("M%d,-3.5 L%d,3.5" % (x, x - 3), "none", "#6A5488", 1.3)
+    for x in (-11, 19, 59) if floating else (-38, -11, 19, 59):                                                  # gold collars
+        b += poly([(x - 2.4, -5.4), (x + 2.4, -5.4), (x + 2.4, 5.4), (x - 2.4, 5.4)], GOLD, INK, 1.4)
+        b += p("M%g,-4.2 L%g,3" % (x - 1, x - 1), "none", GOLD_HI, 0.9)
+    # counter-crescent on the far side, sweeping back
+    b += p("M84,8 Q92,30 118,33 Q104,38 88,33 Q72,27 70,8 Z", STEEL_LO, INK, 2.2)
+    b += p("M75,13 Q79,26 92,31 Q100,34 108,33.6 Q94,30 86,20 Q82,15 81,11 Z", STEEL, None)
+    b += p("M74,16 Q79,28 91,32.4 Q102,36 113,33.4", "none", CYAN, 1.8)
+    # the great blade: a broad crescent rising out of the head and curving forward to its point
+    b += p("M72,-6 Q70,-30 92,-41 Q124,-52 158,-10 Q138,-24 120,-20 Q106,-16 102,-2 L96,4 Z", STEEL, INK, 2.6)
+    b += p("M158,-10 Q138,-24 120,-20 Q106,-16 102,-2 L96,4 L90,0 Q96,-24 116,-28 Q138,-31 158,-10 Z", STEEL_LO, None)
+    b += p("M73.6,-10 Q73,-29 93,-38.6 Q122,-48.5 152,-15.4 Q124,-40 98,-31 Q80,-24 79,-8 Z", CYAN, None)   # glowing edge
+    b += p("M76,-14 Q77,-29 95,-36.6 Q118,-43.6 140,-25.6", "none", CYAN_HI, 2.0)
+    b += p("M90,-12 Q95,-25 110,-28.6 Q124,-31 138,-24", "none", STEEL_HI, 1.4)
+    b += p("M103,-6 Q107,-17 120,-20 Q134,-22.6 147,-16", "none", GOLD, 1.8)      # gold inlay on the back
+    b += p("M94,-8 L98,-14 L104,-17 M108,-23 L114,-24.6 M120,-25.4 L126,-25", "none", CYAN, 1.4)  # engraved runes
+    b += p("M72,-6 Q70,-30 92,-41 Q124,-52 158,-10 Q138,-24 120,-20 Q106,-16 102,-2", "none", INK, 2.6)
+    # gold back spur, balancing the sweep
+    b += poly([(74, -7), (64, -12), (52, -21), (57, -9), (66, -3)], GOLD, INK, 1.8)
+    b += p("M58,-15 L65,-9.6 L71,-6.6", "none", GOLD_HI, 1.1)
+    b += poly([(72, 7), (63, 11), (54, 17), (58, 8), (66, 3)], GOLD_LO, INK, 1.6)
+    # gold four-point star frame and the Celestial core
+    b += poly([(84, -19), (89, -6.5), (106, 0), (89, 6.5), (84, 19), (79, 6.5), (63, 0), (79, -6.5)], GOLD, INK, 2.2)
+    b += poly([(84, 19), (89, 6.5), (106, 0), (84, 0)], GOLD_LO, None)
+    b += p("M84,-16 L80.6,-6 L68,-0.8", "none", GOLD_HI, 1.3)
+    b += circle(84, 0, 9.6, CYAN_LO, INK, 2.0)
+    b += circle(84, 0, 7.6, CYAN)
+    b += poly([(84, -6.6), (88.6, 0), (84, 6.6), (79.4, 0)], "#A9ECFF", None)
+    b += poly([(84, -6.6), (84, 0), (79.4, 0)], "#FFFFFF", None)
+    b += circle(87.4, 3.4, 1.2, CYAN_HI)
+    if floating:
+        for x, y, r in ((112, 14, 5.0), (132, 8, 4.0), (60, -31, 4.4), (124, 32, 3.4), (46, 18, 3.4)):
+            b += diamond(x, y, r * 0.72, r * 1.2, CYAN, CYAN_LO, CYAN_HI)
+    return b
+
+
+held("starfall_glaive", glaive(False), -76, 160, 48)
+icon("starfall_glaive", '<g transform="translate(0,6)">\n' + glaive(True) + '</g>\n', -38, 160, angle=-42, fill=128.0, thick=1.12)
+print("starfall_glaive")

@@ -8,6 +8,7 @@
 #include "gfx/Shapes.h"
 #include "render/WorldRenderer.h"
 #include "core/GameSession.h"
+#include "systems/BeastVfx.h"
 #include "systems/CombatSystem.h"
 #include "systems/EffectsSystem.h"
 
@@ -75,6 +76,16 @@ float Pivot(VfxSprite s) {
 void WorldRenderer::DrawVfx(const EffectsSystem& effects, VfxLayer layer) {
     if (!vfxAtlas_.Ready()) return;
     const Texture2D& tex = vfxAtlas_.Texture();
+    fields_.Draw(effects.Fields(), static_cast<int>(layer), view_, vfxTime_);
+
+    if (layer == VfxLayer::Under) {  // shadows of thrown stones, drops and ice
+        const Rectangle src = vfxAtlas_.Source(VfxSprite::SoftGlow);
+        for (const Particle& p : effects.Particles()) {
+            if (!p.alive || p.fall <= 0.0f || p.delay > 0.0f || p.z < 1.0f || p.size < 2.5f) continue;
+            const float r = p.size * 1.5f, a = 0.42f * std::clamp(1.0f - p.z / 260.0f, 0.25f, 1.0f) * std::min(1.0f, p.life * 5.0f);
+            DrawTexturePro(tex, src, {p.position.x + p.z * 0.16f, p.position.y + p.z * 0.10f + p.size * 0.4f, r * 2.0f, r * 1.3f}, {r, r * 0.65f}, 0.0f, gfx::WithAlpha(BLACK, a));
+        }
+    }
 
     for (VfxBlend blend : {VfxBlend::Alpha, VfxBlend::Additive}) {
         BeginBlend(blend);
@@ -117,7 +128,9 @@ void WorldRenderer::DrawVfx(const EffectsSystem& effects, VfxLayer layer) {
 
         // Particles.
         for (const Particle& p : effects.Particles()) {
-            if (!p.alive || p.sprite == VfxSprite::None || p.layer != layer || p.blend != blend || p.delay > 0.0f) continue;
+            if (!p.alive || p.sprite == VfxSprite::None || p.blend != blend || p.delay > 0.0f) continue;
+            // Thrown matter flies over everyone and lies under them once it has landed.
+            if ((p.fall > 0.0f && p.z < 12.0f && p.layer != VfxLayer::Ground ? VfxLayer::Under : p.layer) != layer) continue;
             const float t = 1.0f - p.life / std::max(0.001f, p.maxLife);  // 0 birth -> 1 death
             Color c = Lerp3(p.color, p.color1, p.color2, t);
             const float alpha = std::clamp(Lerp3(p.alpha0, p.alpha1, p.alpha2, t), 0.0f, 1.0f);
@@ -143,12 +156,14 @@ void WorldRenderer::DrawVfx(const EffectsSystem& effects, VfxLayer layer) {
             float w = h * vfxAtlas_.Aspect(sprite);
             float rotation = p.angle;
             if (p.alignToVelocity || p.stretch > 0.0f) {
-                const float speed = Length(p.velocity);
-                if (speed > 1.0f) rotation = std::atan2(p.velocity.y, p.velocity.x);
+                const Vector2 seen{p.velocity.x, p.velocity.y - (p.fall > 0.0f ? p.vz * 0.8f : 0.0f)};
+                const float speed = Length(seen);
+                if (speed > 1.0f) rotation = std::atan2(seen.y, seen.x);
                 w *= 1.0f + p.stretch * speed;
             }
             if (sprite == VfxSprite::WaterWave) rotation += kPi * 0.5f;
-            DrawTexturePro(tex, src, {p.position.x, p.position.y, w, h}, {w * 0.5f, h * Pivot(p.sprite)}, rotation * kRadToDeg, c);
+            const float near = 1.0f + p.z * 0.0016f;  // higher = closer to the eye
+            DrawTexturePro(tex, src, {p.position.x, p.position.y - p.z * 0.8f, w * near, h * near}, {w * near * 0.5f, h * near * Pivot(p.sprite)}, rotation * kRadToDeg, c);
         }
 
         EndBlend(blend);
@@ -158,7 +173,7 @@ void WorldRenderer::DrawVfx(const EffectsSystem& effects, VfxLayer layer) {
 // Fire (Red Fox, D3)
 // =============================================================================================
 void WorldRenderer::DrawVfxSprite(VfxSprite sprite, Vector2 position, float height, float rotationDeg, Color tint,
-                                  Vector2 origin) {
+                                  Vector2 origin) const {
     if (!vfxAtlas_.Ready()) return;
     const Rectangle src = vfxAtlas_.Source(sprite);
     const float w = height * vfxAtlas_.Aspect(sprite);
@@ -166,71 +181,47 @@ void WorldRenderer::DrawVfxSprite(VfxSprite sprite, Vector2 position, float heig
                    rotationDeg, tint);
 }
 
+void WorldRenderer::DrawBody(const VfxField& body, float time) const {
+    if (!fields_.Ready()) return;
+    fields_.Begin(time);
+    fields_.Put(body);
+    fields_.End();
+}
+
+void WorldRenderer::DrawComet(Vector2 head, float angle, float radius, VfxRamp ramp, float time, float tail, float glow, float seed) const {
+    VfxField f;
+    f.shape = FieldShape::Comet;
+    f.ramp = ramp;
+    f.size = radius * 2.3f;
+    f.aspect = tail;
+    f.a = 0.85f;
+    f.rotation = angle;
+    f.position = Sub(head, Scale(FromAngle(angle), 0.52f * f.size * f.aspect));  // the shape's head sits ahead of its middle
+    f.glow = glow;
+    f.seed = seed;
+    DrawBody(f, time);
+}
+
 void WorldRenderer::DrawFireProjectile(const Projectile& p, float time) {
     const bool ultimate = p.look == ProjectileLook::InfernoOrb;
     const bool big = p.look == ProjectileLook::Fireball || ultimate;
-    const float r = p.radius;
-    const float angle = std::atan2(p.velocity.y, p.velocity.x);
-    const float back = angle + kPi;
-    const float flicker = 1.0f + 0.08f * std::sin(time * 31.0f + p.position.x * 0.05f);
-
-    // 1. Comet tail (additive glow along the recent path) + 2. warm glow underneath.
+    const VfxRamp ramp = vfx::PetRamp(p.signature, VfxRamp::FoxFire);
+    const float r = p.radius, angle = std::atan2(p.velocity.y, p.velocity.x), pulse = 1.0f + 0.07f * std::sin(time * 31.0f + p.position.x * 0.05f);
     BeginBlendMode(BLEND_ADDITIVE);
-    for (int i = 0; i < p.trailCount; ++i) {
-        const float t = static_cast<float>(i + 1) / static_cast<float>(p.trail.size());
-        const Color c = gfx::Mix(Color{255, 170, 70, 255}, Color{220, 60, 30, 255}, t);
-        DrawVfxSprite(VfxSprite::SoftGlow, p.trail[static_cast<std::size_t>(i)], r * (big ? 2.6f : 2.0f) * (1.0f - 0.75f * t),
-                      0.0f, gfx::WithAlpha(c, (big ? 0.5f : 0.4f) * (1.0f - t)));
-    }
-    DrawVfxSprite(VfxSprite::SoftGlow, p.position, r * 3.4f * flicker, 0.0f, gfx::WithAlpha(Color{255, 140, 50, 255}, 0.6f));
+    DrawVfxSprite(VfxSprite::SoftGlow, p.position, r * (big ? 4.2f : 3.4f) * pulse, 0.0f, gfx::WithAlpha(RampTone(ramp, 1), 0.5f));
     EndBlendMode();
-
-    // 3. Flame tongues licking backwards (flipbook, out of phase), outer then inner.
-    const int tongues = big ? 6 : 4;
-    for (int layer = 0; layer < 2; ++layer) {
-        const float scale = layer == 0 ? 1.0f : 0.62f;
-        for (int i = 0; i < tongues; ++i) {
-            const float k = tongues > 1 ? static_cast<float>(i) / static_cast<float>(tongues - 1) - 0.5f : 0.0f;
-            const float sway = 0.12f * std::sin(time * 9.0f + static_cast<float>(i) * 1.7f);
-            const float rot = back + k * (big ? 1.25f : 1.0f) + sway;
-            const float len = r * (big ? 2.4f : 2.1f) * scale * (0.8f + 0.25f * std::sin(time * 13.0f + static_cast<float>(i) * 2.3f));
-            const int frame = (static_cast<int>(time * 16.0f) + i + layer) % 3;
-            const VfxSprite s = static_cast<VfxSprite>(static_cast<int>(VfxSprite::Flame1) + frame);
-            DrawVfxSprite(s, p.position, len * 0.5f, rot * kRadToDeg, WHITE, {0.08f, 0.5f});
-        }
-    }
-
-    // 4. Hot core: flat cartoon tones, offset towards the front, small white highlight.
-    const Vector2 f = FromAngle(angle);
-    const Vector2 core = Add(p.position, Scale(f, r * 0.15f));
-    DrawCircleV(p.position, r * 0.92f * flicker, Color{232, 80, 30, 255});
-    DrawCircleV(core, r * 0.74f, Color{255, 150, 50, 255});
-    DrawCircleV(Add(core, Scale(f, r * 0.1f)), r * 0.5f, Color{255, 214, 90, 255});
-    DrawCircleV(Add(core, Scale(f, r * 0.2f)), r * 0.28f, Color{255, 246, 208, 255});
-    BeginBlendMode(BLEND_ADDITIVE);
-    DrawVfxSprite(VfxSprite::SoftGlow, core, r * 1.4f, 0.0f, gfx::WithAlpha(Color{255, 230, 160, 255}, 0.55f));
-    EndBlendMode();
-    if (ultimate) {
-        // A revolving corona around the compressed core distinguishes the R orb.
-        for (int i = 0; i < 3; ++i) {
-            const float a = p.age * 200.0f + static_cast<float>(i) * 120.0f;
-            DrawRing(p.position, r * 1.13f, r * 1.23f, a, a + 70.0f, 12,
-                     Color{255, 201, 83, 220});
-        }
-    }
+    if (ultimate) DrawComet(p.position, angle, r * 1.75f * pulse, ramp, time * 0.8f, 2.3f, 0.45f, p.spin + 0.6f);  // a heavy mantle of fire
+    DrawComet(p.position, angle, r * (big ? 1.25f : 1.15f) * pulse, ramp, time, big ? 2.1f : 2.5f, 0.65f, p.spin);
+    DrawComet(p.position, angle, r * 0.72f, ramp, time * 1.6f, 1.7f, 0.95f, p.spin + 0.37f);
 }
 
 void WorldRenderer::DrawFireZone(const GroundZone& z, float fade, float time) {
-    // Hot ground under the flames (flames themselves are particles, VfxLibrary).
-    const float pulse = 0.9f + 0.1f * std::sin(time * 6.0f + z.position.x * 0.01f);
+    // Hot ground under the flames (the flames themselves are effects).
+    const float flicker = 0.86f + 0.14f * std::sin(time * 8.0f + z.position.x * 0.01f) * std::sin(time * 5.3f);
     BeginBlendMode(BLEND_ADDITIVE);
-    if (z.visual == 2 || z.visual == 4) {
-        DrawVfxSprite(VfxSprite::SoftGlow, z.position, z.radius * 2.3f, 0.0f, gfx::WithAlpha(Color{255, 110, 40, 255}, 0.28f * fade * pulse));
-        DrawRing(z.position, z.radius * 0.86f, z.radius, 0.0f, 360.0f, 96, gfx::WithAlpha(Color{255, 120, 40, 255}, 0.35f * fade * pulse));
-    } else {
-        DrawVfxSprite(VfxSprite::SoftGlow, z.position, z.radius * 2.6f, 0.0f, gfx::WithAlpha(Color{255, 120, 40, 255}, 0.3f * fade * pulse));
-    }
+    DrawVfxSprite(VfxSprite::SoftGlow, z.position, z.radius * 2.5f, 0.0f, gfx::WithAlpha(Color{255, 110, 40, 255}, 0.26f * fade * flicker));
     EndBlendMode();
+    if (!z.small) DrawStain(z.position, z.radius, vfx::PetRamp(z.signature, z.visual == 6 ? VfxRamp::MoltenSkin : VfxRamp::FoxFire), fade);
 }
 
 void WorldRenderer::DrawBurning(Vector2 p, float radius, float time, bool inferno) {
@@ -264,75 +255,33 @@ constexpr Color kMistTint{158, 112, 206, 255};
 }  // namespace
 
 void WorldRenderer::DrawVenomProjectile(const Projectile& p, float time) {
-    if (!vfxAtlas_.Ready()) return;
-    const Texture2D& tex = vfxAtlas_.Texture();
     const bool big = p.look == ProjectileLook::PoisonOrb;
-    const float r = p.radius;
-    const float angle = std::atan2(p.velocity.y, p.velocity.x);
-    const float deg = angle * kRadToDeg;
-    auto sprite = [&](VfxSprite s, Vector2 at, float w, float h, float rotDeg, Color tint, Vector2 origin) {
-        DrawTexturePro(tex, vfxAtlas_.Source(s), {at.x, at.y, w, h}, {w * origin.x, h * origin.y}, rotDeg, tint);
-    };
-
-    // 1. Thin lime glow underneath (subtle).
-    BeginBlendMode(BLEND_ADDITIVE);
-    DrawVfxSprite(VfxSprite::SoftGlow, p.position, r * (big ? 3.0f : 2.4f), 0.0f, gfx::WithAlpha(kLime, big ? 0.24f : 0.18f));
-    EndBlendMode();
-
-    // 2. Venom trail: shrinking globs along the recent path (a stream that thins out).
-    const int count = big ? p.trailCount : std::min(p.trailCount, 6);
-    for (int i = count - 1; i >= 0; --i) {
-        const float t = static_cast<float>(i + 1) / static_cast<float>(big ? p.trail.size() : 6);
-        const float h = r * (big ? 1.5f : 1.3f) * (1.0f - 0.75f * t);
-        sprite(VfxSprite::VenomBlob, p.trail[static_cast<std::size_t>(i)], h * 2.0f, h, deg, gfx::WithAlpha(WHITE, 0.9f * (1.0f - t)),
-               {0.6f, 0.5f});
-    }
-
-    // 3. The body: wobbling liquid (squash and stretch).
-    const float wob = std::sin(time * (big ? 14.0f : 22.0f) + p.position.x * 0.03f);
-    if (!big) {
-        const float h = r * 2.2f;
-        sprite(VfxSprite::VenomBlob, p.position, h * 2.0f * (1.0f + 0.12f * wob), h * (1.0f - 0.1f * wob), deg, WHITE, {0.66f, 0.5f});
+    const float r = p.radius, angle = std::atan2(p.velocity.y, p.velocity.x), deg = angle * kRadToDeg;
+    const VfxRamp ramp = vfx::PetRamp(p.signature, VfxRamp::CobraViolet);
+    if (p.signature == "tarantula") {  // Urticating Hairs: barbed tufts, no venom ball
+        for (int i = 0; i < 3; ++i) {
+            const float a = angle + kPi * 0.5f, off = (static_cast<float>(i) - 1.0f) * r * 0.9f;
+            const Vector2 at = Add(Add(p.position, Scale(FromAngle(a), off)), Scale(FromAngle(angle), -std::fabs(off) * 0.9f));
+            DrawVfxSprite(VfxSprite::HairTuft, at, r * 2.1f, deg + std::sin(time * 13.0f + static_cast<float>(i)) * 16.0f, WHITE);
+        }
         return;
     }
-    // Poison Orb: a hanging drip behind, the sloshing orb, violet bubbles rising inside.
-    const float drip = 0.8f + 0.25f * std::sin(time * 9.0f);
-    sprite(VfxSprite::VenomBlob, Add(p.position, Scale(FromAngle(angle + kPi), r * 0.55f)), r * 2.4f * drip, r * 1.1f, deg + 180.0f, WHITE,
-           {0.85f, 0.5f});
-    const float size = r * 2.6f;
-    sprite(VfxSprite::Bubble2, p.position, size * (1.0f + 0.07f * wob), size * (1.0f - 0.07f * wob), deg * 0.15f + 8.0f * wob, WHITE,
-           {0.5f, 0.52f});
-    for (int i = 0; i < 3; ++i) {
-        const float t = std::fmod(time * 1.3f + static_cast<float>(i) * 0.37f, 1.0f);
-        const Vector2 b{p.position.x + std::sin(static_cast<float>(i) * 2.1f + time * 3.0f) * r * 0.35f,
-                        p.position.y + r * 0.45f - t * r * 0.8f};
-        const float br = r * (0.12f + 0.08f * t);
-        DrawCircleV(b, br + 1.2f, gfx::WithAlpha(kVioletDarkC, 1.0f - t));
-        DrawCircleV(b, br, gfx::WithAlpha(Color{167, 116, 224, 255}, 1.0f - t));
+    BeginBlendMode(BLEND_ADDITIVE);
+    DrawVfxSprite(VfxSprite::SoftGlow, p.position, r * (big ? 3.4f : 2.8f), 0.0f, gfx::WithAlpha(RampTone(ramp, 2), 0.3f));
+    EndBlendMode();
+    DrawComet(p.position, angle, r * (big ? 1.2f : 1.1f), ramp, time, big ? 1.8f : 2.3f, 0.35f, p.spin);
+    if (p.signature == "poison_dart_frog") DrawVfxSprite(VfxSprite::FrogDrop, p.position, r * 2.2f, deg, WHITE);
+    if (!big) return;
+    for (int i = 0; i < 4; ++i) {  // it boils inside
+        const float t = std::fmod(time * 1.3f + static_cast<float>(i) * 0.27f, 1.0f);
+        const Vector2 b{p.position.x + std::sin(static_cast<float>(i) * 2.1f + time * 3.0f) * r * 0.45f, p.position.y + r * 0.5f - t * r};
+        DrawCircleV(b, r * (0.13f + 0.09f * t) + 1.2f, gfx::WithAlpha(RampTone(ramp, 0), 1.0f - t));
+        DrawCircleV(b, r * (0.13f + 0.09f * t), gfx::WithAlpha(RampTone(ramp, 1), 1.0f - t));
     }
 }
 
-void WorldRenderer::DrawPoisonZone(const GroundZone& z, float fade, float time) {
-    if (!vfxAtlas_.Ready()) return;
-    const float grow = PopIn(std::min(1.0f, z.age / 0.3f));
-    const float scale = grow * (0.85f + 0.15f * fade);
-    // Faint venom light under the pool.
-    BeginBlendMode(BLEND_ADDITIVE);
-    DrawVfxSprite(VfxSprite::SoftGlow, z.position, z.radius * 2.4f * scale, 0.0f, gfx::WithAlpha(kLime, 0.16f * fade));
-    EndBlendMode();
-    // The pool surface: puddle sprite whose body reaches the real radius, breathing like a liquid.
-    const float h = z.radius * 2.0f / 0.9f * scale;
-    const float w = h * (1.0f + 0.025f * std::sin(time * 2.1f + z.position.x));
-    const float hh = h * (1.0f + 0.025f * std::sin(time * 2.6f + 1.0f + z.position.y));
-    const float rot = std::fmod(z.position.x * 0.37f + z.position.y * 0.11f, 360.0f);
-    DrawTexturePro(vfxAtlas_.Texture(), vfxAtlas_.Source(VfxSprite::Puddle), {z.position.x, z.position.y, w, hh},
-                   {w * 0.5f, hh * 0.5f}, rot, gfx::WithAlpha(WHITE, 0.9f * std::min(1.0f, fade * 1.2f)));
-    // Slow ripples rolling out to the edge.
-    for (int i = 0; i < 2; ++i) {
-        const float k = std::fmod(time * 0.6f + static_cast<float>(i) * 0.5f, 1.0f);
-        const float rr = z.radius * (0.2f + 0.7f * k) * scale;
-        DrawRing(z.position, std::max(0.0f, rr - 2.5f), rr, 0.0f, 360.0f, 64, gfx::WithAlpha(kLimeLight, 0.45f * (1.0f - k) * fade));
-    }
+void WorldRenderer::DrawPoisonZone(const GroundZone& z, float fade, float) {
+    DrawStain(z.position, z.radius, vfx::PetRamp(z.signature, VfxRamp::CobraViolet), fade);
 }
 
 void WorldRenderer::DrawPoisoned(Vector2 p, float radius, float time, int stacks) {
@@ -432,7 +381,7 @@ void WorldRenderer::DrawChargeTelegraph(const GameSession& session, float time) 
         DrawRing(pet.position, range - 2, range, angle - s->Get("angle", r) * .5f, angle + s->Get("angle", r) * .5f, 32, Color{239,196,129,160});
         for (int i = -2; i <= 2; ++i) {
             const Vector2 at = Add(pet.position, Scale(FromAngle((angle + i * 14) * kDegToRad), range * 0.55f));
-            DrawVfxSprite(VfxSprite::EarthCracks, at, range * 0.45f * progress, angle, WHITE);
+            DrawVfxSprite(VfxSprite::SeismicCrack, at, range * 0.62f * progress, angle + static_cast<float>(i) * 14.0f, Color{150, 110, 74, 130});
         }
         return;
     }

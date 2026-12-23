@@ -66,6 +66,8 @@ TradeResult CheckTrade(const Inventory& inventory, const ShopOffer& offer, Trade
         if (!offer.Buyable()) return TradeResult::Unavailable;
         if (playerLevel < offer.level) return TradeResult::LevelTooLow;
         if (!offer.group.empty() && OwnsGear(inventory, offer.item)) return TradeResult::AlreadyOwned;
+        // The ElemenStaff replaces the Arcane Staff it evolved from (owner 2026-12-22): never both at once.
+        if (offer.item == ItemId::ArcaneStaff && OwnsGear(inventory, ItemId::ElemenStaff)) return TradeResult::AlreadyOwned;
         if (inventory.gold < offer.buyGold) return TradeResult::InsufficientGold;
         if (offer.costItem != ItemId::None && !inventory.Has(offer.costItem, offer.costCount)) return TradeResult::InsufficientItems;
         if (offer.costItem2 != ItemId::None && !inventory.Has(offer.costItem2, offer.costCount2)) return TradeResult::InsufficientItems;

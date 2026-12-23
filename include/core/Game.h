@@ -18,11 +18,14 @@
 #include "render/GalleryScene.h"
 #include "render/Minimap.h"
 #include "render/WorldAntiAliasing.h"
+#include "render/WorldPost.h"
 #include "render/WorldRenderer.h"
 #include "systems/AmbientAudio.h"
+#include "systems/EnvironmentSystem.h"
 #include "systems/AudioSystem.h"
 #include "ui/QuestScreens.h"
 #include "ui/CraftingMenu.h"
+#include "ui/Cursor.h"
 #include "ui/ShopMenu.h"
 #include "ui/DeathScreen.h"
 #include "ui/HUD.h"
@@ -43,7 +46,7 @@ struct LaunchOptions {
     std::string quickstartPet;      // skip the menus and start a run with this starter
     bool starterSelect = false;     // open the starter pet selection directly
     std::string screenshotPath;     // save one screenshot, then quit
-    int screenshotFrame = 90;
+    std::vector<int> screenshotFrames{90};  // several (--shot-frame 90,120,200): each saved as <name>_<frame>.png
     int galleryPage = 0;
     float galleryZoom = 1.0f;
     float galleryPanX = 0.0f;
@@ -68,6 +71,10 @@ struct LaunchOptions {
     int labSpeed = 0;            // --lab-speed 0/1/2 = 1x/0.5x/0.25x
     bool fixedStep = false;      // --fixed-step: every frame advances 1/60 s (exact timing for --shot captures)
     int labQuality = -1;         // --lab-quality 0..3, temporary override
+    float dayClock = -1.0f;      // --time sunrise|day|sunset|night|<seconds>: where the day & night cycle starts (screenshots)
+    std::string weather;         // --weather <clear|rain|heavy_rain|thunderstorm|snow|blizzard|fog|ashfall|heat_haze|light_rain>
+    int graphicsQuality = -1;    // --gfx 0..3: temporary override
+    std::string graphicsOff;     // --gfx-off lighting,bloom,shadows,fog,weather,particles,post,day | all (comparisons, benchmarks)
     int antiAliasing = -1;       // --aa off|fxaa|msaa: temporary override (screenshot comparisons)
     bool labClean = false;       // --lab-clean hides range guides
     bool labProfile = false;     // --lab-profile logs frame-time statistics after warmup
@@ -80,6 +87,8 @@ struct LaunchOptions {
     int mountAtFrame = -1;        // --mount-at N: put the Saddle on the (Mythical) pet and ride at frame N
     bool benchWalk = false;      // --bench-walk: the player walks a loop by itself (normal gameplay)
     int labCycle = 0;            // --lab-cycle N: VFX Lab switches to the next pet every N frames
+    std::string labSheet;        // --lab-sheet <pets> <folder>: a contact sheet of every skill of each pet, then quit
+    std::string labSheetDir;
     int labPauseAt = -1;         // --lab-pause-at N: VFX Lab pauses at frame N (screenshots of the PAUSED banner)
     int labMuteAt = -1;          // --lab-mute-at N: VFX Lab mutes at frame N (screenshots of the MUTED banner)
     float labPeriod = 0.0f;      // --lab-period S: repeat --lab-cast every S seconds (instead of frames)
@@ -90,7 +99,9 @@ struct LaunchOptions {
     std::string benchOut;        // --bench-out file: append the summary (and a memory timeline)
     std::string benchLabel;      // --bench-label text: name of the scenario in that file
     bool openSettings = false;    // --open-settings: start on the Settings screen (screenshots)
+    bool openGraphics = false;    // --open-settings graphics: on its Lighting & Weather page
     bool openKeyBindings = false; // --open-settings keys: on its Key Bindings page
+    float mapZoom = 1.0f;         // --map-zoom Z: the World Map opened by --open-map starts zoomed on the player
     bool openMap = false;         // --open-map: with --quickstart, open the World Map (screenshots)
     bool openInventory = false;   // --open-inventory: with --quickstart, open the inventory (screenshots)
     int inventoryTab = 0;         // --inventory-tab N: 0 Items, 1 Player Equipments, 2 Pet Equipments, 3 Statistics
@@ -106,6 +117,8 @@ struct LaunchOptions {
     int armorSet = 0;              // --armor leather|knight|guardian|elemental|celestial: wear a set (dev runs)
     std::string weapon;            // --weapon <key>|all: the Shop weapon(s) in the bag, the first one in hand
     int staffElement = -1;         // --staff-element N: the ElemenStaff's element (0 Nature .. 6 Poison)
+    int glaiveEnergy = 0;          // --glaive-energy N: Starfall Glaive energy at the start
+    int tapEvery = 0;              // --tap-every N: with --hold-use FROM TO, tap LMB every N frames instead of holding
     int staffStacks = -1;          // --staff-stacks N: Arcane Staff evolution stacks
     bool shopSample = false;       // --shop-sample: Lv 30, Gold and materials, part of the Knight set worn
     float minimapZoom = 0.0f;      // --minimap-zoom Z: start the minimap at that zoom (screenshots)
@@ -119,7 +132,7 @@ struct LaunchOptions {
     std::string swapPet;          // --swap-pet id [frame]: selects it in the collection / equips it at that frame
     int swapAtFrame = 0;
     std::string tameDemo;         // --tame-demo indicator|trust|foods|bond|spirit (screenshots)
-    int holdUseFrom = -1;         // --hold-use FROM TO: dev, hold the left mouse button over these frames,
+    int holdUseFrom = -1;         // --hold-use FROM TO: dev, hold the left mouse button over these frames (with --ui-mouse: on the UI),
     int holdUseTo = -1;           // aiming 450 units to the right of the player (bow / tool screenshots)           // --sample-items N: dev, a filled inventory (Lv 6, bow, arrows, drops) for screenshots
     // Phase 4A biome rotation (dev): --rotation-interval S, --rotation-index K (start on layout K),
     // --rotate-at-frame N (start a shift at frame N), --rotation-freeze T (hold a shift at 0..1).
@@ -193,6 +206,8 @@ private:
     // Demo Save System (docs/SAVE_SYSTEM.md).
     static constexpr float kAutosaveSeconds = 60.0f;
     bool SavingAllowed() const;
+    // Playing, or the World Map open over it (2026-12-22: the map does not stop the world).
+    bool WorldRunning() const { return states_.Current() == GameState::Playing || states_.Current() == GameState::WorldMap; }
     bool SaveGameNow(bool announce);   // false when saving is off or the write failed (message shown)
     void ContinueGame();
     bool ApplyLoadedSave(const nlohmann::json& data, std::string* error);
@@ -207,6 +222,8 @@ private:
     // VFX Lab (--vfx-lab): pet Lv 40 with every rank, at the Training Ground, unlimited casting.
     void SetUpVfxLab(const std::string& petId);
     void UpdateVfxLab();
+    void UpdateLabSheet();   // --lab-sheet: sets up pet after pet, casts key after key
+    void CaptureLabSheet();
     void DrawVfxLabOverlay(ui::Context& ctx);
     void SaveSettingsNow();
     void ApplyFrameLimit();
@@ -220,6 +237,7 @@ private:
     void ExecuteCommand();
     void StartNewGame(const std::string& petId, const std::string& playerName);
     ui::Context MakeUIContext(float dt) const;
+    void ApplyEnvironmentFlags();  // --time, --weather
     RenderScene MakeScene(bool inSession) const;
 
     // Declaration order matters: the window is created first and destroyed last,
@@ -234,6 +252,8 @@ private:
     AssetManager assets_;
     AudioSystem audio_;
     AmbientAudio ambient_;  // Phase 4A environment sound
+    EnvironmentSystem environment_;  // day & night, weather (presentation only, never saved)
+    GraphicsOptions Graphics() const;  // the settings, with the dev flags on top
     InputManager input_;
     GameStateManager states_;
     GameSettings settings_;
@@ -245,6 +265,7 @@ private:
     CameraController camera_;
     CameraController menuCamera_;
     WorldAntiAliasing worldAa_;  // after window_: its GPU objects are freed before the window closes
+    WorldPost worldPost_;  // lighting, bloom, fog, colour grading of the world layer
     WorldRenderer worldRenderer_;
     Minimap minimap_;  // Phase 4A: minimap + World Map picture
     std::future<Minimap::Picture> mapJob_;  // next biome layout's picture (worker thread)
@@ -308,15 +329,23 @@ private:
     float fade_ = 1.0f;
     float hintTimer_ = 0.0f;
     float lastFrameMs_ = 0.0f;
-    int lastCursor_ = -1;
+    ui::Cursor cursor_;
+    ui::Sound uiCue_ = ui::Sound::None;  // this frame's menu sound, played once after the frame's command (PlayUiCue)
+    ui::Sound CommandSound(Command command, ui::Sound asked) const;
+    void PlayUiCue();
     bool quit_ = false;
     // VFX Lab state (visual tools only).
     bool labActive_ = false;
     bool labPaused_ = false;
-    bool labOverlay_ = true;   // H: real skill ranges
+    bool labOverlay_ = false;   // H: real skill ranges
     int labSpeed_ = 0;         // T: 1x / 0.5x / 0.25x
     char labReplayKey_ = 'R';
     int labPet_ = 0;
+    int labSlot_ = 0;          // weapon in hand, kept when the lab pet changes
+    bool labSecondRow_ = false;  // K: the other weapons are on the hotbar
+    std::vector<std::string> sheetPets_;  // --lab-sheet: still to do, last one first
+    int sheetKey_ = 0, sheetFrame_ = 0;
+    Image sheet_{};
     // Benchmark (D7, development only).
     double startupMs_ = 0.0;
     float labPeriodTimer_ = 0.0f;

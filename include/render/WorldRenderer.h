@@ -12,7 +12,10 @@
 #include "core/Weapons.h"
 #include "entities/Pet.h"
 #include "gfx/PetRig.h"
+#include "render/FieldRenderer.h"
+#include "render/NovaScar.h"
 #include "render/TerrainRenderer.h"
+#include "render/WorldPost.h"
 #include "render/VfxAtlas.h"
 #include "systems/EffectsSystem.h"
 #include "world/World.h"
@@ -68,6 +71,16 @@ public:
 
     const WorldRenderStats& Stats() const { return stats_; }
 
+    // Day & night, weather and the graphics switches of this frame (2026-12-22). Call before Render. `lit`: WorldPost
+    // follows, so light, fog and the biome washes are its job; otherwise RenderOverlays only tints the picture.
+    void SetEnvironment(const EnvironmentState& env, const GraphicsOptions& options, bool lit) {
+        env_ = env;
+        gfx_ = options;
+        lit_ = lit;
+    }
+    // After Render: the lights on screen and everything else WorldPost needs (render/WorldLights.cpp).
+    PostFrame MakePostFrame(const World& world, const CameraController& camera, const RenderScene& scene, float time);
+
     // Graphics Preview (GalleryScene): single pieces drawn through the same code paths as the world.
     // Call inside BeginMode2D.
     void PreviewProp(const WorldProp& prop, float time, bool withShadow = true);
@@ -90,6 +103,21 @@ public:
 
 private:
     void DrawGroundProp(const WorldProp& prop, float time);
+    // Weather (render/WeatherRenderer.cpp): endless fields of drops and flakes anchored to the world, so nothing is
+    // spawned, stored or left behind; their number follows the weather.
+    void UpdateWeather(float dt);
+    void DrawWeatherGround(const World& world, float time);  // raindrops breaking on the ground, under every body
+    void DrawWeatherAir(float time);                         // rain, snow, ash, sunlit dust, over everything
+    float Amount() const { return kAmount[static_cast<std::size_t>(gfx_.quality)]; }
+    static constexpr std::array<float, 4> kAmount{0.35f, 0.65f, 1.0f, 1.45f};  // particles, by graphics quality
+    void AddLight(Vector2 at, float radius, Color color, float strength, float flicker, float time, float seed = 0.0f);
+    EnvironmentState env_;
+    GraphicsOptions gfx_;
+    bool lit_ = false;
+    float wind_ = 1.0f;                       // sway of plants, 1 = the usual breeze
+    std::array<Vector2, 6> weatherDrift_{};   // how far each layer has fallen (wraps with its tile)
+    Vector2 fogDrift_{0.0f, 0.0f};
+    std::vector<WorldLight> lights_;
     void DrawShadow(Vector2 position, float radius, float alpha);
     // Props drawn in layers: shadow -> object (rocks, logs, bushes, trunks) -> canopy.
     void DrawPropShadow(const WorldProp& prop, float grow);
@@ -110,7 +138,7 @@ private:
     // Fire (Red Fox, D3): layered fireballs, hot ground under fire zones, burning targets,
     // Ultimate charge telegraph.
     void DrawVfxSprite(VfxSprite sprite, Vector2 position, float height, float rotationDeg, Color tint,
-                       Vector2 origin = {0.5f, 0.5f});
+                       Vector2 origin = {0.5f, 0.5f}) const;
     void DrawElementProjectile(const Projectile& projectile, float time);
     void DrawStormZone(const GroundZone& zone, float fade, float time);
     void DrawElementStatus(const StatusEffects& status, Vector2 position, float radius, float time, Element element);
@@ -134,6 +162,12 @@ private:
     void DrawFrogRainZone(const GroundZone& zone, float fade, float time);
     // Crocodile river (style 3), boar quake (4), scorpion venom (5): a living patch, no flat disc (2026-12-08).
     void DrawBeastZone(const GroundZone& zone, float fade, float time);
+    void DrawElemenOrb(int element, Vector2 at, float angle, float r, float age) const;
+    void DrawElemenField(int element, Vector2 at, float radius, float age, float total, float fade) const;
+    void DrawBody(const VfxField& body, float time) const;  // one body of energy drawn from live state (a pool, a shield)
+    void DrawStain(Vector2 at, float radius, VfxRamp ramp, float alpha) const;  // the soft mark under a zone; its live bits are effects
+    void DrawShield(Vector2 at, float radius, VfxRamp ramp, float time) const;
+    void DrawComet(Vector2 head, float angle, float radius, VfxRamp ramp, float time, float tail = 2.2f, float glow = 0.6f, float seed = 0.0f) const;
     void DrawPoisoned(Vector2 position, float radius, float time, int stacks);
     void DrawCursed(Vector2 position, float radius, float time);
     void DrawPetrified(Vector2 position, float radius, float time, float duration, float remaining);
@@ -358,6 +392,7 @@ private:
         bool trail = false;
         float trailFrom = 0.0f, trailTo = 0.0f, trailFade = 1.0f;
         bool rightFirst = true;
+        float roll = 1.0f;    // glaive: 1 = edge to the left, -1 = turned over (edge to the right)
         bool loaded = true;   // crossbow: a bolt sits in the groove
         float crank = 0.0f;
         float glow = 0.0f;    // staff crystal / launcher core
@@ -365,6 +400,31 @@ private:
     WeaponPose PoseWeapon(const GameSession& session, float R, float idle, float walk) const;
     void DrawHeldWeapon(const WeaponPose& pose, const GameSession& session, Vector2 pos, float R, float facing, float k) const;
     void DrawWeaponCharge(const GameSession& session) const;
+    void DrawNovaCircle(const GameSession& session) const;  // Starfall Glaive: the celestial circle on the ground
+    // Broken ground (ScarRenderer.cpp): Starfall Nova and every VfxBreak.
+    struct ScarLook {
+        float age = 0.0f, broken = 211.2f;
+        ScarForce how;
+        Color light{}, lightHot{};
+        float heat = 0.0f;
+        Color soil{}, coat{0, 0, 0, 0};
+        bool round = true;
+    };
+    void DrawScars(const World& world, const RenderScene& scene, float time, const GroundWeather& weather);
+    void DrawScar(const NovaScar& scar, const ScarLook& look, float time, const GroundWeather& weather) const;
+    void DrawNovaBlast(const GameSession& session, bool under) const;
+    float GroundKeeps(Vector2 p) const;  // 0 where the ground is broken open: its grass and flowers are gone, 1 elsewhere
+    struct OpenScar {
+        Vector2 at, to;
+        float edge = 0.0f, open = 0.0f, arcCenter = 0.0f, arcSpread = 0.0f;
+        bool line = false;
+    };
+    std::vector<OpenScar> openScars_;  // this frame
+    NovaScar novaScar_;                // built once per Nova
+    std::vector<NovaScar> scars_;      // built once per VfxBreak (found by its seed)
+    FieldRenderer fields_;             // bodies of energy (VfxField)
+    float vfxTime_ = 0.0f;
+    void DrawGlaiveCrystals(const GameSession& session, const WeaponPose& pose, Vector2 pos, float facing, float u) const;
     void DrawWeaponShots(const GameSession& session, Rectangle near, bool cull) const;
     std::array<SpriteHandle, kWeaponCount + 1> weaponHeld_{};
     std::array<SpriteHandle, kStaffElements> elemenHeld_{};  // ElemenStaff in hand, one per element

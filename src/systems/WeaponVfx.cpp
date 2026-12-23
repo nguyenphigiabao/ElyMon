@@ -6,9 +6,10 @@
 #include <cmath>
 
 #include "core/MathUtils.h"
+#include "gfx/Shapes.h"
 #include "systems/BossVfx.h"
 #include "systems/EffectsSystem.h"
-#include "systems/ElementVfx.h"
+#include "systems/VfxKit.h"
 
 namespace elymon {
 namespace weaponvfx {
@@ -35,6 +36,7 @@ Palette Of(WeaponKind w, int variant) {
         case WeaponKind::Greatsword: return {{40, 90, 180, 255}, {110, 180, 255, 255}, {235, 245, 255, 255}, {140, 200, 255, 255}};
         case WeaponKind::DualDaggers: return {{90, 30, 140, 255}, {190, 100, 255, 255}, {255, 200, 240, 255}, {255, 110, 210, 255}};
         case WeaponKind::Warhammer: return {{140, 80, 20, 255}, {255, 180, 60, 255}, {255, 240, 190, 255}, {255, 200, 90, 255}};
+        case WeaponKind::StarfallGlaive: return {{26, 84, 176, 255}, {70, 200, 255, 255}, {226, 250, 255, 255}, {96, 214, 255, 255}};
         case WeaponKind::Spear: return {{40, 100, 190, 255}, {110, 200, 255, 255}, {230, 248, 255, 255}, {120, 210, 255, 255}};
         default: return {{90, 90, 90, 255}, {200, 200, 200, 255}, {255, 255, 255, 255}, {255, 255, 255, 255}};
     }
@@ -222,6 +224,8 @@ void Mark(EffectsSystem& fx, VfxSprite sprite, Vector2 at, float size, Color c, 
     fx.Decal(d);
 }
 
+constexpr Palette kStarGold{{170, 110, 30, 255}, {255, 206, 96, 255}, {255, 246, 206, 255}, {255, 220, 120, 255}};  // Starfall Glaive accents
+
 }  // namespace
 
 void Swing(EffectsSystem& fx, WeaponKind w, Vector2 origin, float angle, float reach, float arc, bool charged) {
@@ -246,6 +250,24 @@ void Swing(EffectsSystem& fx, WeaponKind w, Vector2 origin, float angle, float r
         dust.direction = angle;
         dust.spread = arc;
         fx.Emit(dust, Add(origin, Scale(FromAngle(angle), reach * 0.7f)), 4);
+    } else if (w == WeaponKind::StarfallGlaive) {
+        // Celestial Slash: gold stars and crystal glitter shed along the whole sweep, thin light running outward.
+        const bool spin = arc > 6.0f;
+        VfxSpec star = Twinkle(kStarGold, 11.0f, 0.5f);
+        VfxSpec glint = Twinkle(p, 9.0f, 0.55f);
+        const int m = spin ? 14 : 8;
+        for (int i = 0; i < m; ++i) {
+            const float a = angle + arc * ((static_cast<float>(i) + fx.RandomUnit()) / static_cast<float>(m) - 0.5f);
+            VfxSpec& k = i % 3 == 0 ? star : glint;
+            k.direction = a;
+            k.spread = 0.8f;
+            fx.Emit(k, Add(origin, Scale(FromAngle(a), reach * (0.6f + 0.4f * fx.RandomUnit()))), 1);
+        }
+        VfxSpec chip = Crystals(w, 6.0f, 90.0f, 220.0f, 0.5f);
+        chip.direction = angle;
+        chip.spread = arc;
+        fx.Emit(chip, Add(origin, Scale(FromAngle(angle), spin ? 0.0f : reach * 0.6f)), spin ? 6 : 4);
+        if (spin) Wave(fx, origin, reach * 0.7f, reach * 1.08f, p.mid, 12.0f, 0.22f, VfxLayer::Over, angle, arc);
     } else if (w == WeaponKind::DualDaggers) {
         Wave(fx, origin, reach * 0.4f, reach, fx.RandomUnit() < 0.5f ? p.glow : p.mid, 12.0f, 0.16f, VfxLayer::Over, angle, arc);
     }
@@ -268,59 +290,64 @@ void Thrust(EffectsSystem& fx, Vector2 from, Vector2 dir, float length, bool cha
     fx.Emit(wind, Add(from, Scale(dir, length * 0.6f)), charged ? 6 : 3);
 }
 
+// Warhammer (rebuilt 2026-12-23): weight. Light is squeezed out flat from under the head, the dust follows it, stones
+// come down last. Earthshatter is the one blow that really breaks the ground, and it answers with a second shock.
 void Slam(EffectsSystem& fx, Vector2 at, float radius, bool charged) {
-    const Palette p = Of(WeaponKind::Warhammer);
-    // Cracked ground, a golden shock ring, rock chunks and dust, golden sparks.
-    Mark(fx, VfxSprite::EarthCracks, at, radius * (charged ? 0.6f : 0.7f), Color{90, 70, 50, 255}, charged ? 4.0f : 2.4f,
-         fx.RandomUnit() * 6.28f);
-    Wave(fx, at, radius * 0.2f, radius * 1.05f, p.glow, charged ? 22.0f : 16.0f, charged ? 0.45f : 0.3f);
-    if (charged) Wave(fx, at, radius * 0.1f, radius * 0.7f, p.mid, 12.0f, 0.35f);
-    VfxSpec rocks = Rocks(charged ? 13.0f : 11.0f, 160.0f, charged ? 480.0f : 360.0f, 0.9f);
-    rocks.spawnRadius = radius * 0.3f;
-    fx.Emit(rocks, at, charged ? 14 : 9);
-    VfxSpec chunk;
-    chunk.sprite = VfxSprite::RockShard;
-    chunk.layer = VfxLayer::Over;
-    chunk.sizeMin = 8.0f;
-    chunk.sizeMax = charged ? 18.0f : 13.0f;
-    chunk.speedMin = 120.0f;
-    chunk.speedMax = charged ? 420.0f : 280.0f;
-    chunk.gravity = 480.0f;
-    chunk.lifeMin = 0.5f;
-    chunk.lifeMax = 0.9f;
-    chunk.spinMin = -6.0f;
-    chunk.spinMax = 6.0f;
-    chunk.alpha2 = 0.5f;
-    fx.Emit(chunk, at, charged ? 10 : 4);
-    VfxSpec dust = DustCloud(Color{200, 184, 156, 255}, charged ? 34.0f : 24.0f, charged ? 260.0f : 170.0f, 0.9f);
-    dust.spawnRadius = radius * 0.3f;
-    dust.essential = true;
-    fx.Emit(dust, at, charged ? 18 : 9);
-    VfxSpec sp = Sparks(p, 180.0f, charged ? 480.0f : 360.0f, 7.0f, 0.35f);
-    fx.Emit(sp, at, charged ? 16 : 10);
-    VfxSpec flash = Glow(p.glow, charged ? 70.0f : 50.0f, 0.2f);
-    flash.alpha0 = 0.45f;
-    fx.Emit(flash, at, 1);
-    if (charged) {
-        // Earth spikes bursting up round the heart, as in the reference sheet.
-        VfxSpec spike;
-        spike.sprite = VfxSprite::StoneSpike;
-        spike.layer = VfxLayer::Over;
-        spike.randomAngle = false;
-        spike.sizeMin = 18.0f;
-        spike.sizeMax = 30.0f;
-        spike.popIn = 0.25f;
-        spike.speedMin = spike.speedMax = 0.0f;
-        spike.lifeMin = 0.7f;
-        spike.lifeMax = 1.0f;
-        spike.alpha1 = 1.0f;
-        spike.alpha2 = 0.0f;
-        spike.sizeEnd = 0.8f;
-        for (int i = 0; i < 8; ++i) {
-            const float a = static_cast<float>(i) * kPi / 4.0f + 0.2f;
-            spike.delay = 0.03f * static_cast<float>(i % 4);
-            fx.Emit(spike, Add(at, Scale(FromAngle(a), radius * (0.45f + 0.2f * fx.RandomUnit()))), 1);
+    using namespace vfx::kit;
+    constexpr VfxRamp gold = VfxRamp::HammerGold;
+    constexpr float kTau = 2.0f * kPi;
+    const float turn = Rnd(fx, 0.0f, kTau);
+    const auto spears = [&](int count, float from, float to, float width, float life) {  // the shock running off along the ground
+        for (int i = 0; i < count; ++i) {
+            const float a = turn + kTau * static_cast<float>(i) / static_cast<float>(count) + Rnd(fx, -0.14f, 0.14f);
+            Jet(fx, At(at, a, from), a, to * Rnd(fx, 0.7f, 1.1f) - from, width * Rnd(fx, 0.8f, 1.2f), gold, {life * Rnd(fx, 0.8f, 1.2f), 0.6f, 1.0f, 0.4f, 0.6f, 1}, 0.55f);
         }
+    };
+    if (!charged) {
+        Flash(fx, at, radius * 0.8f, gold, 0.15f);
+        Front(fx, at, radius * 1.3f, VfxRamp::Dust, {0.45f, 0.0f, 0.8f, 0.0f, 0.85f, 1}, 0.0f, 0.0f, 0.5f);
+        Front(fx, at, radius * 1.08f, gold, {0.28f, 0.65f, 1.0f, 0.6f, 0.65f, 1}, 0.0f, 0.0f, 0.4f);
+        spears(8, radius * 0.25f, radius * 1.15f, 13.0f, 0.26f);
+        Blast(fx, at, radius * 0.6f, gold, {0.3f, 0.6f, 1.0f, 0.7f, 0.4f, 2}, 0.8f);
+        Trace(fx, at, radius * 0.6f, VfxRamp::Dust, 1.5f);
+        Throw(fx, at, 8, Matter::Stone, VfxRamp::RhinoStone, {6.0f, radius * 2.0f, 250.0f, 0.0f, kTau, radius * 0.2f, 1.5f});
+        Throw(fx, at, 14, Matter::Ember, gold, {3.4f, radius * 2.8f, 210.0f, 0.0f, kTau, radius * 0.25f, 0.7f});
+        for (int i = 0; i < 4; ++i) {
+            const float a = turn + 1.7f * static_cast<float>(i);
+            Cloud(fx, At(at, a, radius * 0.6f), radius * Rnd(fx, 0.26f, 0.38f), VfxRamp::Dust, {0.8f, 0.0f, 0.6f, 0.0f, 0.6f, 1}, Scale(FromAngle(a), 70.0f));
+        }
+        return;
+    }
+    Flash(fx, at, radius * 0.8f, gold, 0.24f);
+    Shatter(fx, at, radius * 0.5f, {1.7f, 3.8f, Alpha(gold, 1, 1.0f), {}, 0.0f, 0.0f});
+    Front(fx, at, radius * 1.05f, gold, {0.42f, 0.65f, 1.0f, 0.9f, 0.65f, 1}, 0.0f, 0.0f, 0.42f);
+    spears(15, radius * 0.18f, radius * 1.02f, 30.0f, 0.42f);
+    Blast(fx, at, radius * 0.52f, gold, {0.45f, 0.6f, 1.0f, 1.0f, 0.4f, 2}, 0.85f);
+    Toss boulder{15.0f, radius * 1.2f, 430.0f, 0.0f, kTau, radius * 0.12f, 2.4f, true, VfxSprite::QuakeBoulder};
+    Throw(fx, at, 9, Matter::Stone, VfxRamp::RhinoStone, boulder);
+    Throw(fx, at, 26, Matter::Stone, VfxRamp::RhinoStone, {8.0f, radius * 1.7f, 380.0f, 0.0f, kTau, radius * 0.2f, 2.2f});
+    Throw(fx, at, 46, Matter::Ember, gold, {4.4f, radius * 2.3f, 400.0f, 0.0f, kTau, radius * 0.25f, 1.1f, true});
+    {
+        Beat dust(fx, 0.06f);
+        Front(fx, at, radius * 1.2f, VfxRamp::Dust, {0.7f, 0.0f, 0.85f, 0.0f, 0.9f, 1}, 0.0f, 0.0f, 0.6f);
+        for (int i = 0; i < 10; ++i) {
+            const float a = turn + 2.4f * static_cast<float>(i);
+            Cloud(fx, At(at, a, radius * Rnd(fx, 0.5f, 0.85f)), radius * Rnd(fx, 0.16f, 0.26f), VfxRamp::Dust, {1.3f, 0.0f, 0.65f, 0.0f, 0.6f, 2}, Scale(FromAngle(a), 90.0f));
+        }
+    }
+    {
+        Beat answer(fx, 0.2f);  // the ground rings back: gold bursts out of it all round
+        Front(fx, at, radius * 0.98f, gold, {0.5f, 0.6f, 0.8f, 0.6f, 0.8f, 1}, 0.0f, 0.0f, 0.26f);
+        for (int i = 0; i < 7; ++i) {
+            Beat beat(fx, 0.03f * static_cast<float>(i));
+            const Vector2 p = At(at, turn + 2.4f * static_cast<float>(i), radius * Rnd(fx, 0.45f, 0.78f));
+            Blast(fx, p, radius * Rnd(fx, 0.13f, 0.19f), gold, {0.34f, 0.65f, 1.0f, 0.4f, 0.4f, 2}, 0.7f);
+            Throw(fx, p, 3, Matter::Stone, VfxRamp::RhinoStone, {6.0f, 120.0f, 280.0f, 0.0f, kTau, 6.0f, 1.6f});
+        }
+    }
+    for (int i = 0; i < 6; ++i) {  // light seeping out of the hole while it cools
+        Beat beat(fx, 0.35f + 0.22f * static_cast<float>(i));
+        Motes(fx, at, radius * 0.42f, 6, gold, 3.8f, 90.0f);
     }
 }
 
@@ -336,7 +363,22 @@ void Hit(EffectsSystem& fx, WeaponKind w, Vector2 at, Vector2 dir, bool crit, bo
     if (crit) Wave(fx, at, 6.0f, 46.0f, Color{255, 220, 130, 255}, 8.0f, 0.2f, VfxLayer::Top);
     if (w == WeaponKind::CrystalLauncher || w == WeaponKind::ArcaneStaff) fx.Emit(Crystals(w, 7.0f, 90.0f, 240.0f, 0.5f), at, 3);
     if (w == WeaponKind::ArcaneStaff || w == WeaponKind::ElemenStaff) fx.Emit(Twinkle(p, 9.0f, 0.45f), at, 4);
-    if (w == WeaponKind::Warhammer) fx.Emit(Rocks(8.0f, 80.0f, 220.0f, 0.5f), at, 3);
+    if (w == WeaponKind::Warhammer) {  // the head goes through: a flat gold burst, chips flying on
+        vfx::kit::Blast(fx, at, heavy ? 40.0f : 30.0f, VfxRamp::HammerGold, {0.24f, 0.7f, 1.0f, 0.5f, 0.4f, 2}, 0.9f);
+        vfx::kit::Throw(fx, at, 4, vfx::kit::Matter::Stone, VfxRamp::RhinoStone, {5.0f, 170.0f, 200.0f, a, 1.8f, 4.0f, 1.0f});
+    }
+    if (w == WeaponKind::StarfallGlaive) {  // a gold star flares where the edge bites, crystal chips fly on
+        VfxSpec star = Twinkle(kStarGold, 26.0f, 0.24f);
+        star.sizeMin = star.sizeMax;
+        star.speedMin = star.speedMax = 0.0f;
+        star.essential = true;
+        fx.Emit(star, at, 1);
+        VfxSpec chip = Crystals(w, 7.0f, 120.0f, 300.0f, 0.45f);
+        chip.direction = a;
+        chip.spread = 1.8f;
+        fx.Emit(chip, at, 3);
+        fx.Emit(Twinkle(p, 8.0f, 0.4f), at, 3);
+    }
 }
 
 void Muzzle(EffectsSystem& fx, WeaponKind w, Vector2 at, Vector2 dir, bool charged, int variant) {
@@ -415,7 +457,7 @@ void Trail(EffectsSystem& fx, WeaponKind w, int kind, bool charged, Vector2 at, 
                     case 2: bossvfx::Snow(fx, at, 8.0f, 1, a + kPi, 1.0f); break;
                     case 3: bossvfx::Bubbles(fx, at, 8.0f, 1); break;
                     case 4: bossvfx::RockChips(fx, at, 1, 90.0f, a + kPi, 1.0f); break;
-                    case 5: { VfxSpec z = Sparks(p, 160.0f, 320.0f, 6.0f, 0.18f); fx.Emit(z, at, 2); break; }
+                    case 5: vfx::kit::Forks(fx, at, 1, charged ? 60.0f : 38.0f, 2.4f, VfxRamp::StaffVolt, 0.14f); break;
                     default: bossvfx::Venom(fx, at, 8.0f, 1); break;
                 }
             }
@@ -450,8 +492,18 @@ void Trail(EffectsSystem& fx, WeaponKind w, int kind, bool charged, Vector2 at, 
             fx.EmitRate(s, at, charged ? 90.0f : 70.0f, dt, acc);
             break;
         }
-        case 4: {  // sword wave: blue sparks shed along its width
-            VfxSpec s = Sparks(Of(WeaponKind::Greatsword), 40.0f, 140.0f, 8.0f, 0.3f);
+        case 4: {  // sword wave / Astral Wave: sparks shed along its width
+            if (w == WeaponKind::StarfallGlaive) {  // crystals and gold stars tumbling behind the arc
+                const Vector2 side{-std::sin(a), std::cos(a)};
+                const Vector2 q = Add(at, Scale(side, (fx.RandomUnit() - 0.5f) * 190.0f));
+                if (fx.RandomUnit() < dt * 26.0f) {
+                    VfxSpec c = Crystals(w, 9.0f, 30.0f, 120.0f, 0.55f);
+                    c.gravity = 60.0f;
+                    fx.Emit(c, q, 1);
+                }
+                if (fx.RandomUnit() < dt * 40.0f) fx.Emit(Twinkle(kStarGold, 10.0f, 0.5f), q, 1);
+            }
+            VfxSpec s = Sparks(Of(w), 40.0f, 140.0f, 8.0f, 0.3f);
             s.direction = a + kPi;
             s.spread = 2.4f;
             s.spawnRadius = 30.0f;
@@ -573,6 +625,9 @@ void Charge(EffectsSystem& fx, WeaponKind w, Vector2 at, float level, float dt, 
     m.speedMin = 10.0f;
     m.speedMax = 40.0f;
     fx.EmitRate(m, at, 14.0f + 26.0f * level, dt, acc);
+    if (w == WeaponKind::Warhammer && fx.RandomUnit() < dt * (6.0f + 18.0f * level)) {  // the ground feels the weight: grit jumps off it
+        vfx::kit::Throw(fx, vfx::kit::Around(fx, at, 74.0f, 0.4f), 1, vfx::kit::Matter::Stone, VfxRamp::RhinoStone, {3.0f + 2.0f * level, 14.0f, 120.0f + 130.0f * level, 0.0f, 6.28f, 0.0f, 0.7f});
+    }
 }
 
 void ChargeReady(EffectsSystem& fx, WeaponKind w, Vector2 at, int variant) {
@@ -612,112 +667,6 @@ void CrystalPop(EffectsSystem& fx, Vector2 at, int color, bool charged) {
     fx.SetEmitDelay(0.0f);
 }
 
-void ElemenBurst(EffectsSystem& fx, int element, Vector2 at, float radius, bool charged) {
-    const Palette p = Of(WeaponKind::ElemenStaff, element);
-    // Shared core: the element's light and a star of streaks (no generic ring or disc: the element does the rest).
-    VfxSpec flash = Glow(p.light, radius * 0.45f, 0.16f);
-    flash.alpha0 = 0.55f;
-    fx.Emit(flash, at, 1);
-    VfxSpec bloom = Glow(p.glow, radius * (charged ? 0.6f : 0.5f), charged ? 0.45f : 0.3f);
-    bloom.alpha0 = 0.3f;
-    fx.Emit(bloom, at, 1);
-    VfxSpec star = Sparks(p, radius * 1.2f, radius * (charged ? 3.0f : 2.2f), charged ? 10.0f : 8.0f, 0.45f);
-    star.stretch = 0.01f;
-    star.drag = 4.5f;
-    fx.Emit(star, at, charged ? 30 : 14);
-    fx.Emit(Twinkle(p, 10.0f, 0.7f), at, charged ? 14 : 7);
-    const int k = charged ? 3 : 1;
-    switch (element) {
-        case 0:  // Nature: vines snap shut, leaves burst, grass-green motes
-            bossvfx::VineBind(fx, at, radius * (charged ? 0.55f : 0.4f));
-            bossvfx::Leaves(fx, at, radius * 0.5f, 8 * k);
-            if (charged) {
-                for (int i = 0; i < 6; ++i) bossvfx::VineBind(fx, Add(at, Scale(FromAngle(i * 1.047f + 0.3f), radius * 0.6f)), radius * 0.25f);
-            }
-            break;
-        case 1:  // Fire: flames, embers, a heat ring, scorched ground
-            bossvfx::Flames(fx, at, radius * 0.5f, 8 * k);
-            bossvfx::Cinders(fx, at, radius * 0.5f, 8 * k);
-            if (charged) {
-                for (int i = 0; i < 8; ++i) bossvfx::Flames(fx, Add(at, Scale(FromAngle(i * 0.785f + 0.2f), radius * 0.6f)), radius * 0.18f, 5);
-                bossvfx::MagmaChunks(fx, at, 10, 360.0f);
-                bossvfx::Scorched(fx, at, radius * 0.8f, 3.0f);
-                bossvfx::AshSmoke(fx, at, radius * 0.6f, 6);
-            }
-            break;
-        case 2:  // Ice: shards, snow, frost on the ground
-            bossvfx::IceBurst(fx, at, radius * 0.5f, 6 * k);
-            bossvfx::Snow(fx, at, radius * 0.5f, 6 * k);
-            if (charged) {
-                bossvfx::FreezeBurst(fx, at, radius * 0.6f);
-                bossvfx::Frost(fx, at, radius * 0.9f);
-                bossvfx::IceSlam(fx, at, radius * 0.8f);
-            }
-            break;
-        case 3:  // Water: splash, foam, ripples
-            bossvfx::Splash(fx, at, radius * 0.5f, 8 * k);
-            bossvfx::Foam(fx, at, radius * 0.4f, 4 * k);
-            if (charged) {
-                bossvfx::WaterRing(fx, at, radius * 0.2f, radius * 1.05f, 0.6f);
-                bossvfx::Spout(fx, at, radius * 0.3f, 10);
-            }
-            break;
-        case 4:  // Earth: rock chips, dust, a stun jolt
-            bossvfx::RockChips(fx, at, 6 * k, charged ? 460.0f : 300.0f);
-            bossvfx::Dust(fx, at, radius * 0.5f, 5 * k);
-            if (charged) {
-                bossvfx::Slam(fx, at, radius * 0.8f);
-                bossvfx::StunDust(fx, at, radius * 0.6f);
-                Mark(fx, VfxSprite::EarthCracks, at, radius * 0.7f, Color{90, 70, 50, 255}, 3.0f, fx.RandomUnit() * 6.28f);
-            }
-            break;
-        case 5:  // Lightning: bolts from the sky, crackling sparks
-            vfx::ElectricStrike(fx, {at.x + (fx.RandomUnit() - 0.5f) * 80.0f, at.y - 420.0f}, at, charged, !charged);
-            if (charged) {
-                for (int i = 0; i < 6; ++i) {
-                    const Vector2 q = Add(at, Scale(FromAngle(fx.RandomUnit() * 6.28f), radius * (0.3f + 0.6f * fx.RandomUnit())));
-                    fx.SetEmitDelay(0.06f * static_cast<float>(i));
-                    vfx::ElectricStrike(fx, {q.x + (fx.RandomUnit() - 0.5f) * 120.0f, q.y - 460.0f}, q, false, false);
-                }
-                fx.SetEmitDelay(0.0f);
-                Mark(fx, VfxSprite::Scorch, at, radius * 0.6f, Color{120, 100, 40, 255}, 2.5f, fx.RandomUnit() * 6.28f);
-            }
-            break;
-        default:  // Poison: venom splash, toxic mist
-            bossvfx::Venom(fx, at, radius * (charged ? 0.7f : 0.45f), 8 * k);
-            if (charged) bossvfx::Spores(fx, at, radius * 0.8f, 14, p.glow);
-            break;
-    }
-}
-
-void ElemenField(EffectsSystem& fx, int element, Vector2 at, float radius, float dt, float& acc) {
-    const Palette p = Of(WeaponKind::ElemenStaff, element);
-    VfxSpec m = Twinkle(p, 8.0f, 0.8f);
-    m.spawnRadius = radius;
-    m.gravity = -70.0f;
-    m.speedMax = 30.0f;
-    fx.EmitRate(m, at, 26.0f, dt, acc);
-    const float roll = fx.RandomUnit();
-    const auto inside = [&] { return Add(at, Scale(FromAngle(fx.RandomUnit() * 6.28f), radius * std::sqrt(fx.RandomUnit()) * 0.9f)); };
-    switch (element) {
-        case 0: if (roll < dt * 5.0f) bossvfx::VineBind(fx, inside(), 34.0f); if (roll < dt * 8.0f) bossvfx::Leaves(fx, inside(), 20.0f, 1); break;
-        case 1: if (roll < dt * 14.0f) bossvfx::Flames(fx, inside(), 16.0f, 2); if (roll < dt * 6.0f) bossvfx::Cinders(fx, inside(), 20.0f, 2); break;
-        case 2: if (roll < dt * 10.0f) bossvfx::Snow(fx, inside(), 30.0f, 2); if (roll < dt * 3.0f) bossvfx::FrostMotes(fx, inside(), 30.0f, 3); break;
-        case 3: {  // whirlpool: foam and spray swirling round the centre
-            if (roll < dt * 16.0f) {
-                const float a = fx.RandomUnit() * 6.28f;
-                const Vector2 q = Add(at, Scale(FromAngle(a), radius * (0.3f + 0.6f * fx.RandomUnit())));
-                bossvfx::Splash(fx, q, 10.0f, 2, a + kPi * 0.6f, 0.5f);
-            }
-            if (roll < dt * 2.0f) bossvfx::WaterRing(fx, at, radius, radius * 0.2f, 0.7f);
-            break;
-        }
-        case 4: if (roll < dt * 6.0f) bossvfx::RockChips(fx, inside(), 2, 120.0f); if (roll < dt * 4.0f) bossvfx::Dust(fx, inside(), 30.0f, 2); break;
-        case 5: if (roll < dt * 3.0f) { const Vector2 q = inside(); vfx::ElectricStrike(fx, Add(q, {30.0f, -60.0f}), q, false, true); } break;
-        default: if (roll < dt * 10.0f) bossvfx::Venom(fx, inside(), 24.0f, 2); if (roll < dt * 3.0f) bossvfx::Spores(fx, inside(), 30.0f, 3, p.glow); break;
-    }
-}
-
 void ElemenAura(EffectsSystem& fx, int element, Vector2 at, float dt, float& acc) {
     // Round the player while the ElemenStaff is in hand: motes of the element orbiting low, plus its own touch.
     const Palette p = Of(WeaponKind::ElemenStaff, element);
@@ -741,16 +690,272 @@ void ElemenAura(EffectsSystem& fx, int element, Vector2 at, float dt, float& acc
     }
 }
 
-void ElemenSwitch(EffectsSystem& fx, int element, Vector2 at) {
-    const Palette p = Of(WeaponKind::ElemenStaff, element);
-    Wave(fx, at, 70.0f, 14.0f, p.glow, 12.0f, 0.3f, VfxLayer::Top);
-    Wave(fx, at, 14.0f, 90.0f, p.light, 6.0f, 0.35f, VfxLayer::Top);
-    fx.Emit(Glow(p.glow, 48.0f, 0.3f), at, 1);
-    VfxSpec t = Twinkle(p, 11.0f, 0.6f);
-    t.speedMax = 160.0f;
-    fx.Emit(t, at, 14);
-    float acc = 0.0f;
-    ElemenAura(fx, element, at, 0.4f, acc);
+void Resonance(EffectsSystem& fx, Vector2 at, bool full) {
+    const Palette p = Of(WeaponKind::StarfallGlaive);
+    VfxSpec m = Twinkle(p, full ? 12.0f : 8.0f, full ? 0.8f : 0.5f);
+    m.spawnRadius = 40.0f;
+    m.gravity = -120.0f;
+    fx.Emit(m, at, full ? 12 : 3);
+    if (!full) return;
+    fx.Emit(Twinkle(kStarGold, 14.0f, 0.8f), at, 6);
+    Wave(fx, at, 78.0f, 20.0f, p.glow, 10.0f, 0.28f, VfxLayer::Top);  // drawn in: the core is full
+    VfxSpec g = Glow(p.glow, 54.0f, 0.35f);
+    g.alpha0 = 0.4f;
+    fx.Emit(g, at, 1);
+}
+
+void AstralWave(EffectsSystem& fx, Vector2 at, Vector2 dir) {
+    const Palette p = Of(WeaponKind::StarfallGlaive);
+    const float a = std::atan2(dir.y, dir.x);
+    VfxSpec g = Glow(p.glow, 60.0f, 0.22f);
+    g.alpha0 = 0.5f;
+    fx.Emit(g, at, 1);
+    VfxSpec s = Sparks(p, 260.0f, 620.0f, 10.0f, 0.35f);
+    s.direction = a;
+    s.spread = 1.8f;
+    fx.Emit(s, at, 16);
+    s = Sparks(kStarGold, 220.0f, 480.0f, 8.0f, 0.35f);
+    s.direction = a;
+    s.spread = 2.2f;
+    fx.Emit(s, at, 8);
+    VfxSpec c = Crystals(WeaponKind::StarfallGlaive, 11.0f, 160.0f, 380.0f, 0.6f);
+    c.direction = a;
+    c.spread = 1.6f;
+    fx.Emit(c, at, 7);
+}
+
+void NovaGather(EffectsSystem& fx, Vector2 at, float radius, float seconds) {
+    const Palette p = Of(WeaponKind::StarfallGlaive);
+    // Light runs in along the ground, then stars fall into the circle one after another until the burst.
+    Wave(fx, at, radius * 0.8f, 40.0f, p.glow, 9.0f, 0.5f);
+    VfxSpec fall = Sparks(kStarGold, 1250.0f, 1250.0f, 13.0f, 0.2f);
+    fall.lifeMin = fall.lifeMax;
+    fall.drag = 0.0f;
+    fall.stretch = 0.012f;
+    fall.direction = 1.9f;  // down and a little to the left, like a meteor shower
+    fall.spread = 0.0f;
+    const Vector2 path = Scale(FromAngle(fall.direction), 1250.0f * fall.lifeMax);
+    for (int i = 0; i < 9; ++i) {
+        const float when = 0.12f + (seconds - 0.36f) * static_cast<float>(i) / 8.0f;
+        const Vector2 land = Add(at, Scale(FromAngle(static_cast<float>(i) * 2.4f), radius * (0.3f + 0.5f * fx.RandomUnit())));
+        fx.SetEmitDelay(when);
+        fx.Emit(fall, Sub(land, path), 1);
+        fx.SetEmitDelay(when + fall.lifeMax);
+        VfxSpec g = Glow(i % 2 == 0 ? p.glow : kStarGold.glow, 24.0f, 0.22f);
+        fx.Emit(g, land, 1);
+        fx.Emit(Twinkle(i % 2 == 0 ? p : kStarGold, 12.0f, 0.45f), land, 4);
+    }
+    // The last breath before the burst: every light near is pulled into the blade.
+    constexpr float kPull = 0.17f;
+    for (int i = 0; i < 34; ++i) {
+        const float a = (static_cast<float>(i) + fx.RandomUnit()) * 2.0f * kPi / 34.0f, from = radius * (0.45f + 0.5f * fx.RandomUnit());
+        VfxSpec in = Sparks(i % 3 == 1 ? kStarGold : p, (from - 30.0f) / kPull, (from - 30.0f) / kPull, 11.0f, kPull);
+        in.lifeMin = in.lifeMax;
+        in.drag = 0.0f;
+        in.spread = 0.0f;
+        in.alpha0 = 0.2f;
+        in.alpha1 = in.alpha2 = 1.0f;
+        fx.SetEmitDelay(std::max(0.0f, seconds - kPull));
+        fx.Emit(in, Add(at, Scale(FromAngle(a), from)), 1, a + kPi);
+    }
+    fx.SetEmitDelay(0.0f);
+}
+
+Color Soil(Biome biome) {
+    switch (biome) {
+        case Biome::FrozenTundra: return {146, 168, 198, 255};
+        case Biome::ShadowWoods: return {82, 64, 92, 255};
+        case Biome::GoldenDunes: return {186, 134, 80, 255};
+        case Biome::AzureCoast: return {190, 158, 106, 255};
+        case Biome::InfernoHighlands: return {78, 60, 60, 255};
+        default: return {126, 90, 60, 255};
+    }
+}
+
+// Starfall Nova bursts (reworked 2026-12-22: a dying star, no crystal). The broken ground and the shells and rays of
+// light are drawn by render/NovaRenderer.cpp; here are its particles, in beats: burst, star chain, comets, stardust.
+void Nova(EffectsSystem& fx, Vector2 at, float radius, Color soil, bool ground) {
+    const Palette p = Of(WeaponKind::StarfallGlaive);
+    constexpr Palette violet{{44, 30, 120, 255}, {126, 92, 255, 255}, {226, 214, 255, 255}, {150, 116, 255, 255}};
+    const Palette* tones[3] = {&p, &kStarGold, &violet};
+    auto ring = [&](float a, float r) { return Add(at, Scale(FromAngle(a), radius * r)); };
+    Wave(fx, at, radius * 0.2f, radius * 1.15f, p.light, 5.0f, 0.4f, VfxLayer::Under);  // bends the picture as it passes
+
+    // Beat 1, the burst. Clouds of star matter roll outwards: dark ones low, bright ones above them.
+    VfxSpec cloud;
+    cloud.sprite = VfxSprite::Smoke;
+    cloud.drag = 3.4f;
+    cloud.spinMin = 0.3f;
+    cloud.spinMax = 1.6f;
+    cloud.sizeEnd = 1.7f;
+    cloud.popIn = 0.18f;
+    cloud.spread = 0.5f;
+    struct Matter { int count; float from, size, speed, life, alpha; Color hot, cool; VfxLayer layer; bool add; };
+    const Matter kMatter[4] = {
+        {20, 0.26f, 58.0f, 760.0f, 1.25f, 0.62f, {70, 58, 180, 255}, {24, 20, 70, 255}, VfxLayer::Under, false},
+        {18, 0.22f, 44.0f, 900.0f, 0.95f, 0.55f, {110, 190, 255, 255}, {40, 70, 190, 255}, VfxLayer::Under, false},
+        {14, 0.32f, 34.0f, 1050.0f, 0.70f, 0.36f, {210, 250, 255, 255}, {60, 150, 255, 255}, VfxLayer::Over, true},
+        {9, 0.30f, 30.0f, 760.0f, 0.65f, 0.34f, {255, 232, 170, 255}, {220, 130, 40, 255}, VfxLayer::Over, true},
+    };
+    for (const Matter& m : kMatter) {
+        cloud.layer = m.layer;
+        cloud.blend = m.add ? VfxBlend::Additive : VfxBlend::Alpha;
+        cloud.color0 = m.hot;
+        cloud.color1 = gfx::Mix(m.hot, m.cool, 0.6f);
+        cloud.color2 = m.cool;
+        cloud.alpha0 = m.alpha;
+        cloud.alpha1 = m.alpha * 0.7f;
+        cloud.sizeMin = m.size * 0.5f;
+        cloud.sizeMax = m.size;
+        cloud.speedMin = m.speed * 0.35f;
+        cloud.speedMax = m.speed;
+        cloud.lifeMin = m.life * 0.6f;
+        cloud.lifeMax = m.life;
+        for (int i = 0; i < m.count; ++i) {
+            const float a = (static_cast<float>(i) + fx.RandomUnit()) * 2.0f * kPi / static_cast<float>(m.count);
+            fx.Emit(cloud, ring(a, m.from), 1, a);
+        }
+    }
+    // Three depths of sparks: long needles, tumbling stars, fine glitter that hangs in the air.
+    for (int i = 0; i < 60; ++i) {
+        const float a = (static_cast<float>(i) + fx.RandomUnit()) * 2.0f * kPi / 60.0f;
+        const Palette& tone = *tones[i % 4 == 1 ? 1 : i % 4 == 3 ? 2 : 0];
+        VfxSpec s = Sparks(tone, 620.0f, 1500.0f, 13.0f, 0.55f);
+        s.spread = 0.08f;
+        fx.Emit(s, ring(a, 0.24f + 0.16f * fx.RandomUnit()), 1, a);
+        VfxSpec star = Twinkle(tone, 15.0f, 0.95f);
+        star.speedMin = 220.0f;
+        star.speedMax = 980.0f;
+        star.drag = 2.8f;
+        star.spread = 0.3f;
+        fx.Emit(star, ring(a, 0.20f + 0.2f * fx.RandomUnit()), 1, a);
+        VfxSpec dust = Twinkle(tone, 6.5f, 1.7f);
+        dust.speedMin = 120.0f;
+        dust.speedMax = 1150.0f;
+        dust.drag = 3.6f;
+        dust.gravity = 16.0f;
+        dust.spread = 0.5f;
+        fx.Emit(dust, ring(a, 0.18f + 0.2f * fx.RandomUnit()), 3, a);
+    }
+    // What the blow tears out of the ground - or out of the water.
+    if (ground) {
+        VfxSpec rock = Rocks(13.0f, 260.0f, 760.0f, 1.0f);
+        rock.color0 = rock.color1 = rock.color2 = gfx::Mix(soil, WHITE, 0.30f);
+        rock.spread = 0.6f;
+        VfxSpec clod = Rocks(24.0f, 160.0f, 430.0f, 0.95f);
+        clod.color0 = clod.color1 = clod.color2 = gfx::Mix(soil, WHITE, 0.18f);
+        clod.spread = 0.5f;
+        VfxSpec dirt = DustCloud(gfx::Mix(soil, WHITE, 0.35f), 40.0f, 560.0f, 1.3f);
+        dirt.spread = 0.5f;
+        for (int i = 0; i < 26; ++i) {
+            const float a = (static_cast<float>(i) + fx.RandomUnit()) * 2.0f * kPi / 26.0f;
+            const Vector2 from = ring(a, 0.18f + 0.30f * fx.RandomUnit());
+            // Thrown up as much as out: aim a little above the outward direction.
+            const Vector2 up = Add(FromAngle(a), Vector2{0.0f, -0.75f});
+            fx.Emit(rock, from, 2, std::atan2(up.y, up.x));
+            if (i % 3 == 0) fx.Emit(clod, from, 1, std::atan2(up.y, up.x));
+            fx.Emit(dirt, from, 1, a);
+        }
+        // The plates come down again: dust from under every edge and one last thud.
+        fx.SetEmitDelay(0.62f);
+        VfxSpec land = DustCloud(gfx::Mix(soil, WHITE, 0.35f), 26.0f, 150.0f, 0.9f);
+        for (int i = 0; i < 16; ++i) fx.Emit(land, ring(static_cast<float>(i) * 2.4f, 0.28f + 0.3f * fx.RandomUnit()), 1);
+        fx.Shake(0.16f);
+    } else {
+        VfxSpec drop = Sparks({{90, 170, 230, 255}, {150, 215, 250, 255}, {235, 250, 255, 255}, {200, 240, 255, 255}}, 220.0f, 760.0f, 9.0f, 0.9f);
+        drop.sprite = VfxSprite::Droplet;
+        drop.blend = VfxBlend::Alpha;
+        drop.gravity = 620.0f;
+        drop.drag = 1.0f;
+        fx.Emit(drop, at, 70);
+    }
+
+    // Beat 2, a chain of small stars going off in a spiral, from the middle to the rim.
+    constexpr int kStars = 13;
+    for (int i = 0; i < kStars; ++i) {
+        const float u = static_cast<float>(i) / static_cast<float>(kStars - 1);
+        const Vector2 c = ring(static_cast<float>(i) * 2.4f + 0.4f * fx.RandomUnit(), 0.42f + 0.50f * u);
+        const Palette& tone = *tones[i % 3];
+        fx.SetEmitDelay(0.10f + 0.40f * u);
+        VfxSpec heart = Twinkle(tone, 58.0f, 0.34f);
+        heart.color0 = WHITE;
+        heart.sizeMin = 42.0f;
+        heart.lifeMin = 0.26f;
+        heart.popIn = 0.25f;
+        heart.sizeEnd = 0.25f;
+        heart.speedMin = heart.speedMax = 0.0f;
+        heart.randomAngle = false;
+        heart.angle = 0.35f * (fx.RandomUnit() - 0.5f);
+        heart.spinMin = heart.spinMax = 0.0f;
+        heart.essential = true;
+        fx.Emit(heart, c, 1);
+        fx.Emit(Glow(tone.glow, 46.0f, 0.24f), c, 1);
+        fx.Emit(Sparks(tone, 180.0f, 560.0f, 9.0f, 0.42f), c, 11);
+        VfxSpec bits = Twinkle(tone, 8.0f, 0.9f);
+        bits.speedMax = 260.0f;
+        fx.Emit(bits, c, 6);
+        cloud.layer = VfxLayer::Under;
+        cloud.blend = VfxBlend::Alpha;
+        cloud.color0 = tone.mid;
+        cloud.color1 = tone.dark;
+        cloud.color2 = Color{24, 20, 70, 255};
+        cloud.alpha0 = 0.45f;
+        cloud.alpha1 = 0.30f;
+        cloud.sizeMin = 14.0f;
+        cloud.sizeMax = 26.0f;
+        cloud.speedMin = 30.0f;
+        cloud.speedMax = 130.0f;
+        cloud.lifeMin = 0.5f;
+        cloud.lifeMax = 0.8f;
+        cloud.spread = 2.0f * kPi;
+        fx.Emit(cloud, c, 3);
+        if (i % 3 == 0) fx.Shake(0.10f);
+    }
+
+    // Beat 3, comets thrown high: each climbs, bends over and comes down with a tail of light behind it.
+    constexpr int kComets = 15, kTail = 13;
+    for (int i = 0; i < kComets; ++i) {
+        const float a = (static_cast<float>(i) + 0.8f * fx.RandomUnit()) * 2.0f * kPi / kComets;
+        const float far = 0.55f + 0.55f * fx.RandomUnit(), high = 70.0f + 110.0f * fx.RandomUnit(), flight = 0.55f + 0.40f * fx.RandomUnit();
+        const Palette& tone = *tones[i % 3];
+        auto place = [&](float u) {
+            const Vector2 g = ring(a, 0.12f + far * (1.0f - (1.0f - u) * (1.0f - u)));
+            return Vector2{g.x, g.y - high * 4.0f * u * (1.0f - u)};
+        };
+        VfxSpec head = Glow(tone.glow, 15.0f, 0.30f);
+        head.sizeEnd = 0.2f;
+        head.alpha0 = 0.9f;
+        head.essential = false;
+        VfxSpec crumb = Twinkle(tone, 8.0f, 0.75f);
+        crumb.gravity = 90.0f;
+        for (int k = 1; k <= kTail; ++k) {
+            const float u = static_cast<float>(k) / kTail;
+            const Vector2 q = place(u), step = Sub(q, place(u - 1.0f / kTail));
+            fx.SetEmitDelay(0.04f + flight * u);
+            fx.Emit(head, q, 1);
+            VfxSpec tail = Sparks(tone, 60.0f, 90.0f, 12.0f, 0.36f);
+            tail.stretch = 0.02f;
+            tail.spread = 0.05f;
+            fx.Emit(tail, q, 1, std::atan2(step.y, step.x));
+            if (k % 2 == 0) fx.Emit(crumb, q, 1);
+        }
+        const Vector2 end = place(1.0f);
+        fx.Emit(Glow(tone.glow, 26.0f, 0.22f), end, 1);
+        fx.Emit(Sparks(tone, 120.0f, 380.0f, 7.0f, 0.34f), end, 7);
+        fx.Emit(Twinkle(tone, 10.0f, 0.7f), end, 3);
+    }
+
+    // Beat 4, stardust: it seeps out of the broken ground and drifts up for a while.
+    for (int i = 0; i < 26; ++i) {
+        VfxSpec mote = Twinkle(*tones[i % 5 == 4 ? 1 : i % 5 == 2 ? 2 : 0], 9.0f, 1.8f);
+        mote.gravity = -46.0f;
+        mote.speedMax = 26.0f;
+        mote.drag = 0.8f;
+        mote.alpha0 = 0.0f;
+        fx.SetEmitDelay(0.35f + 0.10f * static_cast<float>(i));
+        fx.Emit(mote, ring(fx.RandomUnit() * 2.0f * kPi, 0.62f * std::sqrt(fx.RandomUnit())), 2);
+    }
+    fx.SetEmitDelay(0.0f);
 }
 
 }  // namespace weaponvfx

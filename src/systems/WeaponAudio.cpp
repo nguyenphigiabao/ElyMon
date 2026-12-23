@@ -228,6 +228,73 @@ Buffer CrystalPop(Rng& r) {
     return heavy::Finish(b, 0.62f, 0.2f, 1.2f);
 }
 
+// --- Starfall Glaive (2026-12-22) ----------------------------------------------------------------------------------------
+// Sharp air and a singing edge for the sweeps; crystal bells for the energy; the Nova gathers, then opens like thunder
+// under glass.
+void Bell(Buffer& b, float start, float f, float volume, float length) {
+    Tone(b, start, length, f, f, volume, {0.003f, 0.0f, length * 0.35f});
+    Tone(b, start, length * 0.7f, f * 2.0f, f * 2.0f, volume * 0.35f, {0.002f, 0.0f, length * 0.2f});
+    Tone(b, start, length * 0.4f, f * 3.01f, f * 3.0f, volume * 0.18f, {0.001f, 0.0f, length * 0.1f});
+}
+
+Buffer GlaiveSwing(Rng& r) {
+    Buffer b = Make(0.6f);
+    Whoosh(b, r, 0.06f, 0.26f, 700.0f, 3600.0f, 0.8f, 1.5f);   // the edge
+    Whoosh(b, r, 0.02f, 0.36f, 260.0f, 900.0f, 0.4f, 0.9f);    // the haft's weight behind it
+    Tone(b, 0.1f, 0.4f, r.Range(1500.0f, 1650.0f), 1250.0f, 0.1f, {0.02f, 0.0f, 0.15f});
+    return Done(b, 0.68f);
+}
+
+Buffer GlaiveHit(Rng& r) {
+    Buffer b = Make(0.6f);
+    heavy::Thump(b, 0.0f, 0.6f, 190.0f, 105.0f, 0.09f);
+    Noise(b, r, 0.0f, 0.05f, 0.55f, {0.001f, 0.0f, 0.025f}, Filter::HighPass, 2600.0f, 2000.0f, 0.8f);
+    Ring(b, r, 0.0f, r.Range(820.0f, 940.0f), 0.16f, 0.3f);
+    Glass(b, r, 0.01f, 0.09f, 3, 0.07f);
+    return Done(b, 0.74f);
+}
+
+Buffer GlaiveResonance(Rng& r) {  // full: a rising chord of crystal bells
+    Buffer b = Make(1.3f);
+    static constexpr float kNotes[4] = {587.0f, 880.0f, 1175.0f, 1760.0f};
+    for (int i = 0; i < 4; ++i) Bell(b, 0.07f * static_cast<float>(i), kNotes[i], 0.32f, 0.95f);
+    Shimmer(b, r, 0.15f, 0.8f, 0.05f, 1800.0f, 3200.0f);
+    return Done(b, 0.62f, 0.3f);
+}
+
+Buffer GlaiveWave(Rng& r) {
+    Buffer b = Make(1.1f);
+    heavy::Thump(b, 0.0f, 0.55f, 150.0f, 85.0f, 0.16f);
+    Whoosh(b, r, 0.0f, 0.75f, 2600.0f, 500.0f, 0.65f, 1.4f);   // rushing away
+    Bell(b, 0.0f, 880.0f, 0.2f, 0.8f);
+    Bell(b, 0.03f, 1320.0f, 0.13f, 0.7f);
+    Glass(b, r, 0.04f, 0.05f, 6, 0.4f);
+    return Done(b, 0.74f, 0.3f);
+}
+
+Buffer NovaGather(Rng& r) {  // 0.74 s until the burst: energy drawn in, three turns of the glaive ever faster
+    Buffer b = Make(0.95f);
+    Tone(b, 0.0f, 0.74f, 180.0f, 660.0f, 0.3f, {0.25f, 0.4f, 0.06f}, Wave::Triangle, 7.0f, 0.02f);
+    Noise(b, r, 0.0f, 0.74f, 0.25f, {0.4f, 0.28f, 0.05f}, Filter::BandPass, 300.0f, 2600.0f, 1.2f);
+    Whoosh(b, r, 0.2f, 0.28f, 400.0f, 1500.0f, 0.5f, 1.2f);
+    Whoosh(b, r, 0.42f, 0.2f, 500.0f, 2200.0f, 0.6f, 1.3f);
+    Whoosh(b, r, 0.57f, 0.16f, 700.0f, 3000.0f, 0.7f, 1.4f);
+    for (int i = 0; i < 5; ++i) Bell(b, 0.08f + 0.13f * static_cast<float>(i), 587.0f * (1.0f + 0.25f * static_cast<float>(i)), 0.1f, 0.4f);
+    return Done(b, 0.6f, 0.15f);
+}
+
+Buffer NovaBurst(Rng& r) {
+    Buffer b = Make(2.4f);
+    heavy::Boom(b, r, 0.0f, 1.0f, 1.0f, 1.0f, 0.4f);
+    heavy::Rumble(b, r, 0.08f, 1.4f, 0.35f, 70.0f, 320.0f, 0.3f, true);
+    Crackle(b, r, 0.0f, 0.6f, 80.0f, 0.3f, 0.008f, 4200.0f, 0.5f);  // the crystals breaking out
+    Glass(b, r, 0.03f, 0.1f, 12, 0.7f);
+    Whoosh(b, r, 0.0f, 0.7f, 1800.0f, 300.0f, 0.4f, 0.9f);
+    static constexpr float kNotes[4] = {294.0f, 587.0f, 880.0f, 1175.0f};
+    for (int i = 0; i < 4; ++i) Bell(b, 0.02f * static_cast<float>(i), kNotes[i], 0.2f, 1.8f);
+    return heavy::Finish(b, 0.82f, 0.5f, 1.4f);
+}
+
 // --- Charge -------------------------------------------------------------------------------------------------------------
 Buffer Charge(Rng& r) {
     Buffer b = Make(0.7f);
@@ -277,6 +344,12 @@ std::vector<SkillSoundRecipe> WeaponRecipes() {
         {"weapon/crystal_boom_big", [](Rng& r, int) { return CrystalBoom(r, true); }, 1},
         {"weapon/crystal_hit", [](Rng& r, int) { return CrystalHit(r); }, 3},
         {"weapon/crystal_pop", [](Rng& r, int) { return CrystalPop(r); }, 4},
+        {"weapon/glaive_swing", [](Rng& r, int) { return GlaiveSwing(r); }, 3},
+        {"weapon/glaive_hit", [](Rng& r, int) { return GlaiveHit(r); }, 3},
+        {"weapon/glaive_resonance", [](Rng& r, int) { return GlaiveResonance(r); }, 1},
+        {"weapon/glaive_wave", [](Rng& r, int) { return GlaiveWave(r); }, 1},
+        {"weapon/glaive_charged", [](Rng& r, int) { return NovaGather(r); }, 1},
+        {"weapon/glaive_nova", [](Rng& r, int) { return NovaBurst(r); }, 1},
         {"weapon/charge", [](Rng& r, int) { return Charge(r); }, 1},
         {"weapon/charge_ready", [](Rng& r, int) { return ChargeReady(r); }, 1},
     };

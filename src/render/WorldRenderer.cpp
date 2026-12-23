@@ -109,6 +109,7 @@ void WorldRenderer::Init(const AssetManager& assets, const GreenForestConfig& fo
     assets_ = &assets;
     forest_ = forest;
     vfxAtlas_.Build(Paths::Assets());
+    fields_.Init();
     shadow_ = assets.Find(sprites::kShadow);
     softGlow_ = assets.Find(sprites::kSoftGlow);
     trunk_ = assets.Find(sprites::kTreeTrunk);
@@ -186,7 +187,16 @@ SpriteHandle WorldRenderer::PropSprite(const WorldProp& prop) const {
 }
 
 void WorldRenderer::DrawShadow(Vector2 position, float radius, float alpha) {
-    DrawSprite(assets_->Get(shadow_), position, radius, 0.0f, gfx::WithAlpha(palette::kShadowTint, std::min(1.0f, alpha * 1.15f)));
+    if (!gfx_.shadows) return;
+    const Color tint = gfx::WithAlpha(palette::kShadowTint, std::min(1.0f, alpha * 1.15f * env_.shadow));
+    // Low sun: the soft shadow slides away from the light and stretches along it (High and Ultra).
+    const Vector2 lean = gfx_.quality >= VfxQuality::High ? Vector2{env_.sun.x - 0.12f, env_.sun.y - 0.16f} : Vector2{0.0f, 0.0f};
+    const float reach = Length(lean);
+    if (reach < 0.02f) {
+        DrawSprite(assets_->Get(shadow_), position, radius, 0.0f, tint);
+        return;
+    }
+    DrawSpriteEx(assets_->Get(shadow_), Add(position, Scale(lean, radius)), radius, std::atan2(lean.y, lean.x) * kRadToDeg, tint, 1.0f + reach * 0.55f, 1.0f);
 }
 
 void WorldRenderer::DrawGroundProp(const WorldProp& prop, float time) {
@@ -201,7 +211,7 @@ void WorldRenderer::DrawGroundProp(const WorldProp& prop, float time) {
             DrawSprite(sprite, prop.position, prop.radius, prop.rotation, gfx::WithAlpha(WHITE, forest_.leafDecalAlpha * drawAlpha_));
             break;
         case PropKind::GrassTuft: {
-            const float sway = std::sin(time * 1.6f + prop.phase) * 4.0f;
+            const float sway = std::sin(time * 1.6f + prop.phase) * 4.0f * wind_;
             DrawSprite(sprite, prop.position, prop.radius, prop.rotation + sway, gfx::WithAlpha(WHITE, drawAlpha_));
             break;
         }
@@ -254,29 +264,44 @@ void WorldRenderer::Render(const World& world, const CameraController& camera, c
         return node == nullptr ? 1.0f : std::max(0.05f, EaseOutBack(Clamp(node->regrow, 0.0f, 1.0f)));
     };
 
+    view_ = view;
+    vfxTime_ = time;
+    UpdateWeather(dt);
     renderCamera_ = camera.RenderCamera();
     haveCamera_ = true;
     BeginMode2D(renderCamera_);  // shaken view for drawing only
 
     // 1. Ground: terrain shader (Phase 4A) or the old flat colour if shaders are unavailable.
     const Rectangle bounds = world.Bounds();
+    GroundWeather gw;
     if (ground_.Ready()) {
-        ground_.Draw(Expand(view, 64.0f), time);
+        gw.amounts = {env_.wet, env_.snowCover, env_.weather.rain, gfx_.fog ? env_.fog.w * 1.6f : 0.0f};
+        const float haze = lit_ ? 1.0f : 0.85f;
+        gw.fogColor = {env_.fog.x * haze, env_.fog.y * haze, env_.fog.z * haze};
+        gw.drift = fogDrift_;
+        // Sun by day, gold when it is low, the moon at night.
+        const float low = env_.golden;
+        gw.glint = {Lerp(Lerp(1.0f, 1.0f, low), 0.72f, env_.night), Lerp(Lerp(1.0f, 0.78f, low), 0.84f, env_.night),
+                    Lerp(Lerp(0.94f, 0.48f, low), 1.0f, env_.night), (0.10f + 0.22f * low + 0.42f * env_.night) * (1.0f - 0.7f * env_.weather.gloom)};
+        if (gfx_.quality == VfxQuality::Low) gw.glint.w = 0.0f;
+        ground_.Draw(Expand(view, 64.0f), time, gw);
     } else {
         DrawRectangleRec(bounds, forest_.groundColor);
     }
+    DrawScars(world, scene, time, gw);  // under the grass and flowers
     for (const PropKind pass : {PropKind::GroundPatch, PropKind::LilyPad, PropKind::LeafDecal, PropKind::Pebble,
                                 PropKind::GrassTuft, PropKind::Flower}) {
         for (int id : visible_) {
             const WorldProp& p = props[static_cast<std::size_t>(id)];
             if (p.kind != pass || p.fade <= 0.01f) continue;
-            drawAlpha_ = p.fade;
-            DrawGroundProp(Faded(p), time);
+            drawAlpha_ = p.fade * GroundKeeps(p.position);
+            if (drawAlpha_ > 0.01f) DrawGroundProp(Faded(p), time);
         }
     }
     for (int id : visible_) {
         const WorldProp& p = props[static_cast<std::size_t>(id)];
         if (p.kind != PropKind::Scenery || Scenery(p.style).layer != SceneryLayer::Ground || p.fade <= 0.01f) continue;
+        if (GroundKeeps(p.position) <= 0.5f) continue;
         drawAlpha_ = p.fade;
         DrawScenery(Faded(p), time, SceneryLayer::Ground);
     }
@@ -336,8 +361,9 @@ void WorldRenderer::Render(const World& world, const CameraController& camera, c
     EndBlendMode();
     drawAlpha_ = 1.0f;
 
-    UpdateAmbient(world, view, dt);
-    DrawButterflies(time);
+    if (gfx_.particles) UpdateAmbient(world, view, dt);
+    if (gfx_.particles) DrawButterflies(time);
+    DrawWeatherGround(world, time);
 
     // 4. Training targets, pet, player, projectiles, particles and pulses
     if (scene.session != nullptr) DrawWaterPlatforms(*scene.session, time);
@@ -347,7 +373,8 @@ void WorldRenderer::Render(const World& world, const CameraController& camera, c
             const float maxHp = static_cast<float>(std::max(1, world.BuildingSpecOf(b.kind).hp));
             if (CheckCollisionCircleRec(b.position, 95, view)) DrawBuildingArt(b.kind, b.position, 1, b.millSeconds, b.hp / maxHp);
         }
-        view_ = view;
+        DrawNovaCircle(*scene.session);
+        DrawNovaBlast(*scene.session, true);
         DrawBossGround(*scene.session, world, time);  // Phase 4G: shrine, arena, telegraphs under every body
         DrawUnits(*scene.session, world, time);
         DrawNpcs(*scene.session, time, false);
@@ -369,6 +396,7 @@ void WorldRenderer::Render(const World& world, const CameraController& camera, c
                           scene.session != nullptr ? PlayerBuffElement(*scene.session) : Element::Neutral);
     }
     if (scene.session != nullptr) DrawNpcs(*scene.session, time, true);
+    if (scene.session != nullptr) DrawNovaBlast(*scene.session, false);
     if (scene.session != nullptr) DrawProjectiles(*scene.session, time);
     if (scene.session != nullptr) DrawBossShots(*scene.session, time);
     if (scene.effects != nullptr) {
@@ -411,9 +439,12 @@ void WorldRenderer::Render(const World& world, const CameraController& camera, c
         const float shake = node != nullptr ? node->shake : 0.0f;
         DrawCanopy(q, Add(q.position, Scale(shakeOffset(node), 0.6f)), growScale(node), alpha * p.fade, time, shake);
     }
-    DrawLeaves();
-    UpdateMotes(world, view, dt);
-    DrawMotes(time);
+    if (gfx_.particles) {
+        DrawLeaves();
+        UpdateMotes(world, view, dt);
+        DrawMotes(time);
+    }
+    DrawWeatherAir(time);
 
     // 6. Big flashes above the canopy, then health bars and floating "+3 Wood" texts.
     if (scene.session != nullptr) DrawIgnitedProps(*scene.session, world);
@@ -426,6 +457,12 @@ void WorldRenderer::RenderOverlays(const World& world, const CameraController& c
     if (assets_ == nullptr || !haveCamera_) return;
     const Player* player = scene.player;
     const auto& props = world.Props();
+    if (!lit_ && env_.ambient.x + env_.ambient.y + env_.ambient.z < 2.98f) {  // no lighting pass: the time of day still tints the world
+        auto byte = [](float v) { return static_cast<unsigned char>(Clamp(v, 0.0f, 1.0f) * 255.0f); };
+        BeginBlendMode(BLEND_MULTIPLIED);
+        DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), Color{byte(env_.ambient.x), byte(env_.ambient.y), byte(env_.ambient.z), 255});
+        EndBlendMode();
+    }
     BeginMode2D(renderCamera_);
     if (scene.session != nullptr) DrawOverheadBars(*scene.session, scene.font, time);
     if (scene.session != nullptr) DrawNpcOverheads(*scene.session, scene.font, time);
@@ -451,7 +488,7 @@ void WorldRenderer::RenderOverlays(const World& world, const CameraController& c
     }
 
     EndMode2D();
-    DrawAtmosphere(world, camera);
+    if (!lit_) DrawAtmosphere(world, camera);
 }
 
 void WorldRenderer::DrawPropShadow(const WorldProp& p, float g) {
@@ -491,11 +528,11 @@ void WorldRenderer::DrawPropShadow(const WorldProp& p, float g) {
 
 void WorldRenderer::DrawObjectProp(const WorldProp& p, Vector2 pos, float g, float time) {
     if (p.kind == PropKind::Bush || p.kind == PropKind::BerryBush) {
-        const float breathe = 1.0f + 0.02f * std::sin(time * 1.3f + p.phase);
+        const float breathe = 1.0f + 0.02f * wind_ * std::sin(time * 1.3f + p.phase);
         DrawSprite(assets_->Get(PropSprite(p)), pos, p.radius * breathe, 0.0f, gfx::WithAlpha(WHITE, drawAlpha_));
     } else if (p.kind == PropKind::Reed) {
         // Reeds bend in the breeze; a second, faster ripple keeps them alive.
-        const float sway = std::sin(time * 1.1f + p.phase) * 5.0f + std::sin(time * 2.7f + p.phase * 2.0f) * 1.5f;
+        const float sway = (std::sin(time * 1.1f + p.phase) * 5.0f + std::sin(time * 2.7f + p.phase * 2.0f) * 1.5f) * wind_;
         DrawSprite(assets_->Get(PropSprite(p)), pos, p.radius, p.rotation + sway, gfx::WithAlpha(WHITE, drawAlpha_));
     } else if (p.kind == PropKind::Rock && Standing(p)) {
         DrawSprite(assets_->Get(PropSprite(p)), pos, p.radius * g, 0.0f, gfx::WithAlpha(WHITE, drawAlpha_));
@@ -513,7 +550,7 @@ void WorldRenderer::DrawObjectProp(const WorldProp& p, Vector2 pos, float g, flo
 void WorldRenderer::DrawCanopy(const WorldProp& p, Vector2 pos, float g, float alpha, float time, float shake) {
     // Wind: a slow drift plus a tiny rotation; the canopy is never rotated far, so its
     // baked top-left lighting stays consistent with the rest of the world.
-    const float wind = std::sin(time * 0.7f + p.phase);
+    const float wind = std::sin(time * 0.7f + p.phase) * wind_;
     float sway = wind * 1.0f + shake * 6.0f * std::sin(time * 45.0f);
     const Vector2 drift{wind * p.radius * 0.012f, std::sin(time * 0.9f + p.phase * 1.3f) * p.radius * 0.006f};
     const float breathe = 1.0f + 0.008f * std::sin(time * 1.1f + p.phase);
@@ -532,8 +569,8 @@ void WorldRenderer::DrawScenery(const WorldProp& p, float time, SceneryLayer lay
     switch (def.anim) {
         case SceneryAnim::Sway:
             rotation += std::sin(time * (def.layer == SceneryLayer::Canopy ? 0.7f : 1.4f) + p.phase) *
-                        (def.layer == SceneryLayer::Canopy ? 1.0f : 4.0f);
-            if (def.layer == SceneryLayer::Canopy) pos.x += std::sin(time * 0.7f + p.phase) * p.radius * 0.012f;
+                        (def.layer == SceneryLayer::Canopy ? 1.0f : 4.0f) * wind_;
+            if (def.layer == SceneryLayer::Canopy) pos.x += std::sin(time * 0.7f + p.phase) * p.radius * 0.012f * wind_;
             break;
         case SceneryAnim::Breathe: radius *= 1.0f + 0.02f * std::sin(time * 1.3f + p.phase); break;
         case SceneryAnim::Bob: pos.y += std::sin(time * 1.2f + p.phase) * 1.5f; break;
@@ -580,8 +617,10 @@ void WorldRenderer::UpdateMotes(const World& world, Rectangle view, float dt) {
     motes_.erase(std::remove_if(motes_.begin(), motes_.end(), [](const Mote& m) { return m.life <= 0.0f; }), motes_.end());
     if (!t.Valid()) return;
     // Spawn at random points of the view; the biome there decides what drifts through the air.
-    moteSpawn_ += dt * 70.0f;
-    while (moteSpawn_ >= 1.0f && motes_.size() < 170) {
+    // Fireflies come out over the forest and the coast at night; rain keeps them away.
+    const float fireflies = env_.night * (1.0f - Clamp(env_.weather.rain * 2.0f, 0.0f, 1.0f));
+    moteSpawn_ += dt * 70.0f * Amount();
+    while (moteSpawn_ >= 1.0f && motes_.size() < static_cast<std::size_t>(170.0f * Amount())) {
         moteSpawn_ -= 1.0f;
         const Vector2 p{view.x - 100.0f + (view.width + 200.0f) * AmbientRand(ambientRng_),
                         view.y - 100.0f + (view.height + 200.0f) * AmbientRand(ambientRng_)};
@@ -610,7 +649,12 @@ void WorldRenderer::UpdateMotes(const World& world, Rectangle view, float dt) {
                                                    : Vector2{18.0f, 24.0f + 14.0f * AmbientRand(ambientRng_)};
             m.size = m.kind == MoteKind::Ember ? 2.6f + 2.0f * AmbientRand(ambientRng_) : 2.4f + 1.6f * AmbientRand(ambientRng_);
             m.maxLife = m.life = 3.0f + 3.0f * AmbientRand(ambientRng_);
-        } else if (r < t.BiomeWeight(p, Biome::AzureCoast) * 0.012f) {
+        } else if (r < (t.BiomeWeight(p, Biome::VerdantForest) * 0.22f + t.BiomeWeight(p, Biome::AzureCoast) * 0.08f) * fireflies) {
+            m.kind = MoteKind::Firefly;
+            m.velocity = Scale(FromAngle(AmbientRand(ambientRng_) * kTau), 14.0f + 14.0f * AmbientRand(ambientRng_));
+            m.size = 2.6f + 0.8f * AmbientRand(ambientRng_);
+            m.maxLife = m.life = 4.0f + 5.0f * AmbientRand(ambientRng_);
+        } else if (r < t.BiomeWeight(p, Biome::AzureCoast) * 0.012f * (1.0f - env_.night)) {
             m.kind = MoteKind::Gull;
             m.position = {view.x - 60.0f, view.y + view.height * AmbientRand(ambientRng_)};
             m.velocity = {150.0f + 50.0f * AmbientRand(ambientRng_), -20.0f + 40.0f * AmbientRand(ambientRng_)};
@@ -712,8 +756,8 @@ void WorldRenderer::UpdateAmbient(const World& world, Rectangle view, float dt) 
         const WorldProp& p = world.Props()[static_cast<std::size_t>(id)];
         if ((p.kind == PropKind::Tree || p.kind == PropKind::WallTree) && p.active) ++canopies;
     }
-    leafSpawn_ += dt * std::min(6.0f, 0.12f * static_cast<float>(canopies));
-    while (leafSpawn_ >= 1.0f && leaves_.size() < 36 && canopies > 0) {
+    leafSpawn_ += dt * std::min(6.0f, 0.12f * static_cast<float>(canopies)) * Amount() * (0.4f + 0.6f * wind_);
+    while (leafSpawn_ >= 1.0f && leaves_.size() < static_cast<std::size_t>(36.0f * Amount()) && canopies > 0) {
         leafSpawn_ -= 1.0f;
         int pick = static_cast<int>(AmbientRand(ambientRng_) * static_cast<float>(canopies));
         for (int id : visible_) {
@@ -722,7 +766,7 @@ void WorldRenderer::UpdateAmbient(const World& world, Rectangle view, float dt) 
             FallingLeaf l;
             const float a = AmbientRand(ambientRng_) * kTau;
             l.position = Add(p.position, Scale(FromAngle(a), p.radius * (0.3f + 0.6f * AmbientRand(ambientRng_))));
-            l.drift = {14.0f + 22.0f * AmbientRand(ambientRng_), 26.0f + 20.0f * AmbientRand(ambientRng_)};
+            l.drift = {(14.0f + 22.0f * AmbientRand(ambientRng_)) * (wind_ * 2.0f - 1.0f), 26.0f + 20.0f * AmbientRand(ambientRng_)};
             l.maxLife = l.life = 3.2f + 2.0f * AmbientRand(ambientRng_);
             l.spin = (AmbientRand(ambientRng_) - 0.5f) * 3.0f;
             l.angle = AmbientRand(ambientRng_) * 360.0f;
@@ -754,7 +798,7 @@ void WorldRenderer::UpdateAmbient(const World& world, Rectangle view, float dt) 
                                           return b.life <= 0.0f || !RectsOverlap(Expand(view, 300.0f), {b.position.x, b.position.y, 1.0f, 1.0f});
                                       }),
                        butterflies_.end());
-    butterflySpawn_ += dt * 0.35f;
+    butterflySpawn_ += dt * 0.35f * (1.0f - env_.night) * (1.0f - Clamp(env_.weather.rain * 2.0f, 0.0f, 1.0f));  // asleep at night and in the rain
     if (butterflySpawn_ >= 1.0f && butterflies_.size() < 5) {
         butterflySpawn_ = 0.0f;
         const Vector2 p{view.x + view.width * AmbientRand(ambientRng_), view.y + view.height * AmbientRand(ambientRng_)};

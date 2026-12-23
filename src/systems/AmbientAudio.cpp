@@ -5,6 +5,7 @@
 
 #include "core/MathUtils.h"
 #include "systems/AudioSystem.h"
+#include "systems/SfxHeavy.h"
 #include "world/World.h"
 
 namespace elymon {
@@ -148,6 +149,77 @@ Buffer LavaPop(Rng& rng) {
     return b;
 }
 
+// ---- Weather (2026-12-22) ----
+namespace hv = sfx::heavy;
+
+// Steady rain on leaves and soil: a soft wide hush with single dull drops in it.
+Buffer Rain(Rng& rng) {
+    const float length = 6.0f;
+    Buffer b = Make(length);
+    Noise(b, rng, 0.0f, length, 0.55f, {0.4f, length, 1.0f}, Filter::BandPass, 1500.0f, 1650.0f, 0.5f);
+    Noise(b, rng, 0.0f, length, 0.35f, {0.4f, length, 1.0f}, Filter::BandPass, 620.0f, 560.0f, 0.6f);
+    Crackle(b, rng, 0.0f, length, 90.0f, 0.22f, 0.008f, 1500.0f, 0.6f);
+    Bubbles(b, rng, 0.0f, length, 10.0f, 0.07f, 700.0f, 1500.0f);
+    LowPass(b, 5200.0f);
+    Tremolo(b, 0.0f, length, 0.33f, 0.15f);
+    MakeLoopable(b, 1.2f);
+    Normalize(b, 0.55f);
+    return b;
+}
+// A downpour: the same rain, closer and heavier, drumming on the ground.
+Buffer HeavyRain(Rng& rng) {
+    const float length = 7.0f;
+    Buffer b = Make(length);
+    Noise(b, rng, 0.0f, length, 0.60f, {0.4f, length, 1.0f}, Filter::BandPass, 1150.0f, 1250.0f, 0.45f);
+    Noise(b, rng, 0.0f, length, 0.60f, {0.4f, length, 1.0f}, Filter::BandPass, 420.0f, 380.0f, 0.6f);
+    Noise(b, rng, 0.0f, length, 0.40f, {0.4f, length, 1.0f}, Filter::LowPass, 240.0f, 220.0f, 0.7f);
+    Crackle(b, rng, 0.0f, length, 220.0f, 0.24f, 0.010f, 1100.0f, 0.6f);
+    LowPass(b, 4200.0f);
+    Tremolo(b, 0.0f, length, 0.29f, 0.28f);  // sheets of rain passing
+    MakeLoopable(b, 1.4f);
+    Normalize(b, 0.62f);
+    return b;
+}
+// The gale of a blizzard: a broad roar with a low howl that rises and falls.
+Buffer Blizzard(Rng& rng) {
+    const float length = 9.0f;
+    Buffer b = Make(length);
+    hv::Roar(b, rng, 0.0f, length, 0.85f, 150.0f, 900.0f, 0.6f);
+    Noise(b, rng, 0.0f, length, 0.45f, {0.6f, length, 1.0f}, Filter::BandPass, 430.0f, 620.0f, 5.0f);
+    Noise(b, rng, 0.0f, length, 0.22f, {0.6f, length, 1.0f}, Filter::BandPass, 2300.0f, 2700.0f, 0.7f);
+    Tremolo(b, 0.0f, length, 0.24f, 0.55f);
+    MakeLoopable(b, 1.6f);
+    Normalize(b, 0.60f);
+    return b;
+}
+// A summer night: crickets answering each other far off, over still air.
+Buffer Night(Rng& rng) {
+    const float length = 8.0f;
+    Buffer b = Make(length);
+    Noise(b, rng, 0.0f, length, 0.35f, {0.6f, length, 1.0f}, Filter::LowPass, 260.0f, 240.0f, 0.7f);
+    for (int cricket = 0; cricket < 3; ++cricket) {
+        const float pitch = 3300.0f + 480.0f * static_cast<float>(cricket) + rng.Range(-60.0f, 60.0f);
+        const float every = rng.Range(0.75f, 1.15f), loud = 0.16f - 0.04f * static_cast<float>(cricket);
+        for (float at = rng.Range(0.1f, 0.7f); at < length - 0.5f; at += every * rng.Range(0.92f, 1.10f)) {
+            for (int k = 0; k < 4; ++k) Tone(b, at + 0.055f * static_cast<float>(k), 0.038f, pitch, pitch * 1.01f, loud, {0.006f, 0.012f, 0.012f}, Wave::Sine);
+        }
+    }
+    MakeLoopable(b, 0.8f);
+    Normalize(b, 0.42f);
+    return b;
+}
+// Thunder of the sky: deep booms and a long roll, no electric crack (the owner's standard for every thunder here).
+Buffer SkyThunder(Rng& rng, int variation) {
+    const float length = 5.2f;
+    Buffer b = Make(length);
+    const float size = 1.15f - 0.15f * static_cast<float>(variation);
+    hv::Boom(b, rng, 0.02f, 1.0f, size, 1.0f, 0.22f);
+    hv::Boom(b, rng, 0.45f + rng.Range(0.0f, 0.15f), 0.75f, size * 0.85f, 0.9f, 0.15f);
+    if (variation != 1) hv::Boom(b, rng, 1.10f + rng.Range(0.0f, 0.25f), 0.5f, size * 0.75f, 0.85f, 0.10f);
+    hv::Rumble(b, rng, 0.35f, length - 0.6f, 0.75f, 50.0f, 300.0f, 0.42f, true);
+    return hv::Finish(b, 0.85f, 1.2f, 1.8f, 42.0f, 1200.0f);
+}
+
 // The world is about to shift: a deep swell with a rising airy shimmer (no melody).
 Buffer ShiftWarning(Rng& rng) {
     const float length = 2.4f;
@@ -203,6 +275,11 @@ std::vector<SkillSoundRecipe> EnvironmentSoundRecipes() {
         {"ambient/gull", [](Rng& rng, int v) { return Gull(rng, v); }, 2},
         {"ambient/ice_creak", [](Rng& rng, int) { return IceCreak(rng); }, 2},
         {"ambient/lava_pop", [](Rng& rng, int) { return LavaPop(rng); }, 3},
+        {"weather/rain", [](Rng& rng, int) { return Rain(rng); }, 1},
+        {"weather/heavy_rain", [](Rng& rng, int) { return HeavyRain(rng); }, 1},
+        {"weather/blizzard", [](Rng& rng, int) { return Blizzard(rng); }, 1},
+        {"weather/thunder", [](Rng& rng, int v) { return SkyThunder(rng, v); }, 3},
+        {"ambient/night", [](Rng& rng, int) { return Night(rng); }, 1},
     };
 }
 
@@ -210,7 +287,8 @@ void RegisterEnvironmentSounds(AudioSystem& audio) {
     for (const auto& r : EnvironmentSoundRecipes()) audio.RegisterRecipe(r.name, r.render, r.variations);
 }
 
-void AmbientAudio::Update(float dt, AudioSystem& audio, const World& world, Vector2 listener) {
+void AmbientAudio::Update(float dt, AudioSystem& audio, const World& world, Vector2 listener, const EnvironmentState& env,
+                          float thunder) {
     if (!audio.Enabled()) return;
     const Terrain& terrain = world.GetTerrain();
     std::uniform_real_distribution<float> unit(0.0f, 1.0f);
@@ -225,23 +303,49 @@ void AmbientAudio::Update(float dt, AudioSystem& audio, const World& world, Vect
                                    "ambient/dunes_wind", "ambient/waves", "ambient/lava"};
     static const float kBedGain[6] = {0.24f, 0.26f, 0.22f, 0.20f, 0.30f, 0.26f};
     const float forest = terrain.Valid() ? terrain.Forest(listener) : 0.5f;
-    for (int b = 0; b < 6; ++b) {
-        const float weight = terrain.Valid() ? terrain.BiomeWeight(listener, static_cast<Biome>(b)) : (b == 0 ? 1.0f : 0.0f);
-        float target = weight * kBedGain[b];
-        if (b == 0) target *= 0.58f + 0.42f * (1.0f - forest);
-        float& volume = bedVolume_[static_cast<std::size_t>(b)];
+    // A loop that is only alive while it can be heard; `volume` eases to `target`.
+    auto keep = [&](int& handle, float& volume, const char* name, float target) {
         volume = Approach(volume, target, dt * 0.2f);
-        int& handle = beds_[static_cast<std::size_t>(b)];
         if (volume > 0.004f) {
             if (!audio.LoopActive(handle)) {
                 bed.volume = volume;
-                handle = audio.StartLoop(kBeds[b], bed, 2.0f);
+                handle = audio.StartLoop(name, bed, 2.0f);
             }
             audio.SetLoopVolume(handle, volume);
         } else if (audio.LoopActive(handle)) {
             audio.StopLoop(handle, 1.0f);
             handle = 0;
         }
+    };
+    const WeatherLook& w = env.weather;
+    const float gust = 1.0f + 0.9f * std::max(0.0f, w.wind - 0.15f);
+    for (int b = 0; b < 6; ++b) {
+        const float weight = terrain.Valid() ? terrain.BiomeWeight(listener, static_cast<Biome>(b)) : (b == 0 ? 1.0f : 0.0f);
+        float target = weight * kBedGain[b];
+        if (b == 0) target *= 0.58f + 0.42f * (1.0f - forest);
+        if (b == 0 || b == 1 || b == 3) target *= gust;
+        keep(beds_[static_cast<std::size_t>(b)], bedVolume_[static_cast<std::size_t>(b)], kBeds[b], target);
+    }
+
+    // Weather and night. Heavy rain takes over from rain instead of adding to it.
+    const float heavy = Clamp((w.rain - 0.6f) / 0.3f, 0.0f, 1.0f);
+    const float warm = terrain.Valid() ? terrain.BiomeWeight(listener, Biome::VerdantForest) + 0.7f * terrain.BiomeWeight(listener, Biome::GoldenDunes) +
+                                             0.4f * terrain.BiomeWeight(listener, Biome::AzureCoast)
+                                       : 1.0f;
+    const std::array<std::pair<const char*, float>, kWeatherBeds> sky{{
+        {"weather/rain", 0.34f * Clamp(w.rain / 0.6f, 0.0f, 1.0f) * (1.0f - 0.65f * heavy)},
+        {"weather/heavy_rain", 0.44f * heavy},
+        {"weather/blizzard", 0.42f * Clamp((w.snow - 0.5f) / 0.5f, 0.0f, 1.0f) * w.wind},
+        {"ambient/night", 0.20f * env.night * warm * (1.0f - Clamp(w.rain * 2.0f, 0.0f, 1.0f))}}};
+    for (std::size_t i = 0; i < sky.size(); ++i) keep(weatherBeds_[i], weatherVolume_[i], sky[i].first, sky[i].second);
+    if (thunder > 0.0f) {
+        SoundParams p;
+        p.priority = SoundPriority::Ambient;
+        p.volume = 0.80f * thunder;
+        p.pitch = Lerp(0.82f, 1.0f, thunder);  // further away: deeper
+        p.pitchJitter = 0.05f;
+        p.maxVoices = 2;
+        audio.Play("weather/thunder", p);
     }
 
     // Water: one bed on the closest lake or river point (distance attenuation does the rest).
@@ -288,10 +392,10 @@ void AmbientAudio::Update(float dt, AudioSystem& audio, const World& world, Vect
         const char* call = nullptr;
         switch (biome) {
             case Biome::VerdantForest:
-                if (there > 0.25f || unit(rng_) < 0.35f) call = "ambient/bird";
+                if (env.night < 0.5f && w.rain < 0.5f && (there > 0.25f || unit(rng_) < 0.35f)) call = "ambient/bird";
                 p.volume = 0.26f + 0.12f * there;
                 break;
-            case Biome::AzureCoast: call = "ambient/gull"; p.volume = 0.28f; break;
+            case Biome::AzureCoast: if (env.night < 0.5f && w.rain < 0.7f) call = "ambient/gull"; p.volume = 0.28f; break;
             case Biome::FrozenTundra: if (unit(rng_) < 0.5f) call = "ambient/ice_creak"; p.volume = 0.24f; break;
             case Biome::ShadowWoods: call = "ambient/bird"; p.volume = 0.12f; p.pitchJitter = 0.3f; break;
             case Biome::InfernoHighlands: call = "ambient/lava_pop"; p.volume = 0.3f; break;
@@ -307,6 +411,11 @@ void AmbientAudio::Stop(AudioSystem& audio) {
         handle = 0;
     }
     bedVolume_.fill(0.0f);
+    for (int& handle : weatherBeds_) {
+        if (audio.LoopActive(handle)) audio.StopLoop(handle, 0.5f);
+        handle = 0;
+    }
+    weatherVolume_.fill(0.0f);
     if (audio.LoopActive(water_)) audio.StopLoop(water_, 0.5f);
     water_ = 0;
 }

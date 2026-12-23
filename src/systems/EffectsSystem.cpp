@@ -19,6 +19,37 @@ Color MixColor(Color a, Color b, float t) {
 }
 }  // namespace
 
+Color RampTone(VfxRamp ramp, int tone) {
+    static constexpr unsigned int kTones[static_cast<std::size_t>(VfxRamp::Count)][4] = {
+        // Fire: a sharp orange fox, coals under ash, tiger orange, sunlight, red-hot skin
+        {0x9C2410, 0xFF6A1C, 0xFFC03A, 0xFFF6CC}, {0x4A1810, 0xCC3C14, 0xFF8C2C, 0xFFE394}, {0x64140A, 0xF4560E, 0xFFA420, 0xFFF1B4},
+        {0x96500A, 0xF79C16, 0xFFDA50, 0xFFFCE0}, {0x5E0E2C, 0xE2322C, 0xFF7E2C, 0xFFE684},
+        // Ice: feather frost, powder snow, deep glacier, moonlit silver, northern lights
+        {0x3C80C8, 0x8ED6FF, 0xD6F5FF, 0xFFFFFF}, {0x74AADE, 0xC2E7FF, 0xF0FAFF, 0xFFFFFF}, {0x1C5CA0, 0x4CAEF0, 0xA6E4FF, 0xF4FFFF},
+        {0x4E70A4, 0x9EC6F2, 0xDEEFFF, 0xFFFFFF}, {0x3A3E9E, 0x2FCFB4, 0x9CF6CE, 0xF2FFF8},
+        // Water: clear bubbles, old green sea, river mud, ink, deep blue
+        {0x2A7CCE, 0x60BCFF, 0xB2EBFF, 0xFFFFFF}, {0x0C6474, 0x1FB0B2, 0x8AEFDA, 0xF4FFF8}, {0x26462E, 0x5A8A62, 0xAACB98, 0xF0F8D8},
+        {0x12142E, 0x32387A, 0x7C7ACC, 0xDCD4FF}, {0x0E3C8A, 0x2A84E8, 0x82D3FF, 0xF4FCFF},
+        // Earth: wet mud, grey stone, savanna sand, iron ore, red clay
+        {0x3C2816, 0x7A5630, 0xB28C56, 0xE2C896}, {0x46423C, 0x8A8074, 0xC2B6A0, 0xF0E8D6}, {0x6A4C2A, 0xB28A52, 0xDEBE88, 0xF9EAC8},
+        {0x5A3A1E, 0xB67A3E, 0xEAB66A, 0xFFEDBE}, {0x5E3220, 0xAA663E, 0xDC9C68, 0xF9DAB4},
+        // Lightning: blue-white sprint, storm blue and gold, thunder gold, violet plasma, sky cyan
+        {0x1C4CB6, 0x48A6FF, 0xC6EFFF, 0xFFFFFF}, {0x12389A, 0x2C8AF2, 0xFFDA64, 0xFFFFFF}, {0x9C5C0A, 0xFFBA20, 0xFFEA8E, 0xFFFFFF},
+        {0x4A1CB6, 0x7C6CFF, 0x8EF1FF, 0xFFFFFF}, {0x0C5A98, 0x34C6F0, 0xBEFAFF, 0xFFFFFF},
+        // Poison: violet and lime, magenta sting, spider lime, frog azure and gold, septic yellow
+        {0x3C1466, 0x8A3CD2, 0xB6EE58, 0xF6FFD4}, {0x4A0E50, 0xAE30B4, 0xF07CE2, 0xFFE6FA}, {0x284A0C, 0x76B61C, 0xC8F050, 0xFCFFE4},
+        {0x0C1C58, 0x2E6EE0, 0x78E0FF, 0xFFE24C}, {0x2C380C, 0x76862A, 0xCACE52, 0xF8F6BC},
+        // ElemenStaff: leaf green, fire red, pale ice, deep blue, stone, gold, dark green venom; Warhammer gold
+        {0x1E5C22, 0x4FB63C, 0x9BE35C, 0xDDF7A6}, {0x8A1410, 0xEE4420, 0xFFA838, 0xFFF2BC}, {0x4680C2, 0x92D6FC, 0xDCF5FF, 0xFFFFFF}, {0x123A8E, 0x2C74E6, 0x86C6FF, 0xF2FBFF},
+        {0x45423E, 0x87827A, 0xC4BEB2, 0xF4EFE4}, {0x8E5A06, 0xF8B71E, 0xFFE884, 0xFFFFFF}, {0x0E3A1E, 0x23803C, 0x7FDB4C, 0xEBFFC0}, {0x7E400A, 0xFFA326, 0xFFDC76, 0xFFFFF0},
+        // Shared
+        {0x1E1A1A, 0x3E3836, 0x66605C, 0x96908A}, {0x8CA4B4, 0xC4D6E0, 0xEAF4F8, 0xFFFFFF}, {0x7A6446, 0xB49A70, 0xDCC8A0, 0xF8EED8},
+        {0x9CC4E4, 0xD6ECFA, 0xF6FCFF, 0xFFFFFF}, {0x5AA0DC, 0xB6E4FA, 0xECFAFF, 0xFFFFFF}, {0xB4B4BE, 0xE4E4EA, 0xFFFFFF, 0xFFFFFF},
+    };
+    const unsigned int c = kTones[static_cast<std::size_t>(ramp)][std::clamp(tone, 0, 3)];
+    return Color{static_cast<unsigned char>(c >> 16), static_cast<unsigned char>((c >> 8) & 255u), static_cast<unsigned char>(c & 255u), 255};
+}
+
 const char* VfxSpriteName(VfxSprite sprite) {
     switch (sprite) {
         case VfxSprite::None: return "none";
@@ -92,6 +123,7 @@ const char* VfxSpriteName(VfxSprite sprite) {
         case VfxSprite::ManeFlare: return "beast/mane_flare";
         case VfxSprite::HexShell: return "beast/hex_shell";
         case VfxSprite::Pincer: return "beast/pincer";
+        case VfxSprite::PincerLeft: return "beast/pincer_left";
         case VfxSprite::Stinger: return "beast/stinger";
         case VfxSprite::TigerSpirit: return "beast/tiger_spirit";
         case VfxSprite::FlameClaw: return "beast/flame_claw";
@@ -206,6 +238,9 @@ namespace {
 constexpr std::size_t kMaxDecals = 64;
 constexpr std::size_t kMaxShockwaves = 32;
 constexpr float kQualityDensity[4] = {0.35f, 0.65f, 1.0f, 1.3f};
+// Bodies of energy and broken ground alive at once, per VFX Quality.
+constexpr std::size_t kMaxFields[4] = {56, 90, 150, 220};
+constexpr std::size_t kMaxBreaks[4] = {1, 3, 6, 9};
 }  // namespace
 
 EffectsSystem::EffectsSystem(std::size_t maxParticles) : particles_(std::max<std::size_t>(16, maxParticles)) {}
@@ -279,6 +314,12 @@ void EffectsSystem::Emit(const VfxSpec& spec, Vector2 position, int count, float
         }
         p.delay = std::max(0.0f, spec.delay) + emitDelay_;
         p.mirror = spec.mirror;
+        if (spec.fall > 0.0f) {
+            p.fall = spec.fall;
+            p.vz = Random(spec.liftMin, std::max(spec.liftMin, spec.liftMax));
+            p.z = std::max(0.5f, spec.height);
+            p.bounce = spec.bounce;
+        }
         p.alive = true;
     }
 }
@@ -305,8 +346,37 @@ void EffectsSystem::Shockwave(const VfxShockwave& wave) {
     shockwaves_.push_back(wave);
 }
 
+void EffectsSystem::Field(const VfxField& field) {
+    // Low and Medium thin out the later beats of a skill; the blow itself is always drawn whole.
+    if (quality_ < 2 && emitDelay_ > 0.02f && ++thinned_ % (quality_ == 0 ? 2 : 4) == 0) return;
+    if (fields_.size() >= kMaxFields[quality_]) {  // full: the one nearest its end goes
+        fields_.erase(std::min_element(fields_.begin(), fields_.end(),
+                                       [](const VfxField& a, const VfxField& b) { return a.life - a.age + a.delay < b.life - b.age + b.delay; }));
+    }
+    fields_.push_back(field);
+    VfxField& f = fields_.back();
+    f.delay += emitDelay_;
+    f.age = 0.0f;
+    f.seed = Random(0.0f, 1.0f);
+}
+
+void EffectsSystem::Break(const VfxBreak& scar) {
+    // Too many: the one nearest its end is already closing, it goes.
+    if (breaks_.size() >= kMaxBreaks[quality_]) {
+        breaks_.erase(std::min_element(breaks_.begin(), breaks_.end(),
+                                       [](const VfxBreak& a, const VfxBreak& b) { return a.life - a.age < b.life - b.age; }));
+    }
+    breaks_.push_back(scar);
+    VfxBreak& b = breaks_.back();
+    b.delay += emitDelay_;
+    b.age = 0.0f;
+    b.seed = Random(1.0f, 900.0f);
+}
+
 void EffectsSystem::Clear() {
     for (Particle& p : particles_) p.alive = false;
+    fields_.clear();
+    breaks_.clear();
     decals_.clear();
     shockwaves_.clear();
     texts_.clear();
@@ -339,8 +409,38 @@ void EffectsSystem::Update(float dt) {
         p.position = Add(p.position, Scale(p.velocity, dt));
         p.velocity = Scale(p.velocity, std::exp(-p.drag * dt));
         p.angle += p.spin * dt;
+        if (p.fall > 0.0f && !p.landed) {
+            p.vz -= p.fall * dt;
+            p.z += p.vz * dt;
+            if (p.z <= 0.0f) {
+                p.z = 0.0f;
+                const float hit = -p.vz;
+                p.vz = hit * p.bounce;
+                p.velocity = Scale(p.velocity, 0.55f);
+                p.spin *= 0.5f;
+                if (p.bounce <= 0.0f) p.life = std::min(p.life, 0.10f);  // a drop: gone where it lands
+                if (p.vz < 26.0f) {                                      // a stone: lies still
+                    p.landed = true;
+                    p.vz = 0.0f;
+                    p.velocity = {0.0f, 0.0f};
+                    p.spin = 0.0f;
+                }
+            }
+        }
         ++alive_;
     }
+    for (VfxField& f : fields_) {
+        if (f.delay > 0.0f) { f.delay -= dt; continue; }
+        f.age += dt;
+        f.position = Add(f.position, Scale(f.velocity, dt));
+        f.velocity = Scale(f.velocity, std::exp(-f.drag * dt));
+    }
+    fields_.erase(std::remove_if(fields_.begin(), fields_.end(), [](const VfxField& f) { return f.age >= f.life; }), fields_.end());
+    for (VfxBreak& b : breaks_) {
+        if (b.delay > 0.0f) b.delay -= dt;
+        else b.age += dt;
+    }
+    breaks_.erase(std::remove_if(breaks_.begin(), breaks_.end(), [](const VfxBreak& b) { return b.age >= b.life; }), breaks_.end());
     for (VfxDecal& d : decals_) {
         if (d.delay > 0.0f) d.delay -= dt;
         else d.life -= dt;

@@ -191,7 +191,10 @@ DialogueScreen::Action DialogueScreen::Draw(ui::Context& ctx, const InputManager
     if (!primary.empty()) {
         primaryClicked = ui::Button(ctx, {bx, by, bw, bh}, primary, anims_[0], true, primaryEnabled, tip, ctx.S(26.0f));
     }
-    if (input.IsPressed(elymon::Action::MenuConfirm) && !primary.empty() && primaryEnabled) primaryClicked = true;
+    if (input.IsPressed(elymon::Action::MenuConfirm) && !primary.empty() && primaryEnabled) {
+        primaryClicked = true;
+        ctx.sound = ui::Sound::Click;
+    }
     if (input.IsPressed(elymon::Action::MenuBack) || input.IsPressed(elymon::Action::Pause)) return Action::Close;
     if (primaryClicked && !primary.empty()) {
         if (textTime_ * 55.0f < static_cast<float>(text.size()) && primaryAction == Action::None && page_ != 1) {
@@ -234,8 +237,11 @@ JournalScreen::Result JournalScreen::Draw(ui::Context& ctx, const InputManager& 
         if (ui::Button(ctx, {tx, ty, tw, th}, names[i], tabs_[i], tab_ == i, true, nullptr, ctx.S(24.0f))) tab_ = i;
         tx += tw + ctx.S(12.0f);
     }
-    if (input.IsPressed(Action::MenuLeft)) tab_ = (tab_ + 2) % 3;
-    if (input.IsPressed(Action::MenuRight)) tab_ = (tab_ + 1) % 3;
+    const int turn = (input.IsPressed(Action::MenuRight) ? 1 : 0) - (input.IsPressed(Action::MenuLeft) ? 1 : 0);
+    if (turn != 0) {
+        tab_ = (tab_ + turn + 3) % 3;
+        ctx.sound = ui::Sound::Click;
+    }
     const Rectangle list{panel.x + pad, ty + th + ctx.S(16.0f), w - pad * 2.0f, h - (ty + th + ctx.S(16.0f) - panel.y) - ctx.S(96.0f)};
     DrawRectangleRounded(list, 0.03f, 6, Color{10, 12, 16, 150});
     float y = list.y + ctx.S(12.0f);

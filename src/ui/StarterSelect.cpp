@@ -183,6 +183,7 @@ void StarterSelect::DrawCard(ui::Context& ctx, int i, Rectangle r) {
         if (ctx.mousePressed) {
             selected_ = i;
             nameFocused_ = false;
+            ctx.sound = ui::Sound::Click;
         }
     }
 }
@@ -292,6 +293,7 @@ void StarterSelect::DrawNameBox(ui::Context& ctx, Rectangle r) {
     const bool hovered = CheckCollisionPointRec(ctx.mouse, r);
     if (hovered) ctx.wantsHandCursor = true;
     if (ctx.mousePressed) nameFocused_ = hovered;
+    if (ctx.mousePressed && hovered) ctx.sound = ui::Sound::Click;
     ui::DrawPanel(r, ctx.S(14.0f), ctx.S(nameFocused_ ? 3.0f : 2.0f), Color{10, 12, 16, 230},
                   nameFocused_ ? Color{255, 200, 70, 255} : (hovered ? theme::kBorderHover : theme::kBorder));
     const float size = ctx.S(26.0f);

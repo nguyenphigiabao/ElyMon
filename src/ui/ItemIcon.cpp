@@ -72,6 +72,7 @@ const char* ItemShortName(ItemId id) {
         case ItemId::DualDaggers: return "Daggers";
         case ItemId::Warhammer: return "Hammer";
         case ItemId::Greatsword: return "Great Sword";
+        case ItemId::StarfallGlaive: return "Glaive";
         case ItemId::None:
         case ItemId::Count: return "";
         default: return GetItemInfo(id).name.c_str();

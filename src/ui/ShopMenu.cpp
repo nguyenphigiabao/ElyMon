@@ -191,6 +191,7 @@ int ShopMenu::DrawList(ui::Context& ctx, const Inventory& inventory, const std::
 }
 
 namespace {
+constexpr float kGlaiveCardH = 240.f;
 std::string GearStatLine(ItemId item) {
     const ArmorPiece a = ArmorPieceOf(item);
     if (a.set != ArmorSet::None) return "Armor +" + std::to_string(a.armor) + "    Max HP +" + std::to_string(a.hp);
@@ -215,6 +216,87 @@ std::string GearStatLine(ItemId item) {
     }
 }
 }  // namespace
+
+int ShopMenu::DrawGlaiveCard(ui::Context& ctx, const GameSession& session, const ShopOffer& offer, int index, const AssetManager& assets,
+                             float left, float top, float scale, float x, float y) {
+    auto P = [&](float px, float py) { return Vector2{left + px * scale, top + py * scale}; };
+    auto rect = [&](float rx, float ry, float w, float h) { return Rectangle{left + rx * scale, top + ry * scale, w * scale, h * scale}; };
+    auto label = [&](const std::string& text, float lx, float ly, float size, Color color) {
+        ui::DrawTextOutlined(*ctx.font, text, P(lx, ly), size * scale, color, ui::theme::kOutline, 1.5f * scale);
+    };
+    auto width = [&](const std::string& text, float size) { return ui::MeasureText(*ctx.font, text, size * scale).x / scale; };
+    const Inventory& inv = session.GetPlayer().Items();
+    const WeaponDef& w = WeaponOf(offer.item);
+    const TradeResult result = session.CheckShopBuy(offer);
+    const bool owned = inv.Has(offer.item);  // also below Lv 40 (a death resets the level; a chest may still hold it)
+    const bool equipped = owned && session.HeldWeapon() == w.kind;  // weapons are equipped by holding them
+    const bool locked = !owned && result == TradeResult::LevelTooLow;
+    const Color cyan{130, 224, 255, 255}, soft{206, 216, 236, 255};
+
+    ui::DrawPanel(rect(x, y, 984, kGlaiveCardH), 16 * scale, 3 * scale, Color{18, 24, 44, 245}, equipped ? ui::theme::kGoldLight : ui::theme::kGold);
+    const Vector2 ic = P(x + 100, y + 94);
+    DrawCircleGradient(ic, 92 * scale, Color{70, 170, 255, 70}, Color{70, 170, 255, 0});
+    DrawItemIcon(assets, offer.item, 0, ic, 172 * scale, locked ? Color{150, 152, 168, 255} : WHITE);
+
+    const float tx = x + 208;
+    label(w.name, tx, y + 10, 30, ui::theme::kGoldLight);
+    label("Legendary  |  Celestial", tx + width(w.name, 30) + 18, y + 19, 18, cyan);
+    label(w.description, tx, y + 44, 17, soft);
+    char stats[140];
+    std::snprintf(stats, sizeof(stats), "Damage %.0f    Speed %.2f/s (Medium)    Range %.0f (Wide)    Crit %.0f%%    3-hit combo", w.damage,
+                  1.0f / w.interval, w.reach, w.critChance * 100.0f);
+    label(stats, tx, y + 69, 19, cyan);
+    char line[190];
+    label("Passive", tx, y + 98, 17, ui::theme::kGold);
+    std::snprintf(line, sizeof(line), "Astral Resonance: %d swings that hit fill the core; the next swing also", kGlaiveEnergyMax);
+    label(line, tx + 78, y + 98, 17, soft);
+    std::snprintf(line, sizeof(line), "releases an Astral Wave (%.0f damage, passes through every enemy).", kAstralWaveDamage);
+    label(line, tx + 78, y + 118, 17, soft);
+    label("Special", tx, y + 142, 17, ui::theme::kGold);
+    std::snprintf(line, sizeof(line), "%s (hold LMB, release when charged): %.0f damage to everything", w.charged, w.chargedDamage);
+    label(line, tx + 78, y + 142, 17, soft);
+    std::snprintf(line, sizeof(line), "around you. Cooldown %.0f s.", kNovaCooldown);
+    label(line, tx + 78, y + 162, 17, soft);
+
+    // What it takes: level, Gold, then the Celestial materials (icon, have / need).
+    const float cy = y + 198;
+    const std::string lv = "Lv " + std::to_string(offer.level);
+    label(lv, x + 20, cy, 20, locked ? ui::theme::kBad : ui::theme::kGood);
+    float cx = x + 20 + width(lv, 20) + 20;
+    const std::string gold = std::to_string(offer.buyGold) + " Gold";
+    label(gold, cx, cy, 20, owned ? ui::theme::kTextMuted : inv.gold >= offer.buyGold ? ui::theme::kGoldLight : ui::theme::kBad);
+    cx += width(gold, 20) + 18;
+    const std::pair<ItemId, int> costs[3] = {{offer.costItem, offer.costCount}, {offer.costItem2, offer.costCount2}, {offer.costItem3, offer.costCount3}};
+    for (const auto& [item, need] : costs) {
+        if (item == ItemId::None || need <= 0) continue;
+        const int have = inv.Count(item);
+        DrawItemIcon(assets, item, 0, P(cx + 14, cy + 12), 32 * scale, WHITE);
+        const std::string t = GetItemInfo(item).name + " " + std::to_string(std::min(have, 999)) + "/" + std::to_string(need);
+        label(t, cx + 33, cy + 2, 17, owned ? ui::theme::kTextMuted : have >= need ? ui::theme::kGood : ui::theme::kBad);
+        cx += 33 + width(t, 17) + 16;
+    }
+
+    std::string status = "Available";
+    Color statusColor = ui::theme::kGood;
+    if (equipped) { status = "Equipped"; statusColor = ui::theme::kGoldLight; }
+    else if (owned) { status = "Owned"; statusColor = Color{150, 220, 140, 255}; }
+    else if (locked) { status = "Locked"; statusColor = ui::theme::kBad; }
+    else if (result == TradeResult::InsufficientGold) { status = "Need Gold"; statusColor = ui::theme::kWarn; }
+    else if (result == TradeResult::InsufficientItems) { status = "Need materials"; statusColor = ui::theme::kWarn; }
+    else if (result == TradeResult::InsufficientSpace) { status = "Bag full"; statusColor = ui::theme::kWarn; }
+    label(status, x + 966 - width(status, 19), y + 16, 19, statusColor);
+
+    std::string& tip = gearTips_[static_cast<std::size_t>(index) % gearTips_.size()];
+    tip = equipped ? "It is in your hand." : owned ? "It is in your bag: put it on the hotbar (Tab) and select its slot."
+          : locked ? "Reach Lv " + std::to_string(offer.level) + " to forge it."
+                   : "Forged from Celestial materials: wake Celestial crystals in the biomes and defeat what comes out.";
+    const bool can = result == TradeResult::Success;
+    const char* text = equipped ? "Equipped" : owned ? "Owned" : locked ? "Locked" : "Forge";
+    if (ui::Button(ctx, rect(x + 838, y + 184, 130, 46), text, buttons_[static_cast<std::size_t>(index)], false, can, tip.c_str(), 24) && can) {
+        return index;
+    }
+    return -1;
+}
 
 int ShopMenu::DrawGearCard(ui::Context& ctx, const GameSession& session, const ShopOffer& offer, int index, const AssetManager& assets,
                            float left, float top, float scale, float x, float y) {
@@ -275,8 +357,6 @@ int ShopMenu::DrawGearCard(ui::Context& ctx, const GameSession& session, const S
     else if (result == TradeResult::InsufficientGold) { status = "Need Gold"; statusColor = ui::theme::kWarn; }
     else if (result == TradeResult::InsufficientItems) { status = "Need materials"; statusColor = ui::theme::kWarn; }
     else if (result == TradeResult::InsufficientSpace) { status = "Bag full"; statusColor = ui::theme::kWarn; }
-    const float sw = ui::MeasureText(*ctx.font, status, 18 * scale).x / scale;
-    label(status, x + 469 - sw, y + 68, 18, statusColor);
 
     std::string& tip = gearTips_[static_cast<std::size_t>(index) % gearTips_.size()];
     tip = info.description;
@@ -290,8 +370,15 @@ int ShopMenu::DrawGearCard(ui::Context& ctx, const GameSession& session, const S
               "Boss +20); at 200 the ElemenStaff can be bought.";
     }
     if (owned) tip = equipped ? "You are wearing it." : "It is in your bag: equip it from the Inventory (Tab).";
+    const bool evolved = owned && offer.item == ItemId::ArcaneStaff && !inv.Has(ItemId::ArcaneStaff);  // the ElemenStaff took its place
+    if (evolved) {
+        status = "Evolved";
+        tip = "Your Arcane Staff became the ElemenStaff: the two are never carried together.";
+    }
+    const float sw = ui::MeasureText(*ctx.font, status, 18 * scale).x / scale;
+    label(status, x + 469 - sw, y + 68, 18, statusColor);
     const bool can = result == TradeResult::Success;
-    const char* text = equipped ? "Equipped" : owned ? "Owned" : locked ? "Locked" : "Buy";
+    const char* text = equipped ? "Equipped" : evolved ? "Evolved" : owned ? "Owned" : locked ? "Locked" : "Buy";
     if (ui::Button(ctx, rect(x + 333, y + 92, 136, 48), text, buttons_[static_cast<std::size_t>(index)], false, can, tip.c_str(), 24) && can) {
         return index;
     }
@@ -358,8 +445,13 @@ int ShopMenu::DrawEquipment(ui::Context& ctx, const GameSession& session, const 
     // Cards scroll with the mouse wheel (9 weapons do not fit in one page).
     constexpr float kTop = 244.f, kBottom = 636.f, kRow = 166.f;
     int total = 0;
-    for (const ShopOffer& o : offers) total += o.group == kGroupKeys[equipGroup_] ? 1 : 0;
-    const float maxScroll = std::max(0.f, ((total + 1) / 2) * kRow - (kBottom - kTop));
+    float featured = 0.f;  // the Starfall Glaive's wide card on top of the grid
+    for (const ShopOffer& o : offers) {
+        if (o.group != kGroupKeys[equipGroup_]) continue;
+        if (o.item == ItemId::StarfallGlaive) featured = kGlaiveCardH + 16.f;
+        else ++total;
+    }
+    const float maxScroll = std::max(0.f, featured + ((total + 1) / 2) * kRow - (kBottom - kTop));
     const Rectangle view = rect(20, kTop, 1010, kBottom - kTop);
     const bool overView = CheckCollisionPointRec(ctx.mouse, view);
     if (overView) scrollTarget_ -= GetMouseWheelMove() * kRow * 0.75f;
@@ -372,7 +464,14 @@ int ShopMenu::DrawEquipment(ui::Context& ctx, const GameSession& session, const 
     int n = 0;
     for (std::size_t i = 0; i < offers.size(); ++i) {
         if (offers[i].group != kGroupKeys[equipGroup_]) continue;
-        const float y = kTop + 6.f + (n / 2) * kRow - scroll_;
+        if (offers[i].item == ItemId::StarfallGlaive) {
+            const float gy = kTop + 6.f - scroll_;
+            if (gy + kGlaiveCardH < kTop) continue;
+            const int pick = DrawGlaiveCard(ctx, session, offers[i], static_cast<int>(i), assets, left, top, scale, 32.f, gy);
+            if (pick >= 0) choice = pick;
+            continue;
+        }
+        const float y = kTop + 6.f + featured + (n / 2) * kRow - scroll_;
         const float x = 32.f + (n % 2) * 501.f;
         ++n;
         if (y + 150.f < kTop || y > kBottom) continue;
@@ -424,7 +523,8 @@ int ShopMenu::DrawPets(ui::Context& ctx, const GameSession& session, const Asset
     const Color ec = CombatSystem::ElementColor(el);
     const bool open = session.PetShopUnlocked(el);
     if (open) {
-        label(std::string(ElementName(el)) + " page open. Each pet costs Gold and one attuned " + ElementName(el) + " Shard.", 32, 204, 20,
+        label(std::string(ElementName(el)) + " page open. Each pet costs Gold and one attuned " + ElementName(el) + " Shard, and joins at Lv " +
+                  std::to_string(GameSession::kShopPetLevel) + ".", 32, 204, 20,
               ui::theme::kGood);
     } else {
         int best = 0;

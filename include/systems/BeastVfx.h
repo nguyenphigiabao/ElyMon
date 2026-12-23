@@ -4,6 +4,7 @@
 
 #include "core/GameTypes.h"
 #include "raylib.h"
+#include "systems/VfxField.h"
 
 namespace elymon {
 class EffectsSystem;
@@ -35,6 +36,9 @@ private:
 };
 const std::string& CurrentBeastSignature();
 bool CurrentBeastUltimate();  // the skill playing is the pet's R
+VfxRamp PetRamp(const std::string& petId, VfxRamp otherwise);  // a Base Pet's own four tones
+// A Base Pet's own shot in flight (it borrows a starter's bolt); false: not one of them.
+bool BeastTravel(EffectsSystem&, Vector2 at, Vector2 velocity, float radius, float dt);
 // The current pet's personal hit mark (tiger flame rake, jaguar rosettes, boar tusks...); replaces the old
 // shared spark burst (that look belongs to the Execution Cleaver). power 1 = basic hit, ~1.4 skill, 2+ big
 // impact. Returns false when no Base Pet is set (the caller draws a plain element hit instead).

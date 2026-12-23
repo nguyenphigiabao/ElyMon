@@ -3,6 +3,8 @@
 // (the Warhammer's much later), ranged weapons fire projectiles kept in weaponShots_. Numbers in core/Weapons.cpp.
 #include <algorithm>
 #include <cmath>
+#include <iterator>
+#include <utility>
 
 #include "core/GameSession.h"
 #include "core/MathUtils.h"
@@ -27,6 +29,7 @@ float AttackDuration(WeaponKind w, bool charged) {
         case WeaponKind::ArcaneStaff:
         case WeaponKind::ElemenStaff: return charged ? 0.45f : 0.34f;
         case WeaponKind::CrystalLauncher: return charged ? 0.55f : 0.42f;
+        case WeaponKind::StarfallGlaive: return charged ? 1.15f : 0.48f;
         default: return 0.3f;
     }
 }
@@ -37,6 +40,7 @@ float StrikeDelay(WeaponKind w, bool charged) {
         case WeaponKind::DualDaggers: return 0.05f;
         case WeaponKind::Warhammer: return charged ? 0.42f : 0.3f;
         case WeaponKind::Spear: return 0.07f;
+        case WeaponKind::StarfallGlaive: return charged ? 0.74f : 0.17f;  // Nova: circle, crystals and spin come first
         default: return 0.0f;
     }
 }
@@ -51,6 +55,7 @@ const char* SoundKey(WeaponKind w) {
         case WeaponKind::Warhammer: return "hammer";
         case WeaponKind::Spear: return "spear";
         case WeaponKind::ElemenStaff: return "staff";
+        case WeaponKind::StarfallGlaive: return "glaive";
         default: return "greatsword";
     }
 }
@@ -92,6 +97,9 @@ void GameSession::ResetWeapons() {
     dashTime_ = 0.0f;
     dashWeapon_ = WeaponKind::None;
     chargedQueued_ = false;
+    glaiveEnergy_ = 0;
+    novaCooldown_ = 0.0f;
+    nova_ = {};
 }
 
 void GameSession::DevGiveWeapon(WeaponKind kind, bool select) {
@@ -174,6 +182,8 @@ void GameSession::UpdateWeapon(float dt, const FrameInput& input, World& world) 
     WeaponAnim& a = weaponAnim_;
     a.time += dt;
     a.cooldown = std::max(0.0f, a.cooldown - dt);
+    novaCooldown_ = std::max(0.0f, novaCooldown_ - dt);
+    nova_.age += dt;
     for (auto& g : stunGuard_) g.second -= dt;
     stunGuard_.erase(std::remove_if(stunGuard_.begin(), stunGuard_.end(), [](const auto& g) { return g.second <= 0.0f; }),
                      stunGuard_.end());
@@ -191,16 +201,19 @@ void GameSession::UpdateWeapon(float dt, const FrameInput& input, World& world) 
             wave.weapon = s.weapon;
             wave.kind = ShotKind::Wave;
             wave.charged = true;
+            const bool astral = s.weapon == WeaponKind::StarfallGlaive;
             wave.position = Add(player_.Position(), Scale(s.dir, player_.Radius() + 30.0f));
-            wave.velocity = Scale(s.dir, 1050.0f);
-            wave.range = w.chargedRange;
-            wave.damage = w.chargedDamage + WeaponBonus(w, 1);
+            wave.velocity = Scale(s.dir, astral ? 900.0f : 1050.0f);
+            wave.range = astral ? kAstralWaveRange : w.chargedRange;
+            wave.damage = (astral ? kAstralWaveDamage : w.chargedDamage) + WeaponBonus(w, 1);
             wave.radius = w.width * 0.5f;
             wave.pierce = 999;
             weaponShots_.push_back(wave);
+            if (astral) weaponvfx::AstralWave(effects_, wave.position, s.dir);
             PlaySfx(Sfx(s.weapon, "wave"), player_.Position(), SoundPriority::Skill, 0.9f);
         } else {
-            WeaponMelee(w, s.charged, s.dir);
+            if (s.charged && s.weapon == WeaponKind::StarfallGlaive) StarfallNova(w, world);
+            else WeaponMelee(w, s.charged, s.dir, s.step, s.energy);
         }
         s.delay = -100.0f;
     }
@@ -247,6 +260,7 @@ void GameSession::UpdateWeapon(float dt, const FrameInput& input, World& world) 
     const WeaponDef& w = GetWeaponDef(wk);
     a.interval = w.interval;
     if (wk == WeaponKind::ElemenStaff) weaponvfx::ElemenAura(effects_, staffElement_, player_.Position(), dt, auraAcc_);
+    const bool specialReady = wk != WeaponKind::StarfallGlaive || novaCooldown_ <= 0.0f;
     Vector2 aim = Sub(input.aimWorld, player_.Position());
     aimDistance_ = Length(aim);
     aim = Length(aim) > 1.0f ? Normalize(aim) : FromAngle(player_.Facing());
@@ -267,6 +281,10 @@ void GameSession::UpdateWeapon(float dt, const FrameInput& input, World& world) 
     }
     if (weaponHeld_ && input.useHeld) {
         weaponHold_ += dt;
+        if (!specialReady && weaponHold_ > kChargeDelay) {  // the Nova recharges: the hold starts counting once it is back
+            weaponHold_ = kChargeDelay;
+            Deny("Starfall Nova is ready in " + std::to_string(static_cast<int>(std::ceil(novaCooldown_))) + " s.", 2.0f);
+        }
         const float before = a.charge;
         a.charging = weaponHold_ > kChargeDelay;
         a.charge = a.charging ? std::min(1.0f, (weaponHold_ - kChargeDelay) / std::max(0.1f, w.chargeTime)) : 0.0f;
@@ -294,10 +312,12 @@ void GameSession::UpdateWeapon(float dt, const FrameInput& input, World& world) 
 void GameSession::WeaponAttack(const WeaponDef& w, bool charged, Vector2 aim, World& world) {
     (void)world;
     WeaponAnim& a = weaponAnim_;
+    const float sinceLast = a.charged ? 1.0e6f : a.time;
     a.time = 0.0f;
     a.duration = AttackDuration(w.kind, charged);
     a.charged = charged;
     a.combo += 1;
+    a.step = charged || sinceLast > w.interval + 0.7f ? 0 : (a.step + 1) % kGlaiveSteps;
     a.aim = aim;
     const float speed = std::max(0.3f, player_.AttackSpeed());
     a.cooldown = (charged ? std::max(1.0f, w.interval) * 1.25f : w.interval) / speed;
@@ -322,6 +342,20 @@ void GameSession::WeaponAttack(const WeaponDef& w, bool charged, Vector2 aim, Wo
         if (charged && w.kind == WeaponKind::Greatsword) {
             strikes_.push_back({StrikeDelay(w.kind, true), w.kind, true, aim, false});
             strikes_.push_back({StrikeDelay(w.kind, true) + 0.04f, w.kind, true, aim, true});
+            return;
+        }
+        if (w.kind == WeaponKind::StarfallGlaive) {
+            const float land = StrikeDelay(w.kind, charged);
+            const bool release = !charged && glaiveEnergy_ >= kGlaiveEnergyMax;  // Astral Resonance: this swing lets it go
+            strikes_.push_back({land, w.kind, charged, aim, false, a.step, !charged && !release});
+            if (release) {
+                glaiveEnergy_ = 0;
+                strikes_.push_back({land + 0.03f, w.kind, false, aim, true});
+            }
+            if (charged) {
+                novaCooldown_ = kNovaCooldown;
+                weaponvfx::NovaGather(effects_, pos, w.chargedAoe, land);
+            }
             return;
         }
         strikes_.push_back({StrikeDelay(w.kind, charged), w.kind, charged, aim, false});
@@ -370,7 +404,20 @@ void GameSession::WeaponAttack(const WeaponDef& w, bool charged, Vector2 aim, Wo
     (void)angle;
 }
 
-void GameSession::WeaponMelee(const WeaponDef& w, bool charged, Vector2 dir) {
+// Starfall Nova bursts: everything inside the circle is hit exactly once.
+void GameSession::StarfallNova(const WeaponDef& w, const World& world) {
+    const Vector2 at = player_.Position();
+    for (int id : WeaponTargets(at, w.chargedAoe)) {
+        if (const Unit* u = units_.Get(id)) WeaponHit(id, w, w.chargedDamage + WeaponBonus(w, 1), at, u->position, 0.0f);
+    }
+    const Terrain& land = world.GetTerrain();
+    nova_ = {at, 0.0f, 1.0f + 97.0f * effects_.RandomUnit(), !land.Valid() || land.Water(at) <= 0.0f || land.LiquidAt(at) == Terrain::Liquid::Ice};
+    weaponvfx::Nova(effects_, at, w.chargedAoe, weaponvfx::Soil(land.Valid() ? land.BiomeAt(at) : Biome::VerdantForest), nova_.ground);
+    PlaySfx("weapon/glaive_nova", at, SoundPriority::Ultimate, 1.0f);
+    effects_.Shake(w.chargedShake);
+}
+
+void GameSession::WeaponMelee(const WeaponDef& w, bool charged, Vector2 dir, int step, bool energy) {
     const Vector2 pos = player_.Position();
     const float R = player_.Radius();
     const float angle = std::atan2(dir.y, dir.x);
@@ -378,13 +425,14 @@ void GameSession::WeaponMelee(const WeaponDef& w, bool charged, Vector2 dir) {
     switch (w.attack) {
         case WeaponAttack::Arc: {
             const float reach = R + w.reach;
+            const float arc = w.kind == WeaponKind::StarfallGlaive && step == 2 ? 2.0f * kPi : w.arc;  // the spin
             const float bonus = WeaponBonus(w, w.hits);
             std::vector<std::pair<float, int>> hits;
             for (int id : WeaponTargets(pos, reach)) {
                 const Unit* u = units_.Get(id);
                 const float d = std::max(1.0f, Distance(u->position, pos));
                 const float widen = std::asin(Clamp(u->radius / d, 0.0f, 1.0f));
-                if (AngleBetween(std::atan2(u->position.y - pos.y, u->position.x - pos.x), angle) <= w.arc * 0.5f + widen) hits.push_back({d, id});
+                if (AngleBetween(std::atan2(u->position.y - pos.y, u->position.x - pos.x), angle) <= arc * 0.5f + widen) hits.push_back({d, id});
             }
             std::sort(hits.begin(), hits.end());
             const std::size_t cap = w.kind == WeaponKind::DualDaggers ? 2u : 8u;
@@ -392,7 +440,7 @@ void GameSession::WeaponMelee(const WeaponDef& w, bool charged, Vector2 dir) {
                 const Unit* u = units_.Get(hits[i].second);
                 if (u != nullptr && WeaponHit(hits[i].second, w, w.damage + bonus, pos, u->position, 0.0f)) ++landed;
             }
-            weaponvfx::Swing(effects_, w.kind, pos, angle, reach, w.arc, charged);
+            weaponvfx::Swing(effects_, w.kind, pos, angle, reach, arc, charged);
             break;
         }
         case WeaponAttack::Thrust: {
@@ -426,6 +474,12 @@ void GameSession::WeaponMelee(const WeaponDef& w, bool charged, Vector2 dir) {
         default: break;
     }
     if (landed > 0 && w.attack != WeaponAttack::Slam) effects_.Shake(w.shake);
+    if (landed > 0 && energy && glaiveEnergy_ < kGlaiveEnergyMax) {  // one per swing, however many it hit
+        ++glaiveEnergy_;
+        const bool full = glaiveEnergy_ == kGlaiveEnergyMax;
+        weaponvfx::Resonance(effects_, pos, full);
+        if (full) PlaySfx("weapon/glaive_resonance", pos, SoundPriority::Skill, 0.9f);
+    }
 }
 
 void GameSession::WeaponExplode(const WeaponShot& s, Vector2 at) {
@@ -602,8 +656,8 @@ void GameSession::DevStaffKit() {
     const int gold = inv.gold;
     inv = Inventory{};
     inv.gold = gold;
-    inv.Slot(0) = ItemStack{ItemId::ElemenStaff, 1};
-    inv.Slot(1) = ItemStack{ItemId::ArcaneStaff, 1};
+    inv.Slot(0) = ItemStack{ItemId::ElemenStaff, 1};  // no Arcane Staff: the ElemenStaff replaced it (owner 2026-12-22)
+    inv.Slot(1) = ItemStack{ItemId::StarfallGlaive, 1};
     inv.Slot(2) = ItemStack{ItemId::CrystalLauncher, 1};
     inv.Slot(3) = ItemStack{ItemId::Meat, GetItemInfo(ItemId::Meat).stack};
     staffStacks_ = kStaffEvolution;
@@ -613,6 +667,32 @@ void GameSession::DevStaffKit() {
     RefreshHeld();
     SyncGear();
     player_.Heal(player_.MaxHp());
+}
+
+void GameSession::DevArsenal() {
+    player_.SetLevel(50);
+    Inventory& inv = player_.Items();
+    const int gold = inv.gold;
+    inv = Inventory{};
+    inv.gold = gold;
+    const ItemId order[] = {ItemId::Greatsword, ItemId::DualDaggers, ItemId::Warhammer, ItemId::Spear, ItemId::HeavyCrossbow,
+                            ItemId::ArcaneStaff, ItemId::CrystalLauncher, ItemId::ElemenStaff, ItemId::StarfallGlaive,
+                            ItemId::SerpentFang, ItemId::ExecutionCleaver, ItemId::Sword, ItemId::Bow, ItemId::AppleCrossbow,
+                            ItemId::Axe, ItemId::Pickaxe, ItemId::Arrow, ItemId::Apple};
+    static_assert(std::size(order) == 2 * Inventory::kHotbar);
+    int slot = 0;
+    for (ItemId id : order) inv.Slot(slot++) = ItemStack{id, GetItemInfo(id).stack};
+    staffStacks_ = kStaffEvolution;
+    ResetWeapons();
+    SelectSlot(0);
+    RefreshHeld();
+    player_.Heal(player_.MaxHp());
+}
+
+void GameSession::DevSwapHotbar() {
+    for (int i = 0; i < Inventory::kHotbar; ++i) std::swap(player_.Items().Slot(i), player_.Items().Slot(Inventory::kHotbar + i));
+    ResetWeapons();
+    RefreshHeld();
 }
 
 void GameSession::DevStaffTargets() {
@@ -724,7 +804,7 @@ void GameSession::ElemenEffect(int unit, int element, Vector2 from, float damage
             for (std::size_t i = 0; i < near.size() && i < 2; ++i) {
                 const Unit* o = units_.Get(near[i].second);
                 if (o == nullptr) continue;
-                vfx::ElectricStrike(effects_, p, o->position, false, true);
+                weaponvfx::ElemenBolt(effects_, p, o->position, false);
                 WeaponHit(near[i].second, w, damage * 0.5f, p, o->position, 0.0f, false);
             }
             break;
@@ -767,7 +847,7 @@ void GameSession::ElemenCharged(const WeaponShot& s, Vector2 at) {
                     u->status.Apply(StatusType::Shock, e == elymon::StaffElement::Earth ? 1.4f : 1.2f, 0.0f);
                     stunGuard_.push_back({id, 3.0f});
                 }
-                if (e == elymon::StaffElement::Lightning) vfx::ElectricStrike(effects_, {u->position.x + 40.0f, u->position.y - 440.0f}, u->position, false, false);
+                if (e == elymon::StaffElement::Lightning) weaponvfx::ElemenBolt(effects_, at, u->position, true);
                 break;
             case elymon::StaffElement::Poison: u->status.Apply(StatusType::Poison, 5.0f, 9.0f, 0.0f, 4, !animal); u->status.Apply(StatusType::Poison, 5.0f, 9.0f, 0.0f, 4, !animal); break;
             default: break;

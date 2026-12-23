@@ -81,6 +81,63 @@ Khống chế cứng (trói, đóng băng, choáng, đẩy, hút) chỉ áp lên
 
 **Cờ dev:** `--weapon elemenstaff`, `--staff-element N` (0 Nature … 6 Poison), `--staff-stacks N`.
 
-**Staff Test:** nhấp đúp `Test Staff.cmd [pet]` (= `--quickstart <pet> --pet-level 40 --staff-test --monitor laptop`): Verdant Forest, người chơi Lv 50 mặc bộ Celestial, hotbar 1 ElemenStaff, 2 Arcane Staff 200/200, 3 Crystal Launcher, 4 Meat; 10 con thú quanh người chơi (có Bear, Tiger, Elephant, Rhino Elite), **N** gọi thêm một vòng thú; chết hồi lại đủ bộ; không ghi save thật. Code `GameSession::DevStaffKit / DevStaffTargets`.
+**Staff Test:** nhấp đúp `Test Staff.cmd [pet]` (= `--quickstart <pet> --pet-level 40 --staff-test --monitor laptop`): Verdant Forest, người chơi Lv 50 mặc bộ Celestial, hotbar 1 ElemenStaff, 3 Crystal Launcher, 4 Meat (ô 2 trống từ 2026-12-22); 10 con thú quanh người chơi (có Bear, Tiger, Elephant, Rhino Elite), **N** gọi thêm một vòng thú; chết hồi lại đủ bộ; không ghi save thật. Code `GameSession::DevStaffKit / DevStaffTargets`.
 
 **Giới hạn:** tia sét dùng hiệu ứng `ElectricStrike` sẵn có (màu xanh điện, không vàng kim); âm chưa nghe; số liệu chưa thử với boss trong trận thật.
+
+## ElemenStaff thay hẳn Arcane Staff (2026-12-22, theo chủ dự án)
+Tiến hoá xong và mua ElemenStaff thì Arcane Staff bị lấy đi (đã vậy từ 2026-12-21) và **không mua lại được**: khi đang có ElemenStaff (trong túi hoặc hotbar), thẻ Arcane Staff trong Shop ghi "Evolved", nút bị khoá, tooltip "Your Arcane Staff became the ElemenStaff: the two are never carried together." (`CheckTrade` trả `AlreadyOwned`). Mất ElemenStaff (chết) thì mua lại Arcane Staff được như thường. Staff Test (`Test Staff.cmd`) không còn phát Arcane Staff ở ô 2.
+
+## Starfall Glaive, vũ khí Celestial cuối game (2026-12-22)
+
+Kích dài cận chiến, độ hiếm Legendary / Celestial. Là vũ khí thứ 9 (`WeaponKind::StarfallGlaive`, `ItemId::StarfallGlaive`), dùng lại hệ vũ khí chung: cầm từ hotbar, nhấp LMB đánh, giữ LMB tụ lực.
+
+### Chỉ số (số thử, `core/Weapons.cpp` và hằng số trong `core/Weapons.h`)
+
+| Mục | Giá trị | Chỉnh ở |
+|---|---|---|
+| Đòn thường | 185, mỗi 0,95 s, tầm 150, cung 160°, chí mạng 10 % ×1,6, tối đa 8 mục tiêu | `WeaponDef` |
+| Năng lượng đầy | 5 cú vung trúng | `kGlaiveEnergyMax` |
+| Astral Wave | 160, rộng 230, tầm 480, xuyên, mỗi mục tiêu một lần | `kAstralWave*` |
+| Starfall Nova | 600, bán kính 320, tụ lực 0,9 s, nổ sau 0,74 s, hồi 12 s | `WeaponDef`, `kNovaCooldown` |
+
+Mọi đòn cộng Attack của người chơi như vũ khí khác. Ước tính sát thương/giây lên một mục tiêu, chưa tính Attack: đòn thường ~206 (có chí mạng), sóng ~28, Nova ~35, tổng ~270. So sánh: Dual Daggers ~248, Serpent Fang ~220, Execution Cleaver ~200, Greatsword và Spear ~160. Serpent Fang vẫn hơn ở giảm hồi máu, Cleaver ở phá giáp, vũ khí tầm xa ở khoảng cách.
+
+### Cách đánh
+- **Combo** (`WeaponAnim::step`): quét phải sang trái, lật lưỡi quét ngược lại, xoay một vòng 360° (trúng cả phía sau, sát thương như hai đòn kia). Nghỉ quá 0,7 s sau nhịp đánh, hoặc vừa tung Nova, thì combo về đòn đầu. Người chơi vẫn đi được khi đánh.
+- **Astral Resonance:** một cú vung trúng ít nhất một địch = +1, dù trúng bao nhiêu con. Đầy thì có chuông báo, lõi sáng mạnh, sao vàng xoay quanh lõi. Cú vung kế tiếp xả hết: bắn đúng một sóng, và cú đó không cộng năng lượng.
+- **Starfall Nova:** gây sát thương một lần, đúng khung nổ. Trong lúc hồi chiêu, giữ LMB không tụ lực và có dòng báo còn mấy giây; hồi chiêu vẫn chạy khi cầm vũ khí khác.
+- Chết thì mất vũ khí như mọi đồ khác của người chơi; năng lượng và hồi chiêu về 0.
+
+### Shop, HUD, save
+- `data/economy.json`: Lv 40, 5500 Gold, 20 Celestial Shard, 2 Elemental Core, 1 Crystal Essence (giá chủ dự án chốt 2026-12-22); bán lại 1000 Gold. Tỉ lệ rơi của Celestial không đổi. Thẻ riêng `ShopMenu::DrawGlaiveCard` (Locked / Need Gold / Need materials / Available / Owned / Equipped).
+- Ô hotbar: 5 chấm năng lượng, số giây hồi Nova.
+- Save: khoá tuỳ chọn `glaive` {energy, nova}, vẫn v5.
+
+### Hình, VFX, âm
+- `tools/gen_weapon_svg.py` `glaive()`; động tác, vệt chém, vòng phép (`DrawNovaCircle`, viền ngoài đúng bằng vùng trúng) và pha lê quanh lưỡi (`DrawGlaiveCrystals`) ở `render/WeaponRenderer.cpp`; hạt ở `systems/WeaponVfx.cpp` (`Resonance`, `AstralWave`, `NovaGather`, `Nova`); đèn ở `render/WorldLights.cpp`.
+- **Vụ nổ của Starfall Nova (làm lại 2026-12-22, lượt 8).** Không dùng cọc hay cụm pha lê trồi lên (chủ dự án không thích). Bốn nhịp trong `weaponvfx::Nova`: nổ (mây sao bốn lớp, ba cỡ hạt sáng, đất đá), chuỗi 13 sao nhỏ theo xoắn ốc (0,10–0,50 s), 15 sao chổi, bụi sao bốc lên tới ~3 s. Tia sáng, sóng năng lượng mép gồ ghề và chớp ở `WorldRenderer::DrawNovaBlast` (chớp tắt sau 0,10 s, hạt bắt đầu cách tâm để không che nhân vật).
+- **Mặt đất vỡ.** `GameSession::LastNova()` ghi chỗ nổ, tuổi, seed (không lưu vào save). `NovaScar::Build` cắt vùng 0,66 bán kính thành mảng Voronoi, mép mẻ, vành ngoài không đều, 11 khe nứt; chỗ nước và dung nham không vỡ. `PoseNovaPlate` cho độ cao, dịch, xoay, nghiêng theo thời gian: hất tung 0,35–0,9 s, nằm lại thành miệng hố (giữa −22, vành +19), liền lại lúc 6,6–9 s. `DrawNovaScar` vẽ đáy hố và ánh sao, bóng, thành đất, rồi mặt trên bằng chính shader nền (`TerrainRenderer::DrawPieces`), nên luôn khớp biome, đường mòn, tuyết, mưa. Màu đất ở `weaponvfx::Soil`. Chỉnh độ cao, độ sâu, thời gian trong `PoseNovaPlate` và `kNovaScarLife`.
+- Hiệu ứng nổ bắt đầu quanh người chơi, không ở giữa, để không che nhân vật và pet.
+- Âm tổng hợp nguyên bản, không dùng file ngoài: `weapon/glaive_swing` (3 biến thể), `glaive_hit` (3), `glaive_resonance`, `glaive_wave`, `glaive_charged` (tụ), `glaive_nova` (nổ).
+
+Thử nhanh: `Test Glaive.cmd [pet]` (Lv 50, giáp Celestial, thú quanh người chơi, N gọi thêm; không ghi save thật), hoặc phím 9 trong `Test Ride.cmd` để đánh khi đang cưỡi pet Mythical.
+
+## Hiệu ứng ElemenStaff và Warhammer (2026-12-23, chỉ hình)
+Không đổi sát thương, bán kính, trạng thái, nhịp đánh, lúc trúng đòn, âm.
+
+**Vì sao ElemenStaff trông xấu đi:** đợt làm lại 30 pet đã đổi hình của hàm sét dùng chung (`vfx::ElectricStrike`) thành vuốt sét xanh của Cheetah. ElemenStaff Lightning gọi hàm đó nên mất tia sét từ trời và tia nhảy giữa địch. Poison và Earth không đổi code, chỉ trông yếu khi đứng cạnh hiệu ứng pet mới. Giờ ElemenStaff có hiệu ứng riêng, không gọi hàm của pet nữa.
+
+| Nguyên tố | Đòn thường | Đòn tụ lực |
+|---|---|---|
+| Nature | dây leo quất, lá tung | dây leo cuộn quanh vùng, lá và hạt, nhựa xanh |
+| Fire | cầu lửa, than đỏ | vụ nổ nhiều lớp, vết cháy + ngọn lửa nhỏ |
+| Ice | hoa băng, mảnh băng | nổ băng, mảnh bay, vết sương giá |
+| Water | nước nổ tung | xoáy nước lớn có bọt |
+| Earth | đá văng, bụi | đất vỡ, đá tảng, bụi dày |
+| Lightning | hai tia sét vàng từ trời, nổ vàng | sét lớn, tia lan trên đất, thêm sét quanh vùng, vết cháy |
+| Poison | nọc nổ xanh axit, khói | nọc sôi, bọt, đầu lâu bốc lên, vết nọc + khói |
+
+Từ lượt 3 cùng ngày, vết trên đất của gậy và búa chỉ còn một tông mềm, không còn mảng lỏng (`docs/VFX_OVERHAUL.md` §2c). Đạn bay là sao chổi của nguyên tố, mang theo lá, băng hoặc đá. Code `systems/ElemenStaffVfx.cpp`, `WorldRenderer::DrawElemenOrb / DrawElemenField`.
+
+**Warhammer:** đầu búa giờ chạm đất đúng lúc trúng đòn (trước đó hình búa chậm hơn sát thương 0,07 s ở đòn thường, 0,11 s ở Earthshatter). Đòn thường: chớp vàng, lửa vàng toé dọc đất, đá vụn, bụi, vết cháy. Earthshatter: 15 luồng lực vàng toả ra, đá tảng và bụi, đất vỡ có chiều sâu quanh người, nhịp dư chấn thứ hai, ánh vàng tắt dần dưới khe. Tụ lực: sỏi nảy khỏi mặt đất. Code `weaponvfx::Slam`.

@@ -75,7 +75,10 @@ bool Button(Context& ctx, Rectangle rect, const std::string& label, ButtonAnim& 
     if (hovered && tooltip != nullptr) ctx.tooltip = tooltip;
 
     const bool clicked = enabled && hovered && ctx.mousePressed;
-    if (clicked) anim.press = 1.0f;
+    if (clicked) {
+        anim.press = 1.0f;
+        ctx.sound = Sound::Click;
+    }
 
     const float grow = 1.0f + 0.035f * anim.hover - 0.04f * anim.press;
     const Rectangle r = ScaleAroundCenter(rect, grow);
@@ -142,6 +145,7 @@ bool Slider(Context& ctx, Rectangle rect, float& value, bool& dragging, bool foc
     const bool hovered = CheckCollisionPointRec(ctx.mouse, rect);
     if (hovered) ctx.wantsHandCursor = true;
     if (hovered && ctx.mousePressed) dragging = true;
+    if ((hovered && ctx.mousePressed) || (focused && (stepLeft || stepRight))) ctx.sound = Sound::Click;
     if (!ctx.mouseDown) dragging = false;
     if (dragging) value = (ctx.mouse.x - track.x) / std::max(1.0f, track.width);
     if (focused && stepLeft) value -= step;
@@ -167,7 +171,7 @@ void DrawTooltip(Context& ctx) {
     const float size = ctx.S(20.0f);
     const Vector2 m = MeasureText(*ctx.font, ctx.tooltip, size);
     const float pad = ctx.S(12.0f);
-    Rectangle r{ctx.mouse.x + ctx.S(18.0f), ctx.mouse.y + ctx.S(18.0f), m.x + pad * 2.0f, m.y + pad * 1.4f};
+    Rectangle r{ctx.mouse.x + ctx.S(30.0f), ctx.mouse.y + ctx.S(30.0f), m.x + pad * 2.0f, m.y + pad * 1.4f};
     r.x = std::min(r.x, static_cast<float>(ctx.screenWidth) - r.width - ctx.S(8.0f));
     r.y = std::min(r.y, static_cast<float>(ctx.screenHeight) - r.height - ctx.S(8.0f));
     DrawPanel(r, ctx.S(8.0f), ctx.S(1.5f), theme::kPanelSolid, theme::kBorder);

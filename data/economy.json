@@ -406,6 +406,20 @@
       "costCount2": 1
     },
     {
+      "item": "starfall_glaive",
+      "quantity": 1,
+      "buy": 5500,
+      "sell": 1000,
+      "group": "weapon",
+      "level": 40,
+      "costItem": "celestial_shard",
+      "costCount": 20,
+      "costItem2": "elemental_core",
+      "costCount2": 2,
+      "costItem3": "crystal_essence",
+      "costCount3": 1
+    },
+    {
       "item": "heavy_crossbow",
       "quantity": 1,
       "buy": 900,

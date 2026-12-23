@@ -20,13 +20,16 @@ const char* Key(WeaponKind kind) {
         case WeaponKind::Warhammer: return "warhammer";
         case WeaponKind::Spear: return "spear";
         case WeaponKind::ElemenStaff: return "elemenstaff";
+        case WeaponKind::StarfallGlaive: return "starfall_glaive";
         default: return "";
     }
 }
 
-void Register(AssetManager& assets, const std::string& path, const std::string& id, float supersample, float baseRadius) {
+}  // namespace
+
+void RegisterSvgSprite(AssetManager& assets, const std::string& path, const std::string& id, float supersample, float baseRadius) {
     if (!FileExists(path.c_str())) {
-        TraceLog(LOG_WARNING, "WEAPONS: missing art '%s'", path.c_str());
+        TraceLog(LOG_WARNING, "SVG: missing art '%s'", path.c_str());
         return;
     }
     svg::Document doc = svg::Load(path);
@@ -50,8 +53,6 @@ void Register(AssetManager& assets, const std::string& path, const std::string& 
     assets.Register(std::move(def));
 }
 
-}  // namespace
-
 std::string sprites::WeaponHeld(WeaponKind kind) { return std::string("weapon/") + Key(kind) + "_held"; }
 std::string sprites::ElemenHeld(int element) { return std::string("weapon/elemenstaff_") + StaffElementKey(element) + "_held"; }
 std::string sprites::ElemenIcon(int element) { return std::string("items/elemenstaff_") + StaffElementKey(element); }
@@ -61,17 +62,17 @@ void RegisterWeaponArt(AssetManager& assets, const std::string& assetRoot) {
     if (!root.empty() && root.back() != '/') root += '/';
     for (int w = 1; w <= kWeaponCount; ++w) {
         const WeaponKind kind = static_cast<WeaponKind>(w);
-        Register(assets, root + "svg/items/" + Key(kind) + ".svg", ItemSpriteId(WeaponItem(kind)), 6.0f, 16.0f);
-        Register(assets, root + "svg/items/" + Key(kind) + "_held.svg", sprites::WeaponHeld(kind), 3.0f, 40.0f);
+        RegisterSvgSprite(assets, root + "svg/items/" + Key(kind) + ".svg", ItemSpriteId(WeaponItem(kind)), 6.0f, 16.0f);
+        RegisterSvgSprite(assets, root + "svg/items/" + Key(kind) + "_held.svg", sprites::WeaponHeld(kind), 3.0f, 40.0f);
     }
     for (int e = 0; e < kStaffElements; ++e) {
         const std::string file = root + "svg/items/elemenstaff_" + StaffElementKey(e);
-        Register(assets, file + ".svg", sprites::ElemenIcon(e), 6.0f, 16.0f);
-        Register(assets, file + "_held.svg", sprites::ElemenHeld(e), 3.0f, 40.0f);
+        RegisterSvgSprite(assets, file + ".svg", sprites::ElemenIcon(e), 6.0f, 16.0f);
+        RegisterSvgSprite(assets, file + "_held.svg", sprites::ElemenHeld(e), 3.0f, 40.0f);
     }
-    Register(assets, root + "svg/items/weapon_bolt.svg", sprites::kWeaponBolt, 4.0f, 20.0f);
-    Register(assets, root + "svg/items/weapon_crystal_shell.svg", sprites::kCrystalShell, 4.0f, 20.0f);
-    Register(assets, root + "svg/items/weapon_crystal_shard.svg", sprites::kCrystalShard, 4.0f, 12.0f);
+    RegisterSvgSprite(assets, root + "svg/items/weapon_bolt.svg", sprites::kWeaponBolt, 4.0f, 20.0f);
+    RegisterSvgSprite(assets, root + "svg/items/weapon_crystal_shell.svg", sprites::kCrystalShell, 4.0f, 20.0f);
+    RegisterSvgSprite(assets, root + "svg/items/weapon_crystal_shard.svg", sprites::kCrystalShard, 4.0f, 12.0f);
 }
 
 }  // namespace elymon

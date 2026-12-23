@@ -90,7 +90,8 @@ inline HeldItem HeldOf(ItemId id) {
         case ItemId::DualDaggers:
         case ItemId::Warhammer:
         case ItemId::Spear:
-        case ItemId::ElemenStaff: return HeldItem::Weapon;
+        case ItemId::ElemenStaff:
+        case ItemId::StarfallGlaive: return HeldItem::Weapon;
         default: return HeldItem::Hands;
     }
 }

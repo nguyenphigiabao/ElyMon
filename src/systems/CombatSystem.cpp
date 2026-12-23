@@ -286,6 +286,11 @@ int CombatSystem::HitCone(Vector2 origin, float angle, float spread, float range
     return count;
 }
 
+void CombatSystem::AddZone(const GroundZone& zone) {
+    zones_.push_back(zone);
+    zones_.back().signature = vfx::CurrentBeastSignature();
+}
+
 namespace {
 // A Base Pet's shot lands: its personal mark (2026-12-07 review 2), on top of the projectile's own hit look.
 void SignatureMark(const Projectile& p, EffectsSystem& effects, float power) {
@@ -412,6 +417,7 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
         }
 
         const Vector2 previous = p.position;
+        const vfx::BeastSignature signature(p.signature);  // whose shot it is (visual only)
         const bool inferno = p.look == ProjectileLook::InfernoOrb;
         const bool tidal=p.look==ProjectileLook::TidalWave;
         Vector2 step = Scale(p.velocity, dt);
@@ -455,6 +461,10 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
                 vfx::StormTravel(effects, p.position, p.velocity, plasmaLook, dt, p.fxAccum);
             } else if (webLook) {
                 vfx::WebTravel(effects, p.position, p.velocity, dt, p.fxAccum);
+            } else if (!p.signature.empty() && vfx::BeastTravel(effects, p.position, p.velocity, p.radius, dt)) {
+                // the Base Pet's own trail
+            } else if (tidal) {
+                vfx::TidalSurgeTravel(effects, p.position, p.velocity, p.radius, dt);
             } else if(newLook) {
                 vfx::ElementTravel(effects,p.element,p.position,p.velocity,p.homingUnit>=0,dt,p.fxAccum);
             } else if (fireLook) {
@@ -574,6 +584,7 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
                        projectiles_.end());
 
     for (GroundZone& z : zones_) {
+        const vfx::BeastSignature signature(z.signature);  // whose ground it is (visual only)
         if (z.followPet) {  // Mythical Quake: Stone Fortress / Fortress Shell ride with their pet
             if (pet != nullptr && pet->Valid() && !pet->IsKnockedOut() && pet->Tag() == z.tick.petTag) z.position = pet->position;
             else z.remaining = std::min(z.remaining, 0.0f);

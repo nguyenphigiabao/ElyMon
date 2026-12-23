@@ -39,6 +39,10 @@ uniform vec3 cWaterMid;
 uniform vec3 cWaterDeep;
 uniform vec3 cFoam;
 uniform vec3 cFrontier;
+uniform vec4 weather;         // wet, snow cover, falling rain, fog on the ground (all 0..1; 0 = the plain ground)
+uniform vec3 fogColor;
+uniform vec2 drift;           // how far the wind has carried the fog
+uniform vec4 glint;           // light glittering on water: colour, strength
 out vec4 finalColor;
 
 float hash(vec2 p) {
@@ -184,6 +188,20 @@ vec3 groundInferno(vec2 wp, float forest, float big, float mid) {
     return col;
 }
 
+// Raindrops landing on water: rings opening in a jittered grid.
+float drops(vec2 wp, float t) {
+    float sum = 0.0;
+    for (int k = 0; k < 2; ++k) {
+        vec2 g = wp / 58.0 + float(k) * vec2(0.37, 0.71);
+        vec2 id = floor(g);
+        vec2 h = hash2(id + float(k) * 17.0);
+        float life = fract(t * (0.9 + 0.5 * h.x) + h.y);
+        float d = length((fract(g) - 0.25 - 0.5 * h.yx) * 58.0);
+        sum += (1.0 - smoothstep(0.0, 1.8, abs(d - life * 15.0))) * (1.0 - life);
+    }
+    return min(sum, 1.0);
+}
+
 void main() {
     vec2 wp = (fragTexCoord * grid - 0.5) * cell;
     vec4 t = texture(texture0, fragTexCoord);
@@ -307,6 +325,35 @@ void main() {
         }
         col = mix(col, liquid, aa(wd));
         col = mix(col, rim, (aa(wd + 2.4) - aa(wd)) * 0.75);
+    }
+
+    // Weather on the ground: soaked soil, puddles holding the sky, fresh snow, raindrops and light on the water.
+    float open = aa(wd - 4.0) * (1.0 - wT) * (1.0 - wI);   // liquid water
+    float soil = (1.0 - aa(wd + 2.0)) * (1.0 - wT) * (1.0 - wI);
+    if (weather.x > 0.004) {
+        col *= 1.0 - 0.17 * weather.x * soil;
+        float hollow = fbm(wp / 120.0 + 7.3) + (wob / 16.0) * 0.06;
+        float puddle = smoothstep(0.580, 0.630, hollow) * smoothstep(0.30, 0.85, weather.x) * soil;
+        if (puddle > 0.002) {
+            float sky = fbm(wp / vec2(210.0, 90.0) + drift * 0.002);
+            vec3 mirror = mix(col * 0.70, vec3(0.62, 0.72, 0.82), 0.34 + 0.22 * sky);
+            mirror += vec3(0.16) * smoothstep(0.605, 0.625, hollow) * (1.0 - smoothstep(0.625, 0.640, hollow));
+            mirror += vec3(0.30) * drops(wp, time) * weather.z;
+            col = mix(col, mirror, puddle * 0.72);
+        }
+    }
+    if (weather.z > 0.004 && open > 0.002) col += vec3(0.30, 0.34, 0.36) * drops(wp * 0.9, time * 1.1) * weather.z * open;
+    if (glint.a > 0.004 && open > 0.002) {
+        float g = fbm(wp / vec2(46.0, 13.0) + vec2(time * 0.10, time * 0.22));
+        col += glint.rgb * smoothstep(0.60, 0.70, g) * glint.a * open;
+    }
+    if (weather.y > 0.004) {
+        float cover = smoothstep(0.95 - 0.75 * weather.y, 1.10 - 0.55 * weather.y, 0.35 + mid) * wT * (1.0 - aa(wd));
+        col = mix(col, vec3(0.93, 0.96, 1.0), cover * 0.62);
+    }
+    if (weather.w > 0.004) {
+        float bank = smoothstep(0.40, 0.72, fbm(wp / 340.0 + drift / 340.0 + 3.0));
+        col = mix(col, fogColor, bank * weather.w * 0.62);
     }
 
     // The natural world border: snowy ridge, dark canopy, sandstone cliffs, basalt; the sea is
@@ -435,21 +482,55 @@ void TerrainRenderer::Init(const Terrain& terrain, const TerrainConfig& config) 
     shiftLoc_ = GetShaderLocation(shader_, "shiftT");
     terrain_ = &terrain;
     weightsBLoc_ = GetShaderLocation(shader_, "weightsB");
+    weatherLoc_ = GetShaderLocation(shader_, "weather");
+    fogLoc_ = GetShaderLocation(shader_, "fogColor");
+    driftLoc_ = GetShaderLocation(shader_, "drift");
+    glintLoc_ = GetShaderLocation(shader_, "glint");
     ready_ = true;
     TraceLog(LOG_INFO, "TERRAIN: ground grid %dx%d uploaded (%.1f MB)", cols_, rows_,
              static_cast<double>(pixels.size() * sizeof(float)) / (1024.0 * 1024.0));
 }
 
-void TerrainRenderer::Draw(Rectangle worldArea, float time) const { DrawRegion(worldArea, worldArea, time); }
+void TerrainRenderer::Draw(Rectangle worldArea, float time, const GroundWeather& weather) const {
+    DrawRegion(worldArea, worldArea, time, nullptr, weather);
+}
 
-void TerrainRenderer::DrawRegion(Rectangle worldSource, Rectangle dest, float time, const BiomeAssignment* preview) const {
+void TerrainRenderer::DrawRegion(Rectangle worldSource, Rectangle dest, float time, const BiomeAssignment* preview,
+                                 const GroundWeather& weather) const {
     if (!ready_) return;
     // Texel coordinates: sample (i, j) sits at world (i, j) * cell, i.e. texel centre i + 0.5.
     const Rectangle src{worldSource.x / cell_ + 0.5f, worldSource.y / cell_ + 0.5f, worldSource.width / cell_,
                         worldSource.height / cell_};
+    Begin(time, preview, weather);
+    DrawTexturePro(grid_, src, dest, {0.0f, 0.0f}, 0.0f, WHITE);
+    EndShaderMode();
+}
+
+bool TerrainRenderer::DrawPieces(const std::vector<GroundVertex>& quads, float time, const GroundWeather& weather) const {
+    if (!ready_) return false;
+    Begin(time, nullptr, weather);
+    const float w = static_cast<float>(grid_.width), h = static_cast<float>(grid_.height);
+    rlSetTexture(grid_.id);
+    rlBegin(RL_QUADS);
+    for (const GroundVertex& v : quads) {
+        rlColor4ub(v.tint.r, v.tint.g, v.tint.b, v.tint.a);
+        rlTexCoord2f((v.source.x / cell_ + 0.5f) / w, (v.source.y / cell_ + 0.5f) / h);
+        rlVertex2f(v.at.x, v.at.y);
+    }
+    rlEnd();
+    rlSetTexture(0);
+    EndShaderMode();
+    return true;
+}
+
+void TerrainRenderer::Begin(float time, const BiomeAssignment* preview, const GroundWeather& weather) const {
     const float t = std::fmod(time, 3600.0f);
     BeginShaderMode(shader_);
     SetShaderValue(shader_, timeLoc_, &t, SHADER_UNIFORM_FLOAT);
+    SetShaderValue(shader_, weatherLoc_, &weather.amounts, SHADER_UNIFORM_VEC4);
+    SetShaderValue(shader_, fogLoc_, &weather.fogColor, SHADER_UNIFORM_VEC3);
+    SetShaderValue(shader_, driftLoc_, &weather.drift, SHADER_UNIFORM_VEC2);
+    SetShaderValue(shader_, glintLoc_, &weather.glint, SHADER_UNIFORM_VEC4);
     SetShaderValueTexture(shader_, weightsALoc_, weightsA_);
     SetShaderValueTexture(shader_, weightsBLoc_, weightsB_);
     // Which biome each region shows (a Graphics Preview card may ask for another layout).
@@ -464,8 +545,6 @@ void TerrainRenderer::DrawRegion(Rectangle worldSource, Rectangle dest, float ti
     SetShaderValueV(shader_, assignOldLoc_, oldA, SHADER_UNIFORM_FLOAT, 6);
     SetShaderValueV(shader_, assignNewLoc_, newA, SHADER_UNIFORM_FLOAT, 6);
     SetShaderValue(shader_, shiftLoc_, &shift, SHADER_UNIFORM_FLOAT);
-    DrawTexturePro(grid_, src, dest, {0.0f, 0.0f}, 0.0f, WHITE);
-    EndShaderMode();
 }
 
 }  // namespace elymon

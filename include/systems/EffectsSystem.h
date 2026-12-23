@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "raylib.h"
+#include "systems/VfxField.h"
 
 namespace elymon {
 
@@ -68,7 +69,7 @@ enum class VfxSprite : std::uint8_t {
     StormFeather, Plasma, SilkWrap, FrogDrop, FrogSplat,
     // Base Pet hit signatures (one personal mark per pet, 2026-12-07 review 2)
     ClawMarks, BiteMarks, PawPrint, HoofPrint, RoundPrint, Rosette, Aurora, Sucker, Tusk, ManeFlare, HexShell,
-    Pincer, Stinger,
+    Pincer, PincerLeft, Stinger,
     // Skill shapes (2026-12-08): the fire tiger spirit, burning claw rakes, tiger-stripe scorch
     TigerSpirit, FlameClaw, StripeScorch,
     // 2026-12-08 round 4: Komodo Primal Frenzy jaws, Tarantula Hair Flick tufts
@@ -149,6 +150,12 @@ struct VfxSpec {
     float frameRate = 0.0f;   // >0: flipbook (frames per second); 0: one random frame per particle
     bool playOnce = false;    // flipbook starts at the first frame and plays once over the life (bubble pop)
     float delay = 0.0f;       // seconds hidden and still before it starts (staggered skill beats, 2026-12-08)
+    // Thrown matter (2026-12-22): with fall > 0 the particle has a height of its own over the ground, a shadow, and
+    // lands. bounce > 0 keeps that part of its speed (stones, ice); bounce = 0 bursts where it lands (drops).
+    float liftMin = 0.0f, liftMax = 0.0f;  // upward speed at birth
+    float fall = 0.0f;
+    float bounce = 0.0f;
+    float height = 0.0f;                   // where it starts above the ground
 };
 
 struct Particle {
@@ -180,6 +187,8 @@ struct Particle {
     float frameRate = 0.0f;
     float delay = 0.0f;          // not drawn or moved until this runs out
     bool mirror = false;         // flipped left-right
+    float z = 0.0f, vz = 0.0f, fall = 0.0f, bounce = 0.0f;  // thrown matter: height over the ground
+    bool landed = false;
 };
 
 // A sound to play with an effect (name in the AudioSystem bank). Gameplay systems queue it
@@ -294,6 +303,8 @@ public:
     void EmitRate(const VfxSpec& spec, Vector2 position, float perSecond, float dt, float& accumulator);
     void Decal(const VfxDecal& decal);
     void Shockwave(const VfxShockwave& wave);
+    void Field(const VfxField& field);
+    void Break(const VfxBreak& scar);
     // Screen shake request (0..1); the game reads it and feeds the camera (visual only).
     void Shake(float trauma) {
         if (emitDelay_ > 0.0f) delayedShakes_.push_back({emitDelay_, trauma});  // a later beat of a staged skill
@@ -349,6 +360,8 @@ public:
     const std::vector<Particle>& Particles() const { return particles_; }
     const std::vector<VfxDecal>& Decals() const { return decals_; }
     const std::vector<VfxShockwave>& Shockwaves() const { return shockwaves_; }
+    const std::vector<VfxField>& Fields() const { return fields_; }
+    const std::vector<VfxBreak>& Breaks() const { return breaks_; }
     const std::vector<FloatingText>& Texts() const { return texts_; }
     const std::vector<RingPulse>& Rings() const { return rings_; }
     const std::vector<ConeFlash>& Cones() const { return cones_; }
@@ -365,6 +378,9 @@ private:
     std::vector<Particle> particles_;
     std::vector<VfxDecal> decals_;
     std::vector<VfxShockwave> shockwaves_;
+    std::vector<VfxField> fields_;
+    int thinned_ = 0;  // counts later-beat fields at Low / Medium
+    std::vector<VfxBreak> breaks_;
     std::vector<FloatingText> texts_;
     std::vector<RingPulse> rings_;
     std::vector<ConeFlash> cones_;

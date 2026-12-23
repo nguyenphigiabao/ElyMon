@@ -15,6 +15,20 @@ const char* VfxQualityName(VfxQuality quality);
 enum class AntiAliasing { Off = 0, Fxaa = 1, Msaa = 2 };
 const char* AntiAliasingName(AntiAliasing mode);
 
+// Lighting, day & night, weather and post-processing (2026-12-22, docs/ENVIRONMENT_DESIGN.md). `quality` sets how
+// much of each is drawn (VFX Quality above is about skill effects only); the switches turn one part off completely.
+struct GraphicsOptions {
+    VfxQuality quality = VfxQuality::High;
+    bool lighting = true;
+    bool bloom = true;
+    bool shadows = true;
+    bool fog = true;
+    bool weather = true;
+    bool particles = true;   // leaves, dust, fireflies, snowflakes, embers...
+    bool post = true;        // colour grading, heat haze, vignette
+    bool dayNight = true;    // off: always daytime
+};
+
 // Player-adjustable options. Saved to saves/settings.json when they change and on exit
 // (owner request in Phase 3.5H-D, ahead of the full Save System of Phase 8).
 struct GameSettings {
@@ -30,6 +44,7 @@ struct GameSettings {
     VfxQuality vfxQuality = VfxQuality::High;
     bool screenShake = true;
     float shakeIntensity = 0.7f;  // 0..1
+    GraphicsOptions graphics;
     // Audio, 0..1
     float masterVolume = 0.8f;
     float sfxVolume = 1.0f;

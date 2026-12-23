@@ -1,6 +1,9 @@
 @echo off
 rem Pet Test (2026-12-08): VFX Lab at the Training Ground, pet Lv 40 with every skill, no cooldowns.
-rem P (or `) opens the Pet Collection with all 30 pets: Equip swaps at once. [ ] = previous / next pet.
+rem P (or `) opens the Pet Collection: Base Pets (30) and Mythical Pets (18) tabs, Equip swaps at once. [ ] = previous / next pet.
+rem Every weapon too (2026-12-23), you are Lv 50: 1 Greatsword, 2 Dual Daggers, 3 Warhammer, 4 Spear, 5 Heavy Crossbow,
+rem 6 Arcane Staff, 7 Crystal Launcher, 8 ElemenStaff (8 again = next element), 9 Starfall Glaive. Hold LMB = charged attack.
+rem K = the other row: 1 Serpent Fang, 2 Execution Cleaver, 3 Sword, 4 Bow, 5 Apple Crossbow, 6 Axe, 7 Pickaxe (K again = back).
 rem Optional first argument = starting pet id, e.g.  "Test Pets.cmd" bengal_tiger
 rem Throw-away run: never writes the real save.
 cd /d "%~dp0"

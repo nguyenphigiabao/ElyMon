@@ -1,0 +1,28 @@
+{
+  "dayNight": { "sunriseSeconds": 120, "daySeconds": 360, "sunsetSeconds": 120, "nightSeconds": 300 },
+  "weather": {
+    "spellMin": 120, "spellMax": 240,
+    "gapMin": 60, "gapMax": 120,
+    "stepMin": 35, "stepMax": 50,
+    "rampSeconds": 20,
+    "thunderMin": 9, "thunderMax": 22,
+    "nightFogBoost": 2.5,
+    "chances": {
+      "verdant": { "clear": 4, "rain": 3, "fog": 1.2 },
+      "tundra": { "snow": 4, "blizzard": 2, "fog": 1 },
+      "shadow": { "fog": 3, "light_rain": 2 },
+      "dunes": { "clear": 3, "heat_haze": 3 },
+      "coast": { "rain": 3, "heavy_rain": 1, "thunderstorm": 2 },
+      "inferno": { "ashfall": 3, "heat_haze": 2 }
+    }
+  },
+  "fog": {
+    "verdant": { "density": 0.34, "color": [206, 224, 214] },
+    "tundra": { "density": 0.40, "color": [226, 238, 250] },
+    "shadow": { "density": 0.44, "color": [132, 116, 172] },
+    "dunes": { "density": 0.24, "color": [240, 216, 172] },
+    "coast": { "density": 0.32, "color": [206, 228, 238] },
+    "inferno": { "density": 0.28, "color": [128, 92, 84] }
+  },
+  "post": { "bloomIntensity": 0.85, "bloomRadius": 1.0, "bloomThreshold": 0.55, "vignette": 0.20 }
+}

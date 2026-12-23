@@ -13,7 +13,7 @@
 
 namespace elymon {
 
-enum class SoundId { Swing, GatherWood, GatherStone, Deny, Craft, LevelUp, TierUp, UiClick, Count };
+enum class SoundId { Swing, GatherWood, GatherStone, Deny, Craft, LevelUp, TierUp, Count };
 
 // Who wins when too many sounds want to play at once (higher = more important).
 // Background music (2026-12-17): one track at a time, chosen by the fight in progress.
@@ -90,7 +90,7 @@ public:
     bool LoopActive(int handle) const;
     // Loops started with SoundPriority::Ambient (Phase 4A environment beds: wind, water) have a
     // small pool of their own: they never take a voice or a loop slot from skills and combat.
-    static constexpr int kMaxAmbientLoops = 4;
+    static constexpr int kMaxAmbientLoops = 9;  // biome beds + water (4) and rain, heavy rain, blizzard, night (2026-12-22)
 
     void SetListener(Vector2 position) { listener_ = position; }
     // In-world sounds (named bank: one-shots and loops). Menus pause them so nothing keeps playing

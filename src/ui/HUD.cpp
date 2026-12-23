@@ -600,6 +600,10 @@ void HUD::DrawHotbar(ui::Context& ctx, const GameSession& session) {
             cd = session.Weapon().cooldown;
             cdTotal = session.Weapon().interval * (session.Weapon().charged ? 1.3f : 1.0f);
         }
+        if (shown == ItemId::StarfallGlaive && session.NovaCooldown() > cd) {  // Starfall Nova recharging
+            cd = session.NovaCooldown();
+            cdTotal = kNovaCooldown;
+        }
         if (cd > 0.0f && cdTotal > 0.0f) {
             const float k = Clamp(cd / cdTotal, 0.0f, 1.0f);
             DrawRectangleRounded({r.x, r.y + r.height * (1.0f - k), r.width, r.height * k}, ui::Roundness(r, radius), 12,
@@ -635,6 +639,19 @@ void HUD::DrawHotbar(ui::Context& ctx, const GameSession& session) {
             const Vector2 m = ui::MeasureText(*ctx.font, text, ctx.S(15.0f));
             ui::DrawTextOutlined(*ctx.font, text, {r.x + r.width - m.x - ctx.S(6.0f), r.y + ctx.S(5.0f)}, ctx.S(15.0f),
                                  inv.Has(ItemId::Arrow) ? Color{236, 214, 176, 255} : theme::kBad, theme::kOutline, ctx.S(1.5f));
+        }
+        if (shown == ItemId::StarfallGlaive) {  // Astral Resonance pips, and the seconds until the next Nova
+            const int energy = session.GlaiveEnergy();
+            const bool full = energy >= kGlaiveEnergyMax;
+            for (int e = 0; e < kGlaiveEnergyMax; ++e) {
+                const Vector2 c{r.x + r.width * 0.5f + (static_cast<float>(e) - (kGlaiveEnergyMax - 1) * 0.5f) * ctx.S(11.0f), r.y + r.height - ctx.S(15.0f)};
+                DrawPoly(c, 4, ctx.S(6.0f), 0.0f, theme::kOutline);
+                DrawPoly(c, 4, ctx.S(4.2f), 0.0f, e >= energy ? Color{60, 74, 98, 255} : full ? theme::kGoldLight : Color{110, 220, 255, 255});
+            }
+            if (session.NovaCooldown() > 0.0f) {
+                ui::DrawTextCentered(*ctx.font, std::to_string(static_cast<int>(std::ceil(session.NovaCooldown()))),
+                                     {r.x + r.width * 0.5f, r.y + r.height * 0.42f}, ctx.S(30.0f), theme::kText, theme::kOutline, ctx.S(2.0f));
+            }
         }
         std::string label = shown != ItemId::None ? ItemShortName(shown) : (selected ? "Hands" : "");
         Color labelColor = selected ? theme::kGold : theme::kTextMuted;
@@ -681,6 +698,9 @@ void HUD::DrawHotbar(ui::Context& ctx, const GameSession& session) {
             } else if (shown == ItemId::ElemenStaff) {
                 std::snprintf(text, sizeof(text), "ElemenStaff (%s) - press its slot again to change element. Hold LMB: Elemental Orb",
                               StaffElementName(session.StaffElement()));
+            } else if (shown == ItemId::StarfallGlaive) {
+                std::snprintf(text, sizeof(text), "Starfall Glaive - LMB: 3-hit combo. Energy %d/%d: when full, the next swing releases an Astral Wave. "
+                              "Hold LMB, release when charged: Starfall Nova (%.0f s cooldown)", session.GlaiveEnergy(), kGlaiveEnergyMax, kNovaCooldown);
             }
             ctx.tooltip = text;
         } else if (shown == ItemId::Sword || shown == ItemId::Axe || shown == ItemId::Pickaxe) {

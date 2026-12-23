@@ -64,7 +64,10 @@ MainMenu::Action MainMenu::DrawConfirm(ui::Context& ctx, const InputManager& inp
     bool cancel = ui::Button(ctx, no, "Cancel", confirmAnims_[1], confirmFocus_ == 1);
     if (!accept && !cancel && input.IsPressed(elymon::Action::MenuConfirm)) (confirmFocus_ == 0 ? accept : cancel) = true;
     if (input.IsPressed(elymon::Action::MenuBack)) cancel = true;
-    if (accept || cancel) confirm_ = false;
+    if (accept || cancel) {
+        confirm_ = false;
+        ctx.sound = accept ? ui::Sound::Confirm : ui::Sound::Back;
+    }
     return accept ? Action::NewGame : Action::None;
 }
 
@@ -160,6 +163,7 @@ MainMenu::Action MainMenu::Draw(ui::Context& ctx, const InputManager& input, boo
         confirm_ = true;  // replacing a save asks first
         confirmFocus_ = 1;
         result = Action::None;
+        ctx.sound = ui::Sound::Click;
     }
 
     noticeTime_ = std::max(0.0f, noticeTime_ - ctx.dt);
@@ -177,7 +181,11 @@ MainMenu::Action MainMenu::Draw(ui::Context& ctx, const InputManager& input, boo
     ui::DrawTextOutlined(*ctx.font, "W/S or Arrows to navigate  -  Enter to select",
                          {ctx.S(24.0f), H - vm.y - ctx.S(18.0f)}, ctx.S(20.0f), ui::theme::kTextMuted,
                          ui::theme::kOutline, ctx.S(1.5f));
-    if (modal) return DrawConfirm(ctx, input);
+    if (modal) {
+        ctx.sound = ui::Sound::None;  // the buttons under the dialog do nothing: no sound, no hover cursor
+        ctx.wantsHandCursor = false;
+        return DrawConfirm(ctx, input);
+    }
     return result;
 }
 

@@ -41,6 +41,7 @@ enum class ItemId : std::uint8_t {
     HeavyCrossbow, ArcaneStaff, CrystalLauncher, Greatsword, DualDaggers, Warhammer, Spear,
     Saddle,  // 2026-12-19: pet gear; Left Ctrl rides a Mythical pet wearing it
     ElemenStaff,  // 2026-12-21: the Arcane Staff evolved (200 evolution stacks), seven elements
+    StarfallGlaive,  // 2026-12-22: Celestial endgame weapon (Lv 40, Celestial materials)
     Count
 };
 constexpr int kItemCount = static_cast<int>(ItemId::Count);

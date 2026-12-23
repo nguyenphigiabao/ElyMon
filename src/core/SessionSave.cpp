@@ -118,7 +118,7 @@ json RecordToJson(const GameSession::OwnedPetRecord& r) {
 }
 
 // One pet of any save version: v1-v3 have no cooldowns / origin / evolution.
-GameSession::OwnedPetRecord RecordFromJson(const json& e, const PetDatabase* db, int maxLevel, PetOrigin defaultOrigin) {
+GameSession::OwnedPetRecord RecordFromJson(const json& e, const PetDatabase* db, const PetRulesConfig& rules, PetOrigin defaultOrigin) {
     GameSession::OwnedPetRecord rec;
     rec.id = Str(e, "id");
     if (rec.id == "gray_wolf") rec.id = "jaguar";  // 2026-12-07: the owner replaced the Gray Wolf with the Jaguar
@@ -126,7 +126,7 @@ GameSession::OwnedPetRecord RecordFromJson(const json& e, const PetDatabase* db,
     const bool form = db->Pet(rec.id)->IsMythicalForm();  // a Mythical form is filed under its Base Pet
     rec.id = db->SpeciesKey(rec.id);
     rec.level = Int(e, "level");
-    Require(rec.level >= 1 && rec.level <= maxLevel, "pet level out of range");
+    Require(rec.level >= 1 && rec.level <= rules.maxLevel, "pet level out of range");
     rec.experience = std::max(0, Int(e, "experience"));
     rec.hp = std::max(0.0f, Num(e, "hp"));
     rec.knockedOutFor = std::max(0.0f, Num(e, "knockedOutFor"));
@@ -159,6 +159,15 @@ GameSession::OwnedPetRecord RecordFromJson(const json& e, const PetDatabase* db,
         rec.evolution = v == "basic" ? EvolutionStage::Basic : v == "mythical" ? EvolutionStage::Mythical : EvolutionStage::Awakened;
     }
     if (form) rec.evolution = EvolutionStage::Mythical;
+    // 2026-12-22: shop pets used to join at Lv 1; ones bought back then catch up, healed. Spent ranks stay.
+    if (rec.origin == PetOrigin::Purchased && rec.level < GameSession::kShopPetLevel) {
+        rec.level = GameSession::kShopPetLevel;
+        rec.experience = 0;
+        rec.knockedOutFor = 0.0f;
+        Pet grown;
+        grown.Init(db->Pet(rec.id), rules, rec.level);
+        rec.hp = grown.MaxHp();
+    }
     return rec;
 }
 
@@ -292,6 +301,7 @@ json GameSession::CaptureSave(const World& world) const {
     }
     if (hasWaypoint_) d["waypoint"] = {{"x", waypoint_.x}, {"y", waypoint_.y}};  // minimap waypoint (optional)
     d["staff"] = {{"stacks", staffStacks_}, {"element", staffElement_}};  // Arcane Staff evolution / ElemenStaff (2026-12-21)
+    d["glaive"] = {{"energy", glaiveEnergy_}, {"nova", novaCooldown_}};  // Starfall Glaive (2026-12-22, optional key)
     d["quests"] = quests_.Save();  // NPCs & Quests (2026-12-16, optional key; the shift hold follows from active quests)
 
     json& p = d["player"];
@@ -479,7 +489,7 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
 
         const json& q = Field(data, "pet");
         if (!q.is_null()) {
-            active = RecordFromJson(q, petDb_, config_.pets.maxLevel, PetOrigin::Starter);
+            active = RecordFromJson(q, petDb_, config_.pets, PetOrigin::Starter);
             petId = active.id;
         }
 
@@ -489,7 +499,7 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
             std::set<std::string> seenPets;
             for (const json& e : *col) {
                 // Before v4 the first entry is the starter (4E always listed it first), the rest were tamed.
-                OwnedPetRecord rec = RecordFromJson(e, petDb_, config_.pets.maxLevel,
+                OwnedPetRecord rec = RecordFromJson(e, petDb_, config_.pets,
                                                     collection.empty() ? PetOrigin::Starter : PetOrigin::Tamed);
                 Require(seenPets.insert(rec.id).second, "duplicate pet in collection: " + rec.id);
                 collection.push_back(std::move(rec));
@@ -732,6 +742,12 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
     if (const auto st = data.find("staff"); st != data.end() && st->is_object()) {
         if (st->contains("stacks") && (*st)["stacks"].is_number_integer()) staffStacks_ = std::clamp((*st)["stacks"].get<int>(), 0, kStaffEvolution);
         if (st->contains("element") && (*st)["element"].is_number_integer()) staffElement_ = std::clamp((*st)["element"].get<int>(), 0, kStaffElements - 1);
+    }
+    glaiveEnergy_ = 0;
+    novaCooldown_ = 0.0f;
+    if (const auto gl = data.find("glaive"); gl != data.end() && gl->is_object()) {
+        if (gl->contains("energy") && (*gl)["energy"].is_number_integer()) glaiveEnergy_ = std::clamp((*gl)["energy"].get<int>(), 0, kGlaiveEnergyMax);
+        if (gl->contains("nova") && (*gl)["nova"].is_number()) novaCooldown_ = std::clamp((*gl)["nova"].get<float>(), 0.0f, kNovaCooldown);
     }
     return true;
 }

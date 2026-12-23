@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "raylib.h"
+#include "systems/EnvironmentSystem.h"
 #include "systems/SkillAudio.h"
 
 namespace elymon {
@@ -22,7 +23,8 @@ void RegisterEnvironmentSounds(AudioSystem& audio);
 class AmbientAudio {
 public:
     // Call once per frame while a run is being simulated (not paused / in menus).
-    void Update(float dt, AudioSystem& audio, const World& world, Vector2 listener);
+    // `env`: weather and time of day (rain, gale, night insects); `thunder`: loudness of a clap due now, 0 = none.
+    void Update(float dt, AudioSystem& audio, const World& world, Vector2 listener, const EnvironmentState& env, float thunder);
     void Stop(AudioSystem& audio);
 
     int WindHandle() const { return beds_[0]; }
@@ -33,6 +35,9 @@ public:
 private:
     std::array<int, 6> beds_{};          // one environment bed per biome, faded by its weight
     std::array<float, 6> bedVolume_{};
+    enum WeatherBed { kRain, kHeavyRain, kBlizzard, kNight, kWeatherBeds };
+    std::array<int, kWeatherBeds> weatherBeds_{};
+    std::array<float, kWeatherBeds> weatherVolume_{};
     int water_ = 0;
     float birdTimer_ = 2.0f;
     float waterScan_ = 0.0f;

@@ -167,6 +167,19 @@ Mỗi loài phát cùng recipe ở cao độ riêng (`pitch` trong `data/wildlif
 
 Test kiểm tra mọi biến thể hữu hạn, không clip, không im (`TestWildlife`).
 
+## Âm giao diện (2026-12-22, tổng hợp nguyên bản)
+
+| Tên | Dài | Khi nào |
+|---|---|---|
+| `ui/click` (3 biến thể) | 95 ms, "pop" bong bóng đi lên + lấp lánh rất nhỏ | nút menu, Play, Resume, Settings, Exit, tab, nút +/−, thẻ pet, mở bảng bằng phím, đặt waypoint |
+| `ui/confirm` | 200 ms, hai "pop" cách quãng năm + hai nốt lấp lánh | chọn pet bắt đầu, xác nhận New Game, Save, mua / bán / rèn trong Shop, Reset Defaults, đổi phím xong |
+| `ui/back` | 90 ms, "pop" đi xuống + chút hơi | Back, Cancel, Close, Esc và phím tắt đóng bảng |
+
+- Công thức trong `systems/WildlifeAudio.cpp` (cạnh `ui/coin`), không dùng file ngoài. Muốn thay bằng file có quyền dùng: `assets/audio/sfx/ui/click.wav`...
+- Phát ở `Game::PlayUiCue`: âm lượng 0,6 × SFX × Master, cao độ lệch ±3 %, tối đa một âm mỗi khung.
+- Không có âm UI: Hotbar, túi đồ, ô trong rương, nút bị khoá, bấm vào chỗ trống. Âm click cũ (`SoundId::UiClick`) đã bỏ.
+- **Chưa nghe** (bên triển khai không nghe được); test đo độ dài, độ to, hai đầu êm và độ chói.
+
 ## Nhạc nền (2026-12-17, chủ dự án cung cấp)
 Ba file chủ dự án đưa, chép nguyên từ thư mục Downloads vào `assets/audio/music/`, không đổi tên, không chỉnh file:
 
@@ -242,3 +255,11 @@ Hai âm gốc tổng hợp mới trong `src/systems/BossAudio.cpp`: `item/crush_
 ## Inferno Highlands — Phase 4G (2026-12-06)
 
 26 âm gốc tổng hợp mới trong `src/systems/InfernoAudio.cpp` (`InfernoBossRecipes()`, nối vào `BossSoundRecipes()`), tiền tố `boss/`. Cindermaw: `cinder_roar`, `cinder_growl`, `cinder_hurt`, `cinder_die`, `cinder_bite`, `coal_spit`, `coal_land`, `magma_charge`. Dung nham và đá: `lava_erupt`, `rock_crack`, `sizzle`, `heat_wave`. Infernal Dragon: `infernal_roar`, `infernal_growl`, `infernal_hurt`, `infernal_die`, `wing_flap`, `fire_breath`, `meteor_fall`, `meteor_impact`, `tail_sweep`, `dragon_claw`, `lava_dominion`, `core_pulse`, `inferno_awaken` (dâng Inferno Heart). Chung: `burn_hit` (trúng Bỏng). Test kiểm tín hiệu hữu hạn, có âm lượng, đỉnh trong giới hạn. Không thêm file CC0. Bên triển khai chưa nghe; chờ chủ dự án.
+
+## Thời tiết và ban đêm (2026-12-22)
+
+Năm âm gốc tổng hợp mới trong `src/systems/AmbientAudio.cpp`: `weather/rain`, `weather/heavy_rain`, `weather/blizzard`, `ambient/night` (vòng lặp, tự to nhỏ theo thời tiết và giờ) và `weather/thunder` (3 biến thể, trầm "đùng đùng", cùng tiêu chuẩn đo với hệ Thunder). Không thêm file ngoài. Chưa nghe.
+
+## Starfall Glaive (2026-12-22)
+
+Sáu âm tổng hợp nguyên bản trong `systems/WeaponAudio.cpp`, không có file ngoài: `weapon/glaive_swing` ×3, `weapon/glaive_hit` ×3, `weapon/glaive_resonance`, `weapon/glaive_wave`, `weapon/glaive_charged`, `weapon/glaive_nova`. Theo SFX Volume và Master Volume. Chưa ai nghe.

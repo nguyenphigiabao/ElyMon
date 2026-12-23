@@ -17,6 +17,7 @@ enum class WeaponKind : std::uint8_t {
     Warhammer,
     Spear,
     ElemenStaff,  // 2026-12-21: the Arcane Staff's upgrade (core/Weapons.cpp)
+    StarfallGlaive,  // 2026-12-22: Celestial endgame glaive (Astral Resonance, Starfall Nova)
     Count
 };
 constexpr int kWeaponCount = static_cast<int>(WeaponKind::Count) - 1;
@@ -85,6 +86,14 @@ const char* StaffElementKey(int element);  // "nature", "fire"... (art file name
 constexpr int kStaffEvolution = 200;
 constexpr int kElemenShards = 20;  // Elemental Shards it costs (plus 2000 Gold and the Arcane Staff itself)
 constexpr int kWeaponPrice = 900;
+// Starfall Glaive (owner 2026-12-22; trial numbers). Astral Resonance: every normal swing that hits stores one
+// Celestial Energy; at the cap the next normal swing also releases the Astral Wave and the energy starts over.
+constexpr int kGlaiveEnergyMax = 5;
+constexpr float kAstralWaveDamage = 160.0f;
+constexpr float kAstralWaveRange = 480.0f;
+constexpr float kAstralWaveWidth = 230.0f;
+constexpr float kNovaCooldown = 12.0f;     // seconds between two Starfall Novas (its damage / radius: the weapon table)
+constexpr int kGlaiveSteps = 3;            // combo: sweep left, sweep back, full spin
 constexpr float kChargeDelay = 0.22f;  // a tap never starts a charge
 
 }  // namespace elymon

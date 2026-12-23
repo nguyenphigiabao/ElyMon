@@ -115,6 +115,7 @@ struct GroundZone {
     std::vector<int> burningProps; // visual ignition, no resource destruction/rewards
     float fxAccum = 0.0f;     // visual emitter accumulator
     float age = 0.0f;
+    std::string signature;    // visual-only: the Base Pet whose ground this is (AddZone notes who is attacking)
 };
 
 struct CombatEvents {
@@ -132,7 +133,7 @@ public:
     void Fire(const Projectile& projectile) { projectiles_.push_back(projectile); }
     // Phase 4F: the pet was recalled; apples still flying to it are removed. Returns how many.
     int CancelPetApples();
-    void AddZone(const GroundZone& zone) { zones_.push_back(zone); }
+    void AddZone(const GroundZone& zone);
     // Mythical Quake Ultimates: the broken ground and the rock jutting up stay for `seconds` (visual only).
     void AddQuakeRuins(Vector2 at, float radius, float seconds, float riseFrom, float riseSpan, std::uint8_t variant) {
         GroundZone z;

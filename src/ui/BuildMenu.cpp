@@ -94,10 +94,12 @@ void Game::DrawBuildingUI(ui::Context& ctx) {
         ui::DrawPanel(r,ctx.S(9),ctx.S(2),hover?kPanelHover:kPanel,hover?kGold:kBorder);
         label(text,r.x+r.width/2,r.y+r.height/2,20,kText);
         if (hover) ctx.wantsHandCursor = true;
+        if (hover && ctx.mousePressed) ctx.sound = ui::Sound::Click;
         return hover && ctx.mousePressed;
     };
     if (action({panel.x+w-ctx.S(79),panel.y+ctx.S(16),ctx.S(60),ctx.S(36)},"Close")) {
         buildMode_ = BuildMode::Closed;
+        ctx.sound = ui::Sound::Back;
         return;
     }
     if (!chest) {
@@ -122,7 +124,7 @@ void Game::DrawBuildingUI(ui::Context& ctx) {
             if (hover) {
                 ctx.wantsHandCursor = true;
                 ctx.tooltip = TextFormat("%d HP   /   Limit %d",s.hp,s.limit);
-                if (ctx.mousePressed) { buildKind_ = kind; buildMode_ = BuildMode::Place; }
+                if (ctx.mousePressed) { buildKind_ = kind; buildMode_ = BuildMode::Place; ctx.sound = ui::Sound::Click; }
             }
         }
         if (action({cx-ctx.S(152),panel.y+ctx.S(303),ctx.S(304),ctx.S(40)},TextFormat("Remove   /   %.0f%% refund",world_.BuildingRules().placement.refundRatio * 100)))

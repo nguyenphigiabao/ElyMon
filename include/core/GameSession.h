@@ -226,9 +226,23 @@ public:
     // death and in the save. The element of the ElemenStaff changes when its hotbar slot is pressed again.
     int StaffStacks() const { return staffStacks_; }
     int StaffElement() const { return staffElement_; }
+    // Starfall Glaive (owner 2026-12-22): Celestial Energy stored (0..kGlaiveEnergyMax) and the Nova's cooldown left.
+    int GlaiveEnergy() const { return glaiveEnergy_; }
+    float NovaCooldown() const { return novaCooldown_; }
+    void DevGlaiveEnergy(int energy) { glaiveEnergy_ = energy; }
+    // The last Starfall Nova burst, for drawing only: where, how long ago, and the seed of its broken ground.
+    struct NovaBlast {
+        Vector2 at{0.0f, 0.0f};
+        float age = 1000.0f;
+        float seed = 0.0f;
+        bool ground = true;  // false over water: nothing to break
+    };
+    const NovaBlast& LastNova() const { return nova_; }
     void AddStaffStacks(int stacks, Vector2 at);
     void DevStaffStacks(int stacks) { staffStacks_ = stacks; }
     void DevStaffKit();         // dev: Staff Test - Lv 50, Celestial armour, ElemenStaff + Arcane Staff (200 stacks) + Crystal Launcher, Meat
+    void DevArsenal();          // dev: VFX Lab - Lv 50, hotbar 1-9 = the nine weapons, backpack row 1 = the other arms + ammunition
+    void DevSwapHotbar();       // dev: VFX Lab (K) - hotbar <-> backpack row 1
     void DevStaffTargets();     // dev: Staff Test - a ring of animals (Elites too) round the player
     void CycleStaffElement();
     static int StaffStacksFor(const UnitSystem::Death& death, const WildSpecies* species, const BossDef* boss);
@@ -245,6 +259,7 @@ public:
         float duration = 0.3f;   // how long that attack's motion lasts
         bool charged = false;    // the last attack was the charged one
         int combo = 0;           // attack counter (Dual Daggers alternate hands)
+        int step = 0;            // Starfall Glaive: move of the 3-hit combo (starts over after a pause)
         float charge = 0.0f;     // 0..1 while LMB is held after an attack
         bool charging = false;
         float cooldown = 0.0f;   // seconds until the next attack
@@ -399,6 +414,7 @@ public:
     // --- Base Pet Expansion: Advanced Pet Shop (src/core/PetShop.cpp, docs/BASE_PETS_DESIGN.md) ---
     // An element's page opens for good once any pet of that element reaches kPetShopUnlockLevel.
     static constexpr int kPetShopUnlockLevel = 25;
+    static constexpr int kShopPetLevel = kPetShopUnlockLevel;  // a bought pet joins at the level that opened its page
     bool PetShopUnlocked(Element element) const;
     std::uint32_t PetShopMask() const { return petShopUnlocked_; }
     PetBuyResult CheckBuyPet(const std::string& petId) const;
@@ -499,7 +515,7 @@ private:
     void UpdateWeapon(float dt, const FrameInput& input, World& world);
     void UpdateWeaponShots(float dt, World& world);
     void WeaponAttack(const WeaponDef& w, bool charged, Vector2 aim, World& world);
-    void WeaponMelee(const WeaponDef& w, bool charged, Vector2 dir);
+    void WeaponMelee(const WeaponDef& w, bool charged, Vector2 dir, int step = 0, bool energy = false);
     void WeaponExplode(const WeaponShot& s, Vector2 at);
     bool WeaponHit(int unit, const WeaponDef& w, float damage, Vector2 from, Vector2 at, float stun, bool allowCrit = true);
     std::vector<int> WeaponTargets(Vector2 center, float radius) const;  // alive, hittable, bosses not parts
@@ -662,7 +678,9 @@ private:
         WeaponKind weapon;
         bool charged;
         Vector2 dir;
-        bool wave;  // Greatsword charged: the Sword Wave leaves the blade
+        bool wave;  // Greatsword charged: the Sword Wave leaves the blade; Starfall Glaive: the Astral Wave
+        int step = 0;         // Starfall Glaive combo move (2 = the spin: hits all round)
+        bool energy = false;  // Starfall Glaive: a hit stores Celestial Energy (not the swing that releases it)
     };
     std::vector<PendingStrike> strikes_;
     void ResetWeapons();
@@ -670,6 +688,10 @@ private:
     // Arcane Staff evolution / ElemenStaff (WeaponActions.cpp).
     int staffStacks_ = 0;
     int staffElement_ = 0;
+    int glaiveEnergy_ = 0;
+    float novaCooldown_ = 0.0f;
+    NovaBlast nova_;
+    void StarfallNova(const WeaponDef& w, const World& world);
     std::vector<std::pair<int, WeaponKind>> lastWeapon_;  // unit -> the last Shop weapon that hit it (kills credit)
     struct IceMark {
         int unit;

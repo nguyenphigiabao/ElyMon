@@ -11,6 +11,7 @@
 #include "gfx/Shapes.h"
 #include "render/WorldRenderer.h"
 #include "systems/BeastVfx.h"
+#include "systems/VfxKit.h"
 #include "systems/CombatSystem.h"
 #include "systems/EffectsSystem.h"
 
@@ -36,7 +37,7 @@ float Ease(float t) {
 }
 
 // A jagged electric arc between two points: wide blue under a thin white core (energy group, no ink).
-void Arc(Vector2 a, Vector2 b, int seed, float jag, float width, float alpha) {
+void Arc(Vector2 a, Vector2 b, int seed, float jag, float width, float alpha, Color body = kBoltBlue) {
     const Vector2 d = Sub(b, a);
     const float len = Length(d);
     if (len < 1.0f) return;
@@ -47,8 +48,8 @@ void Arc(Vector2 a, Vector2 b, int seed, float jag, float width, float alpha) {
         const float t = static_cast<float>(k) / kSteps;
         const float off = k == kSteps ? 0.0f : (Hash(seed, k) - 0.5f) * 2.0f * jag;
         const Vector2 pt = Add(Add(a, Scale(d, t)), Scale(n, off));
-        DrawLineEx(prev, pt, width * 2.2f, gfx::WithAlpha(kBoltBlue, 0.35f * alpha));
-        DrawLineEx(prev, pt, width, gfx::WithAlpha(kBoltBlue, alpha));
+        DrawLineEx(prev, pt, width * 2.2f, gfx::WithAlpha(body, 0.35f * alpha));
+        DrawLineEx(prev, pt, width, gfx::WithAlpha(body, alpha));
         DrawLineEx(prev, pt, width * 0.45f, gfx::WithAlpha(kBoltWhite, alpha));
         prev = pt;
     }
@@ -99,8 +100,10 @@ Vector2 Strand(Vector2 c, Vector2 a, Vector2 b, float sag, float width, float al
 }  // namespace
 
 void WorldRenderer::DrawStormProjectile(const Projectile& p, float time) {
-    (void)time;
     const bool plasma = p.look == ProjectileLook::Plasma;
+    const VfxRamp ramp = vfx::PetRamp(p.signature, VfxRamp::FalconCyan);
+    const Color body = RampTone(ramp, 1);
+    DrawComet(p.position, std::atan2(p.velocity.y, p.velocity.x), p.radius * (plasma ? 1.3f : 0.8f), ramp, time, plasma ? 2.0f : 3.2f, 0.8f, p.spin);
     const float t = p.age;
     const int frame = static_cast<int>(t * 30.0f);
     const float r = p.radius;
@@ -111,29 +114,29 @@ void WorldRenderer::DrawStormProjectile(const Projectile& p, float time) {
     for (int i = 0; i < p.trailCount; ++i) {
         const float k = static_cast<float>(i + 1) / static_cast<float>(p.trail.size());
         DrawVfxSprite(VfxSprite::SoftGlow, p.trail[static_cast<std::size_t>(i)], r * (plasma ? 2.6f : 1.9f) * (1.0f - 0.7f * k), 0.0f,
-                      gfx::WithAlpha(kBoltBlue, (plasma ? 0.42f : 0.3f) * (1.0f - k)));
+                      gfx::WithAlpha(body, (plasma ? 0.42f : 0.3f) * (1.0f - k)));
     }
     DrawVfxSprite(VfxSprite::SoftGlow, p.position, r * (plasma ? 4.4f : 3.2f) * (1.0f + 0.1f * std::sin(t * 40.0f)), 0.0f,
-                  gfx::WithAlpha(kBoltBlue, plasma ? 0.6f : 0.6f));
+                  gfx::WithAlpha(body, plasma ? 0.6f : 0.6f));
     if (plasma) {
         // The pulse drags a crackling bolt behind it through its recent path.
         for (int i = 1; i < p.trailCount; ++i) {
             const Vector2 a = p.trail[static_cast<std::size_t>(i - 1)];
             const Vector2 b = p.trail[static_cast<std::size_t>(i)];
             const float k = static_cast<float>(i) / static_cast<float>(p.trail.size());
-            Arc(i == 1 ? p.position : a, b, frame * 31 + i, r * 0.7f, 2.6f * (1.0f - 0.6f * k), 0.85f * (1.0f - k));
+            Arc(i == 1 ? p.position : a, b, frame * 31 + i, r * 0.7f, 2.6f * (1.0f - 0.6f * k), 0.85f * (1.0f - k), body);
         }
         for (int k = 0; k < 3; ++k) {
             const float a = Hash(frame, k) * kTau;
             const float len = r * (1.6f + Hash(frame, k + 7));
-            Arc(p.position, On(p.position, a, len), frame * 7 + k, r * 0.4f, 2.0f, 0.9f);
+            Arc(p.position, On(p.position, a, len), frame * 7 + k, r * 0.4f, 2.0f, 0.9f, body);
         }
     } else {
         // Two crackles licking back from the feather.
         const Vector2 tail = Sub(p.position, Scale(f, r * 1.8f));
         for (int k = 0; k < 2; ++k) {
             const float a = angle + kPi + (Hash(frame, k) - 0.5f) * 1.6f;
-            Arc(tail, On(tail, a, r * (1.2f + Hash(frame, k + 3))), frame * 5 + k, r * 0.35f, 1.6f, 0.85f);
+            Arc(tail, On(tail, a, r * (1.2f + Hash(frame, k + 3))), frame * 5 + k, r * 0.35f, 1.6f, 0.85f, body);
         }
     }
     EndBlendMode();
@@ -148,9 +151,9 @@ void WorldRenderer::DrawStormProjectile(const Projectile& p, float time) {
     for (int i = p.trailCount - 1; i >= 2; i -= 3) {
         const float k = static_cast<float>(i) / static_cast<float>(p.trail.size());
         DrawVfxSprite(VfxSprite::StormFeather, p.trail[static_cast<std::size_t>(i)], r * 1.7f * (1.0f - k * 0.4f), angle * kRadToDeg,
-                      gfx::WithAlpha(Color{170, 215, 255, 255}, 0.28f * (1.0f - k)));
+                      gfx::WithAlpha(RampTone(ramp, 2), 0.28f * (1.0f - k)));
     }
-    DrawVfxSprite(VfxSprite::StormFeather, p.position, r * 2.4f, angle * kRadToDeg, WHITE);
+    DrawVfxSprite(VfxSprite::StormFeather, p.position, r * 2.4f, angle * kRadToDeg, p.signature == "peregrine_falcon" ? Color{176, 220, 255, 255} : WHITE);
     BeginBlendMode(BLEND_ADDITIVE);
     DrawVfxSprite(VfxSprite::Star4, Add(p.position, Scale(f, r * 2.6f)), 8.0f + 3.0f * std::sin(t * 30.0f), t * 200.0f,
                   gfx::WithAlpha(kBoltWhite, 0.9f));
@@ -240,21 +243,12 @@ void WorldRenderer::DrawWebZone(const GroundZone& z, float fade, float time) {
     }
 }
 
-void WorldRenderer::DrawFrogRainZone(const GroundZone& z, float fade, float time) {
-    (void)time;
+void WorldRenderer::DrawFrogRainZone(const GroundZone& z, float fade, float) {
     const Vector2 c = z.position;
     const float R = z.radius;
-    // The toxic cloud overhead throws a shadow; the edge is ringed like the frog's skin (azure / black).
-    DrawVfxSprite(VfxSprite::SoftGlow, c, R * 2.3f, 0.0f, gfx::WithAlpha(Color{18, 22, 60, 255}, 0.3f * fade));
-    DrawCircleV(c, R, gfx::WithAlpha(Color{47, 111, 224, 255}, 0.06f * fade));
-    constexpr int kDashes = 28;
-    for (int i = 0; i < kDashes; ++i) {
-        const float a0 = 360.0f * static_cast<float>(i) / kDashes + z.age * 6.0f;
-        const float a1 = a0 + 360.0f / kDashes * 0.8f;
-        const Color col = i % 2 == 0 ? Color{47, 111, 224, 255} : Color{20, 24, 36, 255};
-        DrawRing(c, R - 3.0f, R + 1.0f, a0, a1, 6, gfx::WithAlpha(col, 0.8f * fade));
-        if (i % 4 == 0) DrawCircleV(On(c, (a0 + a1) * 0.5f * kDegToRad, R + 6.0f), 2.2f, gfx::WithAlpha(Color{255, 224, 74, 255}, 0.8f * fade));
-    }
+    // The toxic cloud overhead throws a shadow; the grass under it has gone bad.
+    DrawVfxSprite(VfxSprite::SoftGlow, c, R * 2.3f, 0.0f, gfx::WithAlpha(Color{18, 22, 60, 255}, 0.34f * fade));
+    DrawStain(c, R, VfxRamp::FrogAzure, fade);
     const int count = vfx::FrogRain::Count(R);
     const float last = z.duration - 0.35f;
     for (int k = 0; k < count; ++k) {
@@ -294,84 +288,31 @@ void WorldRenderer::DrawBeastZone(const GroundZone& z, float fade, float time) {
     const Vector2 c = z.position;
     const float R = z.radius;
     const int seed = static_cast<int>(std::fabs(c.x * 0.37f + c.y * 0.71f));
-    Color deep{}, mid{}, hi{};
-    switch (z.style) {
-        case 3: deep = Color{14, 52, 70, 255}; mid = Color{34, 104, 122, 255}; hi = Color{120, 200, 214, 255}; break;
-        case 4: deep = Color{70, 50, 30, 255}; mid = Color{128, 98, 64, 255}; hi = Color{196, 166, 120, 255}; break;
-        case 6: deep = Color{56, 38, 28, 255}; mid = Color{96, 56, 32, 255}; hi = Color{255, 150, 60, 255}; break;
-        default: deep = Color{58, 20, 92, 255}; mid = Color{120, 58, 176, 255}; hi = Color{190, 242, 96, 255}; break;
+    if (z.style == 3 || z.style == 5) {  // the crocodile's river, the scorpion's venom
+        DrawStain(c, R, z.style == 3 ? VfxRamp::CrocMurk : VfxRamp::ScorpionSting, fade);
+        return;
     }
-    // Shadowed heart, then a ring of overlapping blobs that wobble: the outline is never a circle.
-    DrawVfxSprite(VfxSprite::SoftGlow, c, R * 2.1f, 0.0f, gfx::WithAlpha(deep, 0.42f * fade));
-    constexpr int kBlobs = 11;
-    for (int i = 0; i < kBlobs; ++i) {
-        const float a = kTau * (static_cast<float>(i) + 0.5f * Hash(seed, i)) / kBlobs;
-        const float wob = 0.06f * std::sin(time * 1.7f + static_cast<float>(i) * 2.1f);
-        const float d = R * (0.5f + 0.22f * Hash(seed + 3, i) + wob);
-        const float s = R * (0.75f + 0.35f * Hash(seed + 5, i));
-        DrawVfxSprite(VfxSprite::SoftGlow, On(c, a, d), s, 0.0f, gfx::WithAlpha(deep, 0.32f * fade));
-        DrawVfxSprite(VfxSprite::SoftGlow, On(c, a + 0.3f, d * 0.6f), s * 0.6f, 0.0f, gfx::WithAlpha(mid, 0.22f * fade));
+    if (z.style == 6) { DrawFireZone(z, fade, time); return; }  // Firestorm: burning ground
+    const Color deep{62, 42, 24, 255};  // style 4
+    DrawVfxSprite(VfxSprite::SoftGlow, c, R * 2.25f, 0.0f, gfx::WithAlpha(deep, 0.42f * fade));
+    // Stampede Quake: the broken ground is the scar; the stones on it will not lie still
+    for (int i = 0; i < 18; ++i) {
+        const Vector2 p = On(c, kTau * Hash(seed + 31, i), R * 0.92f * std::sqrt(Hash(seed + 33, i)));
+        const float jump = std::fabs(std::sin(time * (11.0f + 4.0f * Hash(seed + 35, i)) + static_cast<float>(i)));
+        const Vector2 up{p.x + 1.5f * std::sin(time * 23.0f + static_cast<float>(i)), p.y - 6.0f * jump};
+        DrawVfxSprite(VfxSprite::SoftGlow, p, 11.0f, 0.0f, gfx::WithAlpha(deep, 0.5f * fade));
+        DrawVfxSprite(i % 4 == 0 ? VfxSprite::EarthRock : VfxSprite::Debris, up, 7.0f + 6.0f * Hash(seed + 37, i), Hash(seed + 39, i) * 360.0f + time * 40.0f, gfx::WithAlpha(WHITE, 0.95f * fade));
     }
-    if (z.style == 3) {
-        // Murky river: crests drifting round in a slow eddy, glints of light on the surface.
-        constexpr int kCrests = 10;
-        for (int i = 0; i < kCrests; ++i) {
-            const float a = kTau * static_cast<float>(i) / kCrests + z.age * (0.35f + 0.15f * Hash(seed, i + 40)) + Hash(seed, i + 20);
-            const float d = R * (0.35f + 0.5f * Hash(seed + 7, i));
-            const float pulse = 0.5f + 0.5f * std::sin(time * 2.4f + static_cast<float>(i) * 1.3f);
-            DrawVfxSprite(VfxSprite::WaterWave, On(c, a, d), 24.0f + 10.0f * Hash(seed + 9, i), (a + kPi * 0.5f) * kRadToDeg,
-                          gfx::WithAlpha(WHITE, (0.45f + 0.35f * pulse) * fade));
-        }
-        for (int i = 0; i < 7; ++i) {
-            const float tw = std::fmod(time * 0.9f + Hash(seed + 11, i), 1.0f);
-            const Vector2 p = On(c, kTau * Hash(seed + 13, i), R * 0.75f * std::sqrt(Hash(seed + 17, i)));
-            DrawVfxSprite(VfxSprite::Star4, p, 10.0f * std::sin(tw * kPi), 0.0f, gfx::WithAlpha(hi, 0.8f * fade));
-        }
-    } else if (z.style == 4) {
-        // Quake: cracks across the patch and stones that rattle on the shaking ground.
-        for (int i = 0; i < 6; ++i) {
-            const Vector2 p = On(c, kTau * Hash(seed + 21, i), R * 0.7f * std::sqrt(Hash(seed + 23, i)));
-            DrawVfxSprite(VfxSprite::EarthCracks, p, R * (0.45f + 0.2f * Hash(seed + 25, i)), Hash(seed + 27, i) * 360.0f,
-                          gfx::WithAlpha(WHITE, 0.7f * fade * Ease(z.age / (0.2f + 0.15f * static_cast<float>(i)))));
-        }
-        for (int i = 0; i < 14; ++i) {
-            const Vector2 p = On(c, kTau * Hash(seed + 31, i), R * 0.88f * std::sqrt(Hash(seed + 33, i)));
-            const float jump = std::fabs(std::sin(time * (11.0f + 4.0f * Hash(seed + 35, i)) + static_cast<float>(i)));
-            const Vector2 up{p.x + 1.5f * std::sin(time * 23.0f + static_cast<float>(i)), p.y - 5.0f * jump};
-            DrawVfxSprite(VfxSprite::SoftGlow, p, 10.0f, 0.0f, gfx::WithAlpha(deep, 0.5f * fade));
-            DrawVfxSprite(VfxSprite::Debris, up, 7.0f + 5.0f * Hash(seed + 37, i), Hash(seed + 39, i) * 360.0f + time * 40.0f,
-                          gfx::WithAlpha(WHITE, 0.95f * fade));
-        }
-    } else if (z.style == 6) {
-        // Firestorm: burnt ground, not a molten pool. Charred patches, firelight flickering on the ground,
-        // embers glowing and dying in the ash (the flames themselves are particles).
-        for (int i = 0; i < 7; ++i) {
-            const Vector2 p = On(c, kTau * Hash(seed + 61, i), R * 0.7f * std::sqrt(Hash(seed + 63, i)));
-            DrawVfxSprite(VfxSprite::Scorch, p, R * (0.35f + 0.15f * Hash(seed + 65, i)), Hash(seed + 67, i) * 360.0f,
-                          gfx::WithAlpha(WHITE, 0.55f * fade));
-        }
-        const float flicker = 0.75f + 0.25f * std::sin(time * 9.0f) * std::sin(time * 5.3f + 1.0f);
-        DrawVfxSprite(VfxSprite::SoftGlow, c, R * 1.6f, 0.0f, gfx::WithAlpha(Color{255, 110, 30, 255}, 0.16f * flicker * fade));
-        for (int i = 0; i < 16; ++i) {
-            const float tw = std::fmod(time * (0.7f + 0.5f * Hash(seed + 71, i)) + Hash(seed + 73, i), 1.0f);
-            const Vector2 p = On(c, kTau * Hash(seed + 75, i), R * 0.9f * std::sqrt(Hash(seed + 77, i)));
-            DrawVfxSprite(VfxSprite::SoftGlow, p, 9.0f * std::sin(tw * kPi), 0.0f, gfx::WithAlpha(hi, 0.85f * fade));
-        }
-    } else {
-        // Venom: violet puddles with lime glints breathing on their surface.
-        for (int i = 0; i < 6; ++i) {
-            const Vector2 p = On(c, kTau * Hash(seed + 41, i), R * 0.68f * std::sqrt(Hash(seed + 43, i)));
-            const float breathe = 1.0f + 0.05f * std::sin(time * 2.0f + static_cast<float>(i) * 1.9f);
-            const float grow = Ease(z.age / (0.25f + 0.08f * static_cast<float>(i)));
-            DrawVfxSprite(VfxSprite::Puddle, p, R * (0.15f + 0.1f * Hash(seed + 45, i)) * breathe * grow, Hash(seed + 47, i) * 360.0f,
-                          gfx::WithAlpha(WHITE, 0.6f * fade));
-        }
-        for (int i = 0; i < 9; ++i) {
-            const float tw = std::fmod(time * 0.8f + Hash(seed + 51, i), 1.0f);
-            const Vector2 p = On(c, kTau * Hash(seed + 53, i), R * 0.8f * std::sqrt(Hash(seed + 55, i)));
-            DrawVfxSprite(VfxSprite::SoftGlow, p, 16.0f * std::sin(tw * kPi), 0.0f, gfx::WithAlpha(hi, 0.45f * fade));
-        }
-    }
+}
+
+// Owner, 2026-12-23: no liquid lies on the ground. A zone is a soft still stain; the danger is told by the small live
+// bits standing on it (flames, bubbles, sparks), which come from the zone's Act::Tick.
+void WorldRenderer::DrawStain(Vector2 at, float radius, VfxRamp ramp, float alpha) const {
+    VfxField f = vfx::kit::Stain(ramp, at, radius);
+    f.age = 0.3f;  // past its fade-in; the zone's own fade does the rest
+    f.alpha *= alpha;
+    f.seed = std::fmod(std::fabs(at.x * 0.013f + at.y * 0.007f), 1.0f);
+    DrawBody(f, 0.0f);
 }
 
 }  // namespace elymon

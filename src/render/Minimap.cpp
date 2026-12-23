@@ -523,13 +523,36 @@ void Minimap::UpdateFog(const std::vector<std::uint8_t>& explored, int columns, 
 Rectangle Minimap::WorldMapArea(const ui::Context& ctx) {
     const float W = static_cast<float>(ctx.screenWidth);
     const float H = static_cast<float>(ctx.screenHeight);
-    const float size = std::min(W - ctx.S(120.0f), H - ctx.S(182.0f));
+    // Room on both sides for the legend panel beside the map (2026-12-22: it used to cover the map's corner).
+    const float size = std::min(W - ctx.S(120.0f) - 2.0f * ctx.S(190.0f), H - ctx.S(182.0f));
     return {(W - size) * 0.5f, ctx.S(96.0f), size, size};
 }
 
-Vector2 Minimap::WorldMapToWorld(const ui::Context& ctx, Rectangle bounds, Vector2 screen) {
+Rectangle Minimap::WorldMapView() const {
+    const float s = 1.0f / mapZoom_;
+    const float cx = Clamp(mapCentre_.x, s * 0.5f, 1.0f - s * 0.5f);
+    const float cy = Clamp(mapCentre_.y, s * 0.5f, 1.0f - s * 0.5f);
+    return {cx - s * 0.5f, cy - s * 0.5f, s, s};
+}
+
+void Minimap::ZoomWorldMap(const ui::Context& ctx, float wheel) {
     const Rectangle area = WorldMapArea(ctx);
-    return {bounds.x + (screen.x - area.x) / area.width * bounds.width, bounds.y + (screen.y - area.y) / area.height * bounds.height};
+    if (wheel == 0.0f || !CheckCollisionPointRec(ctx.mouse, area)) return;
+    // The point under the cursor stays under the cursor.
+    const Rectangle v = WorldMapView();
+    const Vector2 f{(ctx.mouse.x - area.x) / area.width, (ctx.mouse.y - area.y) / area.height};
+    const Vector2 under{v.x + f.x * v.width, v.y + f.y * v.height};
+    mapZoom_ = Clamp(mapZoom_ * std::pow(1.25f, wheel), 1.0f, kMapMaxZoom);
+    const float s = 1.0f / mapZoom_;
+    mapCentre_ = {under.x - (f.x - 0.5f) * s, under.y - (f.y - 0.5f) * s};
+    mapCentre_ = {WorldMapView().x + s * 0.5f, WorldMapView().y + s * 0.5f};  // clamped inside the world
+}
+
+Vector2 Minimap::WorldMapToWorld(const ui::Context& ctx, Rectangle bounds, Vector2 screen) const {
+    const Rectangle area = WorldMapArea(ctx);
+    const Rectangle v = WorldMapView();
+    return {bounds.x + (v.x + (screen.x - area.x) / area.width * v.width) * bounds.width,
+            bounds.y + (v.y + (screen.y - area.y) / area.height * v.height) * bounds.height};
 }
 
 bool Minimap::DrawWorldMap(ui::Context& ctx, const World& world, const GameSession& session, const Markers& m) const {
@@ -542,19 +565,20 @@ bool Minimap::DrawWorldMap(ui::Context& ctx, const World& world, const GameSessi
     ui::DrawTextCentered(*ctx.titleFont, "World Map", {W * 0.5f, area.y - ctx.S(30.0f)}, ctx.S(34.0f), ui::theme::kGold,
                          ui::theme::kOutline, ctx.S(2.5f));
     const Rectangle bounds = world.Bounds();
-    DrawTexturePro(texture_, {0.0f, 0.0f, static_cast<float>(texture_.width), static_cast<float>(texture_.height)}, area, {0.0f, 0.0f},
-                   0.0f, WHITE);
-    if (fog_.id != 0) {
-        DrawTexturePro(fog_, {0.0f, 0.0f, static_cast<float>(fog_.width), static_cast<float>(fog_.height)}, area, {0.0f, 0.0f}, 0.0f,
-                       WHITE);
-    }
-    // Gold frame like the minimap's.
-    DrawRectangleLinesEx({area.x - ctx.S(4.0f), area.y - ctx.S(4.0f), area.width + ctx.S(8.0f), area.height + ctx.S(8.0f)}, ctx.S(4.0f),
-                         Color{214, 170, 84, 255});
-    DrawRectangleLinesEx(area, ctx.S(2.0f), ui::theme::kOutline);
-    auto toScreen = [&](Vector2 w) {
-        return Vector2{area.x + (w.x - bounds.x) / bounds.width * area.width, area.y + (w.y - bounds.y) / bounds.height * area.height};
+    const Rectangle v = WorldMapView();
+    auto part = [&](const Texture2D& tex) {  // the zoomed part of a whole-world texture
+        const float tw = static_cast<float>(tex.width), th = static_cast<float>(tex.height);
+        return Rectangle{v.x * tw, v.y * th, v.width * tw, v.height * th};
     };
+    DrawTexturePro(texture_, part(texture_), area, {0.0f, 0.0f}, 0.0f, WHITE);
+    if (fog_.id != 0) DrawTexturePro(fog_, part(fog_), area, {0.0f, 0.0f}, 0.0f, WHITE);
+    auto toScreen = [&](Vector2 w) {
+        return Vector2{area.x + ((w.x - bounds.x) / bounds.width - v.x) / v.width * area.width,
+                       area.y + ((w.y - bounds.y) / bounds.height - v.y) / v.height * area.height};
+    };
+    // Markers outside the zoomed view are cut at the map's edge.
+    rlDrawRenderBatchActive();
+    BeginScissorMode(static_cast<int>(area.x), static_cast<int>(area.y), static_cast<int>(area.width), static_cast<int>(area.height));
     // Biome names at their landmarks (unknown ones stay a question).
     const Terrain& t = world.GetTerrain();
     for (int r = 0; r < kRegionCount; ++r) {
@@ -636,10 +660,20 @@ bool Minimap::DrawWorldMap(ui::Context& ctx, const World& world, const GameSessi
         DrawLineEx({ctx.mouse.x - ctx.S(14.0f), ctx.mouse.y}, {ctx.mouse.x - ctx.S(5.0f), ctx.mouse.y}, ctx.S(1.5f), Color{170, 240, 255, 200});
         DrawLineEx({ctx.mouse.x + ctx.S(5.0f), ctx.mouse.y}, {ctx.mouse.x + ctx.S(14.0f), ctx.mouse.y}, ctx.S(1.5f), Color{170, 240, 255, 200});
     }
-    // Legend (bottom left, over the map).
+    if (mapZoom_ > 1.01f) {
+        ui::DrawTextOutlined(*ctx.font, TextFormat("x%.1f", mapZoom_), {area.x + ctx.S(12.0f), area.y + ctx.S(10.0f)}, ctx.S(18.0f),
+                             ui::theme::kText, ui::theme::kOutline, ctx.S(1.6f));
+    }
+    rlDrawRenderBatchActive();
+    EndScissorMode();
+    // Gold frame like the minimap's.
+    DrawRectangleLinesEx({area.x - ctx.S(4.0f), area.y - ctx.S(4.0f), area.width + ctx.S(8.0f), area.height + ctx.S(8.0f)}, ctx.S(4.0f),
+                         Color{214, 170, 84, 255});
+    DrawRectangleLinesEx(area, ctx.S(2.0f), ui::theme::kOutline);
+    // Legend: its own panel left of the map, level with the map's bottom (2026-12-22: it used to cover the map).
     {
-        const float lx = area.x + ctx.S(12.0f), ly = area.y + area.height - ctx.S(194.0f);
-        DrawRectangleRounded({lx, ly, ctx.S(150.0f), ctx.S(182.0f)}, 0.15f, 8, Color{18, 20, 28, 200});
+        const float lx = area.x - ctx.S(14.0f) - ctx.S(18.0f) - ctx.S(150.0f), ly = area.y + area.height - ctx.S(182.0f);
+        ui::DrawPanel({lx, ly, ctx.S(150.0f), ctx.S(182.0f)}, ctx.S(14.0f), ctx.S(2.0f));
         const float row = ctx.S(22.0f);
         auto text = [&](int i, const char* what) {
             ui::DrawTextOutlined(*ctx.font, what, {lx + ctx.S(38.0f), ly + ctx.S(8.0f) + row * static_cast<float>(i)}, ctx.S(15.0f),
@@ -668,7 +702,7 @@ bool Minimap::DrawWorldMap(ui::Context& ctx, const World& world, const GameSessi
     const std::string here = std::string("You are in: ") + BiomeDisplayName(world.BiomeAt(m.player));
     ui::DrawTextCentered(*ctx.font, here, {W * 0.5f, area.y + area.height + ctx.S(22.0f)}, ctx.S(20.0f), ui::theme::kText,
                          ui::theme::kOutline, ctx.S(1.8f));
-    ui::DrawTextCentered(*ctx.font, "Left click: set a waypoint    Right click: clear it    Hover an icon: its name    M / Esc: close",
+    ui::DrawTextCentered(*ctx.font, "Left click: set a waypoint    Right click: clear it    Wheel: zoom    Hover an icon: its name    M / Esc: close",
                          {W * 0.5f, area.y + area.height + ctx.S(46.0f)}, ctx.S(16.0f), ui::theme::kTextMuted, ui::theme::kOutline,
                          ctx.S(1.5f));
     return false;

@@ -158,6 +158,7 @@ Chủ dự án duyệt việc chia VFX làm **hai nhóm**, cả hai đều theo 
 - Mỗi kỹ năng có một khoảnh khắc "đỉnh" ngắn, không che gameplay.
 - Ngôn ngữ từng nguyên tố (hình khối, chuyển động, bảng màu): `docs/VISUAL_OVERHAUL_PLAN.md` §3.5.
 - **Rung màn hình** chỉ cho chiêu nổ/chấn động, có tùy chọn tắt trong Settings (§3.6 của kế hoạch).
+- **Từ 2026-12-22 (`docs/VFX_OVERHAUL.md`):** thân năng lượng vẽ bằng `VfxField` (4 tông phẳng, mép rách, mòn dần), đất vỡ bằng `VfxBreak`, vật bị ném có độ cao và bóng. Mỗi pet một bộ 4 tông riêng (`VfxRamp`). Không dùng cọc băng / đá / pha lê trồi từ đất, vòng tròn sạch đồng tâm, đĩa phẳng, vết nứt phẳng (chủ dự án đã từ chối nhiều lần). **Từ 2026-12-23:** đất vỡ chỉ dành cho pet hệ Earth, Polar Bear, ElemenStaff Earth và Warhammer (đòn tụ lực); không dùng lốc lửa. Các chiêu khác tập trung vào nguyên tố của nó. **Không để mảng hay dải trông như chất lỏng trên mặt đất** (chủ dự án từ chối 2026-12-23, cả sáu hệ): vết trên đất là một tông mềm, đứng yên, thêm vài chi tiết sống của nguyên tố (`kit::Trace`). Phần đẹp nằm ở phía trên mặt đất; ưu tiên đơn giản.
 
 ## 10. Pipeline asset
 

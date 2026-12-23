@@ -36,7 +36,7 @@
 - **Tăng độ phân giải bake SVG**: đã đủ tới 4K (xem §1); tăng thêm chỉ tốn VRAM (~680 MB texture hiện nay).
 - **SDF/MSDF font**: chữ đã bake 96/160 px và làm tròn pixel; bias −0,5 đủ cho chữ nhỏ. SDF làm chữ 12–14 px kém hơn bitmap.
 - **Ký tự tiếng Việt / ký tự đặc biệt trong font**: toàn bộ chữ trong game và `data/*.json` là ASCII, không có ký tự nào ngoài bảng đã nạp.
-- **Tuỳ chọn Texture Filtering (Bilinear/Trilinear)** và **Graphics Quality Low/Medium/High**: trilinear luôn tốt hơn với kiểu art này và gần như miễn phí; VFX Quality đã có. Thêm tuỳ chọn sẽ không có tác dụng thấy được.
+- **Tuỳ chọn Texture Filtering (Bilinear/Trilinear)** và **Graphics Quality Low/Medium/High**: trilinear luôn tốt hơn với kiểu art này và gần như miễn phí; VFX Quality đã có. Thêm tuỳ chọn sẽ không có tác dụng thấy được. (2026-12-22, lượt 4: Graphics Quality đã có, cho ánh sáng và thời tiết; xem `docs/ENVIRONMENT_DESIGN.md`.)
 - **Sửa cách hoà alpha khi bake trong RenderTexture** (nét bán trong suốt bake ra hơi trong và sẫm hơn SVG gốc): sửa sẽ đổi màu những hình chủ dự án đã duyệt, nên để lại, chỉ ghi ở đây.
 
 ## 4. Kết quả

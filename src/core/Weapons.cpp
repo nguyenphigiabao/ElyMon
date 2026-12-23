@@ -205,6 +205,31 @@ std::array<WeaponDef, kWeaponCount + 1> BuildTable() {
                         "Fire burns, Ice slows and freezes on the 3rd hit, Water knocks back, Earth stuns, Lightning chains and "
                         "attacks faster, Poison poisons. Charged: a big orb of the element.";
     }
+    {
+        // Owner 2026-12-22: Celestial endgame weapon. A normal hit is worth a little more than the Greatsword's and comes
+        // faster; its single-target damage per second stays near the Dual Daggers' (docs/WEAPONS_DESIGN.md has the table).
+        WeaponDef& w = t[static_cast<int>(WeaponKind::StarfallGlaive)];
+        w.kind = WeaponKind::StarfallGlaive;
+        w.item = ItemId::StarfallGlaive;
+        w.name = "Starfall Glaive";
+        w.role = "Celestial area melee";
+        w.charged = "Starfall Nova";
+        w.attack = WeaponAttack::Arc;
+        w.damage = 185.0f;
+        w.interval = 0.95f;
+        w.reach = 150.0f;
+        w.arc = 2.8f;
+        w.width = kAstralWaveWidth;
+        w.critChance = 0.1f;
+        w.critMultiplier = 1.6f;
+        w.knock = 110.0f;
+        w.shake = 0.12f;
+        w.chargeTime = 0.9f;
+        w.chargedDamage = 600.0f;
+        w.chargedAoe = 320.0f;
+        w.chargedShake = 0.5f;
+        w.description = "A legendary glaive forged from starlight, capable of unleashing the heavens' power.";
+    }
     return t;
 }
 
@@ -230,6 +255,7 @@ WeaponKind WeaponKindOf(ItemId item) {
         case ItemId::Warhammer: return WeaponKind::Warhammer;
         case ItemId::Spear: return WeaponKind::Spear;
         case ItemId::ElemenStaff: return WeaponKind::ElemenStaff;
+        case ItemId::StarfallGlaive: return WeaponKind::StarfallGlaive;
         default: return WeaponKind::None;
     }
 }

@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <exception>
+#include <sstream>
 #include <string>
 
 #include "core/Config.h"
@@ -55,6 +56,7 @@ namespace {
 //   --mount-at N              Saddle on the Mythical pet and ride it at frame N
 //   --ride-test               (with --quickstart) Lv 50, every weapon and armour, Saddle on the pet, P swaps pets
 //   --lab-cycle <frames>      VFX Lab: next pet every n frames (long-session test)
+//   --lab-sheet <ids|element|all> <folder>  contact sheet (B Q E F R x 4 moments) of each pet as <folder>/<id>.png, then quit
 //   --bench-out <file>        append the profile summary to that file (+ <file>.mem.csv timeline)
 //   --bench-label <text>      scenario name written with the summary
 elymon::LaunchOptions ParseArgs(int argc, char** argv) {
@@ -71,7 +73,9 @@ elymon::LaunchOptions ParseArgs(int argc, char** argv) {
         } else if (arg == "--shot" && hasValue) {
             options.screenshotPath = argv[++i];
         } else if (arg == "--shot-frame" && hasValue) {
-            options.screenshotFrame = std::atoi(argv[++i]);
+            options.screenshotFrames.clear();
+            std::stringstream list(argv[++i]);
+            for (std::string n; std::getline(list, n, ',');) options.screenshotFrames.push_back(std::atoi(n.c_str()));
         } else if (arg == "--gallery-page" && hasValue) {
             options.galleryPage = std::atoi(argv[++i]);
         } else if (arg == "--gallery-pan" && i + 2 < argc) {
@@ -103,6 +107,15 @@ elymon::LaunchOptions ParseArgs(int argc, char** argv) {
             options.fixedStep = true;
         } else if (arg == "--lab-speed" && hasValue) {
             options.labSpeed = std::clamp(std::atoi(argv[++i]), 0, 2);
+        } else if (arg == "--time" && hasValue) {  // the middle of a phase, or seconds into the 900 s cycle
+            const std::string v = argv[++i];
+            options.dayClock = v == "sunrise" ? 80.0f : v == "day" ? 300.0f : v == "sunset" ? 535.0f : v == "night" ? 740.0f : static_cast<float>(std::atof(v.c_str()));
+        } else if (arg == "--weather" && hasValue) {
+            options.weather = argv[++i];
+        } else if (arg == "--gfx" && hasValue) {
+            options.graphicsQuality = std::clamp(std::atoi(argv[++i]), 0, 3);
+        } else if (arg == "--gfx-off" && hasValue) {
+            options.graphicsOff = argv[++i];
         } else if (arg == "--aa" && hasValue) {
             const std::string v = argv[++i];
             options.antiAliasing = v == "off" ? 0 : v == "fxaa" ? 1 : 2;
@@ -147,6 +160,10 @@ elymon::LaunchOptions ParseArgs(int argc, char** argv) {
             options.labPauseAt = std::atoi(argv[++i]);
         } else if (arg == "--lab-cycle" && hasValue) {
             options.labCycle = std::max(60, std::atoi(argv[++i]));
+        } else if (arg == "--lab-sheet" && i + 2 < argc) {
+            options.vfxLab = options.labClean = options.fixedStep = options.benchUncapped = true;
+            options.labSheet = argv[++i];
+            options.labSheetDir = argv[++i];
         } else if (arg == "--bench-out" && hasValue) {
             options.benchOut = argv[++i];
         } else if (arg == "--bench-label" && hasValue) {
@@ -154,6 +171,7 @@ elymon::LaunchOptions ParseArgs(int argc, char** argv) {
         } else if (arg == "--open-settings") {
             options.openSettings = true;
             if (hasValue && std::string(argv[i + 1]) == "keys") options.openKeyBindings = (++i, true);
+            else if (hasValue && std::string(argv[i + 1]) == "graphics") options.openGraphics = (++i, true);
         } else if (arg == "--gallery-gray") {
             options.galleryGray = true;
         } else if (arg == "--gallery-pet" && hasValue) {
@@ -239,6 +257,10 @@ elymon::LaunchOptions ParseArgs(int argc, char** argv) {
                 options.hasWaypoint = true;
                 options.waypoint = {static_cast<float>(std::atof(v.substr(0, comma).c_str())), static_cast<float>(std::atof(v.substr(comma + 1).c_str()))};
             }
+        } else if (arg == "--glaive-energy" && hasValue) {
+            options.glaiveEnergy = std::atoi(argv[++i]);
+        } else if (arg == "--tap-every" && hasValue) {
+            options.tapEvery = std::max(1, std::atoi(argv[++i]));
         } else if (arg == "--weapon" && hasValue) {
             options.weapon = argv[++i];
         } else if (arg == "--staff-element" && hasValue) {
@@ -274,6 +296,8 @@ elymon::LaunchOptions ParseArgs(int argc, char** argv) {
             if (i + 1 < argc && argv[i + 1][0] != '-') options.swapAtFrame = std::atoi(argv[++i]);
         } else if (arg == "--open-map") {
             options.openMap = true;
+        } else if (arg == "--map-zoom" && hasValue) {
+            options.mapZoom = static_cast<float>(std::atof(argv[++i]));
         } else if (arg == "--rotation-interval" && hasValue) {
             options.rotationInterval = static_cast<float>(std::atof(argv[++i]));
         } else if (arg == "--rotation-index" && hasValue) {
@@ -315,7 +339,7 @@ int main(int argc, char** argv) {
         const elymon::LaunchOptions options = ParseArgs(argc, argv);
         // Automatic screenshot runs open without taking the keyboard focus, so keys typed in
         // another window cannot leak into the capture (raylib ORs this with the window flags).
-        if (!options.screenshotPath.empty() || options.benchFrames > 0 || options.benchSeconds > 0.0f) {
+        if (!options.screenshotPath.empty() || !options.labSheet.empty() || options.benchFrames > 0 || options.benchSeconds > 0.0f) {
             SetConfigFlags(FLAG_WINDOW_UNFOCUSED);
         }
         if (options.windowWidth > 0 && options.windowHeight > 0) {  // UI checks at other window sizes

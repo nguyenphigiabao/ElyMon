@@ -122,11 +122,6 @@ std::vector<float> Synthesize(SoundId id) {
             AddTone(b, 0.0f, 0.7f, 1318.5f, 1318.5f, 0.25f, 5.0f, 0.2f);
             return b;
         }
-        case SoundId::UiClick: {
-            auto b = Silence(0.05f);
-            AddTone(b, 0.0f, 0.05f, 1700.0f, 1500.0f, 0.3f, 70.0f, 0.0f);
-            return b;
-        }
         case SoundId::Count: break;
     }
     return Silence(0.01f);
@@ -168,7 +163,6 @@ const char* AudioSystem::FileName(SoundId id) {
         case SoundId::Craft: return "craft";
         case SoundId::LevelUp: return "level_up";
         case SoundId::TierUp: return "tier_up";
-        case SoundId::UiClick: return "ui_click";
         case SoundId::Count: break;
     }
     return "unknown";
@@ -462,13 +456,13 @@ int AudioSystem::PickVoice(Entry& entry) {
     std::vector<int> free;
     for (std::size_t i = 0; i < entry.voices.size(); ++i) {
         // A loop keeps its voice even in the instant between two repeats, and a one-shot paused
-        // under a menu ("not playing" to raylib) keeps its voice until it is resumed.
+        // under a menu ("not playing" to raylib) keeps its voice until it is resumed. UI cues are never paused.
         const int index = static_cast<int>(i);
         const bool looping = std::any_of(loops_.begin(), loops_.end(), [&](const Loop& l) {
             return l.entry == &entry && l.voice == index;
         });
         const bool paused = worldPaused_ && std::any_of(active_.begin(), active_.end(), [&](const Active& a) {
-                                return a.entry == &entry && a.voice == index;
+                                return a.priority != SoundPriority::Ui && a.entry == &entry && a.voice == index;
                             });
         if (!looping && !paused && !IsSoundPlaying(entry.voices[i])) free.push_back(index);
     }
@@ -478,11 +472,13 @@ int AudioSystem::PickVoice(Entry& entry) {
 }
 
 bool AudioSystem::MakeRoom(SoundPriority priority) {
-    if (!worldPaused_) {  // paused voices report "not playing" but must be resumed later
-        active_.erase(std::remove_if(active_.begin(), active_.end(),
-                                     [](const Active& a) { return !IsSoundPlaying(a.entry->voices[static_cast<std::size_t>(a.voice)]); }),
-                      active_.end());
-    }
+    // Paused voices report "not playing" but must be resumed later; UI cues are never paused, so finished ones go.
+    active_.erase(std::remove_if(active_.begin(), active_.end(),
+                                 [this](const Active& a) {
+                                     return (!worldPaused_ || a.priority == SoundPriority::Ui) &&
+                                            !IsSoundPlaying(a.entry->voices[static_cast<std::size_t>(a.voice)]);
+                                 }),
+                  active_.end());
     // The cap is global: looping beds count against it too (they are never stolen). Ambient
     // environment beds (Phase 4A) have their own small pool and are left out.
     const std::size_t beds = static_cast<std::size_t>(std::count_if(

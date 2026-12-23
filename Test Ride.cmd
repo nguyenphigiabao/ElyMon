@@ -5,7 +5,7 @@ rem   pet = the Base Pet whose Mythical form you ride (default polar_bear = Yeti
 rem         red_fox (Phoenix)  lion (Magma Chimera)  polar_bear (Yeti)  crocodile (Leviathan)  golden_eagle (Thunderbird)
 rem         peregrine_falcon (Storm Pegasus)  elephant (Behemoth)  cobra (Hydra) ... any of the 18
 rem You: Lv 50, Celestial armour worn, the other four sets + Serpent Fang + Execution Cleaver in the bag (Tab),
-rem hotbar 1-7 = the seven Shop weapons, 8 = Meat. Your pet: Mythical Lv 40, every skill, Saddle on.
+rem hotbar 1-7 = the seven Shop weapons, 8 = Meat, 9 = Starfall Glaive. Your pet: Mythical Lv 40, every skill, Saddle on.
 rem Left Ctrl near the pet = ride / get off, Shift = gallop. P = Pet Collection, Equip swaps at once.
 rem Throw-away run: never writes the real save.
 cd /d "%~dp0"

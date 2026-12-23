@@ -173,11 +173,13 @@ void CelestialSystem::Generate(const World& world, int cycle) {
         // gathers Large crystals round an Ancient one.
         const int ancientCluster = roll(0.0f, 1.0f) < rules_.ancientClusterChance ? 0 : -1;
         for (int i = 0; i < clusters; ++i) {
-            if (!pick(rules_.spacing * 1.2f)) continue;
+            // The centre keeps spacing + spread from the rest, so the members keep the spacing too.
+            if (!pick(std::max(rules_.spacing * 1.2f, rules_.spacing + rules_.clusterSpread))) continue;
             const Vector2 center = taken.back();
             const bool ancient = i == ancientCluster;
             const int count = ancient ? 4 : (roll(0.0f, 1.0f) < 0.5f ? 3 : 4);
             std::vector<Vector2> members;
+            std::vector<int> tiers;
             for (int k = 0; k < count; ++k) {
                 for (int attempt = 0; attempt < 30; ++attempt) {
                     const Vector2 p = k == 0 ? center
@@ -186,11 +188,12 @@ void CelestialSystem::Generate(const World& world, int cycle) {
                     for (const Vector2 q : members) clear = clear && Distance(p, q) >= 120.0f;
                     if (!clear || (k > 0 && !Usable(world, keepOut, p, region, 80.0f))) continue;
                     members.push_back(p);
-                    const int tier = ancient ? (k == 0 ? 2 : 1) : (k == 0 && roll(0.0f, 1.0f) < 0.3f ? 1 : 0);
-                    place(p, tier, clusterId);
+                    tiers.push_back(ancient ? (k == 0 ? 2 : 1) : (k == 0 && roll(0.0f, 1.0f) < 0.3f ? 1 : 0));
                     break;
                 }
             }
+            if (members.size() < 3) continue;  // cramped spot (water, edge): no cluster here
+            for (std::size_t k = 0; k < members.size(); ++k) place(members[k], tiers[k], clusterId);
             ++clusterId;
         }
     }

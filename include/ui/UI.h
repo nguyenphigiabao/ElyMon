@@ -29,6 +29,9 @@ inline constexpr Color kWarn{255, 214, 90, 255};
 inline constexpr Color kBad{255, 106, 92, 255};
 }  // namespace theme
 
+// Menu sounds (2026-12-22): "ui/click", "ui/confirm", "ui/back".
+enum class Sound { None, Click, Confirm, Back };
+
 struct Context {
     const Font* font = nullptr;       // UI text
     const Font* titleFont = nullptr;  // logo / headings
@@ -43,6 +46,9 @@ struct Context {
     // Outputs collected while drawing.
     bool wantsHandCursor = false;
     std::string tooltip;
+    // The one UI sound of this frame; the last screen to set it wins and Game plays it after the frame. A clicked
+    // Button asks for Click. The inventory, the hotbar and chest slots never set it.
+    Sound sound = Sound::None;
 
     float S(float v) const { return v * scale; }
 };
