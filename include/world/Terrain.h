@@ -85,6 +85,9 @@ public:
     // 0..1: how far the shift has reached this point (an organic, noise-driven front).
     float LocalShift(Vector2 p) const;
     float Wipe(Vector2 p) const { return Sample(wipe_, p); }
+    // The Wipe value the shift front stands at now, and the lowest Wipe anywhere in `area`.
+    float ShiftFront() const { return shiftProgress_ * (1.0f + 2.0f * kShiftSoft) - kShiftSoft; }
+    float LowestWipe(Rectangle area) const;
     void SetAssignment(const BiomeAssignment& assignment);                 // instant, no transition
     void BeginShift(const BiomeAssignment& next);
     void SetShiftProgress(float t) { shiftProgress_ = t; }
@@ -204,6 +207,7 @@ private:
     std::size_t verdantPaths_ = 0;  // paths_[0..verdantPaths_) are the Verdant trails of 4A-1
     std::array<Vector2, static_cast<std::size_t>(Biome::Count)> landmarks_{};
     std::vector<std::pair<std::string, Vector2>> showcase_;
+    static constexpr float kShiftSoft = 0.12f;  // half-width of the soft edge of the front, in Wipe units
     std::vector<float> wipe_;
     std::array<Vector2, kRegionCount> bossSites_{};
     std::array<bool, kRegionCount> bossSiteOk_{};

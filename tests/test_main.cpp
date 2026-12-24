@@ -1614,6 +1614,19 @@ void TestD7Regression(const PetDatabase& db) {
         fx.Emit(spec, {0.0f, 0.0f}, 1000);
         fx.Update(0.01f);
         Check(fx.AliveParticles() <= fx.Capacity() && fx.Capacity() == 256, "the particle pool has a fixed size");
+        // Long-lived particles survive a stream of short ones while the pool has free slots.
+        fx.Clear();
+        const long long cutBefore = fx.OverwrittenAlive();
+        VfxSpec lasting = spec;
+        lasting.lifeMin = lasting.lifeMax = 30.0f;
+        fx.Emit(lasting, {0.0f, 0.0f}, 200);
+        VfxSpec brief = spec;
+        brief.lifeMin = brief.lifeMax = 0.05f;
+        for (int i = 0; i < 100; ++i) {
+            fx.Emit(brief, {0.0f, 0.0f}, 20);
+            fx.Update(0.06f);
+        }
+        Check(fx.AliveParticles() == 200 && fx.OverwrittenAlive() == cutBefore, "a pool with free slots never cuts a live particle short");
         VfxDecal decal;
         decal.life = decal.maxLife = 0.3f;
         for (int i = 0; i < 100; ++i) fx.Decal(decal);
@@ -3233,6 +3246,172 @@ void TestBiomes() {
     Check(banner, "a discovery banner names the biome");
 }
 
+// The shift as it was before 2026-12-24: every prop of the map, every frame. The fast one must match it prop by prop.
+struct PlainShift {
+    struct Prop {
+        WorldProp p;
+        float fade = 1.0f;
+    };
+    std::vector<Prop> props;
+    std::size_t statics = 0;
+
+    bool Clear(const World& world, std::size_t i, const std::vector<ClearCircle>& occupied, bool settling) const {
+        const WorldProp& p = props[i].p;
+        for (const ClearCircle& c : occupied) {
+            if (Distance(c.center, p.position) <= c.radius + p.colliderRadius + 6.0f) return false;
+        }
+        std::vector<int> near;
+        world.QueryColliders(p.position, p.colliderRadius, near);
+        for (int id : near) {
+            const WorldProp& o = props[static_cast<std::size_t>(id)].p;
+            if (static_cast<std::size_t>(id) != i && o.active && (settling || o.shift != PropShift::Growing) &&
+                Distance(o.position, p.position) < o.colliderRadius + p.colliderRadius) {
+                return false;
+            }
+        }
+        return true;
+    }
+    void Update(const World& world, const std::vector<ClearCircle>& occupied, Vector2 player, const std::function<bool(int)>& busy) {
+        for (std::size_t i = statics; i < props.size(); ++i) {
+            WorldProp& p = props[i].p;
+            if (p.shift == PropShift::None || p.shift == PropShift::Lingering) continue;
+            const float local = world.GetTerrain().LocalShift(p.position);
+            if (p.shift == PropShift::Withering) {
+                if (IsResourceProp(p) && busy(static_cast<int>(i)) && Distance(p.position, player) < 1600.0f) {
+                    p.shift = PropShift::Lingering;
+                    props[i].fade = 1.0f;
+                    continue;
+                }
+                props[i].fade = 1.0f - local;
+                if (local >= 0.5f) p.active = false;
+            } else {
+                props[i].fade = local;
+                if (local >= 0.5f && !p.active) {
+                    if (p.colliderRadius <= 0.0f || Clear(world, i, occupied, false)) p.active = true;
+                    else props[i].fade = std::min(local, 0.3f);
+                }
+            }
+        }
+    }
+    std::vector<int> Compact() {
+        std::vector<int> remap(props.size(), -1);
+        std::vector<Prop> kept;
+        for (std::size_t i = 0; i < props.size(); ++i) {
+            if (props[i].p.shift == PropShift::Withering) continue;
+            remap[i] = static_cast<int>(kept.size());
+            kept.push_back(props[i]);
+        }
+        props = std::move(kept);
+        return remap;
+    }
+    std::vector<int> End() {
+        for (std::size_t i = statics; i < props.size(); ++i) {
+            WorldProp& p = props[i].p;
+            if (p.shift == PropShift::Growing && (p.active || p.colliderRadius <= 0.0f)) {
+                p.shift = PropShift::None;
+                p.active = true;
+                props[i].fade = 1.0f;
+            }
+        }
+        return Compact();
+    }
+    std::vector<int> Settle(const World& world, const std::vector<ClearCircle>& occupied, Vector2 player, const std::function<bool(int)>& busy) {
+        bool remove = false;
+        for (std::size_t i = statics; i < props.size(); ++i) {
+            WorldProp& p = props[i].p;
+            if (p.shift == PropShift::Lingering) {
+                if (!(p.active && busy(static_cast<int>(i)) && Distance(p.position, player) < 1600.0f)) {
+                    p.shift = PropShift::Withering;
+                    remove = true;
+                }
+            } else if (p.shift == PropShift::Growing && Clear(world, i, occupied, true)) {
+                p.shift = PropShift::None;
+                p.active = true;
+                props[i].fade = 1.0f;
+            }
+        }
+        return remove ? Compact() : std::vector<int>{};
+    }
+    // Number of props that differ from the world's own.
+    int Differences(const World& world) const {
+        if (props.size() != world.Props().size()) return -1;
+        int n = 0;
+        for (std::size_t i = 0; i < props.size(); ++i) {
+            const WorldProp& a = props[i].p;
+            const WorldProp& b = world.Props()[i];
+            if (a.shift != b.shift || a.active != b.active || a.kind != b.kind || a.position.x != b.position.x || a.position.y != b.position.y ||
+                std::fabs(props[i].fade - world.FadeOf(b)) > 1e-6f) {
+                ++n;
+            }
+        }
+        return n;
+    }
+};
+
+void TestShiftMatchesPlain() {
+    std::printf("[Biome shift, prop by prop]\n");
+    GameConfig cfg;
+    LoadGameConfig(Paths::Data("balance.json"), cfg);
+    World world;
+    world.Generate(cfg.world);
+    const Terrain& t = world.GetTerrain();
+    std::mt19937 rng(77);
+    auto roll = [&](float lo, float hi) { return std::uniform_real_distribution<float>(lo, hi)(rng); };
+    for (int k = 1; k <= 2; ++k) {
+        const BiomeAssignment next = world.AssignmentFor(k);
+        world.BeginShift(World::BuildEcology(world.Config(), t, world.SpawnPoint(), world.StaticProps(), world.ProtectedAreas(), next, k), next);
+        PlainShift plain;
+        plain.statics = static_cast<std::size_t>(world.StaticCount());
+        for (const WorldProp& p : world.Props()) plain.props.push_back({p, 1.0f});
+        // Walkers over the whole map, some big; the player beside a few nodes being harvested.
+        std::vector<ClearCircle> occupied;
+        for (int i = 0; i < 6000; ++i) occupied.push_back({{roll(0.0f, cfg.world.width), roll(0.0f, cfg.world.height)}, i % 50 == 0 ? 260.0f : roll(20.0f, 60.0f)});
+        const Vector2 player = Add(world.SpawnPoint(), {roll(-900.0f, 900.0f), roll(-900.0f, 900.0f)});
+        std::vector<int> nodes;  // every resource node round the player, old and new
+        for (std::size_t i = plain.statics; i < world.Props().size(); ++i) {
+            if (IsResourceProp(world.Props()[i]) && Distance(world.Props()[i].position, player) < 1700.0f) nodes.push_back(static_cast<int>(i));
+        }
+        int worst = 0, step = 0;
+        auto busy = [&](int id) { return id % 7 == step / 12; };  // changes hands during the shift
+        for (step = 0; step <= 60; ++step) {
+            // Harvested to the end, and grown back, in the middle of the shift.
+            for (int i = 0; i < 4 && !nodes.empty(); ++i) {
+                const int id = nodes[static_cast<std::size_t>(roll(0.0f, static_cast<float>(nodes.size()) - 0.01f))];
+                const bool active = roll(0.0f, 1.0f) < 0.5f;
+                world.SetPropActive(id, active);
+                plain.props[static_cast<std::size_t>(id)].p.active = active;
+            }
+            for (ClearCircle& c : occupied) c.center = Add(c.center, {roll(-20.0f, 20.0f), roll(-20.0f, 20.0f)});
+            world.UpdateShift(static_cast<float>(step) / 60.0f, occupied, player, busy);
+            plain.Update(world, occupied, player, busy);
+            const int d = plain.Differences(world);
+            worst = d < 0 || d > worst ? d : worst;
+            if (worst < 0) break;
+        }
+        const std::string tag = "shift " + std::to_string(k);
+        int waiting = 0, lingering = 0;
+        for (const auto& p : plain.props) {
+            waiting += p.p.shift == PropShift::Growing && !p.p.active ? 1 : 0;
+            lingering += p.p.shift == PropShift::Lingering ? 1 : 0;
+        }
+        Check(worst == 0, tag + ": every frame is the same as going through the whole map (" + std::to_string(worst) + " props differ)");
+        Check(waiting > 0 && lingering > 0, tag + ": the comparison met blocked saplings and lingering nodes (" + std::to_string(waiting) + ", " +
+                                                std::to_string(lingering) + ")");
+        Check(world.EndShift() == plain.End() && plain.Differences(world) == 0, tag + ": the end is the same");
+        bool same = true;
+        for (int i = 0; i < 6; ++i) {
+            for (ClearCircle& c : occupied) c.center = Add(c.center, {roll(-60.0f, 60.0f), roll(-60.0f, 60.0f)});
+            step = i * 12;
+            // The plain version asks the world's grid for neighbours, so it goes first.
+            const std::vector<int> expected = plain.Settle(world, occupied, player, busy);
+            same = same && world.SettleShift(occupied, player, busy) == expected && plain.Differences(world) == 0;
+        }
+        Check(same, tag + ": settling afterwards is the same");
+        world.SettleShift({}, player, [](int) { return false; });
+        world.SettleShift({}, player, [](int) { return false; });
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Phase 4A: Dynamic Biome Rotation (owner decisions R1-R8, 2026-11-29).
 // ---------------------------------------------------------------------------------------------
@@ -4317,6 +4496,34 @@ void TestSaveSystem(PetDatabase& db) {
     loaded = saves.Load();
     Check(loaded.status == SaveManager::LoadStatus::Corrupt && !loaded.Loaded() && !saves.HasSave(),
           "garbage with no backup: reported, nothing loads");
+    {  // Auto-save writes on a worker: later calls wait for it, a burst keeps the newest, quitting mid-write loses nothing.
+        const fs::path later = dir / "later";
+        json big;
+        for (int i = 0; i < 20000; ++i) big["cells"].push_back(i * 0.37f);
+        {
+            SaveManager w(later);
+            Check(!w.TakeLaterResult().has_value(), "nothing to report before a worker save");
+            for (int i = 1; i <= 8; ++i) {
+                big["value"] = i;
+                w.WriteLater(big);
+            }
+            const SaveManager::LoadResult now = w.Load();
+            Check(now.status == SaveManager::LoadStatus::Ok && now.data == big, "loading right after a burst of worker saves gives the newest");
+            const auto told = w.TakeLaterResult();
+            Check(told.has_value() && told->empty() && !w.TakeLaterResult().has_value() && w.HasSave(), "a worker save reports once");
+            big["value"] = 9;
+            w.WriteLater(big);
+            big["value"] = 10;
+            Check(w.Write(big) && w.Load().data == big && w.LoadBackup().data["value"] == 9, "a normal save waits for the worker save and follows it");
+            big["value"] = 11;
+            w.WriteLater(big);
+        }  // closed at once
+        SaveManager again(later);
+        Check(again.Load().data == big && !fs::exists(later / "slot1.json.tmp"), "a save under way is finished when the game closes");
+        SaveManager blocked(later / "slot1.json");  // a file where the folder should be
+        blocked.WriteLater(big);
+        Check(!blocked.HasSave() && !blocked.TakeLaterResult().value_or("").empty(), "a failed worker save says why");
+    }
     Check(SaveManager::Validate(SaveManager::Envelope(json{{"a", 0.1f}, {"b", std::vector<int>{1, 2}}}), nullptr, nullptr) ==
               SaveManager::LoadStatus::Ok, "floats round-trip through the checksum");
     fs::remove_all(dir, ec);
@@ -9185,6 +9392,13 @@ int main() {
         std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
         return g_failures == 0 ? 0 : 1;
     }
+    // ELYMON_TEST_ONLY=shift: only the biome rotation.
+    if (const char* only = std::getenv("ELYMON_TEST_ONLY"); only != nullptr && std::string(only) == "shift") {
+        TestShiftMatchesPlain();
+        TestBiomeRotation();
+        std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
+        return g_failures == 0 ? 0 : 1;
+    }
     // ELYMON_TEST_PART=k/n runs every n-th group below, starting at k (0-based): n processes cover the whole suite
     // at once. Give each its own TMP, some groups write scratch files there.
     int part = 0, parts = 1, group = 0;
@@ -9214,6 +9428,7 @@ int main() {
     if (mine()) TestEnvironmentAudio();
     if (mine()) TestBiomes();
     if (mine()) TestBiomeRotation();
+    if (mine()) TestShiftMatchesPlain();
     if (mine()) TestWildlife(db);
     if (mine()) TestInventory(db);
     if (mine()) TestShopTransactions();

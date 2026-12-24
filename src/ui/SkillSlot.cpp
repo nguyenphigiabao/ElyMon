@@ -74,7 +74,7 @@ void FillShape(Rectangle r, float radius, bool round, Color c) {
     if (round) {
         DrawCircleV({r.x + r.width * 0.5f, r.y + r.height * 0.5f}, r.width * 0.5f, c);
     } else {
-        DrawRectangleRounded(r, Roundness(r, radius), 16, c);
+        gfx::FillRounded(r, Roundness(r, radius), 16, c);
     }
 }
 
@@ -138,10 +138,10 @@ void DrawLock(Context& ctx, Vector2 c, float s) {
     DrawRectangleRec({sc.x + s * 0.235f, sc.y - 1.0f, s * 0.09f, s * 0.12f}, Color{150, 150, 160, 255});
     // Body: ink, two flat tones, keyhole
     const Rectangle body{c.x - s * 0.44f, c.y - s * 0.06f, s * 0.88f, s * 0.62f};
-    DrawRectangleRounded(body, 0.32f, 8, kInk);
+    gfx::FillRounded(body, 0.32f, 8, kInk);
     const Rectangle inner = Inset(body, ctx.S(2.4f));
-    DrawRectangleRounded(inner, 0.3f, 8, Color{176, 138, 70, 255});
-    DrawRectangleRounded({inner.x, inner.y, inner.width, inner.height * 0.45f}, 0.3f, 8, Color{214, 176, 98, 255});
+    gfx::FillRounded(inner, 0.3f, 8, Color{176, 138, 70, 255});
+    gfx::FillRounded({inner.x, inner.y, inner.width, inner.height * 0.45f}, 0.3f, 8, Color{214, 176, 98, 255});
     const Vector2 kh{c.x, c.y + s * 0.18f};
     DrawCircleV(kh, s * 0.085f, kInk);
     DrawTriangle({kh.x, kh.y}, {kh.x - s * 0.06f, kh.y + s * 0.2f}, {kh.x + s * 0.06f, kh.y + s * 0.2f}, kInk);
@@ -301,8 +301,8 @@ void DrawSkillSlot(Context& ctx, const SkillSlotView& v) {
         const Vector2 m = MeasureText(*ctx.font, text, fs);
         const Rectangle chip{r.x + r.width * 0.5f - m.x * 0.5f - ctx.S(7.0f), r.y + r.height - ctx.S(21.0f),
                              m.x + ctx.S(14.0f), ctx.S(19.0f)};
-        DrawRectangleRounded(chip, 1.0f, 8, kInk);
-        DrawRectangleRounded(Inset(chip, ctx.S(1.5f)), 1.0f, 8, Color{58, 54, 50, 255});
+        gfx::FillRounded(chip, 1.0f, 8, kInk);
+        gfx::FillRounded(Inset(chip, ctx.S(1.5f)), 1.0f, 8, Color{58, 54, 50, 255});
         DrawTextCentered(*ctx.font, text, {chip.x + chip.width * 0.5f, chip.y + chip.height * 0.5f}, fs,
                          Color{214, 206, 188, 255}, Color{0, 0, 0, 0}, 0.0f);
     }
@@ -311,11 +311,11 @@ void DrawSkillSlot(Context& ctx, const SkillSlotView& v) {
     if (v.key != nullptr) {
         const float ks = ctx.S(23.0f);
         const Rectangle cap{r.x - ctx.S(5.0f), r.y - ctx.S(5.0f), ks, ks};
-        DrawRectangleRounded({cap.x, cap.y + ctx.S(2.0f), cap.width, cap.height}, 0.4f, 8, Color{0, 0, 0, 100});
-        DrawRectangleRounded(cap, 0.4f, 8, kInk);
+        gfx::FillRounded({cap.x, cap.y + ctx.S(2.0f), cap.width, cap.height}, 0.4f, 8, Color{0, 0, 0, 100});
+        gfx::FillRounded(cap, 0.4f, 8, kInk);
         const Rectangle face = Inset(cap, ctx.S(1.8f));
-        DrawRectangleRounded(face, 0.4f, 8, Color{46, 38, 32, 255});
-        DrawRectangleRounded({face.x, face.y, face.width, face.height * 0.5f}, 0.4f, 8, Color{64, 54, 45, 255});
+        gfx::FillRounded(face, 0.4f, 8, Color{46, 38, 32, 255});
+        gfx::FillRounded({face.x, face.y, face.width, face.height * 0.5f}, 0.4f, 8, Color{64, 54, 45, 255});
         DrawTextCentered(*ctx.font, v.key, {cap.x + ks * 0.5f, cap.y + ks * 0.5f}, ctx.S(17.0f),
                          v.aiming ? Color{255, 214, 100, 255} : kCream, Color{0, 0, 0, 0}, 0.0f);
     }
@@ -330,12 +330,12 @@ void DrawSkillSlot(Context& ctx, const SkillSlotView& v) {
         const float y = v.rect.y + v.rect.height + ctx.S(8.0f);
         for (int k = 0; k < v.maxRank; ++k, x += pw + gap) {
             const Rectangle pip{x, y, pw, ph};
-            DrawRectangleRounded(Inset(pip, -ctx.S(1.3f)), 1.0f, 6, kInk);
+            gfx::FillRounded(Inset(pip, -ctx.S(1.3f)), 1.0f, 6, kInk);
             if (k < v.rank) {
-                DrawRectangleRounded(pip, 1.0f, 6, Color{236, 170, 46, 255});
-                DrawRectangleRounded({pip.x, pip.y, pip.width, pip.height * 0.5f}, 1.0f, 6, Color{255, 226, 130, 255});
+                gfx::FillRounded(pip, 1.0f, 6, Color{236, 170, 46, 255});
+                gfx::FillRounded({pip.x, pip.y, pip.width, pip.height * 0.5f}, 1.0f, 6, Color{255, 226, 130, 255});
             } else {
-                DrawRectangleRounded(pip, 1.0f, 6, Color{48, 46, 52, 255});
+                gfx::FillRounded(pip, 1.0f, 6, Color{48, 46, 52, 255});
             }
         }
     }

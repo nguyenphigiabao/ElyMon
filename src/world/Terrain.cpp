@@ -364,9 +364,21 @@ int Terrain::RegionAt(Vector2 p) const {
 
 float Terrain::LocalShift(Vector2 p) const {
     if (!shifting_) return 1.0f;
-    constexpr float kSoft = 0.12f;
-    const float front = shiftProgress_ * (1.0f + 2.0f * kSoft) - kSoft;
-    return Smooth01((front - Wipe(p) + kSoft) / (2.0f * kSoft));
+    return Smooth01((ShiftFront() - Wipe(p) + kShiftSoft) / (2.0f * kShiftSoft));
+}
+
+float Terrain::LowestWipe(Rectangle area) const {
+    if (!Valid()) return 0.0f;
+    // Sample() blends the four grid points round a spot, so the points round the area bound every value in it.
+    const int x0 = std::clamp(static_cast<int>(std::floor(area.x / cell_)), 0, cols_ - 1);
+    const int y0 = std::clamp(static_cast<int>(std::floor(area.y / cell_)), 0, rows_ - 1);
+    const int x1 = std::clamp(static_cast<int>(std::ceil((area.x + area.width) / cell_)) + 1, 0, cols_ - 1);
+    const int y1 = std::clamp(static_cast<int>(std::ceil((area.y + area.height) / cell_)) + 1, 0, rows_ - 1);
+    float lowest = At(wipe_, x0, y0);
+    for (int y = y0; y <= y1; ++y) {
+        for (int x = x0; x <= x1; ++x) lowest = std::min(lowest, At(wipe_, x, y));
+    }
+    return lowest;
 }
 
 void Terrain::SetAssignment(const BiomeAssignment& assignment) {

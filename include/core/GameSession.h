@@ -488,6 +488,9 @@ public:
     void DevForceShift(World& world);                 // start the shift now (prepares the layout first)
     void DevResetRotationTimer() { shiftTimer_ = config_.world.rotation.intervalSeconds; shiftPhase_ = ShiftPhase::Calm; }
     void DevToggleRotationPause() { rotationPaused_ = !rotationPaused_; }
+    // Waits for the worker that prepares the next layout and drops its result: it reads the terrain, so this
+    // comes before anything that regenerates the world.
+    void CancelPreparing();
     void DevJumpRotation(World& world, int index);    // instant layout `index`, no transition (screenshots)
     void DevSetRotationInterval(float seconds) { config_.world.rotation.intervalSeconds = seconds; shiftTimer_ = std::min(shiftTimer_, seconds); }
     void DevFreezeShift(float progress) { frozenShift_ = progress; }  // hold a shift at this progress (screenshots)
@@ -776,6 +779,10 @@ private:
     ShiftPhase shiftPhase_ = ShiftPhase::Calm;
     float shiftTimer_ = 720.0f;
     float shiftProgress_ = 0.0f;
+    // The heavy work round a shift, one part per update so no frame carries all of it: nodes of the new props, the
+    // front crossing the land, then the animals, then bosses, crystals and NPCs (and Calm).
+    enum class ShiftStep { Nodes, Front, Animals, Crystals };
+    ShiftStep shiftStep_ = ShiftStep::Nodes;
     float settleTimer_ = 0.0f;
     float frozenShift_ = -1.0f;
     int rotationIndex_ = 0;

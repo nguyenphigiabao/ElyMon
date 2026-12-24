@@ -1,5 +1,7 @@
 #include "world/CollisionSystem.h"
 
+#include "core/Profiler.h"
+
 #include <cmath>
 
 #include "core/MathUtils.h"
@@ -10,6 +12,7 @@ namespace elymon {
 using namespace elymon::math;
 
 CollisionResult CollisionSystem::ResolveCircle(const World& world, Vector2& position, float radius, int iterations, Mode mode) {
+    ELYMON_PROF_CPU(Collision);
     CollisionResult result;
     for (int iteration = 0; iteration < iterations; ++iteration) {
         // Terrain first, props last: a trunk standing near a shore wins the final push.

@@ -1,4 +1,6 @@
 #include "render/WorldRenderer.h"
+
+#include "core/Profiler.h"
 #include "render/BuildingArt.h"
 
 #include "gfx/ItemArt.h"
@@ -57,10 +59,10 @@ float AmbientRand(std::uint32_t& state) {
 bool Standing(const WorldProp& p) { return p.active || p.shift != PropShift::None; }
 
 // Biome shift: a growing prop rises from small, a withering one shrinks away.
-WorldProp Faded(const WorldProp& p) {
-    if (p.fade >= 0.999f) return p;
+WorldProp Faded(const WorldProp& p, float fade) {
+    if (fade >= 0.999f) return p;
     WorldProp q = p;
-    const float t = Clamp(p.fade, 0.0f, 1.0f);
+    const float t = Clamp(fade, 0.0f, 1.0f);
     const float k = 0.3f + 0.7f * (1.0f - (1.0f - t) * (1.0f - t));
     q.radius *= k;
     q.colliderRadius *= k;
@@ -271,6 +273,7 @@ void WorldRenderer::Render(const World& world, const CameraController& camera, c
     haveCamera_ = true;
     BeginMode2D(renderCamera_);  // shaken view for drawing only
 
+    ELYMON_PROF_DRAW(Ground);
     // 1. Ground: terrain shader (Phase 4A) or the old flat colour if shaders are unavailable.
     const Rectangle bounds = world.Bounds();
     GroundWeather gw;
@@ -289,25 +292,30 @@ void WorldRenderer::Render(const World& world, const CameraController& camera, c
         DrawRectangleRec(bounds, forest_.groundColor);
     }
     DrawScars(world, scene, time, gw);  // under the grass and flowers
+    ELYMON_PROF_DRAW(Props);
     for (const PropKind pass : {PropKind::GroundPatch, PropKind::LilyPad, PropKind::LeafDecal, PropKind::Pebble,
                                 PropKind::GrassTuft, PropKind::Flower}) {
         for (int id : visible_) {
             const WorldProp& p = props[static_cast<std::size_t>(id)];
-            if (p.kind != pass || p.fade <= 0.01f) continue;
-            drawAlpha_ = p.fade * GroundKeeps(p.position);
-            if (drawAlpha_ > 0.01f) DrawGroundProp(Faded(p), time);
+            if (p.kind != pass) continue;
+            const float fade = world.FadeOf(p);
+            if (fade <= 0.01f) continue;
+            drawAlpha_ = fade * GroundKeeps(p.position);
+            if (drawAlpha_ > 0.01f) DrawGroundProp(Faded(p, fade), time);
         }
     }
     for (int id : visible_) {
         const WorldProp& p = props[static_cast<std::size_t>(id)];
-        if (p.kind != PropKind::Scenery || Scenery(p.style).layer != SceneryLayer::Ground || p.fade <= 0.01f) continue;
-        if (GroundKeeps(p.position) <= 0.5f) continue;
-        drawAlpha_ = p.fade;
-        DrawScenery(Faded(p), time, SceneryLayer::Ground);
+        if (p.kind != PropKind::Scenery || Scenery(p.style).layer != SceneryLayer::Ground) continue;
+        const float fade = world.FadeOf(p);
+        if (fade <= 0.01f || GroundKeeps(p.position) <= 0.5f) continue;
+        drawAlpha_ = fade;
+        DrawScenery(Faded(p, fade), time, SceneryLayer::Ground);
     }
     drawAlpha_ = 1.0f;
     if (!ground_.Ready()) DrawRectangleLinesEx(Expand(bounds, 9.0f), 18.0f, forest_.borderColor);
     if (world.HasTrainingGround()) DrawTrainingGround(world, scene.font);
+    ELYMON_PROF_DRAW(Vfx);
     if (scene.effects != nullptr) DrawVfx(*scene.effects, VfxLayer::Ground);  // scorch marks, frost, puddles
     if (scene.session != nullptr) {
         DrawZones(*scene.session, time);
@@ -315,14 +323,16 @@ void WorldRenderer::Render(const World& world, const CameraController& camera, c
         DrawIndicators(*scene.session, time);
     }
 
+    ELYMON_PROF_DRAW(Props);
     // 2. Soft shadows (light comes from the top-left)
     for (int id : visible_) {
         const WorldProp& p = props[static_cast<std::size_t>(id)];
-        if (p.fade <= 0.01f) continue;
-        drawAlpha_ = p.fade;
+        const float fade = world.FadeOf(p);
+        if (fade <= 0.01f) continue;
+        drawAlpha_ = fade;
         const ResourceNode* node = nodeOf(id);
         if (p.kind == PropKind::Scenery && node != nullptr && node->depleted) continue;
-        DrawPropShadow(Faded(p), growScale(node));
+        DrawPropShadow(Faded(p, fade), growScale(node));
     }
     drawAlpha_ = 1.0f;
     if (player != nullptr) {
@@ -337,9 +347,10 @@ void WorldRenderer::Render(const World& world, const CameraController& camera, c
     for (int id : visible_) {
         const WorldProp& p = props[static_cast<std::size_t>(id)];
         const ResourceNode* node = nodeOf(id);
-        if (p.fade <= 0.01f) continue;
-        drawAlpha_ = p.fade;
-        WorldProp q = Faded(p);
+        const float fade = world.FadeOf(p);
+        if (fade <= 0.01f) continue;
+        drawAlpha_ = fade;
+        WorldProp q = Faded(p, fade);
         if (p.kind == PropKind::Scenery) {
             // Biome trees and rocks are resource nodes too (R3): shake when hit, grow back after respawn.
             q.position = Add(q.position, shakeOffset(node));
@@ -352,22 +363,27 @@ void WorldRenderer::Render(const World& world, const CameraController& camera, c
     BeginBlendMode(BLEND_ADDITIVE);
     for (int id : visible_) {
         const WorldProp& p = props[static_cast<std::size_t>(id)];
-        if (p.kind != PropKind::Scenery || Scenery(p.style).glow.a == 0 || p.fade <= 0.01f) continue;
+        if (p.kind != PropKind::Scenery || Scenery(p.style).glow.a == 0) continue;
+        const float fade = world.FadeOf(p);
+        if (fade <= 0.01f) continue;
         const ResourceNode* node = nodeOf(id);
         if (node != nullptr && node->depleted) continue;
-        drawAlpha_ = p.fade;
-        DrawSceneryGlow(Faded(p), time);
+        drawAlpha_ = fade;
+        DrawSceneryGlow(Faded(p, fade), time);
     }
     EndBlendMode();
     drawAlpha_ = 1.0f;
 
+    ELYMON_PROF_DRAW(Weather);
     if (gfx_.particles) UpdateAmbient(world, view, dt);
     if (gfx_.particles) DrawButterflies(time);
     DrawWeatherGround(world, time);
 
     // 4. Training targets, pet, player, projectiles, particles and pulses
+    ELYMON_PROF_DRAW(Vfx);
     if (scene.session != nullptr) DrawWaterPlatforms(*scene.session, time);
     if (scene.effects != nullptr) DrawVfx(*scene.effects, VfxLayer::Under);
+    ELYMON_PROF_DRAW(Bodies);
     if (scene.session != nullptr) {
         for (const auto& b : world.Buildings()) {
             const float maxHp = static_cast<float>(std::max(1, world.BuildingSpecOf(b.kind).hp));
@@ -396,6 +412,7 @@ void WorldRenderer::Render(const World& world, const CameraController& camera, c
                           scene.session != nullptr ? PlayerBuffElement(*scene.session) : Element::Neutral);
     }
     if (scene.session != nullptr) DrawNpcs(*scene.session, time, true);
+    ELYMON_PROF_DRAW(Vfx);
     if (scene.session != nullptr) DrawNovaBlast(*scene.session, false);
     if (scene.session != nullptr) DrawProjectiles(*scene.session, time);
     if (scene.session != nullptr) DrawBossShots(*scene.session, time);
@@ -405,12 +422,15 @@ void WorldRenderer::Render(const World& world, const CameraController& camera, c
         DrawVfx(*scene.effects, VfxLayer::Over);
     }
 
+    ELYMON_PROF_DRAW(Props);
     // 5. Tree canopies above everything; they fade when the player walks underneath.
     const float fadeStep = dt * 4.0f;
     for (int id : visible_) {
         const WorldProp& p = props[static_cast<std::size_t>(id)];
         const bool sceneryCanopy = p.kind == PropKind::Scenery && Scenery(p.style).layer == SceneryLayer::Canopy;
-        if ((p.kind != PropKind::Tree && p.kind != PropKind::WallTree && !sceneryCanopy) || !Standing(p) || p.fade <= 0.01f) continue;
+        if ((p.kind != PropKind::Tree && p.kind != PropKind::WallTree && !sceneryCanopy) || !Standing(p)) continue;
+        const float fade = world.FadeOf(p);
+        if (fade <= 0.01f) continue;
         const ResourceNode* node = nodeOf(id);
         if (node != nullptr && node->depleted) continue;
         float target = 1.0f;
@@ -428,17 +448,18 @@ void WorldRenderer::Render(const World& world, const CameraController& camera, c
         }
         float& alpha = canopyAlpha_[static_cast<std::size_t>(id)];
         alpha = Approach(alpha, target, fadeStep);
-        const WorldProp q = Faded(p);
+        const WorldProp q = Faded(p, fade);
         if (sceneryCanopy) {
             WorldProp s = q;
             s.position = Add(s.position, Scale(shakeOffset(node), 0.6f));
             s.radius *= growScale(node);
-            DrawScenery(s, time, SceneryLayer::Canopy, alpha * p.fade);
+            DrawScenery(s, time, SceneryLayer::Canopy, alpha * fade);
             continue;
         }
         const float shake = node != nullptr ? node->shake : 0.0f;
-        DrawCanopy(q, Add(q.position, Scale(shakeOffset(node), 0.6f)), growScale(node), alpha * p.fade, time, shake);
+        DrawCanopy(q, Add(q.position, Scale(shakeOffset(node), 0.6f)), growScale(node), alpha * fade, time, shake);
     }
+    ELYMON_PROF_DRAW(Weather);
     if (gfx_.particles) {
         DrawLeaves();
         UpdateMotes(world, view, dt);
@@ -446,6 +467,7 @@ void WorldRenderer::Render(const World& world, const CameraController& camera, c
     }
     DrawWeatherAir(time);
 
+    ELYMON_PROF_DRAW(Vfx);
     // 6. Big flashes above the canopy, then health bars and floating "+3 Wood" texts.
     if (scene.session != nullptr) DrawIgnitedProps(*scene.session, world);
     if (scene.effects != nullptr) DrawVfx(*scene.effects, VfxLayer::Top);

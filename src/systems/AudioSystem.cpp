@@ -171,7 +171,7 @@ const char* AudioSystem::FileName(SoundId id) {
 void AudioSystem::Init(const std::string& assetRoot, float masterVolume) {
     assetRoot_ = assetRoot;
     if (!assetRoot_.empty() && assetRoot_.back() != '/') assetRoot_ += '/';
-    InitAudioDevice();
+    if (!IsAudioDeviceReady()) InitAudioDevice();
     ready_ = IsAudioDeviceReady();
     if (!ready_) {
         TraceLog(LOG_WARNING, "AUDIO: No audio device available, the game will run without sound");

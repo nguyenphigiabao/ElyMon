@@ -85,12 +85,16 @@ void RegisterSkillIcons(AssetManager& assets, const PetDatabase& pets, const std
             def.worldHeight = def.worldWidth;
             def.imageGenerator = [glyph, plate]() {
                 const int big = kIconPixels * kOversample;
-                Image image = plate->ok ? svg::RasterizeToImage(*plate, big, big) : GenImageColor(big, big, BLANK);
-                Image art = svg::RasterizeToImage(*glyph, big, big);
-                ImageDrawImage(&image, art, 0, 0, WHITE);
-                UnloadImage(art);
-                ImageResize(&image, kIconPixels, kIconPixels);  // filtered downscale = anti-aliasing
-                return image;
+                const std::vector<Image> back = plate->ok ? svg::RasterizeLayers(*plate, big, big)
+                                                          : std::vector<Image>{GenImageColor(big, big, BLANK)};
+                return [back, front = svg::RasterizeLayers(*glyph, big, big)]() {
+                    Image image = svg::MergeLayers(back);
+                    Image art = svg::MergeLayers(front);
+                    ImageDrawImage(&image, art, 0, 0, WHITE);
+                    UnloadImage(art);
+                    ImageResize(&image, kIconPixels, kIconPixels);  // filtered downscale = anti-aliasing
+                    return image;
+                };
             };
             assets.Register(std::move(def));
             Authored().insert(id);

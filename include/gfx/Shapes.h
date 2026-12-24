@@ -40,6 +40,10 @@ void FillTriangle(Vector2 a, Vector2 b, Vector2 c, Color color);
 void FillFan(Vector2 center, const std::vector<Vector2>& ring, Color color);
 // One continuous capsule, split vertically into HP and shield colors.
 void FillSplitCapsule(Rectangle bounds, float splitX, Color left, Color right);
+// DrawRectangleRounded / DrawRectangleRoundedLinesEx with the same vertices, but the corner sines are computed once per
+// segment count instead of several times per corner point: the HUD draws a hundred of these every frame.
+void FillRounded(Rectangle rec, float roundness, int segments, Color color);
+void RoundedLines(Rectangle rec, float roundness, int segments, float thickness, Color color);
 void FillCircleOutlined(Vector2 center, float radius, float outline, Color fill, Color outlineColor);
 
 Color Mix(Color a, Color b, float t);

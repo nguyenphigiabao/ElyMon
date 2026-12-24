@@ -1,5 +1,7 @@
 # PERFORMANCE_BENCHMARK.md — ELYMON (Phase 3.5H-D7)
 
+> Số đo mới hơn (2026-12-24, sau nâng cấp đồ hoạ): `docs/PERFORMANCE_AUDIT_V1.md`.
+
 Số đo thật trên máy phát triển. Mọi con số dưới đây lấy từ file kết quả trong
 `outputs/d7/` (git-ignored), không ước lượng.
 

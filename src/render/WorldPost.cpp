@@ -1,5 +1,7 @@
 #include "render/WorldPost.h"
 
+#include "core/Profiler.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -296,6 +298,7 @@ void WorldPost::Apply(const PostFrame& f) {
     const EnvironmentState& env = *f.env;
     const int w = scene_.texture.width, h = scene_.texture.height;
 
+    ELYMON_PROF_DRAW(Resolve);
     // The finished world, straight off the frame buffer (this also resolves MSAA).
     rlDrawRenderBatchActive();
     rlActiveTextureSlot(0);
@@ -305,8 +308,11 @@ void WorldPost::Apply(const PostFrame& f) {
 
     const bool low = o.quality == VfxQuality::Low;
     const bool bloom = o.bloom && o.lighting;
+    ELYMON_PROF_DRAW(Light);
     DrawLights(f);
+    ELYMON_PROF_DRAW(Bloom);
     if (bloom) DrawBloom(env);
+    ELYMON_PROF_DRAW(Composite);
 
     // Lamps matter in the dark; by day they only tint what they touch.
     const float dark = Clamp((1.0f - (env.ambient.x + env.ambient.y + env.ambient.z) / 3.0f) / 0.42f, 0.0f, 1.0f);

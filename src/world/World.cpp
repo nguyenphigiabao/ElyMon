@@ -477,7 +477,9 @@ void World::Generate(const WorldConfig& config) {
     props_.clear();
     spawn_ = {config_.width * 0.5f, config_.height * 0.5f};
     shiftRevision_ = 0;
-    pendingProps_ = 0;
+    pending_.clear();
+    visualGrid_.Init(config_.width, config_.height, config_.gridCellSize);
+    colliderGrid_.Init(config_.width, config_.height, config_.gridCellSize);
 
     // Phase 4A: the terrain (regions, water, river, fords, trails, border) comes first; every prop
     // asks it where it may stand. Same seed -> same terrain -> same props.
@@ -485,6 +487,8 @@ void World::Generate(const WorldConfig& config) {
     PlaceStatics();
     const BiomeAssignment first = AssignmentFor(0);
     SetEcology(BuildEcology(config_, terrain_, spawn_, StaticProps(), ProtectedAreas(), first, 0), first);
+    BuildShiftCells();
+    props_.reserve(props_.size() * 9 / 4);  // room for the next ecology beside this one: a shift must not stop to move them all
 
     TraceLog(LOG_INFO,
              "WORLD: %.0fx%.0f - 6 regions, %d lakes/pools, %d islands, %d fords - %d trees, %d rocks, %d logs, "
@@ -584,11 +588,10 @@ void World::SetEcology(std::vector<WorldProp> ecology, const BiomeAssignment& as
     for (WorldProp& p : ecology) {
         p.ecology = true;
         p.shift = PropShift::None;
-        p.fade = 1.0f;
         props_.push_back(p);
     }
     terrain_.SetAssignment(assignment);
-    pendingProps_ = 0;
+    pending_.clear();
     ++shiftRevision_;
     RebuildGrids();
 }
@@ -597,59 +600,127 @@ void World::BeginShift(std::vector<WorldProp> next, const BiomeAssignment& assig
     for (std::size_t i = staticCount_; i < props_.size(); ++i) {
         if (props_[i].ecology) props_[i].shift = PropShift::Withering;
     }
+    props_.reserve(props_.size() + next.size());
     for (WorldProp& p : next) {
         p.ecology = true;
         p.shift = PropShift::Growing;
-        p.fade = 0.0f;
         p.active = false;  // no collision until the front reaches it and the spot is clear
         props_.push_back(p);
         AddToGrids(static_cast<int>(props_.size() - 1));
     }
+    nextShiftCell_ = 0;
+    arriving_.clear();
+    recheck_.clear();
     terrain_.BeginShift(assignment);
+}
+
+void World::BuildShiftCells() {
+    shiftCells_.clear();
+    shiftCells_.reserve(static_cast<std::size_t>(visualGrid_.CellCount()));
+    for (int c = 0; c < visualGrid_.CellCount(); ++c) {
+        shiftCells_.emplace_back(terrain_.LowestWipe(visualGrid_.CellRect(c)), c);
+    }
+    std::sort(shiftCells_.begin(), shiftCells_.end());
+}
+
+namespace {
+constexpr float kStrip = 512.0f;
+constexpr float kFrontMargin = 0.0005f;  // rounding room in front of the exact per-prop test
+}  // namespace
+
+void World::IndexOccupied(const std::vector<ClearCircle>& occupied) {
+    occupied_.resize(static_cast<std::size_t>(config_.width / kStrip) + 1);
+    for (auto& strip : occupied_) strip.clear();
+    occupiedReach_ = 0.0f;
+    for (const ClearCircle& c : occupied) {
+        occupied_[static_cast<std::size_t>(Clamp(c.center.x / kStrip, 0.0f, static_cast<float>(occupied_.size() - 1)))].push_back(c);
+        occupiedReach_ = std::max(occupiedReach_, c.radius);
+    }
+}
+
+bool World::SpotClear(const WorldProp& prop) const {
+    const float last = static_cast<float>(occupied_.size() - 1);
+    const float reach = occupiedReach_ + prop.colliderRadius + 6.0f;
+    const int from = static_cast<int>(Clamp((prop.position.x - reach) / kStrip, 0.0f, last));
+    const int to = static_cast<int>(Clamp((prop.position.x + reach) / kStrip, 0.0f, last));
+    for (int s = from; s <= to; ++s) {
+        for (const ClearCircle& c : occupied_[static_cast<std::size_t>(s)]) {
+            if (Distance(c.center, prop.position) <= c.radius + prop.colliderRadius + 6.0f) return false;
+        }
+    }
+    return true;
+}
+
+float World::FadeOf(const WorldProp& prop) const {
+    if (prop.shift != PropShift::Growing && prop.shift != PropShift::Withering) return 1.0f;
+    const float local = terrain_.LocalShift(prop.position);
+    if (prop.shift == PropShift::Withering) return 1.0f - local;
+    // A faint sapling until the spot is free.
+    return local >= 0.5f && !prop.active && prop.colliderRadius > 0.0f ? std::min(local, 0.3f) : local;
 }
 
 void World::UpdateShift(float progress, const std::vector<ClearCircle>& occupied, Vector2 player,
                         const std::function<bool(int)>& busy) {
     terrain_.SetShiftProgress(Clamp(progress, 0.0f, 1.0f));
-    for (std::size_t i = staticCount_; i < props_.size(); ++i) {
-        WorldProp& p = props_[i];
-        if (p.shift == PropShift::None || p.shift == PropShift::Lingering) continue;
-        const float local = terrain_.LocalShift(p.position);
-        if (p.shift == PropShift::Withering) {
-            // A node being harvested next to the player stays until it is used up or left behind.
-            if (IsResourceProp(p) && busy && busy(static_cast<int>(i)) && Distance(p.position, player) < 1600.0f) {
-                p.shift = PropShift::Lingering;
-                p.fade = 1.0f;
-                continue;
-            }
-            p.fade = 1.0f - local;
-            if (local >= 0.5f) p.active = false;
-        } else {  // Growing
-            p.fade = local;
-            if (local >= 0.5f && !p.active && p.colliderRadius <= 0.0f) p.active = true;
-            if (local >= 0.5f && !p.active && p.colliderRadius > 0.0f) {
-                bool clear = true;
-                for (const ClearCircle& c : occupied) clear = clear && Distance(c.center, p.position) > c.radius + p.colliderRadius + 6.0f;
-                if (clear) {
-                    // Never on top of an old obstacle that is still standing (a lingering node).
-                    std::vector<int> near;
-                    QueryColliders(p.position, p.colliderRadius, near);
-                    for (int id : near) {
-                        const WorldProp& o = props_[static_cast<std::size_t>(id)];
-                        if (static_cast<std::size_t>(id) != i && o.active && o.shift != PropShift::Growing &&
-                            Distance(o.position, p.position) < o.colliderRadius + p.colliderRadius) {
-                            clear = false;
-                        }
-                    }
-                }
-                if (clear) {
-                    p.active = true;
-                } else {
-                    p.fade = std::min(p.fade, 0.3f);  // a faint sapling until the spot is free
+    // A node being harvested next to the player stays until it is used up or left behind.
+    constexpr float kHarvestReach = 1600.0f;
+    if (busy) {
+        near_.clear();
+        visualGrid_.Query({player.x - kHarvestReach, player.y - kHarvestReach, kHarvestReach * 2.0f, kHarvestReach * 2.0f}, near_);
+        for (int id : near_) {
+            WorldProp& p = props_[static_cast<std::size_t>(id)];
+            if (p.shift == PropShift::Withering && IsResourceProp(p) && busy(id) && Distance(p.position, player) < kHarvestReach) p.shift = PropShift::Lingering;
+        }
+    }
+    // Only the props the front is passing can change (their visibility is worked out where they are drawn, see FadeOf).
+    const float front = terrain_.ShiftFront() + kFrontMargin;
+    const std::greater<> nearestFirst;
+    near_.clear();
+    while (nextShiftCell_ < shiftCells_.size() && shiftCells_[nextShiftCell_].first <= front) visualGrid_.AppendCell(shiftCells_[nextShiftCell_++].second, near_);
+    for (int id : near_) {
+        const WorldProp& p = props_[static_cast<std::size_t>(id)];
+        if (p.shift != PropShift::Growing && p.shift != PropShift::Withering) continue;
+        arriving_.emplace_back(terrain_.Wipe(p.position), id);
+        std::push_heap(arriving_.begin(), arriving_.end(), nearestFirst);
+    }
+    touched_.clear();
+    touched_.swap(recheck_);
+    while (!arriving_.empty() && arriving_.front().first <= front) {
+        const int id = arriving_.front().second;
+        std::pop_heap(arriving_.begin(), arriving_.end(), nearestFirst);
+        arriving_.pop_back();
+        touched_.push_back(id);
+    }
+    // Old props first: they make room for the new ones.
+    for (int id : touched_) {
+        WorldProp& p = props_[static_cast<std::size_t>(id)];
+        if (p.shift != PropShift::Withering || !p.active) continue;
+        if (terrain_.LocalShift(p.position) >= 0.5f) p.active = false;
+        else recheck_.push_back(id);  // a hair before the front
+    }
+    IndexOccupied(occupied);
+    for (int id : touched_) {
+        WorldProp& p = props_[static_cast<std::size_t>(id)];
+        if (p.shift != PropShift::Growing || p.active) continue;
+        const bool reached = terrain_.LocalShift(p.position) >= 0.5f;
+        bool clear = reached && (p.colliderRadius <= 0.0f || SpotClear(p));
+        if (clear && p.colliderRadius > 0.0f) {
+            // Never on top of an old obstacle that is still standing (a lingering node).
+            QueryColliders(p.position, p.colliderRadius, near_);
+            for (int other : near_) {
+                const WorldProp& o = props_[static_cast<std::size_t>(other)];
+                if (other != id && o.active && o.shift != PropShift::Growing && Distance(o.position, p.position) < o.colliderRadius + p.colliderRadius) {
+                    clear = false;
+                    break;
                 }
             }
         }
+        if (clear) p.active = true;
+        else recheck_.push_back(id);
     }
+    // The harvest can name a prop more than once.
+    std::sort(recheck_.begin(), recheck_.end());
+    recheck_.erase(std::unique(recheck_.begin(), recheck_.end()), recheck_.end());
 }
 
 std::vector<int> World::EndShift() {
@@ -658,7 +729,6 @@ std::vector<int> World::EndShift() {
         WorldProp& p = props_[i];
         if (p.shift == PropShift::Growing && (p.active || p.colliderRadius <= 0.0f)) {
             p.shift = PropShift::None;
-            p.fade = 1.0f;
             p.active = true;
         }
     }
@@ -667,61 +737,56 @@ std::vector<int> World::EndShift() {
 }
 
 std::vector<int> World::SettleShift(const std::vector<ClearCircle>& occupied, Vector2 player, const std::function<bool(int)>& busy) {
-    if (pendingProps_ == 0) return {};
+    if (pending_.empty()) return {};
     bool remove = false;
-    for (std::size_t i = staticCount_; i < props_.size(); ++i) {
-        WorldProp& p = props_[i];
+    IndexOccupied(occupied);
+    for (int i : pending_) {
+        WorldProp& p = props_[static_cast<std::size_t>(i)];
         if (p.shift == PropShift::Lingering) {
-            const bool keep = p.active && busy && busy(static_cast<int>(i)) && Distance(p.position, player) < 1600.0f;
+            const bool keep = p.active && busy && busy(i) && Distance(p.position, player) < 1600.0f;
             if (!keep) {
                 p.shift = PropShift::Withering;
                 remove = true;
             }
         } else if (p.shift == PropShift::Growing) {
-            bool clear = true;
-            for (const ClearCircle& c : occupied) clear = clear && Distance(c.center, p.position) > c.radius + p.colliderRadius + 6.0f;
-            std::vector<int> near;
-            QueryColliders(p.position, p.colliderRadius, near);
-            for (int id : near) {
+            bool clear = SpotClear(p);
+            QueryColliders(p.position, p.colliderRadius, near_);
+            for (int id : near_) {
                 const WorldProp& o = props_[static_cast<std::size_t>(id)];
-                if (static_cast<std::size_t>(id) != i && o.active && Distance(o.position, p.position) < o.colliderRadius + p.colliderRadius) clear = false;
+                if (id != i && o.active && Distance(o.position, p.position) < o.colliderRadius + p.colliderRadius) clear = false;
             }
             if (clear) {
                 p.shift = PropShift::None;
                 p.active = true;
-                p.fade = 1.0f;
             }
         }
     }
     if (remove) return Compact();
-    pendingProps_ = 0;
-    for (std::size_t i = staticCount_; i < props_.size(); ++i) {
-        if (props_[i].shift == PropShift::Growing || props_[i].shift == PropShift::Lingering) ++pendingProps_;
-    }
+    pending_.erase(std::remove_if(pending_.begin(), pending_.end(), [this](int i) { return props_[static_cast<std::size_t>(i)].shift == PropShift::None; }),
+                   pending_.end());
     return {};
 }
 
 std::vector<int> World::Compact() {
     std::vector<int> remap(props_.size(), -1);
-    std::vector<WorldProp> kept;
-    kept.reserve(props_.size());
-    for (std::size_t i = 0; i < props_.size(); ++i) {
+    std::size_t kept = 0;
+    for (std::size_t i = 0; i < props_.size(); ++i) {  // in place: the room for two ecologies stays
         if (props_[i].shift == PropShift::Withering) continue;
-        remap[i] = static_cast<int>(kept.size());
-        kept.push_back(props_[i]);
+        remap[i] = static_cast<int>(kept);
+        props_[kept++] = props_[i];
     }
-    props_ = std::move(kept);
-    pendingProps_ = 0;
+    props_.resize(kept);
+    pending_.clear();
     for (std::size_t i = staticCount_; i < props_.size(); ++i) {
-        if (props_[i].shift == PropShift::Growing || props_[i].shift == PropShift::Lingering) ++pendingProps_;
+        if (props_[i].shift != PropShift::None) pending_.push_back(static_cast<int>(i));
     }
     RebuildGrids();
     return remap;
 }
 
 void World::RebuildGrids() {
-    visualGrid_.Init(config_.width, config_.height, config_.gridCellSize);
-    colliderGrid_.Init(config_.width, config_.height, config_.gridCellSize);
+    visualGrid_.Clear();
+    colliderGrid_.Clear();
     maxVisualRadius_ = 0.0f;
     maxColliderRadius_ = 0.0f;
     for (std::size_t i = 0; i < props_.size(); ++i) AddToGrids(static_cast<int>(i));
@@ -743,7 +808,10 @@ Vector2 World::TrainingCenter() const {
 
 void World::SetPropActive(int id, bool active) {
     if (id < 0 || id >= static_cast<int>(props_.size())) return;
-    props_[static_cast<std::size_t>(id)].active = active;
+    WorldProp& p = props_[static_cast<std::size_t>(id)];
+    p.active = active;
+    // During a shift the front has the last word on props it changes: look at this one again.
+    if (terrain_.Shifting() && (p.shift == PropShift::Growing || p.shift == PropShift::Withering)) recheck_.push_back(id);
 }
 
 Biome World::BiomeAt(Vector2 position) const { return terrain_.BiomeAt(position); }

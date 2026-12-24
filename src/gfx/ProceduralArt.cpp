@@ -774,7 +774,7 @@ SpriteDefinition SoftCircle(const std::string& id, float density) {
     def.worldWidth = sprites::kSoftRadius * 2.0f;
     def.worldHeight = def.worldWidth;
     def.imageGenerator = [density]() {
-        return GenImageGradientRadial(256, 256, density, Color{255, 255, 255, 255}, Color{255, 255, 255, 0});
+        return [density]() { return GenImageGradientRadial(256, 256, density, Color{255, 255, 255, 255}, Color{255, 255, 255, 0}); };
     };
     return def;
 }

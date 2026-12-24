@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <deque>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -107,7 +109,7 @@ void AssetManager::Register(SpriteDefinition definition) {
     definitions_.push_back(std::move(definition));
 }
 
-void AssetManager::LoadAllSprites() {
+void AssetManager::LoadAllSprites(const std::function<void(float)>& progress) {
     if (missing_.texture.id == 0) {
         Image checker = GenImageChecked(32, 32, 8, 8, Color{255, 0, 255, 255}, Color{30, 0, 30, 255});
         missing_.texture = LoadTextureFromImage(checker);
@@ -117,49 +119,44 @@ void AssetManager::LoadAllSprites() {
         missing_.baseRadius = 32.0f;
     }
 
+    // The GPU work stays on this thread; the pixel work after it runs on workers, a few sprites ahead. Uploads keep
+    // the order of the definitions, so handles are the same as ever.
+    const std::size_t ahead = std::clamp<std::size_t>(std::thread::hardware_concurrency(), 2, 16);
+    std::deque<Baking> baking;
+    auto finishOne = [&]() {
+        sprites_.push_back(FinishSprite(definitions_[sprites_.size()], std::move(baking.front())));
+        baking.pop_front();
+        if (progress) progress(static_cast<float>(sprites_.size()) / static_cast<float>(definitions_.size()));
+    };
     sprites_.reserve(definitions_.size());
     for (std::size_t i = sprites_.size(); i < definitions_.size(); ++i) {
-        sprites_.push_back(LoadSprite(definitions_[i]));
+        if (baking.size() >= ahead) finishOne();
+        baking.push_back(StartSprite(definitions_[i]));
     }
+    while (!baking.empty()) finishOne();
     TraceLog(LOG_INFO, "ASSETS: %d sprites ready (%d from PNG files, %d procedural)", SpriteCount(),
              FileSpriteCount(), SpriteCount() - FileSpriteCount());
 }
 
-Sprite AssetManager::LoadSprite(const SpriteDefinition& def) const {
-    const std::string pngPath = assetRoot_ + def.id + ".png";
-    if (FileExists(pngPath.c_str())) {
-        Sprite sprite;
-        Image image = LoadImage(pngPath.c_str());
-        BleedTransparentTexels(image);
-        sprite.texture = LoadTextureFromImage(image);
-        UnloadImage(image);
-        if (sprite.texture.id != 0) {
-            FinalizeTexture(sprite.texture);
-            sprite.worldWidth = def.worldWidth;
-            sprite.worldHeight = def.worldHeight;
-            sprite.baseRadius = def.baseRadius;
-            sprite.pivot = def.pivot;
-            sprite.fromFile = true;
-            return sprite;
-        }
-        TraceLog(LOG_WARNING, "ASSETS: Failed to load '%s', using procedural art", pngPath.c_str());
-    }
-    return BakeSprite(def);
-}
-
-Sprite AssetManager::BakeSprite(const SpriteDefinition& def) const {
-    Sprite sprite;
+AssetManager::Baking AssetManager::StartSprite(const SpriteDefinition& def) const {
+    Baking baking;
+    Sprite& sprite = baking.sprite;
     sprite.worldWidth = def.worldWidth;
     sprite.worldHeight = def.worldHeight;
     sprite.baseRadius = def.baseRadius;
     sprite.pivot = def.pivot;
 
-    if (def.imageGenerator) {
-        Image image = def.imageGenerator();
-        BleedTransparentTexels(image);
-        sprite.texture = LoadTextureFromImage(image);
-        UnloadImage(image);
-    } else if (def.painter) {
+    std::function<Image()> pixels;
+    const std::string pngPath = assetRoot_ + def.id + ".png";
+    if (FileExists(pngPath.c_str())) {
+        const Image image = LoadImage(pngPath.c_str());
+        sprite.fromFile = image.data != nullptr;
+        if (sprite.fromFile) pixels = [image]() { return image; };
+        else TraceLog(LOG_WARNING, "ASSETS: Failed to load '%s', using procedural art", pngPath.c_str());
+    }
+    if (!pixels && def.imageGenerator) {
+        pixels = def.imageGenerator();
+    } else if (!pixels && def.painter) {
         const float ss = std::max(1.0f, def.supersample);
         const int width = std::max(1, static_cast<int>(std::ceil(def.worldWidth * ss)));
         const int height = std::max(1, static_cast<int>(std::ceil(def.worldHeight * ss)));
@@ -167,7 +164,7 @@ Sprite AssetManager::BakeSprite(const SpriteDefinition& def) const {
         RenderTexture2D target = LoadRenderTexture(width, height);
         if (target.id == 0) {
             TraceLog(LOG_WARNING, "ASSETS: Could not create render target for '%s'", def.id.c_str());
-            return missing_;
+            return baking;
         }
         BeginTextureMode(target);
         ClearBackground(BLANK);
@@ -178,14 +175,31 @@ Sprite AssetManager::BakeSprite(const SpriteDefinition& def) const {
         EndTextureMode();
 
         // Render textures are stored upside down; copy into a regular texture.
-        Image image = LoadImageFromTexture(target.texture);
-        ImageFlipVertical(&image);
-        BleedTransparentTexels(image);
-        sprite.texture = LoadTextureFromImage(image);
-        UnloadImage(image);
+        const Image image = LoadImageFromTexture(target.texture);
         UnloadRenderTexture(target);
+        pixels = [image]() {
+            Image upright = image;
+            ImageFlipVertical(&upright);
+            return upright;
+        };
     }
+    if (pixels) {
+        baking.pixels = std::async(std::launch::async, [pixels = std::move(pixels)]() {
+            Image image = pixels();
+            BleedTransparentTexels(image);
+            return image;
+        });
+    }
+    return baking;
+}
 
+Sprite AssetManager::FinishSprite(const SpriteDefinition& def, Baking baking) const {
+    Sprite sprite = baking.sprite;
+    if (baking.pixels.valid()) {
+        Image image = baking.pixels.get();
+        if (image.data != nullptr) sprite.texture = LoadTextureFromImage(image);
+        UnloadImage(image);
+    }
     if (sprite.texture.id == 0) {
         TraceLog(LOG_WARNING, "ASSETS: Sprite '%s' has no art, using the missing-texture marker", def.id.c_str());
         return missing_;

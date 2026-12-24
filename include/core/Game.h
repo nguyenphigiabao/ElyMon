@@ -92,6 +92,9 @@ struct LaunchOptions {
     int labPauseAt = -1;         // --lab-pause-at N: VFX Lab pauses at frame N (screenshots of the PAUSED banner)
     int labMuteAt = -1;          // --lab-mute-at N: VFX Lab mutes at frame N (screenshots of the MUTED banner)
     float labPeriod = 0.0f;      // --lab-period S: repeat --lab-cast every S seconds (instead of frames)
+    std::string benchCastKeys;   // --bench-cast <keys> <S>: outside the Lab, the pet attacks (B) / casts (QEFR) at the nearest enemy every S seconds
+    float benchCastPeriod = 0.0f;
+    float benchQuality = 0.0f;   // --bench-quality S: the next VFX + graphics quality every S seconds (never saved)
     float benchSeconds = 0.0f;   // --bench-seconds S: quit after S seconds of measuring
     std::string monitor;         // --monitor laptop|primary|N: which screen opens the window
     int windowWidth = 0;         // --window W H: start size (UI checks at other resolutions)
@@ -208,12 +211,13 @@ private:
     bool SavingAllowed() const;
     // Playing, or the World Map open over it (2026-12-22: the map does not stop the world).
     bool WorldRunning() const { return states_.Current() == GameState::Playing || states_.Current() == GameState::WorldMap; }
+    void ReportSave(const std::string& error, bool announce);  // log line and message; an empty error = saved
     bool SaveGameNow(bool announce);   // false when saving is off or the write failed (message shown)
     void ContinueGame();
     bool ApplyLoadedSave(const nlohmann::json& data, std::string* error);
     void EnterLoadedRun();
 
-    void DrawLoadingFrame();
+    void DrawLoadingFrame(float done);  // 0..1; at most 30 a second, so loading does not wait for the screen
     void SetUpHudDemo();
     bool BossTestPicksPet() const;  // --spawn-boss without --quickstart: choose the pet first
     void SetUpBossTest();           // after the run starts: spawn the boss, Lv 50 player, Lv 40 pet
@@ -222,6 +226,7 @@ private:
     // VFX Lab (--vfx-lab): pet Lv 40 with every rank, at the Training Ground, unlimited casting.
     void SetUpVfxLab(const std::string& petId);
     void UpdateVfxLab();
+    void UpdateBenchScript();  // --bench-cast / --bench-quality
     void UpdateLabSheet();   // --lab-sheet: sets up pet after pet, casts key after key
     void CaptureLabSheet();
     void DrawVfxLabOverlay(ui::Context& ctx);
@@ -349,6 +354,7 @@ private:
     // Benchmark (D7, development only).
     double startupMs_ = 0.0;
     float labPeriodTimer_ = 0.0f;
+    float benchCastTimer_ = 0.0f, benchQualityTimer_ = 0.0f;
     double minimizedSince_ = -1.0;  // window minimized: no drawing, world sounds paused
     std::vector<std::pair<std::string, double>> startupPhases_;
     struct BenchPeaks {

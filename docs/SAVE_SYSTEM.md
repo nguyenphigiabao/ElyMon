@@ -38,7 +38,10 @@ Skill Points không lưu riêng: = điểm theo level − rank đã nâng (tính
 
 ## 3. Quy tắc
 
-- **Auto-save** mỗi 60 s thời gian chơi (chỉ khi đang ở Playing; Pause, menu, Death Screen dừng đồng hồ).
+- **Auto-save** mỗi 60 s thời gian chơi (chỉ khi đang ở Playing; Pause, menu, Death Screen dừng đồng hồ). Từ 2026-12-24
+  dữ liệu được chụp trên luồng chính, còn ghi file chạy trên luồng nền (`SaveManager::WriteLater`) nên không làm khựng
+  khung hình. Mọi lần lưu khác, load, `HasSave` và việc đóng game đều chờ lượt ghi đó xong trước; kết quả (kể cả lỗi) vẫn
+  được báo như cũ.
 - **Pause Menu**: Resume Game, **Save Game**, Crafting, Settings, **Save & Return to Menu**.
 - **Main Menu**: **Continue** bật khi có save hợp lệ (hoặc backup hợp lệ). **New Game** khi đã có save → hộp
   "Start a New Game?" (mặc định chọn Cancel). Vào game mới là ghi save mới ngay (save cũ thành `.bak`).
@@ -89,7 +92,7 @@ Skill Points không lưu riêng: = điểm theo level − rank đã nâng (tính
 - Một slot, không có màn chọn slot / tên save / thời gian chơi.
 - Không lưu: trạng thái từng con thú, node tài nguyên đang cạn/hồi, tên đang bay, status,
   thời gian bảo vệ sau hồi sinh. Mỗi lần load thú hoang sinh lại đầy đủ (có thể "farm" tổ bằng cách load lại).
-- Ghi save chạy trên main thread (file ~2–3 KB). Chưa đo riêng thời gian ghi và thời gian Continue; load khi có
+- Lưu tay, lưu khi chết và khi thoát vẫn ghi trên main thread (file ~200 KB, ~25 ms). Chưa đo thời gian Continue; load khi có
   công trình hoặc bố cục ≠ 0 dựng lại sinh thái của bố cục đó (một lần BuildEcology đồng bộ, có thể khựng ngắn).
 - 4F ghi v4: các khoá mới đều tùy chọn khi đọc. Thiếu thì cooldown = 0, pet đầu bộ sưu tập là starter, các pet khác là tamed, `petSwitchCooldown` = 0. Bản cũ hơn từ chối v4 và dời file sang bên (không xóa), nên thử migration phải dùng bản sao.
 - 4D ghi v2 để bản demo cũ nhận diện save có thể chứa `healing_salve`. Save v1 dùng cùng cấu trúc Gold và ô đồ, đọc trực tiếp.

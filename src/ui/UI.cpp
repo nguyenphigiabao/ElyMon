@@ -2,9 +2,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 #include "core/MathUtils.h"
 #include "gfx/Shapes.h"
+#include "rlgl.h"
 
 namespace elymon::ui {
 
@@ -29,14 +31,14 @@ float Roundness(Rectangle r, float radiusPx) {
 
 void DrawRoundedBorder(Rectangle r, float radiusPx, float thickness, Color color) {
 #if (RAYLIB_VERSION_MAJOR > 5) || (RAYLIB_VERSION_MAJOR == 5 && RAYLIB_VERSION_MINOR >= 5)
-    DrawRectangleRoundedLinesEx(r, Roundness(r, radiusPx), 16, thickness, color);
+    gfx::RoundedLines(r, Roundness(r, radiusPx), 16, thickness, color);
 #else
     DrawRectangleRoundedLines(r, Roundness(r, radiusPx), 16, thickness, color);
 #endif
 }
 
 void DrawPanel(Rectangle r, float radiusPx, float borderPx, Color fill, Color border) {
-    DrawRectangleRounded(r, Roundness(r, radiusPx), 16, fill);
+    gfx::FillRounded(r, Roundness(r, radiusPx), 16, fill);
     if (borderPx > 0.0f) DrawRoundedBorder(r, radiusPx, borderPx, border);
 }
 
@@ -47,15 +49,69 @@ Vector2 MeasureText(const Font& font, const std::string& text, float size) {
 void DrawTextOutlined(const Font& font, const std::string& text, Vector2 position, float size, Color fill,
                       Color outline, float thickness) {
     position = {std::round(position.x), std::round(position.y)};
-    if (thickness > 0.0f && outline.a > 0) {
-        const int directions = thickness > 3.0f ? 16 : 8;
-        for (int i = 0; i < directions; ++i) {
-            const float angle = kTau * static_cast<float>(i) / static_cast<float>(directions);
-            const Vector2 offset = Scale(FromAngle(angle), thickness);
-            DrawTextEx(font, text.c_str(), Add(position, offset), size, Spacing(size), outline);
-        }
+    if (thickness <= 0.0f || outline.a == 0) {
+        DrawTextEx(font, text.c_str(), position, size, Spacing(size), fill);
+        return;
     }
-    DrawTextEx(font, text.c_str(), position, size, Spacing(size), fill);
+    // The same quads as DrawTextEx for every copy, but the glyphs are looked up (a linear search) and laid out once, not
+    // 9 or 17 times, and sent in one go. The order of the float operations follows raylib's, so the picture is the same.
+    struct Glyph {
+        float u0, v0, u1, v1;
+        float x, y;        // pen
+        float offX, offY;  // glyph offset
+        float w, h;
+    };
+    static std::vector<Glyph> glyphs;  // UI thread only
+    glyphs.clear();
+    const float scale = size / static_cast<float>(font.baseSize);
+    const float pad = static_cast<float>(font.glyphPadding);
+    const float texW = static_cast<float>(font.texture.width), texH = static_cast<float>(font.texture.height);
+    float penX = 0.0f, penY = 0.0f;
+    for (const char* p = text.c_str(); *p != '\0';) {
+        int bytes = 0;
+        const int codepoint = GetCodepointNext(p, &bytes);
+        p += bytes;
+        if (codepoint == '\n') {
+            penY += size + 2.0f;  // raylib's default line spacing
+            penX = 0.0f;
+            continue;
+        }
+        const int index = GetGlyphIndex(font, codepoint);
+        const Rectangle& rec = font.recs[index];
+        const GlyphInfo& info = font.glyphs[index];
+        if (codepoint != ' ' && codepoint != '\t') {
+            const Rectangle src{rec.x - pad, rec.y - pad, rec.width + 2.0f * pad, rec.height + 2.0f * pad};
+            glyphs.push_back({src.x / texW, src.y / texH, (src.x + src.width) / texW, (src.y + src.height) / texH, penX, penY,
+                              static_cast<float>(info.offsetX) * scale, static_cast<float>(info.offsetY) * scale,
+                              src.width * scale, src.height * scale});
+        }
+        penX += (info.advanceX == 0 ? rec.width : static_cast<float>(info.advanceX)) * scale + Spacing(size);
+    }
+    rlSetTexture(font.texture.id);
+    rlBegin(RL_QUADS);
+    rlNormal3f(0.0f, 0.0f, 1.0f);
+    auto draw = [&](Vector2 at, Color color) {
+        rlColor4ub(color.r, color.g, color.b, color.a);
+        for (const Glyph& g : glyphs) {
+            const float x = at.x + g.x + g.offX - pad * scale, y = at.y + g.y + g.offY - pad * scale;
+            rlTexCoord2f(g.u0, g.v0);
+            rlVertex2f(x, y);
+            rlTexCoord2f(g.u0, g.v1);
+            rlVertex2f(x, y + g.h);
+            rlTexCoord2f(g.u1, g.v1);
+            rlVertex2f(x + g.w, y + g.h);
+            rlTexCoord2f(g.u1, g.v0);
+            rlVertex2f(x + g.w, y);
+        }
+    };
+    const int directions = thickness > 3.0f ? 16 : 8;
+    for (int i = 0; i < directions; ++i) {
+        const float angle = kTau * static_cast<float>(i) / static_cast<float>(directions);
+        draw(Add(position, Scale(FromAngle(angle), thickness)), outline);
+    }
+    draw(position, fill);
+    rlEnd();
+    rlSetTexture(0);
 }
 
 void DrawTextCentered(const Font& font, const std::string& text, Vector2 center, float size, Color fill,
@@ -85,9 +141,9 @@ bool Button(Context& ctx, Rectangle rect, const std::string& label, ButtonAnim& 
     const float radius = ctx.S(14.0f);
 
     // Drop shadow, body, accent border.
-    DrawRectangleRounded({r.x, r.y + ctx.S(5.0f), r.width, r.height}, Roundness(r, radius), 16, Color{0, 0, 0, 90});
+    gfx::FillRounded({r.x, r.y + ctx.S(5.0f), r.width, r.height}, Roundness(r, radius), 16, Color{0, 0, 0, 90});
     const Color fill = gfx::Mix(theme::kPanel, theme::kPanelHover, anim.hover);
-    DrawRectangleRounded(r, Roundness(r, radius), 16, fill);
+    gfx::FillRounded(r, Roundness(r, radius), 16, fill);
     const Color border = enabled ? gfx::Mix(theme::kBorder, theme::kBorderHover, anim.hover)
                                  : gfx::Mix(theme::kBorder, theme::kTextDisabled, 0.7f);
     DrawRoundedBorder(r, radius, ctx.S(2.0f + anim.hover), border);
@@ -114,21 +170,21 @@ void DrawBar(Context& ctx, Rectangle rect, float ratio, Color fill, Color back, 
     ratio = Clamp(ratio, 0.0f, 1.0f);
     const float radius = rect.height * 0.5f;
     const float pad = ctx.S(3.0f);
-    DrawRectangleRounded(Expand(rect, pad), Roundness(Expand(rect, pad), radius + pad), 16, theme::kOutline);
-    DrawRectangleRounded(rect, Roundness(rect, radius), 16, back);
+    gfx::FillRounded(Expand(rect, pad), Roundness(Expand(rect, pad), radius + pad), 16, theme::kOutline);
+    gfx::FillRounded(rect, Roundness(rect, radius), 16, back);
     if (shieldRatio > 0.0f) {
         const Rectangle combined{rect.x, rect.y, rect.width * (ratio + shieldRatio), rect.height};
         gfx::FillSplitCapsule(combined, rect.x + rect.width * ratio, fill, Color{171,181,195,255});
         const Rectangle gloss{combined.x + radius * 0.5f, combined.y + combined.height * 0.14f,
                               std::max(0.0f, combined.width - radius), combined.height * 0.26f};
-        DrawRectangleRounded(gloss, 1.0f, 8, Color{255,255,255,60});
+        gfx::FillRounded(gloss, 1.0f, 8, Color{255,255,255,60});
     } else if (ratio > 0.0f) {
         const Rectangle f{rect.x, rect.y, std::max(rect.height, rect.width * ratio), rect.height};
-        DrawRectangleRounded(f, Roundness(f, radius), 16, fill);
+        gfx::FillRounded(f, Roundness(f, radius), 16, fill);
         // Glossy top highlight.
         const Rectangle gloss{f.x + radius * 0.5f, f.y + f.height * 0.14f, std::max(0.0f, f.width - radius),
                               f.height * 0.26f};
-        DrawRectangleRounded(gloss, 1.0f, 8, Color{255, 255, 255, 60});
+        gfx::FillRounded(gloss, 1.0f, 8, Color{255, 255, 255, 60});
     }
     if (!label.empty()) {
         DrawTextCentered(*ctx.font, label, {rect.x + rect.width * 0.5f, rect.y + rect.height * 0.5f},
@@ -153,10 +209,10 @@ bool Slider(Context& ctx, Rectangle rect, float& value, bool& dragging, bool foc
     value = Clamp(value, 0.0f, 1.0f);
 
     // Track, fill, knob (gold), percentage.
-    DrawRectangleRounded(Expand(track, ctx.S(2.5f)), 1.0f, 12, theme::kOutline);
-    DrawRectangleRounded(track, 1.0f, 12, Color{44, 46, 54, 255});
+    gfx::FillRounded(Expand(track, ctx.S(2.5f)), 1.0f, 12, theme::kOutline);
+    gfx::FillRounded(track, 1.0f, 12, Color{44, 46, 54, 255});
     if (value > 0.0f) {
-        DrawRectangleRounded({track.x, track.y, std::max(trackH, track.width * value), trackH}, 1.0f, 12,
+        gfx::FillRounded({track.x, track.y, std::max(trackH, track.width * value), trackH}, 1.0f, 12,
                              focused || dragging ? theme::kGold : Color{214, 170, 70, 255});
     }
     const Vector2 knob{track.x + track.width * value, track.y + trackH * 0.5f};

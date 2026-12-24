@@ -54,6 +54,9 @@ void Rasterize(const Document& doc, Vector2 origin, float pixelsPerUnit, int lay
 // Rasterises the whole viewBox into a new width x height RGBA image, compositing layers
 // separately. Uses its own render targets: call it outside BeginTextureMode/BeginDrawing.
 Image RasterizeToImage(const Document& doc, int width, int height);
+// The same in two steps: the GPU part (main thread), then the pixel work (any thread; takes the layers over).
+std::vector<Image> RasterizeLayers(const Document& doc, int width, int height);
+Image MergeLayers(const std::vector<Image>& layers);
 
 // Triangulates a simple polygon (any winding) by ear clipping; output is a triangle list.
 std::vector<Vector2> Triangulate(const std::vector<Vector2>& polygon);

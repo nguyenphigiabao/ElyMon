@@ -1,6 +1,8 @@
 #pragma once
 
 #include <filesystem>
+#include <future>
+#include <optional>
 #include <string>
 
 #include <nlohmann/json.hpp>
@@ -38,6 +40,11 @@ public:
     bool HasSave() const;
     // Atomic write. The current file, if valid, becomes the backup first.
     bool Write(const nlohmann::json& data, std::string* error = nullptr);
+    // The same write on a worker thread (auto-save: the disk must not hold up a frame). Every other call here waits
+    // for it first, and so does the destructor, so the files are never touched twice at once and nothing is lost.
+    void WriteLater(nlohmann::json data);
+    // Once per WriteLater, when it is done: empty = saved, else what went wrong.
+    std::optional<std::string> TakeLaterResult();
     // Main file, else the backup. A damaged main file is renamed to `slot1.corrupt.json`, an
     // incompatible one to `slot1.incompatible.json`.
     LoadResult Load();
@@ -49,11 +56,16 @@ public:
     static std::string Envelope(const nlohmann::json& data);  // the exact text Write puts on disk
 
 private:
-    LoadStatus ReadFile(const std::filesystem::path& path, nlohmann::json* data, std::string* detail) const;
+    static LoadStatus ReadFile(const std::filesystem::path& path, nlohmann::json* data, std::string* detail);
+    // The whole write, "" or what went wrong. Uses nothing of the object: also runs on the worker.
+    static std::string WriteFiles(const std::filesystem::path& dir, const nlohmann::json& data);
     void MoveAside(const std::filesystem::path& from, const char* suffix) const;
+    void FinishLater() const;
 
     std::filesystem::path dir_;
     mutable int hasSave_ = -1;  // -1 unknown
+    mutable std::future<std::string> later_;
+    mutable std::optional<std::string> laterResult_;
 };
 
 }  // namespace elymon

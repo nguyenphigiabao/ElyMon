@@ -1,4 +1,6 @@
 #include "core/GameSession.h"
+
+#include "core/Profiler.h"
 #include "systems/BossVfx.h"
 
 #include <algorithm>
@@ -337,12 +339,16 @@ void GameSession::UpdateExploration(const World& world) {
 // minimized window stop it). The next layout is prepared on a worker thread during the warning
 // minute; the shift itself only swaps prepared data, so it never stalls a frame.
 // ---------------------------------------------------------------------------------------------
-void GameSession::ResetRotation(World& world) {
+void GameSession::CancelPreparing() {
     if (preparing_.valid()) preparing_.wait();
     preparing_ = {};
     prepared_.clear();
     preparedReady_ = false;
     preparedIndex_ = -1;
+}
+
+void GameSession::ResetRotation(World& world) {
+    CancelPreparing();
     shiftPhase_ = ShiftPhase::Calm;
     shiftProgress_ = 0.0f;
     shiftTimer_ = config_.world.rotation.intervalSeconds;
@@ -403,8 +409,18 @@ void GameSession::BeginShift(World& world) {
     CollectPrepared(true);  // normally ready long before; waits only if the warning was skipped
     // Buildings can be placed after the worker captured its protected areas.
     if (!world.Buildings().empty()) {
+        // One box round all of them first: the new land has hundreds of thousands of props.
+        Vector2 lo = world.Buildings().front().position, hi = lo;
+        float reach = 0.0f;
+        for (const Building& b : world.Buildings()) {
+            lo = {std::min(lo.x, b.position.x), std::min(lo.y, b.position.y)};
+            hi = {std::max(hi.x, b.position.x), std::max(hi.y, b.position.y)};
+            reach = std::max(reach, world.BuildingSpecOf(b.kind).radius + world.BuildingRules().placement.protectedPadding);
+        }
         prepared_.erase(std::remove_if(prepared_.begin(), prepared_.end(), [&](const WorldProp& prop) {
             if (prop.colliderRadius <= 0) return false;
+            const float r = reach + prop.colliderRadius;
+            if (prop.position.x < lo.x - r || prop.position.x > hi.x + r || prop.position.y < lo.y - r || prop.position.y > hi.y + r) return false;
             for (const Building& b : world.Buildings())
                 if (Distance(prop.position, b.position) < world.BuildingSpecOf(b.kind).radius + world.BuildingRules().placement.protectedPadding + prop.colliderRadius) return true;
             return false;
@@ -414,9 +430,9 @@ void GameSession::BeginShift(World& world) {
     prepared_.clear();
     preparedReady_ = false;
     preparedIndex_ = -1;
-    resources_.Rebuild(world, {});  // new resource props get their nodes (ids of old props unchanged)
     shiftPhase_ = ShiftPhase::Shifting;
     shiftProgress_ = 0.0f;
+    shiftStep_ = ShiftStep::Nodes;
     ++rotationIndex_;
     PlaySfx("ui/shift", player_.Position(), SoundPriority::Ui, 0.9f);
 }
@@ -425,21 +441,33 @@ void GameSession::UpdateRotation(float dt, World& world) {
     const BiomeRotationConfig& rc = config_.world.rotation;
     auto busy = [this](int id) { return resources_.Busy(id); };
     if (shiftPhase_ == ShiftPhase::Shifting) {
-        shiftProgress_ = frozenShift_ >= 0.0f ? frozenShift_ : shiftProgress_ + dt / std::max(0.1f, rc.transitionSeconds);
-        world.UpdateShift(shiftProgress_, Occupied(world), player_.Position(), busy);
-        if (shiftProgress_ >= 1.0f) {
-            ApplyRemap(world, world.EndShift());
+        if (shiftStep_ == ShiftStep::Nodes) {
+            resources_.Rebuild(world, {});  // new resource props get their nodes (ids of old props unchanged)
+            shiftStep_ = ShiftStep::Front;
+        }
+        if (shiftStep_ == ShiftStep::Animals) {
+            // Phase 4B: animals of biomes that left a region go away safely, the new ones settle in.
+            wildlife_.OnShiftEnd(world, units_, player_.Position());
+            shiftStep_ = ShiftStep::Crystals;
+            return;
+        }
+        if (shiftStep_ == ShiftStep::Crystals) {
+            bosses_.OnShiftEnd(BossContext(&world));
+            celestials_.OnShiftEnd(world, rotationIndex_, BossContext(&world));  // a new scatter of crystals
+            PlaceNpcs(world);  // NPCs follow their biome to its new region (those with a quest stay put)
             shiftPhase_ = ShiftPhase::Calm;
             shiftTimer_ = rc.intervalSeconds;
             const Biome here = world.BiomeAt(player_.Position());
             notifications_.Push(std::string("Entering ") + BiomeDisplayName(here), Color{170, 230, 255, 255}, 4.0f);
             // A biome reached by a shift counts as discovered too.
             if (!Discovered(here)) discovered_ |= 1u << static_cast<int>(here);
-            // Phase 4B: animals of biomes that left a region go away safely, the new ones settle in.
-            wildlife_.OnShiftEnd(world, units_, player_.Position());
-            bosses_.OnShiftEnd(BossContext(&world));
-            celestials_.OnShiftEnd(world, rotationIndex_, BossContext(&world));  // a new scatter of crystals
-            PlaceNpcs(world);  // NPCs follow their biome to its new region (those with a quest stay put)
+            return;
+        }
+        shiftProgress_ = frozenShift_ >= 0.0f ? frozenShift_ : shiftProgress_ + dt / std::max(0.1f, rc.transitionSeconds);
+        world.UpdateShift(shiftProgress_, Occupied(world), player_.Position(), busy);
+        if (shiftProgress_ >= 1.0f) {
+            ApplyRemap(world, world.EndShift());
+            shiftStep_ = ShiftStep::Animals;
         }
         return;
     }
@@ -477,10 +505,7 @@ void GameSession::DevForceShift(World& world) {
 }
 
 void GameSession::DevJumpRotation(World& world, int index) {
-    if (preparing_.valid()) preparing_.wait();
-    preparing_ = {};
-    preparedReady_ = false;
-    preparedIndex_ = -1;
+    CancelPreparing();
     index = std::max(0, index);
     const BiomeAssignment a = world.AssignmentFor(index);
     world.SetEcology(World::BuildEcology(world.Config(), world.GetTerrain(), world.SpawnPoint(), world.StaticProps(),
@@ -772,6 +797,7 @@ void GameSession::Deny(const std::string& message, float cooldown) {
 }
 
 void GameSession::Update(float dt, const FrameInput& rawInput, World& world) {
+    ELYMON_PROF_CPU(Gameplay);
     if (dead_) return;  // the Death Screen holds the world still until Respawn
     // Stunned or frozen by a boss: no swings, no bow, no items (moving is already stopped by the status).
     FrameInput input = rawInput;
@@ -833,6 +859,7 @@ void GameSession::Update(float dt, const FrameInput& rawInput, World& world) {
         Vector2 before = pet_.position;
         HandlePetInput(input);
         bool carried = pet_.dashing || Length(Sub(pet_.position, before)) > 1.0f;
+        ELYMON_PROF_CPU(PetAi);
         if (petController_.Update(pet_, dt, world, collision_, player_, units_, combat_, skills_, effects_)) {
             notifications_.Push(pet_.Data()->name + " is ready to fight again!", kGoodText, 3.0f);
         }
@@ -867,6 +894,7 @@ void GameSession::Update(float dt, const FrameInput& rawInput, World& world) {
         wc.playerFood = (selectedSlot_ >= 0 && selectedSlot_ < Inventory::kSlots) ? player_.Items().Slot(selectedSlot_).id : ItemId::None;
         wc.ownsPet = [this](const std::string& id) { return OwnsPetSpecies(id); };
         const bool petUp = pet_.Valid() && !pet_.IsKnockedOut();
+        ELYMON_PROF_CPU(WildAi);
         const WildlifeSystem::Report report = wildlife_.Update(dt, wc);
         if (report.lastAttacker >= 0) {
             lastKiller_ = report.lastAttacker;
@@ -876,10 +904,20 @@ void GameSession::Update(float dt, const FrameInput& rawInput, World& world) {
             notifications_.Push(pet_.Data()->name + " was knocked out!", kWarnText, 3.0f);
         }
     }
-    UpdateBosses(dt, world);
+    {
+        ELYMON_PROF_CPU(Bosses);
+        UpdateBosses(dt, world);
+    }
     UpdateBuildings(dt, world);
-    units_.Update(dt, world, collision_, player_, effects_);
-    const CombatEvents events = combat_.Update(dt, world, units_, pet_.Valid() ? &pet_ : nullptr, effects_);
+    {
+        ELYMON_PROF_CPU(Units);
+        units_.Update(dt, world, collision_, player_, effects_);
+    }
+    CombatEvents events;
+    {
+        ELYMON_PROF_CPU(Combat);
+        events = combat_.Update(dt, world, units_, pet_.Valid() ? &pet_ : nullptr, effects_);
+    }
     for (int i = 0; i < events.applesDelivered; ++i) FeedPet();
     // Phase 4B: the pet supporting the player (heal, shield, buff) counts towards kill assists.
     {
@@ -900,7 +938,10 @@ void GameSession::Update(float dt, const FrameInput& rawInput, World& world) {
         return;
     }
 
-    resources_.Update(dt, world, player_.Position(), player_.Radius());
+    {
+        ELYMON_PROF_CPU(Resources);
+        resources_.Update(dt, world, player_.Position(), player_.Radius());
+    }
     if (pet_.Valid()) {
         const Element e = pet_.Data()->element;
         if (e == Element::Water || e == Element::Earth || e == Element::Lightning) {
@@ -936,7 +977,10 @@ void GameSession::Update(float dt, const FrameInput& rawInput, World& world) {
         pet_.fainted = false;
         effects_.Sound("pet/death", pet_.position, static_cast<int>(SoundPriority::Ui), 1.0f);
     }
-    effects_.Update(dt);
+    {
+        ELYMON_PROF_CPU(Particles);
+        effects_.Update(dt);
+    }
     // Sounds queued next to the visuals this frame go to the mixer (positional).
     const std::vector<SoundCue> cues = effects_.TakeSounds();
     if (soundTap_ != nullptr) soundTap_->push_back(cues);

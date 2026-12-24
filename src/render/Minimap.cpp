@@ -114,6 +114,8 @@ static void RefreshMinimapMips(Texture2D& texture) {
 
 void Minimap::Upload(const Picture& picture) {
     if (picture.pixels.empty() || !IsWindowReady()) return;
+    queued_ = {};  // an older picture still uploading in slices must not paint over this one
+    queuedRow_ = 0;
     if (texture_.id != 0 && (texture_.width != picture.width || texture_.height != picture.height)) {
         UnloadTexture(texture_);
         texture_ = {};
@@ -129,7 +131,6 @@ void Minimap::Upload(const Picture& picture) {
 
 void Minimap::UploadQueued(Picture picture) {
     if (texture_.id == 0 || texture_.width != picture.width || texture_.height != picture.height) {
-        queued_ = {};
         Upload(picture);
         return;
     }
@@ -251,9 +252,9 @@ void DrawSkull(Vector2 c, float s, Color bone, Color ink, bool crown) {
         }
     }
     DrawCircleV({c.x, c.y - s * 0.12f}, s * 0.92f, ink);
-    DrawRectangleRounded({c.x - s * 0.62f, c.y + s * 0.2f, s * 1.24f, s * 0.78f}, 0.4f, 6, ink);
+    gfx::FillRounded({c.x - s * 0.62f, c.y + s * 0.2f, s * 1.24f, s * 0.78f}, 0.4f, 6, ink);
     DrawCircleV({c.x, c.y - s * 0.12f}, s * 0.74f, bone);
-    DrawRectangleRounded({c.x - s * 0.46f, c.y + s * 0.24f, s * 0.92f, s * 0.58f}, 0.4f, 6, bone);
+    gfx::FillRounded({c.x - s * 0.46f, c.y + s * 0.24f, s * 0.92f, s * 0.58f}, 0.4f, 6, bone);
     DrawCircleV({c.x - s * 0.3f, c.y - s * 0.08f}, s * 0.22f, ink);
     DrawCircleV({c.x + s * 0.3f, c.y - s * 0.08f}, s * 0.22f, ink);
     gfx::FillTriangle({c.x, c.y + s * 0.12f}, {c.x - s * 0.1f, c.y + s * 0.3f}, {c.x + s * 0.1f, c.y + s * 0.3f}, ink);
@@ -271,8 +272,8 @@ void DrawAltar(Vector2 p, float a, Color biome) {
 // A placed Storage Chest: a little wooden chest with a gold band and lock.
 void DrawChestIcon(Vector2 c, float s) {
     const Color ink = ui::theme::kOutline;
-    DrawRectangleRounded({c.x - s - 1.5f, c.y - s * 0.8f - 1.5f, s * 2.0f + 3.0f, s * 1.6f + 3.0f}, 0.3f, 4, ink);
-    DrawRectangleRounded({c.x - s, c.y - s * 0.8f, s * 2.0f, s * 1.6f}, 0.3f, 4, Color{150, 96, 50, 255});
+    gfx::FillRounded({c.x - s - 1.5f, c.y - s * 0.8f - 1.5f, s * 2.0f + 3.0f, s * 1.6f + 3.0f}, 0.3f, 4, ink);
+    gfx::FillRounded({c.x - s, c.y - s * 0.8f, s * 2.0f, s * 1.6f}, 0.3f, 4, Color{150, 96, 50, 255});
     DrawRectangleRec({c.x - s, c.y - s * 0.8f, s * 2.0f, s * 0.55f}, Color{186, 124, 66, 255});  // lid
     DrawRectangleRec({c.x - s, c.y - s * 0.28f, s * 2.0f, s * 0.2f}, Color{240, 196, 80, 255});  // band
     DrawRectangleRec({c.x - s * 0.22f, c.y - s * 0.4f, s * 0.44f, s * 0.55f}, Color{255, 218, 110, 255});  // lock

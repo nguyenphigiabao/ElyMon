@@ -386,7 +386,7 @@ private:
     std::vector<ConeFlash> cones_;
     std::vector<LightningBolt> bolts_;
     std::size_t cursor_ = 0;
-    int alive_ = 0;
+    int alive_ = 0;  // exact between calls: NextSlot counts new ones, Update counts again
     long long overwritten_ = 0;
     float density_ = 1.0f;
     int quality_ = 2;

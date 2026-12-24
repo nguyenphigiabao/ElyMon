@@ -11,11 +11,15 @@ void SpatialGrid::Init(float worldWidth, float worldHeight, float cellSize) {
     height_ = std::max(1.0f, worldHeight);
     columns_ = std::max(1, static_cast<int>(std::ceil(width_ / cellSize_)));
     rows_ = std::max(1, static_cast<int>(std::ceil(height_ / cellSize_)));
-    cells_.assign(static_cast<std::size_t>(columns_ * rows_), {});
+    first_.assign(static_cast<std::size_t>(columns_ * rows_), -1);
+    last_.assign(first_.size(), -1);
+    next_.clear();
 }
 
 void SpatialGrid::Clear() {
-    for (auto& cell : cells_) cell.clear();
+    std::fill(first_.begin(), first_.end(), -1);
+    std::fill(last_.begin(), last_.end(), -1);
+    next_.clear();
 }
 
 int SpatialGrid::CellCoord(float value, int count) const {
@@ -23,14 +27,17 @@ int SpatialGrid::CellCoord(float value, int count) const {
 }
 
 void SpatialGrid::Insert(int id, Vector2 position) {
-    if (cells_.empty()) return;
-    const int cx = CellCoord(position.x, columns_);
-    const int cy = CellCoord(position.y, rows_);
-    cells_[static_cast<std::size_t>(cy * columns_ + cx)].push_back(id);
+    if (first_.empty() || id < 0) return;
+    const std::size_t cell = static_cast<std::size_t>(CellCoord(position.y, rows_) * columns_ + CellCoord(position.x, columns_));
+    if (static_cast<std::size_t>(id) >= next_.size()) next_.resize(static_cast<std::size_t>(id) + 1, -1);
+    next_[static_cast<std::size_t>(id)] = -1;
+    if (last_[cell] >= 0) next_[static_cast<std::size_t>(last_[cell])] = id;
+    else first_[cell] = id;
+    last_[cell] = id;
 }
 
 void SpatialGrid::Query(Rectangle area, std::vector<int>& out) const {
-    if (cells_.empty()) return;
+    if (first_.empty()) return;
     if (area.x > width_ || area.y > height_ || area.x + area.width < 0.0f || area.y + area.height < 0.0f) return;
 
     const int x0 = CellCoord(area.x, columns_);
@@ -39,8 +46,7 @@ void SpatialGrid::Query(Rectangle area, std::vector<int>& out) const {
     const int y1 = CellCoord(area.y + area.height, rows_);
     for (int y = y0; y <= y1; ++y) {
         for (int x = x0; x <= x1; ++x) {
-            const auto& cell = cells_[static_cast<std::size_t>(y * columns_ + x)];
-            out.insert(out.end(), cell.begin(), cell.end());
+            AppendCell(y * columns_ + x, out);
         }
     }
 }

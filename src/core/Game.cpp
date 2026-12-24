@@ -3,11 +3,15 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdarg>
 #include <cstdio>
+#include <cstring>
+#include <future>
 #include <random>
 #include <utility>
 
 #include "core/ProcessStats.h"
+#include "core/Profiler.h"
 
 #include "core/MathUtils.h"
 #include "core/Paths.h"
@@ -66,6 +70,15 @@ PetDatabase LoadPets() {
              static_cast<int>(db.Starters().size()));
     return db;
 }
+
+// raylib logs ten lines per baked texture: seconds of waiting on a slow console. Everything else still gets through.
+void LogWithoutTextures(int level, const char* text, va_list args) {
+    if (level <= LOG_INFO && (std::strncmp(text, "TEXTURE:", 8) == 0 || std::strncmp(text, "FBO:", 4) == 0)) return;
+    char line[1024];
+    std::vsnprintf(line, sizeof(line), text, args);
+    std::printf("%s: %s\n", level <= LOG_INFO ? "INFO" : level == LOG_WARNING ? "WARNING" : "ERROR", line);
+    std::fflush(stdout);
+}
 }  // namespace
 
 Game::Game(GameConfig config, LaunchOptions options)
@@ -84,11 +97,11 @@ Game::Game(GameConfig config, LaunchOptions options)
     auto phase = [&](const char* name) {
         const Clock::time_point now = Clock::now();
         const double ms = std::chrono::duration<double, std::milli>(now - mark).count();
-        TraceLog(LOG_INFO, "STARTUP: %-18s %8.1f ms", name, ms);
+        TraceLog(LOG_INFO, "STARTUP: %-18s %8.1f ms  %6.0f MB private", name, ms, proc::Read().privateMB);
         startupPhases_.emplace_back(name, ms);
         mark = now;
     };
-    DrawLoadingFrame();
+    DrawLoadingFrame(0.0f);
     shopOffers_ = LoadShopOffers(Paths::Data("economy.json"));
     if (shopOffers_.empty()) TraceLog(LOG_WARNING, "ELYMON: shop catalog unavailable");
 
@@ -117,33 +130,47 @@ Game::Game(GameConfig config, LaunchOptions options)
     phase("register sprites");
     assets_.LoadFonts();
     phase("fonts");
-    assets_.LoadAllSprites();
+    SetTraceLogCallback(LogWithoutTextures);  // before the workers start and until they are done: they log too
+    // The world and the sounds need no GPU: they are made on workers while this thread bakes the sprites.
+    std::future<void> worldJob = std::async(std::launch::async, [this]() { world_.Generate(config_.world); });
+    InitAudioDevice();  // on the thread that closes it again
+    std::future<void> audioJob = std::async(std::launch::async, [this]() {
+        audio_.Init(Paths::Assets(), settings_.masterVolume);
+        RegisterSkillSounds(audio_);
+        RegisterEnvironmentSounds(audio_);
+        RegisterWildlifeSounds(audio_);
+        RegisterBeastSounds(audio_);
+        RegisterMythicSounds(audio_);
+        RegisterBossSounds(audio_);
+        audio_.LoadBank();
+        audio_.SetVolumes(settings_.masterVolume, settings_.sfxVolume, settings_.musicVolume);
+    });
+    phase("audio device");
+    DrawLoadingFrame(0.05f);
+    assets_.LoadAllSprites([this](float done) { DrawLoadingFrame(0.05f + 0.75f * done); });
     BindNpcArt(assets_);
     phase("bake sprites");
-    audio_.Init(Paths::Assets(), settings_.masterVolume);
-    RegisterSkillSounds(audio_);
-    RegisterEnvironmentSounds(audio_);
-    RegisterWildlifeSounds(audio_);
-    RegisterBeastSounds(audio_);
-    RegisterMythicSounds(audio_);
-    RegisterBossSounds(audio_);
-    audio_.LoadBank();
-    audio_.SetVolumes(settings_.masterVolume, settings_.sfxVolume, settings_.musicVolume);
-    phase("audio bank");
-
-    world_.Generate(config_.world);
+    for (std::future<void>* job : {&audioJob, &worldJob}) {
+        while (job->wait_for(std::chrono::milliseconds(5)) != std::future_status::ready) DrawLoadingFrame(0.8f);
+        job->get();
+    }
+    SetTraceLogCallback(nullptr);
+    phase("audio + world");
     session_.SetWildlife(&wildlifeDb_);
     session_.SetBosses(&bossDb_);
     session_.LoadCelestials(Paths::Data("celestials.json"));
     session_.Init(config_, equipmentConfig_, &pets_, world_, &audio_);
-    phase("world + session");
+    phase("session");
+    DrawLoadingFrame(0.9f);
     worldAa_.Init();
     worldPost_.Init(environment_.Config());
     worldRenderer_.Init(assets_, config_.world.greenForest);
+    phase("VFX atlas");
+    DrawLoadingFrame(0.95f);
     worldRenderer_.InitTerrain(world_, config_.world.terrain);
     minimap_.Init(world_, config_.world.terrain);
     mapRevision_ = world_.ShiftRevision();
-    phase("renderer + VFX atlas");
+    phase("terrain + map");
     for (const auto& [petId, variant] : options_.petVariants) worldRenderer_.SetPetVariant(petId, variant);
     hud_.Init(assets_);
     cursor_.Init(assets_);
@@ -486,7 +513,7 @@ void Game::ApplyFrameLimit() {
 void Game::SaveSettingsNow() {
     // Automatic screenshot / benchmark runs never write the player's settings: a stray click on
     // their window (or a temporary --lab-quality) must not change the saved Master Volume etc.
-    if (!options_.screenshotPath.empty() || !options_.labSheet.empty() || options_.benchFrames > 0 || options_.benchSeconds > 0.0f) return;
+    if (!options_.screenshotPath.empty() || !options_.labSheet.empty() || options_.benchFrames > 0 || options_.benchSeconds > 0.0f || options_.benchQuality > 0.0f) return;
     settings_.fullscreen = window_.IsFullscreen();
     SaveSettings(Paths::Saves("settings.json"), settings_);
 }
@@ -586,6 +613,38 @@ void Game::CaptureLabSheet() {
     if (!sheetPets_.empty()) return;
     UnloadImage(sheet_);
     quit_ = true;
+}
+
+// Scripted load for the benchmark, on the game's own paths (TryCast, CommandAttack): nothing here runs without its flag.
+void Game::UpdateBenchScript() {
+    const float dt = GetFrameTime();
+    if (options_.benchQuality > 0.0f && (benchQualityTimer_ -= dt) <= 0.0f) {
+        benchQualityTimer_ = options_.benchQuality;
+        settings_.vfxQuality = static_cast<VfxQuality>((static_cast<int>(settings_.vfxQuality) + 1) % 4);
+        settings_.graphics.quality = settings_.vfxQuality;
+    }
+    if (options_.benchCastPeriod <= 0.0f || labActive_ || states_.Current() != GameState::Playing || !session_.HasPet()) return;
+    if ((benchCastTimer_ -= dt) > 0.0f) return;
+    benchCastTimer_ = options_.benchCastPeriod;
+    const Unit* target = nullptr;
+    float best = 900.0f;
+    for (const Unit& u : session_.Units().Units()) {
+        const float d = Distance(u.position, session_.ActivePet().position);
+        if (u.alive && (u.kind == UnitKind::Boss || u.kind == UnitKind::Wild) && d < best) {
+            best = d;
+            target = &u;
+        }
+    }
+    if (target == nullptr) return;
+    const int id = target->id;
+    const Vector2 at = target->position;
+    static constexpr char kKeys[] = "QEFR";
+    for (char key : options_.benchCastKeys) {
+        if (key == 'B') session_.DevAttack(id);
+        for (int slot = 0; slot < 4; ++slot) {
+            if (key == kKeys[slot]) session_.DevCast(static_cast<SkillSlot>(slot), at);
+        }
+    }
 }
 
 void Game::UpdateVfxLab() {
@@ -730,14 +789,21 @@ void Game::CaptureScreenshotIfRequested() {
     quit_ = frameIndex_ >= *std::max_element(frames.begin(), frames.end());
 }
 
-void Game::DrawLoadingFrame() {
+void Game::DrawLoadingFrame(float done) {
+    static double last = -1.0;
+    if (GetTime() - last < 1.0 / 30.0) return;
+    last = GetTime();
     BeginDrawing();
     ClearBackground(config_.world.greenForest.outsideColor);
     const char* text = "Loading ELYMON...";
     const int size = 30;
     DrawText(text, (GetScreenWidth() - MeasureText(text, size)) / 2, GetScreenHeight() / 2 - size / 2, size,
              Color{255, 246, 226, 255});
-    EndDrawing();
+    const Rectangle bar{GetScreenWidth() * 0.5f - 160.0f, GetScreenHeight() * 0.5f + 34.0f, 320.0f, 12.0f};
+    DrawRectangleRounded(bar, 1.0f, 8, Color{0, 0, 0, 110});
+    if (done > 0.0f) DrawRectangleRounded({bar.x, bar.y, std::max(bar.height, bar.width * std::min(1.0f, done)), bar.height}, 1.0f, 8, Color{255, 214, 110, 255});
+    EndDrawing();  // also answers Windows, so the window never counts as hung
+    if (WindowShouldClose()) quit_ = true;  // closed while loading: Run() ends at once
 }
 
 int Game::Run() {
@@ -746,6 +812,9 @@ int Game::Run() {
     std::vector<float> labFrameMs, labUpdateMs;
     BenchPeaks peaks;
     const bool profiling = options_.labProfile;
+#if defined(ELYMON_PROFILER)
+    if (profiling) prof::Enable();
+#endif
     if (profiling) {
         labFrameMs.reserve(200000);
         labUpdateMs.reserve(200000);
@@ -782,7 +851,11 @@ int Game::Run() {
 
         input_.Update();
         HandleGlobalInput();
-        Update(dt);
+        UpdateBenchScript();
+        {
+            ELYMON_PROF_CPU(Update);
+            Update(dt);
+        }
 
         // Presentation-only systems: mixer volumes, VFX quality, screen shake (visual only).
         audio_.SetVolumes(settings_.masterVolume, settings_.sfxVolume, settings_.musicVolume);
@@ -797,10 +870,14 @@ int Game::Run() {
             const GraphicsOptions gfx = Graphics();
             std::array<float, kBiomes> weights{};
             for (int b = 0; b < kBiomes; ++b) weights[static_cast<std::size_t>(b)] = world_.GetTerrain().BiomeWeight(here, static_cast<Biome>(b));
+            ELYMON_PROF_CPU(Environment);
             environment_.Update(dt, weights, gfx.dayNight, gfx.weather);
             ambient_.Update(dt, audio_, world_, here, environment_.State(), environment_.TakeThunder());
         }
-        audio_.Update(dt);
+        {
+            ELYMON_PROF_CPU(Audio);
+            audio_.Update(dt);
+        }
         // Music (2026-12-17): the fight's track in a run (silent under the Death Screen), the explorer's theme
         // in the menus. It keeps playing under Pause / Settings so the Music slider is heard as it moves.
         audio_.SetMusic(!inRun ? MusicTrack::Exploration
@@ -817,7 +894,10 @@ int Game::Run() {
         camera_.UpdateShake(frozen ? 0.0f : dt);
         const double updateEnd = GetTime();
 
-        Render(dt);
+        {
+            ELYMON_PROF_CPU(Render);
+            Render(dt);
+        }
         ExecuteCommand();
         PlayUiCue();
         const double renderEnd = GetTime();
@@ -832,6 +912,9 @@ int Game::Run() {
             if (rawDt > 0.05f) TraceLog(LOG_WARNING, "SPIKE: frame %lld measured %.1f ms between frames", frameIndex_, rawDt * 1000.0f);
         }
 
+#if defined(ELYMON_PROFILER)
+        if (profiling) prof::EndFrame();
+#endif
         if (profiling && frameIndex_ == 120) {
             benchStart = proc::Read();
             benchWallStart = GetTime();
@@ -891,6 +974,9 @@ int Game::Run() {
         peaks.privateEndMB = end.privateMB;
         peaks.memPeakMB = std::max(peaks.memPeakMB, end.workingSetMB);
         WriteBenchReport(labFrameMs, labUpdateMs, peaks);
+#if defined(ELYMON_PROFILER)
+        if (!options_.benchOut.empty()) prof::Report(options_.benchOut + ".prof.csv", options_.benchLabel.empty() ? "run" : options_.benchLabel);
+#endif
     }
     if (memFile != nullptr) std::fclose(memFile);
     SaveSettingsNow();
@@ -1123,8 +1209,12 @@ void Game::Update(float dt) {
     // Auto-save on world time (Pause, menus and the Death Screen stop it).
     if (WorldRunning() && !labActive_ && SavingAllowed()) {
         autosaveTimer_ += dt;
-        if (autosaveTimer_ >= (options_.autosaveSeconds > 0.0f ? options_.autosaveSeconds : kAutosaveSeconds)) SaveGameNow(false);
+        if (autosaveTimer_ >= (options_.autosaveSeconds > 0.0f ? options_.autosaveSeconds : kAutosaveSeconds)) {
+            autosaveTimer_ = 0.0f;
+            saves_.WriteLater(session_.CaptureSave(world_));  // no other save waits like this: they all finish before the game goes on
+        }
     }
+    if (const auto done = saves_.TakeLaterResult(); done.has_value()) ReportSave(*done, false);
     if (!states_.Contains(GameState::Playing)) UpdateMenuCamera(dt);
     if (states_.Current() == GameState::Playing) hintTimer_ = std::max(0.0f, hintTimer_ - dt);
     fade_ = std::max(0.0f, fade_ - dt * 2.5f);
@@ -1412,9 +1502,19 @@ void Game::Render(float dt) {
     const bool lit = worldPost_.Ready() && (gfx.lighting || gfx.fog || gfx.post || (inSession && (gfx.dayNight || gfx.weather)));
     worldRenderer_.SetEnvironment(inSession ? environment_.State() : kFairDay, gfx, lit);
     worldRenderer_.Render(world_, view, scene, time_, dt);
+    ELYMON_PROF_DRAW(Resolve);
     worldAa_.End();  // texts and the UI below are drawn straight to the screen, never through FXAA
-    if (lit) worldPost_.Apply(worldRenderer_.MakePostFrame(world_, view, scene, time_));
+    if (lit) {
+        PostFrame post;
+        {
+            ELYMON_PROF_CPU(LightList);
+            post = worldRenderer_.MakePostFrame(world_, view, scene, time_);
+        }
+        worldPost_.Apply(post);
+    }
+    ELYMON_PROF_DRAW(Overlays);
     worldRenderer_.RenderOverlays(world_, view, scene, time_, inSession && settings_.showDebug);
+    ELYMON_PROF_DRAW(Ui);
 
     if (inSession) {
         HudInfo info;
@@ -1448,7 +1548,10 @@ void Game::Render(float dt) {
                                                world_.Settled() ? "0" : "yes");
         }
         // The Pet Collection covers the whole screen and shows the pet details itself.
-        if (states_.Current() != GameState::Collection) hud_.Draw(ctx, session_, info);
+        if (states_.Current() != GameState::Collection) {
+            ELYMON_PROF_CPU(Hud);
+            hud_.Draw(ctx, session_, info);
+        }
         if (inventoryOpen_ && states_.Current() == GameState::Playing) {
             const InventoryScreen::Request r = inventoryScreen_.Draw(ctx, input_, session_);
             ctx.sound = ui::Sound::None;  // the inventory has no UI sounds, its Sort button included
@@ -1465,6 +1568,7 @@ void Game::Render(float dt) {
             }
         }
         if (!labActive_ && states_.Current() != GameState::Collection) {
+            ELYMON_PROF_CPU(Minimap);
             SyncMinimap();
             Minimap::Markers m = MapMarkers();
             Minimap::AddBosses(m, world_, session_);
@@ -1476,6 +1580,7 @@ void Game::Render(float dt) {
                 DrawShopButton(ctx);
                 DrawWaypointGuide(ctx);
                 const Rectangle mm = MinimapRect(ctx);
+                ELYMON_PROF_CPU(QuestTracker);
                 DrawQuestTracker(ctx, session_, {static_cast<float>(ctx.screenWidth) - ctx.S(18.0f), mm.y + mm.height + ctx.S(34.0f)});
             }
         }
@@ -1590,7 +1695,11 @@ void Game::Render(float dt) {
     if (fade_ > 0.0f) ui::DimScreen(ctx, fade_);
     cursor_.Draw(ctx, options_.uiMouseX >= 0.0f);
     CaptureScreenshotIfRequested();
-    EndDrawing();
+    ELYMON_PROF_DRAWN();
+    {
+        ELYMON_PROF_CPU(Present);
+        EndDrawing();
+    }
     const ui::Sound cue = CommandSound(pending_, ctx.sound);
     if (cue != ui::Sound::None) uiCue_ = cue;
 }
@@ -1984,7 +2093,7 @@ bool Game::SavingAllowed() const {
     // Dev / automatic runs are throw-away: they never overwrite the player's save.
     const bool devRun = !options_.quickstartPet.empty() || !options_.spawnBoss.empty() || !options_.celestialTest.empty() || !options_.ownPets.empty() || !options_.swapPet.empty() ||
                         options_.vfxLab || !options_.screenshotPath.empty() ||
-                        options_.benchFrames > 0 || options_.benchSeconds > 0.0f;
+                        options_.benchFrames > 0 || options_.benchSeconds > 0.0f || options_.benchCastPeriod > 0.0f || options_.benchQuality > 0.0f;
     return !devRun;
 }
 
@@ -1993,14 +2102,18 @@ bool Game::SaveGameNow(bool announce) {
     autosaveTimer_ = 0.0f;
     std::string error;
     const bool ok = saves_.Write(session_.CaptureSave(world_), &error);
-    if (ok) {
+    ReportSave(error, announce);
+    return ok;
+}
+
+void Game::ReportSave(const std::string& error, bool announce) {
+    if (error.empty()) {
         TraceLog(LOG_INFO, "SAVE: game saved to '%s'", saves_.SavePath().u8string().c_str());
         if (announce) session_.Notifications().Push("Game saved.", Color{170, 230, 160, 255}, 2.5f);
     } else {
         TraceLog(LOG_WARNING, "SAVE: failed - %s", error.c_str());
         session_.Notifications().Push("Save failed: " + error, Color{255, 150, 120, 255}, 6.0f);
     }
-    return ok;
 }
 
 bool Game::ApplyLoadedSave(const nlohmann::json& data, std::string* error) {
@@ -2012,6 +2125,11 @@ bool Game::ApplyLoadedSave(const nlohmann::json& data, std::string* error) {
     if (seed != world_.Config().seed) {
         // The world comes from its seed: rebuild it (terrain, props, minimap) before the run is restored.
         TraceLog(LOG_INFO, "SAVE: world seed %u differs from %u, regenerating", seed, world_.Config().seed);
+        // Two workers may still be reading the old terrain: the next layout and its map picture.
+        session_.CancelPreparing();
+        if (mapJob_.valid()) mapJob_.wait();
+        mapJob_ = {};
+        mapJobIndex_ = -1;
         config_.world.seed = seed;
         world_.Generate(config_.world);
         session_.Init(config_, equipmentConfig_, &pets_, world_, &audio_);

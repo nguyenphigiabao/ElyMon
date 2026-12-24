@@ -215,6 +215,7 @@ public:
         Player* player = nullptr;
         Pet* pet = nullptr;             // null when there is no pet
         bool playerProtected = false;
+        bool shifting = false;          // a biome shift is under way: no new Sub-Boss until its last step is done
     };
     struct Event {
         enum class Kind : unsigned char { Engaged, Phase, Exposed, Withdrew, NodeBroken } kind = Kind::Engaged;

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <future>
 #include <vector>
 
 #include "core/AssetManager.h"
@@ -48,18 +49,27 @@ Image SoftRing(int size) {
     return img;
 }
 
-Image FromSvg(const std::string& path, int cell = kCell) {
+std::future<Image> Now(Image image) {
+    std::promise<Image> done;
+    done.set_value(image);
+    return done.get_future();
+}
+
+// The GPU part here, the pixel work on a worker thread.
+std::future<Image> FromSvg(const std::string& path, int cell = kCell) {
     svg::Document doc = svg::Load(path);
     if (!doc.ok) {
         TraceLog(LOG_WARNING, "VFX: %s - using soft glow instead", doc.error.c_str());
-        return SoftGlow(kCell / 2);
+        return Now(SoftGlow(kCell / 2));
     }
     const float aspect = doc.viewBox.width / std::max(1.0f, doc.viewBox.height);
     const int w = aspect >= 1.0f ? cell : static_cast<int>(cell * aspect);
     const int h = aspect >= 1.0f ? static_cast<int>(cell / aspect) : cell;
-    Image img = svg::RasterizeToImage(doc, w * 2, h * 2);
-    ImageResize(&img, w, h);  // filtered downscale = anti-aliased edges
-    return img;
+    return std::async(std::launch::async, [layers = svg::RasterizeLayers(doc, w * 2, h * 2), w, h]() {
+        Image img = svg::MergeLayers(layers);
+        ImageResize(&img, w, h);  // filtered downscale = anti-aliased edges
+        return img;
+    });
 }
 
 }  // namespace
@@ -76,13 +86,13 @@ float VfxAtlas::Aspect(VfxSprite sprite) const {
 void VfxAtlas::Build(const std::string& assetRoot) {
     std::string root = assetRoot;
     if (!root.empty() && root.back() != '/') root += '/';
-    std::vector<Image> images(static_cast<std::size_t>(VfxSprite::Count));
-    for (std::size_t i = 1; i < images.size(); ++i) {
+    std::vector<std::future<Image>> making(static_cast<std::size_t>(VfxSprite::Count));
+    for (std::size_t i = 1; i < making.size(); ++i) {
         const VfxSprite s = static_cast<VfxSprite>(i);
         if (s == VfxSprite::SoftGlow) {
-            images[i] = SoftGlow(kCell);
+            making[i] = Now(SoftGlow(kCell));
         } else if (s == VfxSprite::Ring) {
-            images[i] = SoftRing(kCell);
+            making[i] = Now(SoftRing(kCell));
         } else {
             const bool big = s == VfxSprite::TigerSpirit || s == VfxSprite::FlameClaw || s == VfxSprite::KomodoJaw ||
                              s == VfxSprite::StormEagle || s == VfxSprite::JaguarSpirit || s == VfxSprite::SalamanderSpirit ||
@@ -101,10 +111,12 @@ void VfxAtlas::Build(const std::string& assetRoot) {
                               s == VfxSprite::KrakenMaelstrom ||  // drawn across the whole Kraken's Wrath zone
                               s == VfxSprite::BehemothSpirit || s == VfxSprite::TurtleSpirit || s == VfxSprite::GargoyleSpirit ||
                               s == VfxSprite::HydraSpirit || s == VfxSprite::BasiliskSpirit || s == VfxSprite::ManticoreSpirit;
-            images[i] = FromSvg(root + "svg/vfx/" + VfxSpriteName(s) + ".svg", huge ? kBigCell * 2 : big ? kBigCell : kCell);
+            making[i] = FromSvg(root + "svg/vfx/" + VfxSpriteName(s) + ".svg", huge ? kBigCell * 2 : big ? kBigCell : kCell);
         }
     }
-    images[0] = SoftGlow(16);  // None: never drawn from the atlas, kept for valid indices
+    making[0] = Now(SoftGlow(16));  // None: never drawn from the atlas, kept for valid indices
+    std::vector<Image> images;
+    for (std::future<Image>& image : making) images.push_back(image.get());
 
     // Shelf packing in rows of up to 1024 px.
     const int maxWidth = 1024;

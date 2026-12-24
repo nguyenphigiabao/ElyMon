@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <functional>
 #include <random>
+#include <utility>
 #include <vector>
 
 #include "core/Config.h"
@@ -59,8 +60,7 @@ struct WorldProp {
     bool active = true;            // false while a resource node is used up (no collision)
     std::uint16_t style = 0;       // PropKind::Scenery: index into SceneryTable()
     bool ecology = false;          // belongs to the biome layer (replaced on a biome shift)
-    PropShift shift = PropShift::None;
-    float fade = 1.0f;             // 0..1 visibility during a shift (the renderer grows / shrinks it)
+    PropShift shift = PropShift::None;  // while it is not None, World::FadeOf gives the visibility
 };
 
 RenderLayer LayerOf(const WorldProp& prop);   // Scenery: its own layer
@@ -131,17 +131,22 @@ public:
     // `busy(id)`: an old resource node still being harvested (it lingers near the player).
     void UpdateShift(float progress, const std::vector<ClearCircle>& occupied, Vector2 player,
                      const std::function<bool(int)>& busy);
+    // 0..1 visibility of a prop: below 1 only while a shift grows or withers it (the renderer grows / shrinks it).
+    float FadeOf(const WorldProp& prop) const;
     // Ends the shift and drops the withered props. Returns old id -> new id (-1 = removed).
     std::vector<int> EndShift();
     // After a shift: reveals new obstacles whose spot became clear and drops lingering props once
     // they are done. Returns a remap when props were removed (empty otherwise).
     std::vector<int> SettleShift(const std::vector<ClearCircle>& occupied, Vector2 player, const std::function<bool(int)>& busy);
-    bool Settled() const { return pendingProps_ == 0; }
+    bool Settled() const { return pending_.empty(); }
     int ShiftRevision() const { return shiftRevision_; }
     int StaticCount() const { return static_cast<int>(staticCount_); }
 
 private:
     void PlaceStatics();
+    void BuildShiftCells();
+    bool SpotClear(const WorldProp& prop) const;  // none of the circles in occupied_ is on it
+    void IndexOccupied(const std::vector<ClearCircle>& occupied);
     std::vector<int> Compact();
     void RebuildGrids();
     void AddToGrids(int id);
@@ -157,7 +162,17 @@ private:
     Vector2 spawn_{0.0f, 0.0f};
     float maxVisualRadius_ = 0.0f;
     float maxColliderRadius_ = 0.0f;
-    int pendingProps_ = 0;   // growing props still waiting for a clear spot, or lingering ones
+    std::vector<int> pending_;  // after a shift: growing props still waiting for a clear spot, and lingering ones
+    // A shift touches a prop only when the front crosses it. Grid cells in the order the front reaches them, then
+    // the props of the cells it has entered in a heap, the next one to be crossed on top.
+    std::vector<std::pair<float, int>> shiftCells_;  // (lowest Wipe in the cell, cell)
+    std::size_t nextShiftCell_ = 0;
+    std::vector<std::pair<float, int>> arriving_;    // (Wipe at the prop, prop)
+    std::vector<int> recheck_;         // props to look at again: blocked saplings, nodes harvested meanwhile
+    std::vector<int> touched_, near_;  // scratch
+    // Moving things by vertical strip, so a sapling is compared with its neighbours only.
+    std::vector<std::vector<ClearCircle>> occupied_;
+    float occupiedReach_ = 0.0f;
     int shiftRevision_ = 0;
 };
 

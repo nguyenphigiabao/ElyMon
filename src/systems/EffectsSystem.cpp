@@ -275,10 +275,15 @@ float EffectsSystem::TakeShake() {
 }
 
 Particle& EffectsSystem::NextSlot() {
-    // Pool: reuse the next slot (overwrites the oldest particle when full).
+    // Pool: the next free slot. Only a full pool cuts a live particle short (about the oldest one).
+    if (alive_ < static_cast<int>(particles_.size())) {
+        while (particles_[cursor_].alive) cursor_ = (cursor_ + 1) % particles_.size();
+        ++alive_;
+    } else {
+        ++overwritten_;
+    }
     Particle& p = particles_[cursor_];
     cursor_ = (cursor_ + 1) % particles_.size();
-    if (p.alive) ++overwritten_;  // a live particle cut short (pool pressure, see the benchmark)
     return p;
 }
 

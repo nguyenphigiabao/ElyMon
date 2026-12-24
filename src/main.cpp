@@ -52,6 +52,8 @@ namespace {
 //   --monitor laptop|primary|N  open the window on that screen (extended desktops; laptop = built-in panel)
 //   --bench-uncapped          no VSync / FPS cap while benchmarking
 //   --bench-walk              the player walks a loop by itself (with --quickstart)
+//   --bench-cast <keys> <s>   outside the Lab: the pet attacks (B) / casts (QEFR) at the nearest enemy every s seconds
+//   --bench-quality <s>       the next quality level (VFX + graphics) every s seconds, never saved
 //   --walk-dir X,Y            the player walks that way by itself (screenshots)
 //   --mount-at N              Saddle on the Mythical pet and ride it at frame N
 //   --ride-test               (with --quickstart) Lv 50, every weapon and armour, Saddle on the pet, P swaps pets
@@ -140,6 +142,11 @@ elymon::LaunchOptions ParseArgs(int argc, char** argv) {
             options.windowHeight = std::atoi(argv[++i]);
         } else if (arg == "--bench-uncapped") {
             options.benchUncapped = true;
+        } else if (arg == "--bench-cast" && i + 2 < argc) {
+            options.benchCastKeys = argv[++i];
+            options.benchCastPeriod = std::max(0.05f, static_cast<float>(std::atof(argv[++i])));
+        } else if (arg == "--bench-quality" && hasValue) {
+            options.benchQuality = std::max(0.5f, static_cast<float>(std::atof(argv[++i])));
         } else if (arg == "--bench-walk") {
             options.benchWalk = true;
         } else if (arg == "--ride-test") {

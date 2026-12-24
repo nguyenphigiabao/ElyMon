@@ -26,6 +26,7 @@ BossSystem::Context GameSession::BossContext(World* world) {
     c.player = &player_;
     c.pet = pet_.Valid() ? &pet_ : nullptr;
     c.playerProtected = protection_ > 0.0f;
+    c.shifting = shiftPhase_ == ShiftPhase::Shifting;
     return c;
 }
 
@@ -78,7 +79,7 @@ void GameSession::UpdateBosses(float dt, World& world) {
 }
 
 int GameSession::NearbyShrine(const World& world) const {
-    if (dead_ || !bosses_.Enabled() || bosses_.MainActive() || world.GetTerrain().Shifting()) return -1;
+    if (dead_ || !bosses_.Enabled() || bosses_.MainActive() || shiftPhase_ == ShiftPhase::Shifting) return -1;
     return bosses_.ShrineNear(world, player_.Position());
 }
 

@@ -91,7 +91,10 @@ bool WildlifeSystem::NestSpot(const World& world, int region, const WildSpecies&
         if (s.behavior == WildBehavior::Aggressive && Distance(p, t.RegionLandmark(region)) < (s.elite ? 1100.0f : 700.0f)) continue;
         bool crowded = false;
         for (const Nest& n : nests_) {
-            if (!n.retired && Distance(n.center, p) < kNestSpacing) crowded = true;
+            if (!n.retired && std::fabs(n.center.x - p.x) < kNestSpacing && Distance(n.center, p) < kNestSpacing) {
+                crowded = true;
+                break;
+            }
         }
         if (crowded) continue;
         out = p;

@@ -342,7 +342,7 @@ void BossSystem::UpdateSpawns(float dt, const Context& ctx) {
         respawn_[i] = std::max(0.0f, respawn_[i] - dt);
         if (respawn_[i] > 0.0f) continue;
         Vector2 at;
-        if (ctx.world->GetTerrain().Shifting() || !Lair(*ctx.world, static_cast<int>(i), at) ||
+        if (ctx.shifting || !Lair(*ctx.world, static_cast<int>(i), at) ||
             Distance(at, ctx.player->Position()) < db_->Rules().subSpawnDistance) {
             respawn_[i] = 5.0f;  // try again in a moment
             continue;

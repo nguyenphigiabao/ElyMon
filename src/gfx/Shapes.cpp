@@ -1,9 +1,13 @@
 #include "gfx/Shapes.h"
 
+#include <vector>
+#include <map>
 #include <algorithm>
 #include <cmath>
 
 #include "core/MathUtils.h"
+
+#include "rlgl.h"
 
 namespace elymon::gfx {
 
@@ -220,6 +224,96 @@ Color LightTone(Color c, float amount) {
 Color WithAlpha(Color c, float alpha) {
     c.a = static_cast<unsigned char>(Clamp(alpha, 0.0f, 1.0f) * 255.0f);
     return c;
+}
+
+namespace {
+// Unit vectors of the corners in raylib's order (180, 270, 0, 90 degrees), segments + 1 per corner.
+const std::vector<Vector2>& CornerDirections(int segments) {
+    static std::map<int, std::vector<Vector2>> tables;  // UI thread only
+    std::vector<Vector2>& table = tables[segments];
+    if (table.empty()) {
+        const float step = 90.0f / static_cast<float>(segments);
+        for (const float from : {180.0f, 270.0f, 0.0f, 90.0f}) {
+            for (int i = 0; i <= segments; ++i) {
+                const float a = DEG2RAD * (from + step * static_cast<float>(i));
+                table.push_back({std::cos(a), std::sin(a)});
+            }
+        }
+    }
+    return table;
+}
+
+float CornerRadius(Rectangle r, float roundness) { return std::min(r.width, r.height) * std::min(roundness, 1.0f) / 2.0f; }
+
+void Quad(Vector2 a, Vector2 b, Vector2 c, Vector2 d) {
+    rlVertex2f(a.x, a.y);
+    rlVertex2f(b.x, b.y);
+    rlVertex2f(c.x, c.y);
+    rlVertex2f(d.x, d.y);
+}
+
+void BeginQuads(Color color) {
+    const Texture2D texture = GetShapesTexture();  // a white cell of raylib's default font atlas
+    const Rectangle white = GetShapesTextureRectangle();
+    rlSetTexture(texture.id);
+    rlBegin(RL_QUADS);
+    rlNormal3f(0.0f, 0.0f, 1.0f);
+    rlTexCoord2f((white.x + white.width * 0.5f) / static_cast<float>(texture.width), (white.y + white.height * 0.5f) / static_cast<float>(texture.height));
+    rlColor4ub(color.r, color.g, color.b, color.a);
+}
+}  // namespace
+
+void FillRounded(Rectangle rec, float roundness, int segments, Color color) {
+    const float radius = CornerRadius(rec, roundness);
+    if (roundness <= 0.0f || segments < 4 || segments % 2 != 0) {
+        DrawRectangleRounded(rec, roundness, segments, color);
+        return;
+    }
+    if (radius <= 0.0f) return;
+    const std::vector<Vector2>& dir = CornerDirections(segments);
+    const float x0 = rec.x, x1 = rec.x + radius, x2 = rec.x + rec.width - radius, x3 = rec.x + rec.width;
+    const float y0 = rec.y, y1 = rec.y + radius, y2 = rec.y + rec.height - radius, y3 = rec.y + rec.height;
+    const Vector2 centers[4] = {{x1, y1}, {x2, y1}, {x2, y2}, {x1, y2}};
+    BeginQuads(color);
+    for (int k = 0; k < 4; ++k) {
+        const Vector2 c = centers[k];
+        const Vector2* d = &dir[static_cast<std::size_t>(k * (segments + 1))];
+        auto at = [&](int i) { return Vector2{c.x + d[i].x * radius, c.y + d[i].y * radius}; };
+        for (int i = 0; i < segments; i += 2) Quad(c, at(i + 2), at(i + 1), at(i));
+    }
+    Quad({x1, y0}, {x1, y1}, {x2, y1}, {x2, y0});
+    Quad({x3, y1}, {x2, y1}, {x2, y2}, {x3, y2});
+    Quad({x1, y2}, {x1, y3}, {x2, y3}, {x2, y2});
+    Quad({x0, y1}, {x0, y2}, {x1, y2}, {x1, y1});
+    Quad({x1, y1}, {x1, y2}, {x2, y2}, {x2, y1});
+    rlEnd();
+    rlSetTexture(0);
+}
+
+void RoundedLines(Rectangle rec, float roundness, int segments, float thickness, Color color) {
+    const float outer = CornerRadius(rec, roundness);
+    if (roundness <= 0.0f || segments < 4 || thickness <= 1.0f || thickness >= outer) {
+        DrawRectangleRoundedLinesEx(rec, roundness, segments, thickness, color);
+        return;
+    }
+    const std::vector<Vector2>& dir = CornerDirections(segments);
+    const float inner = outer - thickness;  // raylib 6 draws the line inside the rectangle
+    const float x0 = rec.x, x1 = rec.x + outer, x2 = rec.x + rec.width - outer, x3 = rec.x + rec.width;
+    const float y0 = rec.y, y1 = rec.y + outer, y2 = rec.y + rec.height - outer, y3 = rec.y + rec.height;
+    const Vector2 centers[4] = {{x1, y1}, {x2, y1}, {x2, y2}, {x1, y2}};
+    BeginQuads(color);
+    for (int k = 0; k < 4; ++k) {
+        const Vector2 c = centers[k];
+        const Vector2* d = &dir[static_cast<std::size_t>(k * (segments + 1))];
+        auto at = [&](int i, float r) { return Vector2{c.x + d[i].x * r, c.y + d[i].y * r}; };
+        for (int i = 0; i < segments; ++i) Quad(at(i, inner), at(i + 1, inner), at(i + 1, outer), at(i, outer));
+    }
+    Quad({x1, y0}, {x1, y0 + thickness}, {x2, y0 + thickness}, {x2, y0});
+    Quad({x3, y1}, {x3 - thickness, y1}, {x3 - thickness, y2}, {x3, y2});
+    Quad({x1, y3 - thickness}, {x1, y3}, {x2, y3}, {x2, y3 - thickness});
+    Quad({x0, y1}, {x0, y2}, {x0 + thickness, y2}, {x0 + thickness, y1});
+    rlEnd();
+    rlSetTexture(0);
 }
 
 }  // namespace elymon::gfx

@@ -71,9 +71,11 @@ void RegisterNpcArt(AssetManager& assets, const std::string& assetRoot) {
             const int w = std::max(4, static_cast<int>(std::ceil(def.worldWidth * kBake)));
             const int h = std::max(4, static_cast<int>(std::ceil(def.worldHeight * kBake)));
             def.imageGenerator = [doc, w, h]() {
-                Image image = svg::RasterizeToImage(*doc, w * kOversample, h * kOversample);
-                ImageResize(&image, w, h);
-                return image;
+                return [layers = svg::RasterizeLayers(*doc, w * kOversample, h * kOversample), w, h]() {
+                    Image image = svg::MergeLayers(layers);
+                    ImageResize(&image, w, h);
+                    return image;
+                };
             };
             assets.Register(std::move(def));
         }

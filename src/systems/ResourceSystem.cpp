@@ -38,23 +38,22 @@ ResourceNode ResourceSystem::MakeNode(const World& world, int propId) const {
 }
 
 void ResourceSystem::Rebuild(World& world, const std::vector<int>& remap) {
-    std::vector<ResourceNode> kept;
-    std::vector<int> map(world.Props().size(), -1);
-    for (const ResourceNode& node : nodes_) {
-        const int id = remap.empty() ? node.propId : (node.propId < static_cast<int>(remap.size()) ? remap[static_cast<std::size_t>(node.propId)] : -1);
-        if (id < 0 || id >= static_cast<int>(map.size())) continue;
-        ResourceNode moved = node;
-        moved.propId = id;
-        map[static_cast<std::size_t>(id)] = static_cast<int>(kept.size());
-        kept.push_back(moved);
+    propToNode_.assign(world.Props().size(), -1);
+    std::size_t kept = 0;
+    for (std::size_t i = 0; i < nodes_.size(); ++i) {
+        const int old = nodes_[i].propId;
+        const int id = remap.empty() ? old : (old < static_cast<int>(remap.size()) ? remap[static_cast<std::size_t>(old)] : -1);
+        if (id < 0 || id >= static_cast<int>(propToNode_.size())) continue;
+        propToNode_[static_cast<std::size_t>(id)] = static_cast<int>(kept);
+        nodes_[kept] = nodes_[i];
+        nodes_[kept++].propId = id;
     }
+    nodes_.resize(kept);
     for (std::size_t i = 0; i < world.Props().size(); ++i) {
-        if (map[i] >= 0 || !IsResourceProp(world.Props()[i])) continue;
-        map[i] = static_cast<int>(kept.size());
-        kept.push_back(MakeNode(world, static_cast<int>(i)));  // fresh; its prop decides when it is solid
+        if (propToNode_[i] >= 0 || !IsResourceProp(world.Props()[i])) continue;
+        propToNode_[i] = static_cast<int>(nodes_.size());
+        nodes_.push_back(MakeNode(world, static_cast<int>(i)));  // fresh; its prop decides when it is solid
     }
-    nodes_ = std::move(kept);
-    propToNode_ = std::move(map);
 }
 
 bool ResourceSystem::Busy(int propId) const {

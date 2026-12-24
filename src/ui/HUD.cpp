@@ -251,24 +251,24 @@ void HUD::DrawBossBar(ui::Context& ctx, const GameSession& session, float topY) 
     text(d->title, {cx, topY + ctx.S(34.0f)}, 16.0f, theme::kTextMuted);
     const Rectangle bar{cx - w * 0.5f, y, w, h};
     const Rectangle frame{bar.x - ctx.S(5.0f), bar.y - ctx.S(5.0f), bar.width + ctx.S(10.0f), bar.height + ctx.S(10.0f)};
-    DrawRectangleRounded(frame, 1.0f, 12, gfx::WithAlpha(theme::kOutline, 0.95f * alpha));
-    DrawRectangleRounded({frame.x + ctx.S(2.0f), frame.y + ctx.S(2.0f), frame.width - ctx.S(4.0f), frame.height - ctx.S(4.0f)}, 1.0f, 12,
+    gfx::FillRounded(frame, 1.0f, 12, gfx::WithAlpha(theme::kOutline, 0.95f * alpha));
+    gfx::FillRounded({frame.x + ctx.S(2.0f), frame.y + ctx.S(2.0f), frame.width - ctx.S(4.0f), frame.height - ctx.S(4.0f)}, 1.0f, 12,
                          gfx::WithAlpha(main ? Color{176, 132, 62, 255} : Color{122, 96, 66, 255}, alpha));
-    DrawRectangleRounded(bar, 1.0f, 12, gfx::WithAlpha(Color{38, 24, 20, 255}, alpha));
+    gfx::FillRounded(bar, 1.0f, 12, gfx::WithAlpha(Color{38, 24, 20, 255}, alpha));
     const float ratio = Clamp(u->hp / std::max(1.0f, u->maxHp), 0.0f, 1.0f);
     const Color fill = b->exposed > 0.0f ? Color{156, 232, 92, 255} : b->enraged || b->phase >= 3 ? Color{240, 96, 52, 255} : Color{214, 62, 56, 255};
     if (ratio > 0.002f) {
         const Rectangle in{bar.x, bar.y, std::max(h, w * ratio), h};
-        DrawRectangleRounded(in, 1.0f, 12, gfx::WithAlpha(fill, alpha));
-        DrawRectangleRounded({in.x + h * 0.3f, in.y + h * 0.16f, std::max(1.0f, in.width - h * 0.6f), h * 0.24f}, 1.0f, 8, gfx::WithAlpha(WHITE, 0.26f * alpha));
+        gfx::FillRounded(in, 1.0f, 12, gfx::WithAlpha(fill, alpha));
+        gfx::FillRounded({in.x + h * 0.3f, in.y + h * 0.16f, std::max(1.0f, in.width - h * 0.6f), h * 0.24f}, 1.0f, 8, gfx::WithAlpha(WHITE, 0.26f * alpha));
     }
     // Amber Armor (enrage shield): an amber layer over the bar, as wide as the share of the armour still standing.
     const float armour = u->status.ShieldAmount();
     if (armour > 0.5f && d->enrageShield > 0.0f) {
         const float share = Clamp(armour / std::max(1.0f, u->maxHp * d->enrageShield), 0.0f, 1.0f);
         const Rectangle in{bar.x, bar.y - ctx.S(1.0f), std::max(h, w * std::max(ratio, 0.05f) * share), h + ctx.S(2.0f)};
-        DrawRectangleRounded(in, 1.0f, 12, gfx::WithAlpha(Color{255, 196, 84, 255}, 0.62f * alpha));
-        DrawRectangleRoundedLinesEx(in, 1.0f, 12, ctx.S(2.0f), gfx::WithAlpha(Color{255, 238, 170, 255}, 0.9f * alpha));
+        gfx::FillRounded(in, 1.0f, 12, gfx::WithAlpha(Color{255, 196, 84, 255}, 0.62f * alpha));
+        gfx::RoundedLines(in, 1.0f, 12, ctx.S(2.0f), gfx::WithAlpha(Color{255, 238, 170, 255}, 0.9f * alpha));
     }
     // Phase marks of a Main Boss.
     if (main) {
@@ -284,8 +284,8 @@ void HUD::DrawBossBar(ui::Context& ctx, const GameSession& session, float topY) 
     if (b->exposed > 0.0f) {
         const float bw = ctx.S(220.0f);
         text(d->exposedLabel, {cx, ly}, 18.0f, Color{206, 255, 140, 255});
-        DrawRectangleRounded({cx - bw * 0.5f, ly + ctx.S(12.0f), bw, ctx.S(6.0f)}, 1.0f, 8, gfx::WithAlpha(theme::kOutline, alpha));
-        DrawRectangleRounded({cx - bw * 0.5f, ly + ctx.S(12.0f), std::max(1.0f, bw * b->exposed / std::max(0.1f, b->exposedTotal)), ctx.S(6.0f)}, 1.0f, 8,
+        gfx::FillRounded({cx - bw * 0.5f, ly + ctx.S(12.0f), bw, ctx.S(6.0f)}, 1.0f, 8, gfx::WithAlpha(theme::kOutline, alpha));
+        gfx::FillRounded({cx - bw * 0.5f, ly + ctx.S(12.0f), std::max(1.0f, bw * b->exposed / std::max(0.1f, b->exposedTotal)), ctx.S(6.0f)}, 1.0f, 8,
                              gfx::WithAlpha(Color{170, 255, 120, 255}, alpha));
     } else if (!b->nodes.empty()) {
         const int n = static_cast<int>(b->nodes.size());
@@ -365,15 +365,15 @@ void HUD::DrawPlayerPanel(ui::Context& ctx, const GameSession& session) {
     const float sr = riding ? session.MountStamina() / GameSession::kMountStaminaMax
                             : (player.MaxStamina() > 0.0f ? Clamp(player.Stamina() / player.MaxStamina(), 0.0f, 1.0f) : 0.0f);
     const float rr = st.height * 0.5f;
-    DrawRectangleRounded({st.x - ctx.S(2.0f), st.y - ctx.S(2.0f), st.width + ctx.S(4.0f), st.height + ctx.S(4.0f)}, 1.0f, 8, theme::kOutline);
-    DrawRectangleRounded(st, 1.0f, 8, Color{38, 44, 36, 255});
+    gfx::FillRounded({st.x - ctx.S(2.0f), st.y - ctx.S(2.0f), st.width + ctx.S(4.0f), st.height + ctx.S(4.0f)}, 1.0f, 8, theme::kOutline);
+    gfx::FillRounded(st, 1.0f, 8, Color{38, 44, 36, 255});
     if (sr > 0.0f) {
         const bool winded = !riding && player.IsWinded();
         const float pulse = winded ? 0.75f + 0.25f * std::sin(static_cast<float>(GetTime()) * 9.0f) : 1.0f;
         const Color fill = riding ? Color{110, 210, 255, 255} : winded ? Color{232, 138, 52, 255} : Color{246, 206, 72, 255};
         const Rectangle f{st.x, st.y, std::max(st.height, st.width * sr), st.height};
-        DrawRectangleRounded(f, 1.0f, 8, gfx::WithAlpha(fill, pulse));
-        DrawRectangleRounded({f.x + rr * 0.5f, f.y + ctx.S(1.5f), std::max(0.0f, f.width - rr), st.height * 0.32f}, 1.0f, 6,
+        gfx::FillRounded(f, 1.0f, 8, gfx::WithAlpha(fill, pulse));
+        gfx::FillRounded({f.x + rr * 0.5f, f.y + ctx.S(1.5f), std::max(0.0f, f.width - rr), st.height * 0.32f}, 1.0f, 6,
                              gfx::WithAlpha(WHITE, 0.35f * pulse));
     }
 }
@@ -540,7 +540,7 @@ void HUD::DrawHotbar(ui::Context& ctx, const GameSession& session) {
     const ItemsConfig& items = session.Items();
 
     const Rectangle panel = HotbarPanelRect(ctx);
-    DrawRectangleRounded({panel.x, panel.y + ctx.S(6.0f), panel.width, panel.height}, ui::Roundness(panel, ctx.S(20.0f)),
+    gfx::FillRounded({panel.x, panel.y + ctx.S(6.0f), panel.width, panel.height}, ui::Roundness(panel, ctx.S(20.0f)),
                          12, Color{0, 0, 0, 80});
     ui::DrawPanel(panel, ctx.S(20.0f), ctx.S(2.0f), Color{14, 16, 22, 225}, Color{70, 74, 86, 255});
 
@@ -567,8 +567,8 @@ void HUD::DrawHotbar(ui::Context& ctx, const GameSession& session) {
         const float radius = ctx.S(14.0f);
 
         const Color fill = gfx::Mix(locked ? Color{18, 20, 24, 220} : kSlotFill, kSlotFillSelected, anim);
-        DrawRectangleRounded(r, ui::Roundness(r, radius), 12, fill);
-        DrawRectangleRounded({r.x + ctx.S(3.0f), r.y + ctx.S(3.0f), r.width - ctx.S(6.0f), r.height * 0.42f},
+        gfx::FillRounded(r, ui::Roundness(r, radius), 12, fill);
+        gfx::FillRounded({r.x + ctx.S(3.0f), r.y + ctx.S(3.0f), r.width - ctx.S(6.0f), r.height * 0.42f},
                              ui::Roundness(r, radius), 12, Color{255, 255, 255, static_cast<unsigned char>(hovered ? 18 : 9)});
         if (anim > 0.01f) {
             ui::DrawRoundedBorder({r.x - ctx.S(3.0f), r.y - ctx.S(3.0f), r.width + ctx.S(6.0f), r.height + ctx.S(6.0f)},
@@ -606,7 +606,7 @@ void HUD::DrawHotbar(ui::Context& ctx, const GameSession& session) {
         }
         if (cd > 0.0f && cdTotal > 0.0f) {
             const float k = Clamp(cd / cdTotal, 0.0f, 1.0f);
-            DrawRectangleRounded({r.x, r.y + r.height * (1.0f - k), r.width, r.height * k}, ui::Roundness(r, radius), 12,
+            gfx::FillRounded({r.x, r.y + r.height * (1.0f - k), r.width, r.height * k}, ui::Roundness(r, radius), 12,
                                  Color{0, 0, 0, 120});
         }
         if (IsNewWeapon(shown) && selected && session.Weapon().charging) {  // charge of the special attack
@@ -621,7 +621,7 @@ void HUD::DrawHotbar(ui::Context& ctx, const GameSession& session) {
         if (locked) {
             const Vector2 lc{r.x + r.width - ctx.S(16.0f), r.y + r.height - ctx.S(16.0f)};
             DrawRing({lc.x, lc.y - ctx.S(5.0f)}, ctx.S(3.5f), ctx.S(6.0f), 180.0f, 360.0f, 12, theme::kTextMuted);
-            DrawRectangleRounded({lc.x - ctx.S(7.0f), lc.y - ctx.S(5.0f), ctx.S(14.0f), ctx.S(11.0f)}, 0.3f, 6, theme::kTextMuted);
+            gfx::FillRounded({lc.x - ctx.S(7.0f), lc.y - ctx.S(5.0f), ctx.S(14.0f), ctx.S(11.0f)}, 0.3f, 6, theme::kTextMuted);
         }
 
         ui::DrawTextOutlined(*ctx.font, std::to_string(i + 1), {r.x + ctx.S(8.0f), r.y + ctx.S(4.0f)}, ctx.S(19.0f),
@@ -783,7 +783,7 @@ void HUD::DrawPetPanel(ui::Context& ctx, const GameSession& session) {
     const std::string elemName = ElementName(pet.Data()->element);
     const Vector2 em = ui::MeasureText(*ctx.font, elemName, ctx.S(15.0f));
     const Rectangle pill{textX, panel.y + ctx.S(42.0f), em.x + ctx.S(18.0f), ctx.S(21.0f)};
-    DrawRectangleRounded(pill, 1.0f, 10, gfx::Shade(elem, 0.85f));
+    gfx::FillRounded(pill, 1.0f, 10, gfx::Shade(elem, 0.85f));
     ui::DrawRoundedBorder(pill, pill.height * 0.5f, ctx.S(1.5f), theme::kOutline);
     ui::DrawTextCentered(*ctx.font, elemName, {pill.x + pill.width * 0.5f, pill.y + pill.height * 0.5f}, ctx.S(15.0f),
                          WHITE, theme::kOutline, ctx.S(1.5f));
@@ -821,7 +821,7 @@ void HUD::DrawPetPanel(ui::Context& ctx, const GameSession& session) {
         const Vector2 m = ui::MeasureText(*ctx.font, text, ctx.S(16.0f));
         const float pulse = 0.75f + 0.25f * std::sin(ctx.time * 5.0f);
         const Rectangle r{panel.x + panel.width - m.x - ctx.S(30.0f), panel.y + ctx.S(12.0f), m.x + ctx.S(18.0f), ctx.S(24.0f)};
-        DrawRectangleRounded(r, 1.0f, 10, gfx::WithAlpha(theme::kGold, pulse));
+        gfx::FillRounded(r, 1.0f, 10, gfx::WithAlpha(theme::kGold, pulse));
         ui::DrawRoundedBorder(r, r.height * 0.5f, ctx.S(1.5f), theme::kOutline);
         ui::DrawTextCentered(*ctx.font, text, {r.x + r.width * 0.5f, r.y + r.height * 0.5f}, ctx.S(16.0f), theme::kOutline,
                              Color{0, 0, 0, 0}, 0.0f);
@@ -851,10 +851,10 @@ void HUD::DrawSkillBar(ui::Context& ctx, const GameSession& session) {
     const SkillSystem& skills = session.Skills();
     const Rectangle panel = SkillPanelRect(ctx);
     const float panelR = ctx.S(22.0f);
-    DrawRectangleRounded({panel.x, panel.y + ctx.S(6.0f), panel.width, panel.height}, ui::Roundness(panel, panelR), 12,
+    gfx::FillRounded({panel.x, panel.y + ctx.S(6.0f), panel.width, panel.height}, ui::Roundness(panel, panelR), 12,
                          Color{0, 0, 0, 80});
     ui::DrawPanel(panel, panelR, ctx.S(2.0f), Color{16, 17, 22, 228}, Color{78, 72, 64, 255});
-    DrawRectangleRounded({panel.x + ctx.S(3.0f), panel.y + ctx.S(3.0f), panel.width - ctx.S(6.0f), ctx.S(10.0f)}, 1.0f, 12,
+    gfx::FillRounded({panel.x + ctx.S(3.0f), panel.y + ctx.S(3.0f), panel.width - ctx.S(6.0f), ctx.S(10.0f)}, 1.0f, 12,
                          Color{255, 255, 255, 10});
 
     const int points = pet.AvailableSkillPoints();
@@ -1064,7 +1064,7 @@ void HUD::DrawSkillTooltip(ui::Context& ctx, const GameSession& session, int ind
     if (withIcon) {
         // Header: icon on the left of the name / slot lines, element-coloured rule below.
         const Rectangle ir{r.x + pad, y, iconSize, iconSize};
-        DrawRectangleRounded({ir.x - ctx.S(2.0f), ir.y - ctx.S(2.0f), ir.width + ctx.S(4.0f), ir.height + ctx.S(4.0f)},
+        gfx::FillRounded({ir.x - ctx.S(2.0f), ir.y - ctx.S(2.0f), ir.width + ctx.S(4.0f), ir.height + ctx.S(4.0f)},
                              passiveSlot ? 1.0f : 0.4f, 12, theme::kOutline);
         const bool learnedIcon = passiveSlot || pet.SkillRank(slot) > 0;
         ui::DrawSkillIconSprite(assets_->Get(Lookup(sprites::SkillIcon(skill->id))), ir, IsAuthoredSkillIcon(skill->id),

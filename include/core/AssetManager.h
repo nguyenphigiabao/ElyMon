@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <future>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -40,7 +41,9 @@ struct SpriteDefinition {
     float supersample = 2.0f;       // bake resolution multiplier (smooth edges)
     Vector2 pivot{0.5f, 0.5f};
     std::function<void(const BakeCanvas&)> painter;  // vector art drawn with opaque colors
-    std::function<Image()> imageGenerator;           // alternative: build the Image directly
+    // Alternative: build the Image directly. Called on the main thread (it may use the GPU); what it returns makes
+    // the Image on a worker thread, so that part must not touch the GPU.
+    std::function<std::function<Image()>()> imageGenerator;
 };
 
 enum class FontRole { UI = 0, Title = 1 };
@@ -61,7 +64,8 @@ public:
     AssetManager& operator=(const AssetManager&) = delete;
 
     void Register(SpriteDefinition definition);
-    void LoadAllSprites();  // requires an open window
+    // Requires an open window. `progress` (0..1) is called between sprites, to keep the loading screen alive.
+    void LoadAllSprites(const std::function<void(float)>& progress = {});
     void LoadFonts();       // requires an open window
 
     SpriteHandle Find(const std::string& id) const;
@@ -75,8 +79,12 @@ public:
     double TextureBytes() const;   // estimated GPU memory of those textures (RGBA8 + mipmaps)
 
 private:
-    Sprite LoadSprite(const SpriteDefinition& definition) const;
-    Sprite BakeSprite(const SpriteDefinition& definition) const;
+    struct Baking {
+        Sprite sprite;              // no texture yet
+        std::future<Image> pixels;  // being finished on a worker
+    };
+    Baking StartSprite(const SpriteDefinition& definition) const;               // everything that needs the GPU
+    Sprite FinishSprite(const SpriteDefinition& definition, Baking baking) const;  // waits for the pixels, uploads
     static void FinalizeTexture(Texture2D& texture);
     void LoadFont(FontRole role, const std::vector<std::string>& candidates, int size);
     void UnloadAll();

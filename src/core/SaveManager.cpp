@@ -1,11 +1,14 @@
 #include "core/SaveManager.h"
 
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <ctime>
+#include <exception>
 #include <fstream>
 #include <sstream>
 #include <system_error>
+#include <utility>
 
 #include "core/Paths.h"
 
@@ -86,6 +89,7 @@ fs::path SaveManager::DefaultDirectory() {
 }
 
 void SaveManager::SetDirectory(fs::path directory) {
+    FinishLater();
     dir_ = std::move(directory);
     hasSave_ = -1;
 }
@@ -140,7 +144,7 @@ SaveManager::LoadStatus SaveManager::Validate(const std::string& text, json* dat
     return LoadStatus::Ok;
 }
 
-SaveManager::LoadStatus SaveManager::ReadFile(const fs::path& path, json* data, std::string* detail) const {
+SaveManager::LoadStatus SaveManager::ReadFile(const fs::path& path, json* data, std::string* detail) {
     std::error_code ec;
     if (!fs::exists(path, ec)) return LoadStatus::Missing;
     std::string text;
@@ -158,6 +162,7 @@ void SaveManager::MoveAside(const fs::path& from, const char* suffix) const {
 }
 
 bool SaveManager::HasSave() const {
+    FinishLater();
     if (hasSave_ < 0) {
         hasSave_ = (ReadFile(SavePath(), nullptr, nullptr) == LoadStatus::Ok ||
                     ReadFile(BackupPath(), nullptr, nullptr) == LoadStatus::Ok) ? 1 : 0;
@@ -166,40 +171,66 @@ bool SaveManager::HasSave() const {
 }
 
 bool SaveManager::Write(const json& data, std::string* error) {
-    auto fail = [&](const std::string& why) {
-        if (error != nullptr) *error = why;
-        hasSave_ = -1;
-        return false;
-    };
-    std::error_code ec;
-    fs::create_directories(dir_, ec);
-    if (ec) return fail("cannot create the save folder");
+    FinishLater();
+    laterResult_.reset();  // this newer save has the last word
+    const std::string why = WriteFiles(dir_, data);
+    hasSave_ = why.empty() ? 1 : -1;
+    if (error != nullptr && !why.empty()) *error = why;
+    return why.empty();
+}
 
-    const fs::path tmp = dir_ / "slot1.json.tmp";
+void SaveManager::WriteLater(json data) {
+    FinishLater();
+    later_ = std::async(std::launch::async, [dir = dir_, data = std::move(data)]() -> std::string {
+        try {
+            return WriteFiles(dir, data);
+        } catch (const std::exception& e) {
+            return e.what();
+        }
+    });
+}
+
+void SaveManager::FinishLater() const {
+    if (!later_.valid()) return;
+    laterResult_ = later_.get();
+    hasSave_ = laterResult_->empty() ? 1 : -1;
+}
+
+std::optional<std::string> SaveManager::TakeLaterResult() {
+    if (later_.valid() && later_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) FinishLater();
+    return std::exchange(laterResult_, std::nullopt);
+}
+
+std::string SaveManager::WriteFiles(const fs::path& dir, const json& data) {
+    std::error_code ec;
+    fs::create_directories(dir, ec);
+    if (ec) return "cannot create the save folder";
+
+    const fs::path save = dir / "slot1.json", backup = dir / "slot1.json.bak", tmp = dir / "slot1.json.tmp";
     const std::string text = Envelope(data);
-    if (!WriteText(tmp, text)) return fail("cannot write the save file (disk full or no permission?)");
+    if (!WriteText(tmp, text)) return "cannot write the save file (disk full or no permission?)";
     // Read it back: the file on disk must be exactly what was meant before it replaces anything.
     std::string check;
     if (!ReadText(tmp, check) || check != text) {
         fs::remove(tmp, ec);
-        return fail("the save file did not read back correctly");
+        return "the save file did not read back correctly";
     }
     // The current save becomes the backup, but only when it is still valid (the backup always
     // holds the last good save).
-    if (ReadFile(SavePath(), nullptr, nullptr) == LoadStatus::Ok) {
-        const fs::path bakTmp = dir_ / "slot1.json.bak.tmp";
-        fs::copy_file(SavePath(), bakTmp, fs::copy_options::overwrite_existing, ec);
-        if (!ec) ReplaceFile(bakTmp, BackupPath());
+    if (ReadFile(save, nullptr, nullptr) == LoadStatus::Ok) {
+        const fs::path bakTmp = dir / "slot1.json.bak.tmp";
+        fs::copy_file(save, bakTmp, fs::copy_options::overwrite_existing, ec);
+        if (!ec) ReplaceFile(bakTmp, backup);
     }
-    if (!ReplaceFile(tmp, SavePath())) {
+    if (!ReplaceFile(tmp, save)) {
         fs::remove(tmp, ec);
-        return fail("cannot replace the save file");
+        return "cannot replace the save file";
     }
-    hasSave_ = 1;
-    return true;
+    return "";
 }
 
 SaveManager::LoadResult SaveManager::Load() {
+    FinishLater();
     hasSave_ = -1;
     LoadResult result;
     std::string detail;
@@ -226,6 +257,7 @@ SaveManager::LoadResult SaveManager::Load() {
 }
 
 SaveManager::LoadResult SaveManager::LoadBackup() {
+    FinishLater();
     hasSave_ = -1;
     LoadResult result;
     std::string detail;

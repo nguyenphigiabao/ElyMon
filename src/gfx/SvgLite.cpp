@@ -622,33 +622,42 @@ void Rasterize(const Document& doc, Vector2 origin, float ppu, int layer) {
     setMode(false);
 }
 
-Image RasterizeToImage(const Document& doc, int width, int height) {
+Image RasterizeToImage(const Document& doc, int width, int height) { return MergeLayers(RasterizeLayers(doc, width, height)); }
+
+std::vector<Image> RasterizeLayers(const Document& doc, int width, int height) {
     width = std::max(1, width);
     height = std::max(1, height);
-    Image result = GenImageColor(width, height, BLANK);
-    if (doc.viewBox.width <= 0.0f || doc.viewBox.height <= 0.0f) return result;
+    std::vector<Image> layers;
+    auto blank = [&]() { return std::vector<Image>{GenImageColor(width, height, BLANK)}; };
+    if (doc.viewBox.width <= 0.0f || doc.viewBox.height <= 0.0f || doc.layerCount < 1) return blank();
     const float ppu = std::min(static_cast<float>(width) / doc.viewBox.width, static_cast<float>(height) / doc.viewBox.height);
     const Vector2 origin{(static_cast<float>(width) - doc.viewBox.width * ppu) * 0.5f,
                          (static_cast<float>(height) - doc.viewBox.height * ppu) * 0.5f};
     RenderTexture2D target = LoadRenderTexture(width, height);
-    if (target.id == 0) return result;
+    if (target.id == 0) return blank();
     for (int layer = 0; layer < doc.layerCount; ++layer) {
         BeginTextureMode(target);
         ClearBackground(BLANK);
         Rasterize(doc, origin, ppu, doc.layerCount > 1 ? layer : -1);
         EndTextureMode();
-        Image img = LoadImageFromTexture(target.texture);
-        ImageFlipVertical(&img);  // render textures are stored upside down
-        if (layer == 0) {
-            UnloadImage(result);
+        layers.push_back(LoadImageFromTexture(target.texture));
+    }
+    UnloadRenderTexture(target);
+    return layers;
+}
+
+Image MergeLayers(const std::vector<Image>& layers) {
+    Image result{};
+    for (std::size_t i = 0; i < layers.size(); ++i) {
+        Image img = layers[i];
+        ImageFlipVertical(&img);  // render textures are stored upside down (a blank one looks the same)
+        if (i == 0) {
             result = img;
         } else {
             ImageDrawImage(&result, img, 0, 0, WHITE);  // alpha "over" composite
             UnloadImage(img);
         }
-        if (doc.layerCount <= 1) break;
     }
-    UnloadRenderTexture(target);
     return result;
 }
 

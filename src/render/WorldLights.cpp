@@ -176,10 +176,12 @@ PostFrame WorldRenderer::MakePostFrame(const World& world, const CameraControlle
     const auto& props = world.Props();
     for (int id : visible_) {
         const WorldProp& p = props[static_cast<std::size_t>(id)];
-        if (p.kind != PropKind::Scenery || p.fade <= 0.01f) continue;
+        if (p.kind != PropKind::Scenery) continue;
         const SceneryDef& def = Scenery(p.style);
         if (def.glow.a == 0 || (!p.active && p.shift == PropShift::None)) continue;
-        AddLight(p.position, p.radius * 2.6f + 60.0f, def.glow, (0.24f + 0.40f * def.glow.a / 255.0f) * p.fade, def.anim == SceneryAnim::Pulse ? 0.16f : 0.08f, time, p.phase);
+        const float fade = world.FadeOf(p);
+        if (fade <= 0.01f) continue;
+        AddLight(p.position, p.radius * 2.6f + 60.0f, def.glow, (0.24f + 0.40f * def.glow.a / 255.0f) * fade, def.anim == SceneryAnim::Pulse ? 0.16f : 0.08f, time, p.phase);
     }
     if (t.Valid()) {
         // Lava glows from a grid of spots fixed to the world.

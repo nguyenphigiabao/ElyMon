@@ -70,6 +70,8 @@ public:
     AudioSystem(const AudioSystem&) = delete;
     AudioSystem& operator=(const AudioSystem&) = delete;
 
+    // Init and LoadBank may run on a worker thread (start-up) once InitAudioDevice was called on the main thread,
+    // as long as nothing else touches the audio meanwhile.
     void Init(const std::string& assetRoot, float masterVolume);
     // Recipes must be registered before LoadBank(); variations = how many takes to render.
     void RegisterRecipe(const std::string& name, Recipe recipe, int variations = 3);
