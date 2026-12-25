@@ -26,6 +26,7 @@ enum Row {
     kUnlock,
     kScale,
     kCasting,
+    kDiscord,
     kAntiAlias,
     kVfx,
     kShake,
@@ -138,6 +139,10 @@ SettingsMenu::Action SettingsMenu::Draw(ui::Context& ctx, InputManager& input, G
                settings.castWithIndicator ? "Hold Q/E/F/R to aim with an indicator, release to cast."
                                           : "Q/E/F/R cast immediately at the mouse cursor.")) {
         settings.castWithIndicator = !settings.castWithIndicator;
+    }
+    if (toggle(kDiscord, 14, "Discord Rich Presence", settings.discordPresence ? "On" : "Off",
+               "Shows what you are doing in ELYMON on your Discord profile. Needs the Discord desktop app.")) {
+        settings.discordPresence = !settings.discordPresence;
     }
 
     // Graphics

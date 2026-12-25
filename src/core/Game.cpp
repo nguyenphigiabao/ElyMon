@@ -6,6 +6,7 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <future>
 #include <random>
 #include <utility>
@@ -518,6 +519,54 @@ void Game::SaveSettingsNow() {
     SaveSettings(Paths::Saves("settings.json"), settings_);
 }
 
+void Game::UpdatePresence() {
+    presence_.SetEnabled(settings_.discordPresence);
+    if (GetTime() < presenceNext_) return;
+    presenceNext_ = GetTime() + 0.5;
+    using Scene = PresenceFacts::Scene;
+    PresenceFacts& f = presenceFacts_;
+    const bool inRun = states_.Contains(GameState::Playing);
+    if (f.start == 0 || inRun != presenceInRun_) {  // New Game, Continue, or back in the Main Menu
+        f = {};
+        f.start = static_cast<std::int64_t>(std::time(nullptr));
+        presenceInRun_ = inRun;
+    }
+    if (!inRun) {
+        f.scene = states_.Contains(GameState::StarterSelect) ? Scene::StarterSelect : Scene::MainMenu;
+    } else {
+        const Vector2 at = session_.GetPlayer().Position();
+        const Biome here = world_.BiomeAt(at);
+        // The threshold of "Discovered": walking along a border does not flip the text.
+        if (f.biome == Biome::Count || world_.GetTerrain().BiomeWeight(at, here) > 0.7f) f.biome = here;
+        f.level = session_.GetPlayer().Level();
+        f.pet = session_.HasPet() ? session_.ActivePet().Data()->name : "";
+        const MusicTrack fight = session_.Music();  // ranks the fights and holds them a moment, no flicker
+        bool main = false;
+        for (const Boss& b : session_.Bosses().Bosses()) {
+            const BossDef* d = session_.Bosses().DefOf(b);
+            if (!b.engaged || d == nullptr || d->tier == BossTier::Celestial || main) continue;
+            f.boss = d->name;
+            main = d->tier == BossTier::Main;
+        }
+        // The Shop, bag, map, collection, dialogue and journal are part of playing.
+        f.scene = session_.PlayerDead()                    ? Scene::Defeated
+                  : states_.Contains(GameState::Paused)    ? Scene::Break
+                  : fight == MusicTrack::Boss              ? Scene::BossFight
+                  : fight == MusicTrack::Celestial         ? Scene::AncientCelestial
+                                                           : Scene::Exploring;
+    }
+    const PresenceActivity now = DescribePresence(f);
+    if (!(now == presenceShown_)) {
+        presenceShown_ = now;
+        presence_.Set(now);
+        TraceLog(LOG_INFO, "DISCORD: %s / %s", now.details.c_str(), now.state.c_str());
+    }
+    if (presence_.Connected() != presenceConnected_) {
+        presenceConnected_ = !presenceConnected_;
+        TraceLog(LOG_INFO, "DISCORD: %s", presenceConnected_ ? "connected" : "not connected");
+    }
+}
+
 namespace {
 constexpr float kLabSpeeds[3] = {1.0f, 0.5f, 0.25f};
 }  // namespace
@@ -894,6 +943,7 @@ int Game::Run() {
     // Profile (--lab-profile / --bench-frames): frame times after a 120-frame warm-up, peaks,
     // process memory and CPU. Measuring never changes what is simulated or drawn.
     std::vector<float> labFrameMs, labUpdateMs;
+    const bool presenceOn = options_.discord || (SavingAllowed() && options_.saveDir.empty());  // dev and test runs stay silent
     BenchPeaks peaks;
     const bool profiling = options_.labProfile;
 #if defined(ELYMON_PROFILER)
@@ -990,6 +1040,7 @@ int Game::Run() {
         }
         ExecuteCommand();
         PlayUiCue();
+        if (presenceOn) UpdatePresence();
         const double renderEnd = GetTime();
         if (profiling) {
             // Long frames: say which part took the time (the next frame's rawDt is this whole frame).
@@ -1072,6 +1123,7 @@ int Game::Run() {
     SaveSettingsNow();
     // Closing the window during a run keeps the progress (the next Continue starts here).
     if (states_.Contains(GameState::Playing)) SaveGameNow(false);
+    presence_.SetEnabled(false);
     return 0;
 }
 
@@ -1717,11 +1769,13 @@ void Game::Render(float dt) {
         case GameState::Settings: {
             if (!inSession) ui::DimScreen(ctx, 0.35f);
             const bool wasUnlocked = settings_.unlockFps;
+            const bool wasPresence = settings_.discordPresence;
             const SettingsMenu::Action action = settingsMenu_.Draw(ctx, input_, settings_, window_.IsFullscreen(), worldAa_.MsaaAvailable());
             if (wasUnlocked != settings_.unlockFps) {
                 ApplyFrameLimit();
                 SaveSettingsNow();
             }
+            if (wasPresence != settings_.discordPresence) SaveSettingsNow();
             if (action == SettingsMenu::Action::KeysChanged) {
                 settings_.keyBinds = input_.ExportOverrides();
                 SaveSettingsNow();

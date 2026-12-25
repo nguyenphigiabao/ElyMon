@@ -58,6 +58,7 @@ bool LoadSettings(const std::string& path, GameSettings& s) {
     ReadValue(j, "fullscreen", s.fullscreen);
     ReadValue(j, "uiScale", s.uiScale);
     ReadValue(j, "castWithIndicator", s.castWithIndicator);
+    ReadValue(j, "discordPresence", s.discordPresence);
     int quality = static_cast<int>(s.vfxQuality);
     ReadValue(j, "vfxQuality", quality);
     s.vfxQuality = static_cast<VfxQuality>(std::clamp(quality, 0, 3));
@@ -108,6 +109,7 @@ bool SaveSettings(const std::string& path, const GameSettings& s) {
     j["fullscreen"] = s.fullscreen;
     j["uiScale"] = s.uiScale;
     j["castWithIndicator"] = s.castWithIndicator;
+    j["discordPresence"] = s.discordPresence;
     j["antiAliasing"] = static_cast<int>(s.antiAliasing);
     j["vfxQuality"] = static_cast<int>(s.vfxQuality);
     j["graphicsQuality"] = static_cast<int>(s.graphics.quality);

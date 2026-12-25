@@ -51,3 +51,7 @@ hơn và không đụng build dev.
 - Chưa: Windows sạch / máy khác (Windows 11 Home không có Windows Sandbox; chưa có VM), card đồ hoạ khác,
   SmartScreen khi tải từ Internet, tên user có dấu. File tải về từ Internet (Drive, Discord...) bị Windows đánh
   dấu nên SmartScreen có thể cảnh báo vì exe chưa ký số (README hướng dẫn "More info → Run anyway").
+
+## Discord Rich Presence
+
+Không cần file hay DLL nào thêm: game nói chuyện với Discord Desktop qua pipe trên máy (`core/DiscordPresence`). README có mục DISCORD cho người chơi. Bản đóng gói bật sẵn; tắt ở Settings.

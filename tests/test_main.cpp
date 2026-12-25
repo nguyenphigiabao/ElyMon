@@ -59,6 +59,11 @@
 #include "systems/WildlifeAudio.h"
 #include "world/World.h"
 #include "core/Quests.h"
+#include "core/DiscordPresence.h"
+#include "FakeDiscord.h"
+#include <chrono>
+#include <thread>
+#include <nlohmann/json.hpp>
 
 namespace {
 
@@ -130,6 +135,125 @@ void TestStateStack() {
     s.Pop();
     s.Pop();
     Check(s.Current() == GameState::Playing && s.Depth() == 1, "never pops the last state");
+}
+
+void TestDiscordPresence() {
+    std::printf("[DiscordPresence]\n");
+    using json = nlohmann::json;
+    using Scene = PresenceFacts::Scene;
+    // The words.
+    const auto says = [](const PresenceFacts& f, const char* details, const char* state) {
+        const PresenceActivity a = DescribePresence(f);
+        Check(a.details == details && a.state == state, std::string("Discord text: ") + a.details + " / " + a.state);
+    };
+    PresenceFacts f;
+    says(f, "In the Main Menu", "Preparing for an adventure");
+    f.scene = Scene::StarterSelect;
+    says(f, "Choosing a starter pet", "Preparing for an adventure");
+    f = {Scene::Exploring, Biome::FrozenTundra, 12, "Red Fox", "", 7};
+    says(f, "Exploring Frozen Tundra", "Level 12 | Pet: Red Fox");
+    Check(DescribePresence(f).smallImage == "biome_frozen_tundra" && DescribePresence(f).start == 7, "Discord: biome icon and start time");
+    f.pet.clear();
+    says(f, "Exploring Frozen Tundra", "Level 12");
+    f.scene = Scene::BossFight;
+    says(f, "Exploring Frozen Tundra", "Level 12");  // no boss name: never an empty "Fighting"
+    f.boss = "Rimefang";
+    says(f, "Fighting Rimefang", "Level 12 | Frozen Tundra");
+    f.scene = Scene::AncientCelestial;
+    says(f, "Encountering an Ancient Celestial", "Level 12 | Frozen Tundra");
+    f.scene = Scene::Break;
+    says(f, "Taking a break", "Exploring Frozen Tundra");
+    f.scene = Scene::Defeated;
+    says(f, "Defeated", "In Frozen Tundra");
+    f = {Scene::Exploring, Biome::Count, 0, "", "", 0};
+    says(f, "Exploring", "");
+    Check(DescribePresence(f).smallImage.empty(), "Discord: an unknown biome has no icon");
+
+    // The setting: on by default, kept, and a file from before it still loads.
+    const std::string path = (std::filesystem::temp_directory_path() / "elymon_discord_settings.json").string();
+    GameSettings off, back;
+    off.discordPresence = false;
+    Check(back.discordPresence && SaveSettings(path, off) && LoadSettings(path, back) && !back.discordPresence, "the Discord setting is saved");
+    std::ofstream(path) << "{\"showFps\": false}";
+    GameSettings old;
+    Check(LoadSettings(path, old) && old.discordPresence, "an old settings file leaves Discord on");
+    std::filesystem::remove(path);
+
+    // The connection, against a stand-in for Discord.
+    using Clock = std::chrono::steady_clock;
+    const auto msSince = [](Clock::time_point t) { return std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - t).count(); };
+    const auto waitFor = [&](const DiscordPresence& p, bool connected) {
+        const auto t = Clock::now();
+        while (p.Connected() != connected && msSince(t) < 2000) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        return p.Connected() == connected;
+    };
+    DiscordPresence::Options o;
+    o.pipe = FakeDiscordPipePrefix();
+    o.retryMs = 50;
+    o.gapMs = 400;
+    const std::string ready = "{\"cmd\":\"DISPATCH\",\"evt\":\"READY\",\"data\":{}}";
+    std::uint32_t op = 99;
+    std::string body;
+    PresenceActivity a{"Exploring Azure Coast", "Level 3", "biome_azure_coast", "Azure Coast", 1000};
+    DiscordPresence p(o);
+    p.Set(a);
+    p.SetEnabled(true);
+    std::this_thread::sleep_for(std::chrono::milliseconds(150));
+    Check(!p.Connected(), "no Discord: the game just waits");
+    {
+        FakeDiscord discord(o.pipe + "3");  // not the first pipe number
+        Check(discord.Accept(2000) && discord.Read(op, body, 1000) && op == 0 && json::parse(body)["client_id"] == "1585825260585091137" &&
+                  json::parse(body)["v"] == 1, "Discord opened later: found, handshake sent");
+        Check(!discord.Read(op, body, 150), "nothing is sent before READY");
+        const auto sentAt = Clock::now();  // before the send, so a busy computer cannot fail the gap check
+        discord.Write(1, ready);
+        Check(discord.Read(op, body, 1000) && op == 1, "the activity follows READY");
+        json j = json::parse(body);
+        const json act = j["args"]["activity"];
+        Check(j["cmd"] == "SET_ACTIVITY" && j["args"]["pid"].get<int>() > 0 && act["details"] == a.details && act["state"] == a.state &&
+                  act["timestamps"]["start"] == 1000 && act["assets"]["small_image"] == "biome_azure_coast" && act["assets"]["large_image"] == "elymon_logo",
+              "the activity has its text, time and pictures");
+        for (int i = 0; i < 20; ++i) {
+            a.state = "Level " + std::to_string(4 + i);
+            p.Set(a);
+        }
+        Check(discord.Read(op, body, 1500) && json::parse(body)["args"]["activity"]["state"] == "Level 23" && msSince(sentAt) >= 300,
+              "quick changes: one update after the gap, with the newest text");
+        Check(!discord.Read(op, body, 600), "the same activity is never sent twice");
+        discord.Write(3, "{\"x\":1}");
+        Check(discord.Read(op, body, 1000) && op == 4 && body == "{\"x\":1}", "PING is answered with PONG");
+        a.details = std::string(127, 'a') + "\xC3\xA9";  // the last character crosses byte 128
+        a.state = "x";
+        p.Set(a);
+        Check(discord.Read(op, body, 1500) && json::parse(body)["args"]["activity"]["details"] == std::string(127, 'a') &&
+                  !json::parse(body)["args"]["activity"].contains("state"), "texts stay within Discord's 2 to 128 characters");
+        discord.Drop();
+        Check(waitFor(p, false), "Discord closed: noticed");
+        a.details = "Defeated";
+        p.Set(a);
+        Check(discord.Accept(2000) && discord.Read(op, body, 1000) && op == 0, "Discord back: a new handshake");
+        discord.Write(1, ready);
+        Check(discord.Read(op, body, 1500) && json::parse(body)["args"]["activity"]["details"] == "Defeated", "and the current activity again");
+        const auto t = Clock::now();
+        p.SetEnabled(false);
+        Check(msSince(t) < 500 && !p.Connected() && discord.Read(op, body, 500) && json::parse(body)["args"]["activity"].is_null(),
+              "switched off: the activity is cleared at once");
+        discord.Drop();
+        p.SetEnabled(true);
+        Check(discord.Accept(2000) && discord.Read(op, body, 1000) && op == 0, "switched on again: connects again");
+        // This Discord hangs: it never answers. Leaving the game must not wait for it.
+        const auto hang = Clock::now();
+        p.SetEnabled(false);
+        Check(msSince(hang) < 500, "a hung Discord does not hold up the exit");
+    }
+    {
+        FakeDiscord refuses(o.pipe + "0"), works(o.pipe + "1");
+        p.SetEnabled(true);
+        Check(refuses.Accept(2000) && refuses.Read(op, body, 1000), "two Discords: the first pipe is tried");
+        refuses.Write(2, "{}");
+        Check(works.Accept(2000) && works.Read(op, body, 1000) && op == 0, "it refuses: the next one is tried");
+        p.SetEnabled(false);
+    }
 }
 
 void TestSpatialGrid() {
@@ -9715,6 +9839,11 @@ int main() {
         std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
         return g_failures == 0 ? 0 : 1;
     }
+    if (const char* only = std::getenv("ELYMON_TEST_ONLY"); only != nullptr && std::string(only) == "discord") {
+        TestDiscordPresence();
+        std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
+        return g_failures == 0 ? 0 : 1;
+    }
     // ELYMON_TEST_ONLY=weapons: only the Shop weapon / ElemenStaff / key binding checks.
     if (const char* only = std::getenv("ELYMON_TEST_ONLY"); only != nullptr && std::string(only) == "weapons") {
         TestWeapons(db);
@@ -9797,6 +9926,7 @@ int main() {
     if (mine()) TestNpcQuests(db);
     if (mine()) TestMusicAndDeathSounds(db);
     if (mine()) TestUiSounds();
+    if (mine()) TestDiscordPresence();
     if (mine()) TestRound1219(db);
     if (mine()) TestLavaCrossing(db);
     std::printf("\n%d checks, %d failures\n", g_checks, g_failures);

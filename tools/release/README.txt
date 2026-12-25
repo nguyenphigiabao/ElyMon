@@ -67,6 +67,13 @@ to ELYMON.exe. If the game is extracted to a read-only place such as
 "Program Files", settings cannot be kept; extract it to a normal folder instead.
 
 
+DISCORD
+-------
+When the Discord desktop app is running, your Discord profile shows what you are
+doing in ELYMON (biome, level, pet, boss). Turn it off in Settings > "Discord Rich
+Presence". No login is needed, and the game does not store any Discord data.
+
+
 TROUBLESHOOTING
 ---------------
 - The game does not start / a DLL is missing: extract the whole ZIP again and

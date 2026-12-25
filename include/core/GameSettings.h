@@ -39,6 +39,7 @@ struct GameSettings {
     float uiScale = 1.0f;      // multiplier on top of the window layout scale
     // Pet skills: true = Quick Cast with Indicator (hold key, aim, release), false = instant Quick Cast.
     bool castWithIndicator = true;
+    bool discordPresence = true;  // Discord Rich Presence (core/DiscordPresence)
     // Graphics
     AntiAliasing antiAliasing = AntiAliasing::Msaa;  // falls back to FXAA when the GPU gives no MSAA
     VfxQuality vfxQuality = VfxQuality::High;

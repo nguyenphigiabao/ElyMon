@@ -291,6 +291,8 @@ elymon::LaunchOptions ParseArgs(int argc, char** argv) {
             options.tameDemo = argv[++i];
         } else if (arg == "--save-dir" && hasValue) {
             options.saveDir = argv[++i];
+        } else if (arg == "--discord") {
+            options.discord = true;
         } else if (arg == "--open-pause") {
             options.openPause = true;
         } else if (arg == "--confirm-new-game") {

@@ -10,7 +10,7 @@ namespace elymon {
 class InputManager;
 
 // Settings screen, two columns:
-//   General  - display mode, FPS counter, interface scale, skill casting mode
+//   General  - display mode, FPS counter, interface scale, skill casting mode, Discord Rich Presence
 //   Graphics - VFX quality, screen shake on/off and intensity
 //   Audio    - master / SFX / music volume sliders (applied immediately)
 //   Lighting & Weather page - graphics quality and the switches of GraphicsOptions
@@ -40,7 +40,7 @@ private:
     Page page_ = Page::Main;
     int capturing_ = -1;       // action waiting for a key, -1 = none
     bool captureArmed_ = false;  // false on the frame the capture starts (that click is not the new binding)
-    std::array<ui::ButtonAnim, 14> anims_{};
+    std::array<ui::ButtonAnim, 15> anims_{};
     std::array<ui::ButtonAnim, 10> graphicsAnims_{};
     std::array<ui::ButtonAnim, 40> keyAnims_{};
     std::array<bool, 4> dragging_{};  // shake intensity, master, sfx, music

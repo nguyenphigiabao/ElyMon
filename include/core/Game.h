@@ -7,6 +7,7 @@
 
 #include "core/AssetManager.h"
 #include "core/Config.h"
+#include "core/DiscordPresence.h"
 #include "core/GameSession.h"
 #include "core/GameSettings.h"
 #include "core/GameStateManager.h"
@@ -177,6 +178,7 @@ struct LaunchOptions {
     bool continueGame = false;    // --continue: start by loading the save (like Continue)
     int saveAtFrame = -1;         // --save-at-frame N: save the run at frame N
     float autosaveSeconds = 0.0f; // --autosave-seconds S: auto-save period (default 60)
+    bool discord = false;         // --discord: Discord Rich Presence in a dev run too (they are silent by default)
     bool openPause = false;       // --open-pause: with --quickstart, open the Pause menu (screenshots)
     bool openNewGameConfirm = false; // --confirm-new-game: Main Menu with the New Game warning open
 };
@@ -237,6 +239,7 @@ private:
     void CaptureBossSheet();
     void DrawVfxLabOverlay(ui::Context& ctx);
     void SaveSettingsNow();
+    void UpdatePresence();  // Discord Rich Presence: tells it what the player is doing now
     void ApplyFrameLimit();
     void CaptureScreenshotIfRequested();
     void HandleGlobalInput();
@@ -366,6 +369,13 @@ private:
     float benchCastTimer_ = 0.0f, benchQualityTimer_ = 0.0f;
     double minimizedSince_ = -1.0;  // window minimized: no drawing, world sounds paused
     std::vector<std::pair<std::string, double>> startupPhases_;
+    // Discord Rich Presence. The facts are kept between updates: a biome counts once it is clearly entered, and the
+    // boss keeps its name while the battle track holds.
+    DiscordPresence presence_;
+    PresenceFacts presenceFacts_;
+    PresenceActivity presenceShown_;
+    bool presenceInRun_ = false, presenceConnected_ = false;
+    double presenceNext_ = 0.0;
     struct BenchPeaks {
         int particles = 0, voices = 0, projectiles = 0, zones = 0, decals = 0;
         double wallSeconds = 0.0, cpuSeconds = 0.0;

@@ -116,7 +116,7 @@ install(DIRECTORY data assets DESTINATION .)
 # ---------------------------------------------------------------------------
 if(ELYMON_BUILD_TESTS)
     enable_testing()
-    add_executable(elymon_tests tests/test_main.cpp)
+    add_executable(elymon_tests tests/test_main.cpp tests/FakeDiscord.cpp)
     target_link_libraries(elymon_tests PRIVATE elymon_engine)
     if(MINGW)
         target_link_options(elymon_tests PRIVATE -static-libgcc -static-libstdc++)
