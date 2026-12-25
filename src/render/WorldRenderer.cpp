@@ -382,6 +382,7 @@ void WorldRenderer::Render(const World& world, const CameraController& camera, c
     // 4. Training targets, pet, player, projectiles, particles and pulses
     ELYMON_PROF_DRAW(Vfx);
     if (scene.session != nullptr) DrawWaterPlatforms(*scene.session, time);
+    if (scene.session != nullptr) DrawIceSheets(*scene.session, time);  // before Under: its crystals and the altar stand on it
     if (scene.effects != nullptr) DrawVfx(*scene.effects, VfxLayer::Under);
     ELYMON_PROF_DRAW(Bodies);
     if (scene.session != nullptr) {

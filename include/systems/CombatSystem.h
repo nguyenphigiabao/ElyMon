@@ -182,6 +182,7 @@ private:
     struct Lava { Vector2 at; float radius, delay, remaining; HitPayload burn; };
     std::vector<Lava> lava_;
     float lavaTimer_ = 0.0f;
+    bool ground_ = false;  // zones and pools are ticking: they pass by a hidden unit (Unit::hiddenSince)
     std::vector<std::pair<int, float>> lifesteal_;
     std::uint32_t critRng_ = 0x2545F491u;  // critical hits (own stream: VFX randomness never changes gameplay)
 };

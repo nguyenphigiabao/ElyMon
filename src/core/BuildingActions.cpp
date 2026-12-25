@@ -131,7 +131,7 @@ void GameSession::UpdateBuildings(float dt, World& world) {
         }
         if (b.kind != BuildingKind::Spike || b.hp <= 0) continue;
         for (Unit& u : units_.MutableUnits()) {
-            if ((u.kind != UnitKind::Wild && u.kind != UnitKind::Boss) || !u.alive || u.dormant || u.wildState == WildState::Leaving) continue;
+            if ((u.kind != UnitKind::Wild && u.kind != UnitKind::Boss) || !u.alive || u.dormant || u.hiddenSince >= 0.0f || u.wildState == WildState::Leaving) continue;
             const float r = spec.radius + u.radius + spec.triggerPadding;
             if (DistanceSq(b.position, u.position) > r * r) continue;
             if (units_.Clock() < u.nextSpikeHit) continue;

@@ -13,6 +13,7 @@
 #include "gfx/Shapes.h"
 #include "render/SpriteDraw.h"
 #include "render/WorldRenderer.h"
+#include "systems/VfxKit.h"
 #include "systems/BossSystem.h"
 
 namespace elymon {
@@ -125,7 +126,6 @@ void WorldRenderer::InitInfernoArt(const AssetManager& assets) {
                  find("infernal_dragon", "wing"), find("infernal_dragon", "leg"), find("infernal_dragon", "tail"),
                  find("infernal_dragon", "tail_tip")};
     infernoAltar_ = find("inferno", "shrine");
-    infernoLava_ = find("inferno", "lava_pool");
     infernoCoal_ = find("inferno", "coal");
     infernoMeteor_ = find("inferno", "meteor");
     infernoRock_ = find("inferno", "magma_rock");
@@ -149,7 +149,7 @@ void WorldRenderer::DrawInfernoArena(Vector2 home, float r, float grow, float ti
         if (k <= 0.02f) continue;
         if (i % 4 == 1) {  // a small bubbling lava vent between the rocks
             const float pulse = 0.5f + 0.5f * std::sin(time * 2.6f + fi * 1.7f);
-            DrawSprite(assets_->Get(infernoLava_), p, (18.0f + 8.0f * Hash(fi * 2.1f)) * k, fi * 40.0f + time * 4.0f, WHITE);
+            DrawLava(p, (30.0f + 12.0f * Hash(fi * 2.1f)) * k, VfxRamp::BossDragon, 1.0e4f, 1.0e5f, time);
             BeginBlendMode(BLEND_ADDITIVE);
             Glow(assets_->Get(softGlow_), p, 46.0f * k, kLava, (0.14f + 0.1f * pulse) * grow);
             EndBlendMode();
@@ -157,7 +157,7 @@ void WorldRenderer::DrawInfernoArena(Vector2 home, float r, float grow, float ti
         }
         const float size = (40.0f + 26.0f * Hash(fi * 1.3f)) * k;
         DrawShadow({p.x + 6.0f, p.y + 6.0f}, size * 0.7f, 0.3f * grow);
-        DrawSpriteEx(assets_->Get(infernoRock_), p, size, (Hash(fi * 4.1f) - 0.5f) * 10.0f, WHITE, 1.0f, 1.0f, Hash(fi * 5.1f) > 0.5f);
+        DrawSpriteUpright(assets_->Get(infernoRock_), p, size, (Hash(fi * 4.1f) - 0.5f) * 10.0f, WHITE, 1.0f, 1.0f, Hash(fi * 5.1f) > 0.5f);
         BeginBlendMode(BLEND_ADDITIVE);
         Glow(assets_->Get(softGlow_), {p.x, p.y - size * 0.5f}, size * 0.5f, kLava,
              (0.06f + 0.05f * std::sin(time * 1.7f + fi)) * grow);
@@ -165,27 +165,12 @@ void WorldRenderer::DrawInfernoArena(Vector2 home, float r, float grow, float ti
     }
 }
 
-void WorldRenderer::DrawInfernoPatch(const BossPatch& p, float k, float fade, float time) {
-    // Molten slick: the crust turns slowly, the middle breathes, bubbles swell and pop.
-    const float breathe = 1.0f + 0.035f * std::sin(time * 2.2f + p.rotation * 3.0f);
-    DrawSprite(assets_->Get(infernoLava_), p.position, p.radius * 1.12f * k * breathe, p.rotation * kRadToDeg + time * 3.0f,
-               Tinted(WHITE, 0.95f * fade));
-    BeginBlendMode(BLEND_ADDITIVE);
-    Glow(assets_->Get(softGlow_), p.position, p.radius * 1.4f, kLava, (0.16f + 0.06f * std::sin(time * 3.1f + p.rotation)) * fade);
-    Glow(assets_->Get(softGlow_), p.position, p.radius * 0.6f, kEmber, (0.12f + 0.05f * std::sin(time * 4.3f + p.rotation)) * fade);
-    EndBlendMode();
-    for (int i = 0; i < 3; ++i) {  // a bubble swells, glows hot and pops
-        const float fi = static_cast<float>(i);
-        const float t = std::fmod(time * 0.8f + fi * 0.37f + p.rotation, 1.0f);
-        const Vector2 q = Add(p.position, Scale(FromAngle(p.rotation * 2.0f + fi * 2.3f), p.radius * (0.2f + 0.45f * Hash(fi + p.rotation))));
-        const float r = 4.0f + 9.0f * t;
-        if (t < 0.85f) {
-            gfx::FillCircleOutlined(q, r * k, 2.0f, gfx::WithAlpha(kEmber, 0.85f * fade), gfx::WithAlpha(kLavaRed, 0.9f * fade));
-            DrawCircleV({q.x - r * 0.3f, q.y - r * 0.3f}, r * 0.3f * k, gfx::WithAlpha(kHot, 0.8f * fade));
-        } else {
-            DrawRing(q, r * 1.1f, r * 1.4f, 0.0f, 360.0f, 16, gfx::WithAlpha(kEmber, (1.0f - t) * 4.0f * fade));
-        }
-    }
+// The lava of the two Inferno bosses: the owner's picture (black crust in plates, fire in the cracks), as for the Magma pets.
+void WorldRenderer::DrawLava(Vector2 at, float radius, VfxRamp ramp, float age, float life, float time) const {
+    VfxField lava = vfx::kit::LavaPool(ramp, at, radius, life);
+    lava.age = std::min(age, life);
+    lava.seed = std::fmod(std::fabs(at.x * 0.013f + at.y * 0.007f), 1.0f);
+    DrawBody(lava, time);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -214,8 +199,7 @@ void WorldRenderer::DrawInfernoWarning(const BossStrike& s, float t, float in, f
             Glow(glow, s.position, s.radius * (0.3f + 0.5f * t), kLava, (0.2f + 0.3f * t) * in);
             EndBlendMode();
             if (t > 0.55f) {  // lava rising in the middle
-                DrawSprite(assets_->Get(infernoLava_), s.position, s.radius * 0.6f * Smooth01((t - 0.55f) / 0.45f),
-                           s.seed * 57.0f, Tinted(WHITE, in));
+                DrawLava(s.position, s.radius * 0.6f * Smooth01((t - 0.55f) / 0.45f), VfxRamp::BossCinder, 1.0f, 10.0f, time);
             }
             break;
         }
@@ -305,67 +289,15 @@ void WorldRenderer::DrawInfernoWarning(const BossStrike& s, float t, float in, f
     }
 }
 
+// What a blow leaves standing: only the rock of a meteor, still hot. The rest are effects (systems/bosses/InfernoArt.cpp).
 void WorldRenderer::DrawInfernoAfter(const BossStrike& s, float k, float age, float time) {
+    if (s.look != StrikeLook::Meteor) return;
     const float fade = Clamp((s.linger - age) / 0.35f, 0.0f, 1.0f);
-    const Sprite& glow = assets_->Get(softGlow_);
-    switch (s.look) {
-        case StrikeLook::CoalImpact: {  // burning fragments scattered round a scorch mark
-            DrawCircleV(s.position, s.radius * 0.7f * k, gfx::WithAlpha(kScorch, 0.4f * fade));
-            for (int i = 0; i < 4; ++i) {
-                const float fi = static_cast<float>(i);
-                const Vector2 q = Add(s.position, Scale(FromAngle(s.seed + fi * 1.7f), s.radius * (0.2f + 0.5f * Hash(fi + s.seed)) * k));
-                DrawSprite(assets_->Get(infernoCoal_), q, (26.0f + 16.0f * Hash(fi * 3.0f + s.seed)) * k, fi * 70.0f, Tinted(WHITE, fade));
-            }
-            BeginBlendMode(BLEND_ADDITIVE);
-            Glow(glow, s.position, s.radius * 0.9f, kLava, 0.3f * fade);
-            EndBlendMode();
-            break;
-        }
-        case StrikeLook::LavaErupt:
-        case StrikeLook::SkyCrash:
-        case StrikeLook::Meteor: {  // the split ground / crater, still glowing
-            const bool rock = s.look == StrikeLook::Meteor;
-            const float size = s.radius * (s.look == StrikeLook::SkyCrash ? 1.3f : 0.95f);
-            DrawSprite(assets_->Get(infernoCrack_), s.position, size * k, s.seed * 57.0f, Tinted(WHITE, fade));
-            if (rock) {  // the meteor half buried in its crater
-                DrawShadow({s.position.x + 6.0f, s.position.y + 8.0f}, s.radius * 0.42f, 0.35f * fade);
-                DrawSprite(assets_->Get(infernoMeteor_), s.position, s.radius * 0.95f * k, s.seed * 90.0f, Tinted(WHITE, fade));
-            }
-            BeginBlendMode(BLEND_ADDITIVE);
-            Glow(glow, s.position, size * 1.1f, kLava, (0.3f + 0.1f * std::sin(time * 9.0f)) * fade);
-            Glow(glow, s.position, size * 0.45f, kHot, 0.25f * fade);
-            EndBlendMode();
-            break;
-        }
-        case StrikeLook::DragonClaw:
-        case StrikeLook::MoltenBite: {  // gouges burnt into the ground
-            const int n = s.look == StrikeLook::DragonClaw ? 3 : 2;
-            BeginBlendMode(BLEND_ADDITIVE);
-            for (int i = 0; i < n; ++i) {
-                const float a = s.angle + s.spread * 0.6f * ((static_cast<float>(i) + 0.5f) / static_cast<float>(n) - 0.5f);
-                const Vector2 p0 = Add(s.position, Scale(FromAngle(a), s.radius * 0.35f));
-                const Vector2 p1 = Add(s.position, Scale(FromAngle(a + 0.12f), s.radius * 0.92f * k));
-                DrawLineEx(p0, p1, 10.0f, gfx::WithAlpha(kLava, 0.55f * fade));
-                DrawLineEx(p0, p1, 3.5f, gfx::WithAlpha(kHot, 0.7f * fade));
-            }
-            EndBlendMode();
-            break;
-        }
-        case StrikeLook::FireBreath: {  // the cone still glowing from the fire that passed through it
-            const float a0 = (s.angle - s.spread * 0.5f) * kRadToDeg, a1 = (s.angle + s.spread * 0.5f) * kRadToDeg;
-            BeginBlendMode(BLEND_ADDITIVE);
-            DrawRing(s.position, s.inner, s.radius, a0, a1, 40, gfx::WithAlpha(kLava, 0.12f * fade));
-            EndBlendMode();
-            break;
-        }
-        case StrikeLook::TailSweep:
-        case StrikeLook::WingGust: {  // a scorched arc
-            const float a0 = (s.angle - s.spread * 0.5f) * kRadToDeg, a1 = (s.angle + s.spread * 0.5f) * kRadToDeg;
-            DrawRing(s.position, s.radius * 0.55f, s.radius * 0.95f * k, a0, a1, 48, gfx::WithAlpha(kAsh, 0.25f * fade));
-            break;
-        }
-        default: break;
-    }
+    DrawShadow({s.position.x + 6.0f, s.position.y + 8.0f}, s.radius * 0.42f, 0.35f * fade);
+    DrawSprite(assets_->Get(infernoMeteor_), s.position, s.radius * 0.95f * k, s.seed * 90.0f, Tinted(WHITE, fade));
+    BeginBlendMode(BLEND_ADDITIVE);
+    Glow(assets_->Get(softGlow_), s.position, s.radius * 0.7f, kLava, (0.3f + 0.1f * std::sin(time * 9.0f)) * fade);
+    EndBlendMode();
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -379,15 +311,9 @@ void WorldRenderer::DrawInfernoShot(const BossShot& s, float time) {
         const float grow = 1.0f + 0.35f * std::sin(kPi * t);
         DrawShadow({s.position.x + 5.0f, s.position.y + 7.0f}, s.radius * 1.3f, 0.15f + 0.2f * t);
         const Vector2 q{s.position.x, s.position.y - height};
-        BeginBlendMode(BLEND_ADDITIVE);
         const Vector2 v = Sub(s.to, s.from);
         const float a = std::atan2(v.y - std::cos(kPi * t) * 700.0f, v.x);
-        for (int i = 1; i <= 4; ++i) {  // a short trail of embers behind it
-            const Vector2 e = Sub(q, Scale(FromAngle(a), 14.0f * static_cast<float>(i)));
-            Glow(glow, e, s.radius * (1.3f - 0.22f * static_cast<float>(i)), i < 2 ? kEmber : kLava, 0.5f - 0.1f * static_cast<float>(i));
-        }
-        Glow(glow, q, s.radius * 2.6f, kLava, 0.4f);
-        EndBlendMode();
+        DrawComet(Add(q, Scale(FromAngle(a), s.radius * 0.5f)), a, s.radius * 1.15f * grow, VfxRamp::BossCinder, time, 1.7f, 0.5f, s.spin);
         // the coal itself fills ~0.3 of the sprite radius: scale it up to read at about its hit radius
         DrawSprite(assets_->Get(infernoCoal_), q, s.radius * 3.4f * grow, s.spin * s.age * kRadToDeg, WHITE);
         return;
@@ -396,19 +322,12 @@ void WorldRenderer::DrawInfernoShot(const BossShot& s, float time) {
     const Vector2 v = Sub(s.to, s.from);
     const float len = std::max(1.0f, Length(v));
     const Vector2 f = Scale(v, 1.0f / len);
-    const float deg = std::atan2(f.y, f.x) * kRadToDeg;
     const float size = s.radius * (1.45f - 0.3f * t);  // visible radius of the rock
     DrawCircleV(s.to, s.radius * (0.6f + 1.4f * t), gfx::WithAlpha(Color{20, 8, 8, 255}, 0.15f + 0.3f * t));
-    for (int i = 7; i >= 1; --i) {  // the fire trail: opaque flame colours (it must read over lava and fire too)
-        const float fi = static_cast<float>(i);
-        const Vector2 e = Sub(s.position, Scale(f, size * 0.85f * fi));
-        const float flick = 1.0f + 0.15f * std::sin(time * 30.0f + fi * 2.0f);
-        DrawSpriteEx(glow, e, size * (2.4f - 0.24f * fi) * flick, deg,
-                     gfx::WithAlpha(i < 3 ? kEmber : i < 5 ? kLava : kLavaRed, 0.85f - 0.09f * fi), 1.6f, 0.9f);
-    }
     BeginBlendMode(BLEND_ADDITIVE);
-    Glow(glow, s.position, size * 3.2f, kLava, 0.45f);
+    Glow(glow, s.position, size * 3.0f, kLava, 0.4f);
     EndBlendMode();
+    DrawComet(Add(s.position, Scale(f, size * 0.55f)), std::atan2(f.y, f.x), size * 1.05f, VfxRamp::BossDragon, time, 2.6f, 0.5f, s.spin);
     DrawSprite(assets_->Get(infernoMeteor_), s.position, size * 2.3f, s.spin * s.age * kRadToDeg, WHITE);
     BeginBlendMode(BLEND_ADDITIVE);
     Glow(glow, Add(s.position, Scale(f, size * 0.4f)), size * 1.3f, kHot, 0.35f);
@@ -435,7 +354,7 @@ void WorldRenderer::DrawCindermaw(const Boss& b, const BossDef& d, const Unit& u
     const float core = look.dying ? p.core * (1.0f - Clamp(b.stateTime / 1.5f, 0.0f, 1.0f)) : p.core;
 
     if (sink > 0.02f) {  // its magma bed
-        DrawSprite(assets_->Get(infernoLava_), u.position, R * (1.15f + 0.25f * sink), time * 2.0f, Tinted(WHITE, look.alpha));
+        if (look.alpha > 0.5f) DrawLava(u.position, R * (1.1f + 0.25f * sink), VfxRamp::BossCinder, 1.0e4f * look.alpha, 1.0e5f, time);
         BeginBlendMode(BLEND_ADDITIVE);
         Glow(glow, u.position, R * 1.6f, kLava, 0.2f * sink * look.alpha);
         EndBlendMode();

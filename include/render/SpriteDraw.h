@@ -33,6 +33,12 @@ inline void DrawSpriteEx(const Sprite& sprite, Vector2 position, float radius, f
                    rotationDegrees, tint);
 }
 
+// Art that stands upright (mushrooms, spikes, corals): `flip` turns it round sideways. mirrorY alone stands it on its head.
+inline void DrawSpriteUpright(const Sprite& sprite, Vector2 position, float radius, float leanDegrees, Color tint,
+                              float scaleX, float scaleY, bool flip) {
+    DrawSpriteEx(sprite, position, radius, flip ? 180.0f - leanDegrees : leanDegrees, tint, scaleX, scaleY, flip);
+}
+
 // Uses the sprite's own pivot (the centre for most art, the grip for tools).
 inline void DrawSprite(const Sprite& sprite, Vector2 position, float radius, float rotationDegrees, Color tint) {
     DrawSpriteAt(sprite, position, radius, rotationDegrees, tint, sprite.pivot);

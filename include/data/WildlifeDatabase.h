@@ -73,6 +73,7 @@ struct WildSpecies {
     int gold = 1;
     float shardChance = 0.0f;
     int perRegion = 4;
+    int atSea = 0;              // groups swimming in the open sea per reference area of sea (owner 2026-12-25)
     int packMin = 1;
     int packMax = 1;
     float territory = 480.0f;

@@ -54,6 +54,7 @@
 #include "systems/MythicAudio.h"
 #include "systems/MythicVfx.h"
 #include "systems/CelestialVfx.h"
+#include "systems/BossArt.h"
 #include "systems/BossAudio.h"
 #include "systems/WildlifeAudio.h"
 #include "world/World.h"
@@ -3702,10 +3703,23 @@ void TestWildlife(PetDatabase& db) {
     const int alive = wl.AliveCount(session.Units());
     // Phase 4H: four times the land, the same density (about 2 000 animals, most of them asleep far away).
     // 2026-12-13: the map is 1.5 times as wide and tall (2.25 times the land), the same density: about 6 000 animals.
-    Check(alive >= 3400 && alive <= 6400, "a new run fills the nests of all six biomes (" + std::to_string(alive) + " animals)");
-    bool inBiome = true, campClear = true, wolvesFar = true, dry = true;
+    // 2026-12-25: plus the life of the open sea.
+    Check(alive >= 3400 && alive <= 7600, "a new run fills the nests of all six biomes (" + std::to_string(alive) + " animals)");
+    bool inBiome = true, campClear = true, wolvesFar = true, dry = true, sea = true;
+    int nearShore = 0, farOut = 0, byBoss[2] = {0, 0};
+    std::vector<int> seaKinds;
     for (const WildlifeSystem::Nest& n : wl.Nests()) {
         const WildSpecies* s = wl.Species(n.species);
+        if (n.sea) {
+            sea = sea && s->swims && t.LiquidAt(n.center) == Terrain::Liquid::Sea && t.SeaFree(n.center) >= 180.0f &&
+                  Distance(n.center, t.BossSite(kCoastRegion)) >= Terrain::kBossArenaClear && Distance(n.center, t.SeaLair()) >= Terrain::kBossArenaClear;
+            nearShore += t.Water(n.center) < 700.0f ? 1 : 0;
+            farOut += t.Water(n.center) > 2000.0f ? 1 : 0;
+            byBoss[0] += Distance(n.center, t.BossSite(kCoastRegion)) < 1400.0f ? 1 : 0;
+            byBoss[1] += Distance(n.center, t.SeaLair()) < 1400.0f ? 1 : 0;
+            if (std::find(seaKinds.begin(), seaKinds.end(), n.species) == seaKinds.end()) seaKinds.push_back(n.species);
+            continue;
+        }
         inBiome = inBiome && s->LivesIn(t.Assignment()[static_cast<std::size_t>(n.region)]) && t.RegionWeight(n.center, n.region) >= 0.85f;
         campClear = campClear && Distance(n.center, camp) >= rules.campSafeRadius;
         if (s->behavior == WildBehavior::Aggressive) wolvesFar = wolvesFar && Distance(n.center, camp) >= rules.aggressiveCampDistance;
@@ -3736,7 +3750,44 @@ void TestWildlife(PetDatabase& db) {
     }
     Check(beastNests >= 1 && beastNests < wolfNests, "big beasts have fewer nests than wolves (" + std::to_string(beastNests) + " vs " +
                                                         std::to_string(wolfNests) + ")");
-    Check(dry, "no nest in water, lava or past the world border");
+    Check(dry, "no land nest in water, lava or past the world border");
+    Check(sea && seaKinds.size() == 5 && nearShore >= 20 && farOut >= 20,
+          "five kinds of sea life swim in the open sea, by the shore (" + std::to_string(nearShore) + ") and far out (" + std::to_string(farOut) + ")");
+    Check(byBoss[0] >= 8 && byBoss[1] >= 8, "both sea bosses have life around them, none in the middle of the arena (" + std::to_string(byBoss[0]) + ", " +
+                                                 std::to_string(byBoss[1]) + ")");
+    {
+        // They swim back and forth: watch the ones round the Kraken's water for a while.
+        GameSession::FrameInput still;
+        GameSession swim;
+        swim.SetWildlife(&wdb);
+        swim.Init(cfg, EquipmentConfig::Defaults(), &db, world, nullptr);
+        swim.StartNewRun(world, "otter");
+        swim.DevTeleport(Add(t.BossSite(kCoastRegion), {0.0f, 1000.0f}), world);
+        std::vector<std::pair<int, float>> path;
+        std::vector<Vector2> last;
+        for (const Unit& u : swim.Units().Units()) {
+            if (u.kind != UnitKind::Wild || !u.alive || u.nest < 0 || !swim.Wildlife().Nests()[static_cast<std::size_t>(u.nest)].sea) continue;
+            if (Distance(u.position, swim.GetPlayer().Position()) > 1500.0f) continue;
+            path.push_back({u.id, 0.0f});
+            last.push_back(u.position);
+        }
+        bool wet = true;
+        for (int i = 0; i < 60 * 15; ++i) {
+            swim.GetPlayer().Heal(1000.0f);
+            swim.Update(1.0f / 60.0f, still, world);
+            for (std::size_t k = 0; k < path.size(); ++k) {
+                const Unit* u = swim.Units().Get(path[k].first);
+                if (u == nullptr || !u->alive) continue;
+                path[k].second += Distance(u->position, last[k]);
+                last[k] = u->position;
+                wet = wet && t.SeaFree(u->position) > 0.0f;
+            }
+        }
+        int swam = 0;
+        for (const auto& p : path) swam += p.second > 300.0f ? 1 : 0;
+        Check(path.size() >= 6 && wet && swam * 10 >= static_cast<int>(path.size()) * 9,
+              "sea life keeps swimming and stays in the water (" + std::to_string(swam) + " of " + std::to_string(path.size()) + ")");
+    }
 
     // --- Level of detail: far animals sleep ---
     GameSession::FrameInput idle;
@@ -5370,6 +5421,106 @@ void TestTundraBosses(const PetDatabase& db) {
     Check(count(ItemId::BossCore) == cores + 1 && bosses.Defeats(dragon) == 1, "defeat: one Boss Core");
     Run(session, world, {}, 5.0f);
     Check(find(dragon) == nullptr && session.NearbyShrine(world) == dragon, "the altar can be used again");
+    // The breath comes out of its head (owner 2026-12-24), whatever the phase; prey under its neck makes it back off.
+    session.GetPlayer().Items().Add(ItemId::RimeCrystal, 1);
+    session.OfferSummonItem(world);
+    fight(4.0f, [] {});
+    for (int phase : {1, 3}) {
+        if (phase == 3) session.DevDamageBoss("frostwing_dragon", dd.hp * 0.7f * (1.0f + dd.defense / 100.0f), false);
+        for (int i = 0; i < 60 * 12 && find(dragon) != nullptr && (find(dragon)->state != BossState::Hunt || find(dragon)->phase != phase); ++i) fight(1.0f / 60.0f, [] {});
+        const Unit* body = find(dragon) != nullptr ? session.Units().Get(find(dragon)->unit) : nullptr;
+        if (body == nullptr) break;
+        session.DevTeleport(Add(body->position, Scale(Normalize(Sub(altar, body->position)), 190.0f)), world);
+        session.DevForceBossMove("breath");
+        int pulses = 0;
+        float off = 0.0f, nearest = 1.0e6f;
+        for (int i = 0; i < 60 * 4 && find(dragon) != nullptr; ++i) {
+            fight(1.0f / 60.0f, [] {});
+            if (find(dragon) == nullptr || find(dragon)->move != "breath" || find(dragon)->state != BossState::Act) {
+                if (pulses > 0) break;
+                continue;
+            }
+            body = session.Units().Get(find(dragon)->unit);
+            for (const BossStrike& k : bosses.Strikes()) {
+                if (k.look != StrikeLook::FrostCone || k.fired || k.delay > 1.0f / 30.0f) continue;
+                ++pulses;
+                off = std::max(off, Distance(k.position, Add(body->position, Scale(FromAngle(body->facing), dd.artRadius * 1.9f))));
+                nearest = std::min(nearest, Distance(k.position, body->position));
+            }
+        }
+        Check(pulses >= 5 && nearest > dd.artRadius * 1.6f && off < 60.0f,
+              "phase " + std::to_string(phase) + ": every gust of the breath starts at the head (" + std::to_string(nearest) + " from the body, " +
+                  std::to_string(off) + " off the head)");
+    }
+    // Glacial Dominion (owner, 2026-12-24): one sheet of ice round the dragon. It is still in phase 3 here.
+    for (int i = 0; i < 60 * 12 && find(dragon) != nullptr && find(dragon)->state != BossState::Hunt; ++i) fight(1.0f / 60.0f, [] {});
+    if (const Unit* body = find(dragon) != nullptr ? session.Units().Get(find(dragon)->unit) : nullptr; body != nullptr) {
+        session.DevForceBossMove("glacier");
+        const BossMove& m = *dd.Move("glacier");
+        const Vector2 mid = body->position;
+        session.DevTeleport(Add(mid, {0.0f, m.radius - 40.0f}), world);
+        int warned = 0, blasts = 0;
+        std::size_t sheets = 0;
+        float life = 0.0f, grew = 1.0e6f, near = 1.0e6f, open = 0.0f;
+        bool frozen = false, slowed = true;
+        int bitten = 0, off = 0;
+        for (int i = 0; i < 60 * 12 && find(dragon) != nullptr; ++i) {
+            fight(1.0f / 60.0f, [] {});
+            int w = 0, n = 0;
+            for (const BossStrike& k : bosses.Strikes()) {
+                if (k.look != StrikeLook::IceField || k.fired) continue;
+                (k.quiet ? n : w) += 1;
+                near = std::min(near, m.radius - Distance(k.position, mid));
+                open = std::max(open, Distance(k.position, find(dragon) != nullptr ? find(dragon)->home : altar) + k.radius);
+            }
+            warned = std::max(warned, w);
+            blasts = std::max(blasts, n);
+            const BossPatch* ice = nullptr;
+            std::size_t count = 0;
+            for (const BossPatch& p : bosses.Patches())
+                if (p.look == BossPatch::Look::Ice) { ice = &p; ++count; }
+            sheets = std::max(sheets, count);
+            if (ice == nullptr) {
+                if (life > 0.0f) break;
+                continue;
+            }
+            life = std::max(life, ice->life);
+            grew = std::min(grew, ice->Reach());
+            frozen = frozen || session.GetPlayer().Status().Find(StatusType::Freeze) != nullptr;
+            // The sheet's own bite is far smaller than any blow; the dragon goes on throwing hail and frost meanwhile.
+            const float lost = session.GetPlayer().MaxHp() - session.GetPlayer().Hp();
+            bool other = false;
+            for (const BossPatch& p : bosses.Patches()) other = other || (p.look != BossPatch::Look::Ice && Distance(p.position, session.GetPlayer().Position()) < p.radius);
+            const bool bite = lost > 0.0f && lost < 20.0f && !other;
+            if (ice->age < 3.0f) {
+                bitten += bite ? 1 : 0;
+                slowed = slowed && (ice->age < 0.8f || session.GetPlayer().Status().Find(StatusType::Chill) != nullptr);
+                session.DevTeleport(Add(ice->position, {0.0f, ice->radius - 60.0f}), world);
+            } else {
+                off += bite && ice->age > 3.1f ? 1 : 0;
+                session.DevTeleport(Add(ice->position, {0.0f, ice->radius + 60.0f}), world);
+            }
+        }
+        Check(warned == 1 && blasts == 3 && near > 300.0f, "glacial dominion: one warning circle round the dragon, then the ice runs out in three waves");
+        Check(open < bosses.ArenaRadius() + 80.0f, "the field always leaves open ground in the arena (" + std::to_string(open) + ")");
+        Check(sheets == 1 && life >= 6.0f && grew < m.radius * 0.5f, "one single sheet of ice spreads from the dragon and stays (" + std::to_string(life) + " s)");
+        Check(frozen && slowed && bitten >= 3 && off == 0, "caught in it: frozen at once; on the ice: slowed and bitten; off it: nothing (" + std::to_string(bitten) + ", " + std::to_string(off) + ")");
+    }
+    bool own = false;  // nothing forced: it uses it by itself once it is ready again
+    for (int i = 0; i < 60 * 40 && !own && find(dragon) != nullptr; ++i) fight(1.0f / 60.0f, [&] { own = find(dragon) != nullptr && find(dragon)->state == BossState::Windup && find(dragon)->move == "glacier"; });
+    Check(own, "from phase 2 on the dragon uses Glacial Dominion by itself");
+    // Boss Test kit: every weapon, 10 000 Gold, all 30 + 18 pets.
+    session.DevBossKit("frostwing_dragon");
+    bool weapons = true;
+    for (int w = 1; w <= kWeaponCount; ++w) weapons = weapons && count(GetWeaponDef(static_cast<WeaponKind>(w)).item) == 1;
+    for (ItemId id : {ItemId::SerpentFang, ItemId::ExecutionCleaver, ItemId::Sword, ItemId::Bow, ItemId::AppleCrossbow}) weapons = weapons && count(id) >= 1;
+    int pets = 0;
+    for (const PetData& p : db.Pets()) {
+        session.DevSwapPet(p.id, world);
+        pets += session.ActivePet().Valid() && session.ActivePet().Data()->id == p.id ? 1 : 0;
+    }
+    Check(weapons && session.GetPlayer().Items().gold == 10000 && session.GetPlayer().Level() == 50, "Boss Test: every weapon, 10 000 Gold, Lv 50");
+    Check(pets == 48, "Boss Test: any of the 48 pets at once (" + std::to_string(pets) + ")");
 }
 
 void TestDunesBosses(const PetDatabase& db) {
@@ -6237,8 +6388,25 @@ void TestShadowBosses(const PetDatabase& db) {
     Check(rends >= 2, "rend: two claw swipes, left then right");
 
     // Shadow split: shades circle the prey with it; a hit on the real one reveals it.
-    for (int i = 0; i < 60 * 4 && find(dusk) != nullptr && find(dusk)->state != BossState::Hunt; ++i) fight(1.0f / 60.0f, [] {});
+    for (int i = 0; i < 60 * 12 && find(dusk) != nullptr && find(dusk)->state != BossState::Hunt; ++i) fight(1.0f / 60.0f, [] {});
+    // Fire and poison eating it never give the real one away (owner 2026-12-25): the split washes them off, and
+    // nothing but a direct hit finds it.
+    auto burnIt = [&](const Boss& b) {
+        UnitSystem& units = const_cast<UnitSystem&>(session.Units());
+        units.ApplyStatus(b.unit, StatusType::Burn, 8.0f, 20.0f);
+        units.ApplyStatus(b.unit, StatusType::Poison, 8.0f, 20.0f, 0.0f, 5);
+        units.ApplyStatus(b.unit, StatusType::Inferno, 8.0f, 60.0f);
+    };
+    auto dirty = [&](const Boss& b) {
+        const StatusEffects& st = session.Units().Get(b.unit)->status;
+        return st.Has(StatusType::Burn) || st.Has(StatusType::Poison) || st.Has(StatusType::Inferno);
+    };
+    if (find(dusk) != nullptr) burnIt(*find(dusk));
+    const bool wasBurning = find(dusk) != nullptr && dirty(*find(dusk));
     session.DevForceBossMove("split");
+    int hiddenFrames = 0;
+    bool clean = true;
+    float hiddenHp = 0.0f, lostHidden = 0.0f;
     int shades = 0;
     bool shadesSafe = true, hit = false, revealed = false, shadesGone = false;
     float revealFor = 0.0f, revealTaken = 0.0f;
@@ -6255,6 +6423,22 @@ void TestShadowBosses(const PetDatabase& db) {
         }
         shades = std::max(shades, n);
         if (n >= 2 && !hit && b->state == BossState::Act && b->move == "split") {
+            const Unit* body = session.Units().Get(b->unit);
+            if (hiddenFrames == 0) hiddenHp = body->hp;
+            clean = clean && !dirty(*b);
+            lostHidden = std::max(lostHidden, hiddenHp - body->hp);
+            if (hiddenFrames % 10 == 0) {
+                burnIt(*b);
+                GroundZone lava;
+                lava.element = Element::Fire;
+                lava.position = body->position;
+                lava.radius = 200.0f;
+                lava.duration = lava.remaining = 0.5f;
+                lava.tickInterval = 0.05f;
+                lava.tick.damage = 40.0f;
+                const_cast<CombatSystem&>(session.Combat()).AddZone(lava);
+            }
+            if (++hiddenFrames < 45) return;
             session.DevDamageBoss("duskweaver", 100.0f, false);
             hit = true;
         }
@@ -6266,6 +6450,9 @@ void TestShadowBosses(const PetDatabase& db) {
         }
     });
     Check(shades >= wd.moves[3].count && shadesSafe, "split: shades appear, and a hit on a shade is not a hit on Duskweaver");
+    Check(wasBurning && clean && lostHidden <= 0.0f && hiddenFrames >= 45,
+          "split: burning and poison are washed off and neither they nor fire on the ground find the real one (" + std::to_string(hiddenFrames) + " frames, " +
+              std::to_string(wasBurning) + std::to_string(clean) + ", " + std::to_string(lostHidden) + ")");
     Check(revealed && shadesGone && revealFor >= 2.0f && revealTaken >= 1.3f, "hitting the real one: shades vanish, REVEALED for 2 s+ at x1.3");
     Check(saw("step") && saw("web") && saw("rend") && saw("split"), "step, web, rend and split all run");
 
@@ -6332,6 +6519,23 @@ void TestShadowBosses(const PetDatabase& db) {
         session.DevDamageBoss("mycelium_king", raw, false);
         return before - session.Units().Get(find(king)->unit)->hp;
     };
+    {
+        // A Shop weapon reaches the nests, the sporelings and the shades like any other enemy.
+        const int nest = find(king)->nodes[0];
+        const Vector2 at = session.Units().Get(nest)->position;
+        session.DevGiveWeapon(WeaponKind::Greatsword, true);
+        const float full = session.Units().Get(nest)->hp;
+        GameSession::FrameInput swing;
+        swing.aimWorld = at;
+        for (int i = 0; i < 60 * 3 && session.Units().Get(nest) != nullptr && session.Units().Get(nest)->hp >= full; ++i) {
+            session.GetPlayer().Heal(1000.0f);
+            session.DevTeleport(Add(at, Scale(Normalize(Sub(at, ring)), 95.0f)), world);
+            swing.useHeld = swing.usePressed = i % 40 == 0;
+            session.Update(1.0f / 60.0f, swing, world);
+        }
+        Check(session.Units().Get(nest) == nullptr || session.Units().Get(nest)->hp < full, "a Shop weapon cuts a spore nest");
+        session.DevTeleport(Add(ring, {0.0f, 480.0f}), world);
+    }
     const float plain = 500.0f * 100.0f / (100.0f + kd.defense);
     Check(std::fabs(dealt(500.0f) - plain * (1.0f - kd.armor)) < 1.0f, "while the nests stand the King shrugs most damage off");
     session.DevDamageBoss("mycelium_king", 1.0e6f, true);
@@ -6711,6 +6915,36 @@ void TestBossBuffs(const PetDatabase& db) {
     Check(rush.stun, "Thorn Colossus: Rush tramples and stuns");
     const Seen rime = watch("rimefang", "snowball", 14.0f);
     Check(rime.chill && rime.freeze, "Rimefang: frost stacks slow, four of them freeze");
+    // Frostwing Dragon (owner 2026-12-25): any blow of it freezes at once, then it cannot freeze again at once.
+    const Seen claw = watch("frostwing_dragon", "claw", 5.0f);
+    Check(claw.freeze, "Frostwing Dragon: a single blow freezes the player");
+    {
+        bool once = true;
+        for (const char* mv : {"claw", "tail", "breath", "pillars", "dive", "hail", "nova", "glacier"}) {
+            const BossMove* m = def("frostwing_dragon")->Move(mv);
+            once = once && m != nullptr && m->frost >= BossSystem::kFrostToFreeze;
+        }
+        Check(once, "every attack of the Frostwing Dragon freezes at once");
+        GameSession s;
+        fresh(s);
+        s.DevSpawnBoss("frostwing_dragon", world);
+        Run(s, world, {}, 4.0f);
+        int freezes = 0;
+        float thawed = 100.0f, tightest = 100.0f;
+        bool was = false;
+        for (int i = 0; i < 60 * 20; ++i) {
+            s.GetPlayer().Heal(10000.0f);
+            Tap(s, world, {});
+            const bool now = s.GetPlayer().Status().Has(StatusType::Freeze);
+            if (now && !was) {
+                if (freezes++ > 0) tightest = std::min(tightest, thawed);
+            }
+            thawed = now ? 0.0f : thawed + 1.0f / 60.0f;
+            was = now;
+        }
+        Check(freezes >= 2 && tightest >= BossSystem::kFreezeGuard - 0.2f,
+              "freezes never chain: " + std::to_string(freezes) + " in 20 s, at least " + std::to_string(tightest) + " s between them");
+    }
     // Stun cannot chain: a guard window follows every stun.
     {
         GameSession s;
@@ -9016,6 +9250,108 @@ void TestVfxFoundation() {
 }
 
 // Every skill of the 30 Base Pets and the 18 Mythical Pets draws something, nothing it draws is broken, and all of it ends.
+// The 12 biome bosses (VFX overhaul, phase 5): every blow has a picture, it is sane, it ends, and it keeps the owner's rules.
+void TestBossEffects() {
+    using L = StrikeLook;
+    static const struct { const char* boss; std::vector<L> looks; } kArt[] = {
+        {"ancient_treant", {L::Gore, L::Slam, L::Log, L::RootSpike, L::Grasp, L::RootRing}},
+        {"frostwing_dragon", {L::Bite, L::Erupt, L::Snowball, L::Claw, L::Tail, L::FrostCone, L::IcePillar, L::Hail, L::Crash, L::FrostRing, L::IceField}},
+        {"mycelium_king", {L::Rend, L::ShadowRise, L::Pounce, L::Lash, L::SporePop, L::FungalRing, L::Sprout}},
+        {"thorn_colossus", {L::SandBreak, L::SandLane, L::Sandstorm, L::AmberRing, L::Awakening, L::ThornBloom, L::SolarHammer}},
+        {"abyssal_kraken", {L::TideWing, L::TideWave, L::Undertow, L::Whirlpool, L::Breach, L::Ripple, L::TentacleSlam, L::TentacleSweep, L::InkSplash, L::Geyser, L::Tsunami}},
+        {"infernal_dragon", {L::MoltenBite, L::CoalImpact, L::LavaErupt, L::HeatWave, L::DragonClaw, L::TailSweep, L::WingGust, L::FireBreath, L::Meteor, L::LavaFlood, L::SkyCrash}},
+    };
+    int blows = 0, seen = 0, sane = 0, ended = 0, broken = 0;
+    std::string silent, spoilt, liquid, unsafe, warned;
+    const auto over = [](const EffectsSystem& fx) { return fx.AliveParticles() == 0 && fx.Fields().empty() && fx.Breaks().empty() && fx.Bolts().empty(); };
+    const auto good = [](const EffectsSystem& fx) {
+        bool ok = true;
+        for (const VfxField& f : fx.Fields()) ok = ok && std::isfinite(f.position.x + f.position.y + f.rotation + f.a + f.b) && f.size > 0.0f && f.size < 1500.0f && f.life > 0.0f && f.life < 6.0f && f.alpha > 0.0f;
+        for (const Particle& p : fx.Particles()) ok = ok && (!p.alive || (std::isfinite(p.position.x + p.position.y + p.velocity.x) && p.maxLife > 0.0f));
+        return ok;
+    };
+    for (const auto& art : kArt) for (L look : art.looks) for (StrikeShape shape : {StrikeShape::Circle, StrikeShape::Cone, StrikeShape::Lane, StrikeShape::Ring}) for (int q : {0, 3}) {
+        if (look == L::LavaFlood && shape == StrikeShape::Cone) continue;  // the quarter's warning
+        BossStrike s;
+        s.look = look;
+        s.shape = shape;
+        s.position = {500.0f, 400.0f};
+        s.angle = 0.4f;
+        s.radius = 260.0f;
+        s.inner = shape == StrikeShape::Ring || look == L::TideWave ? 170.0f : 0.0f;
+        s.length = look == L::FireBreath || look == L::FrostCone ? 90.0f : 420.0f;  // the breaths: where the jaws are, inside their reach
+        s.half = 90.0f;
+        s.spread = 1.6f;
+        s.damage = 50.0f;
+        const std::string name = std::string(art.boss) + " " + std::to_string(static_cast<int>(look));
+        EffectsSystem fx;
+        fx.SetQuality(q);
+        bossvfx::StrikeArt(fx, s, art.boss);
+        ++blows;
+        if (shape == StrikeShape::Ring) for (const VfxField& f : fx.Fields()) {  // the crest of a ring starts inside its band: the safe middle stays clear
+            const bool ring = look == L::RootRing || look == L::FrostRing || look == L::IceField || look == L::AmberRing || look == L::Awakening || look == L::Ripple || look == L::HeatWave;
+            if (ring && f.shape == FieldShape::Front && f.size > s.radius * 0.8f && f.b * 0.9f * f.size < s.inner) unsafe = name;
+        }
+        fx.Update(1.0f / 60.0f);
+        if (!fx.Fields().empty() && fx.AliveParticles() > 0) ++seen; else if (silent.empty()) silent = name;
+        if (good(fx)) ++sane; else spoilt = name;
+        if (!fx.Breaks().empty()) {
+            if (look == L::SolarHammer && shape == StrikeShape::Cone) ++broken; else broken += 1000;
+        }
+        for (const VfxField& f : fx.Fields()) if (f.layer == static_cast<std::uint8_t>(VfxLayer::Ground) && f.shape != FieldShape::Stain) liquid = name;
+        for (int i = 0; i < 300 && !over(fx); ++i) fx.Update(1.0f / 30.0f);
+        ended += over(fx) ? 1 : 0;
+        s.damage = 0.0f;  // a warning only: nothing goes off
+        fx.Clear();
+        bossvfx::StrikeArt(fx, s, art.boss);
+        if (look != L::LavaFlood && !(over(fx) && fx.Fields().empty())) warned = name;
+        s.damage = 50.0f;  // Celestials have art of their own (CelestialVfx)
+        bossvfx::StrikeArt(fx, s, "verdant_small");
+        if (look != L::LavaFlood && !over(fx)) warned = name + " celestial";
+    }
+    Check(blows > 400 && seen == blows, "VFX: every blow of every biome boss shows something, on Low and on Ultra (" + silent + ")");
+    Check(sane == blows && ended == blows, "VFX: the bosses' effects hold no bad numbers and all end (" + std::to_string(sane) + "/" + std::to_string(ended) + "/" + std::to_string(blows) + " " + spoilt + ")");
+    Check(broken == 2, "VFX: of the bosses only the Colossus' Sun Hammer breaks the ground (" + std::to_string(broken) + ")");
+    Check(liquid.empty(), "VFX: nothing a boss' blow leaves on the ground is liquid, only soft stains (" + liquid + ")");
+    Check(unsafe.empty(), "VFX: the crest of a ring attack never runs over its safe middle (" + unsafe + ")");
+    Check(warned.empty(), "VFX: a mere warning does not go off, a Celestial keeps its own art (" + warned + ")");
+
+    BossDatabase defs;
+    defs.Load(Paths::Data("bosses.json"));
+    std::set<int> ramps;
+    for (const BossDef& d : defs.Bosses()) if (d.tier != BossTier::Celestial) ramps.insert(static_cast<int>(bossvfx::BossRamp(d.id)));
+    Check(ramps.size() == 12 && ramps.count(static_cast<int>(VfxRamp::White)) == 0, "VFX: every biome boss has colours of its own");
+
+    EffectsSystem fx;  // what flies and what is left behind, for four seconds
+    fx.SetQuality(3);
+    bool ok = true;
+    for (int i = 0; i < 240; ++i) {
+        for (int k = 0; k <= static_cast<int>(BossShot::Look::Crystal); ++k) {
+            BossShot shot;
+            shot.look = static_cast<BossShot::Look>(k);
+            shot.to = {600.0f, 200.0f};
+            shot.velocity = {300.0f, 80.0f};
+            shot.position = Scale(shot.velocity, i / 60.0f);
+            shot.age = i / 60.0f;
+            shot.life = 4.0f;
+            bossvfx::ShotTick(fx, shot, "cindermaw", 1.0f / 60.0f);
+        }
+        for (int k = 0; k <= static_cast<int>(BossPatch::Look::Ice); ++k) {
+            BossPatch patch;
+            patch.look = static_cast<BossPatch::Look>(k);
+            patch.radius = 90.0f;
+            patch.life = 8.0f;
+            patch.age = i / 60.0f;
+            bossvfx::PatchTick(fx, patch, 1.0f / 60.0f);
+        }
+        fx.Update(1.0f / 60.0f);
+        ok = ok && good(fx);
+    }
+    const bool alive = fx.AliveParticles() > 0;
+    for (int i = 0; i < 240 && !over(fx); ++i) fx.Update(1.0f / 30.0f);
+    Check(ok && alive && over(fx), "VFX: the bosses' shots and patches trail effects that end");
+}
+
 void TestPetEffects(const PetDatabase& db) {
     using namespace vfx;
     const Vector2 P{100.0f, 100.0f}, T{300.0f, 140.0f};
@@ -9389,6 +9725,7 @@ int main() {
     if (const char* only = std::getenv("ELYMON_TEST_ONLY"); only != nullptr && std::string(only) == "vfx") {
         TestVfxFoundation();
         TestPetEffects(db);
+        TestBossEffects();
         std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
         return g_failures == 0 ? 0 : 1;
     }
@@ -9407,6 +9744,7 @@ int main() {
     if (mine()) TestPetProgression(db);
     if (mine()) TestVfxFoundation();
     if (mine()) TestPetEffects(db);
+    if (mine()) TestBossEffects();
     if (mine()) TestStatusEffects();
     if (mine()) TestItemsAndPet(db);
     if (mine()) TestEverySkillCasts(db);

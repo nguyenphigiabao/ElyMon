@@ -5,6 +5,7 @@
 #include "core/MathUtils.h"
 #include "entities/Player.h"
 #include "systems/BossBrain.h"
+#include "systems/BossArt.h"
 #include "systems/BossVfx.h"
 #include "systems/EffectsSystem.h"
 #include "world/World.h"
@@ -232,7 +233,7 @@ void BossBrain::Dunes(BossSystem& s, Boss& b, int slot, float dt, const Ctx& ctx
             b.step = 0;
             b.exposed = b.exposedTotal = d.exposedSeconds;
             s.SetState(b, BossState::Stagger, b.exposed);
-            bossvfx::Roar(*ctx.effects, u.position, u.radius, kSun);
+            bossvfx::Roar(*ctx.effects, u.position, u.radius, bossvfx::BossRamp(d.id));
             const Vector2 core = Add(u.position, {0.0f, -22.0f * d.artRadius / 120.0f});
             bossvfx::AmberFlash(*ctx.effects, core, 70.0f, 10);
             bossvfx::Steam(*ctx.effects, core, 30.0f, 10);
@@ -251,7 +252,7 @@ void BossBrain::Dunes(BossSystem& s, Boss& b, int slot, float dt, const Ctx& ctx
         b.phase = phase;
         b.enraged = !main || phase == 3;
         b.move = "roar";
-        bossvfx::Roar(*ctx.effects, u.position, u.radius, kSun);
+        bossvfx::Roar(*ctx.effects, u.position, u.radius, bossvfx::BossRamp(d.id));
         ctx.effects->Sound(d.roarSound.c_str(), u.position, 5, 1);
         report.events.push_back({BossSystem::Event::Kind::Phase, b.def, phase});
         s.SetState(b, BossState::Recover, 1.2f);

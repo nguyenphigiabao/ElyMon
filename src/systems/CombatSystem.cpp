@@ -144,7 +144,7 @@ void CombatSystem::RemapProps(const std::vector<int>& remap) {
 
 void CombatSystem::ApplyHit(int unitId, const HitPayload& h, Vector2 from, UnitSystem& units, EffectsSystem& effects) {
     const Unit* u = units.Get(unitId);
-    if (u == nullptr || !u->alive) return;
+    if (u == nullptr || !u->alive || (ground_ && u->hiddenSince >= 0.0f)) return;
     const Vector2 target = u->position;
     if (h.damage > 0.0f) {
         float damage = h.damage;
@@ -425,7 +425,9 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
             p.velocity = Scale(to, p.speed / std::max(1.0f, dist));
         } else if (p.homingUnit >= 0) {
             const Unit* u = units.Get(p.homingUnit);
-            if (u != nullptr && u->alive) {
+            if (u != nullptr && u->hiddenSince >= 0.0f && p.age > units.Clock() - u->hiddenSince) {
+                p.homingUnit = -1;  // fired before its prey hid among its shades: it flies straight on
+            } else if (u != nullptr && u->alive) {
                 const Vector2 to = Sub(u->position, p.position);
                 p.velocity = Scale(Normalize(to), p.speed);
             }
@@ -587,6 +589,7 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
     projectiles_.erase(std::remove_if(projectiles_.begin(), projectiles_.end(), [](const Projectile& p) { return !p.alive; }),
                        projectiles_.end());
 
+    ground_ = true;
     for (GroundZone& z : zones_) {
         const vfx::BeastSignature signature(z.signature);  // whose ground it is (visual only)
         if (z.followPet) {  // Mythical Quake: Stone Fortress / Fortress Shell ride with their pet
@@ -710,6 +713,7 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
         pool.remaining -= dt;
     }
     lava_.erase(std::remove_if(lava_.begin(), lava_.end(), [](const Lava& pool) { return pool.remaining <= 0.0f; }), lava_.end());
+    ground_ = false;
     return events;
 }
 

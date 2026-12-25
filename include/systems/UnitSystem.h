@@ -44,6 +44,7 @@ struct Unit {
     bool aquatic = false;     // sea creature (Azure Coast bosses): open water is its ground, land blocks it
     float damageTaken = 1.0f;   // Phase 4G: bark armour < 1, exposed heart > 1, 0 = cannot be hurt now
     int ownerUnit = -1;         // BossPart: the boss it belongs to
+    float hiddenSince = -1.0f;  // >= 0: Duskweaver and its shades since this UnitSystem clock; no status sticks, only a fresh direct hit finds it
     float respawnTimer = 0.0f;
     StatusEffects status;
     float hitFlash = 0.0f;

@@ -236,6 +236,30 @@ void GameSession::DevCelestialKit() {
     player_.Heal(player_.MaxHp());
 }
 
+void GameSession::DevBossKit(const std::string& id) {
+    const BossDef* d = bosses_.Enabled() ? bosses_.Def(bosses_.Database()->IndexOf(id)) : nullptr;
+    if (d == nullptr) return;
+    DevArsenal();
+    DevOwnAllPets();
+    Inventory& inv = player_.Items();
+    inv.gold = 10000;
+    inv.Add(ItemId::Meat, 50);
+    inv.Add(ItemId::HealingSalve, 10);
+    inv.Add(ItemId::Feather, 80);
+    inv.Add(ItemId::ElementalShard, 12);
+    inv.Add(ItemId::GuardianEmblem, 1);
+    inv.Add(ItemId::CelestialShard, 32);
+    inv.Add(ItemId::ElementalCore, 5);
+    inv.Add(ItemId::CrystalEssence, 1);
+    if (const ItemId call = BossSystem::SummonItem(*d); call != ItemId::None) inv.Add(call, 3);
+    if (d->aquatic) DevWaterGear();  // the sea bosses are fought out on the water
+    if (d->enrageShield > 0.0f) {    // its Amber Armor calls for the Execution Cleaver: in hand from the start
+        DevSwapHotbar();
+        SelectSlot(1);
+    }
+    notifications_.Push("1-9: weapons, K: the other seven.  P: swap to any of the 48 pets", Color{150, 220, 255, 255}, 10.0f);
+}
+
 void GameSession::DevWaterGear() {
     player_.Items().gear[static_cast<std::size_t>(GearSlot::Boots)] = ItemId::DuckFeedBoots;
     petGear_[static_cast<std::size_t>(PetGearSlot::Accessory)] = ItemId::PetFloat;

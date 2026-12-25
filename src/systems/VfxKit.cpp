@@ -49,10 +49,10 @@ void Blast(EffectsSystem& fx, Vector2 at, float radius, VfxRamp ramp, const Look
     fx.Field(f);
 }
 
-void Front(EffectsSystem& fx, Vector2 at, float radius, VfxRamp ramp, const Look& look, float angle, float spread, float thick) {
+void Front(EffectsSystem& fx, Vector2 at, float radius, VfxRamp ramp, const Look& look, float angle, float spread, float thick, float start) {
     VfxField f = Base(FieldShape::Front, at, radius, ramp, look);
     f.a = thick;
-    f.b = 0.15f;
+    f.b = start;
     f.c = spread > 0.0f && spread < kTau - 0.01f ? Part(spread) : 0.0f;
     f.rotation = f.c > 0.0f ? angle : fx.RandomUnit() * kTau;
     fx.Field(f);
@@ -124,6 +124,11 @@ Kin KinOf(VfxRamp r) {
         constexpr Kin kMythical[] = {Kin::Fire, Kin::Ice, Kin::Water, Kin::Volt, Kin::Earth, Kin::Poison};
         return kMythical[(static_cast<int>(r) - static_cast<int>(R::PhoenixGold)) / 3];
     }
+    if (r >= R::BossBriar && r <= R::BossDragon) {
+        if (r == R::BossDusk) return Kin::Ink;
+        constexpr Kin kBiome[] = {Kin::Leaf, Kin::Ice, Kin::Poison, Kin::Earth, Kin::Water, Kin::Fire};
+        return kBiome[(static_cast<int>(r) - static_cast<int>(R::BossBriar)) / 2];
+    }
     if (r <= R::MoltenSkin || r == R::StaffFire) return Kin::Fire;
     if (r <= R::Aurora || r == R::StaffIce || r == R::Snow) return Kin::Ice;
     if (r == R::OctoInk) return Kin::Ink;
@@ -160,6 +165,14 @@ VfxField LavaPool(VfxRamp ramp, Vector2 at, float radius, float life) {
     f.a = Clamp(0.34f / life, 0.0f, 0.5f);
     f.b = Clamp(0.8f / life, 0.0f, 0.5f);
     f.c = f.size / 600.0f;
+    return f;
+}
+
+VfxField IceSheet(VfxRamp ramp, Vector2 at, float radius, float life, float grow) {
+    VfxField f = Base(FieldShape::Ice, at, radius / 0.80f, ramp, {life, 0.0f, 1.0f, 0.0f, 0.0f, static_cast<int>(VfxLayer::Ground)});
+    f.a = Clamp(grow / life, 0.0f, 0.5f);
+    f.b = Clamp(1.1f / life, 0.0f, 0.5f);
+    f.c = f.size / 1200.0f;
     return f;
 }
 
@@ -343,11 +356,11 @@ void StandAll(EffectsSystem& fx, VfxSprite sprite, std::vector<Post> posts, floa
     }
 }
 
-void Stand(EffectsSystem& fx, VfxSprite sprite, Vector2 at, float size, float tilt, float life, float rise, Color tint) {
+void Stand(EffectsSystem& fx, VfxSprite sprite, Vector2 at, float size, float tilt, float life, float rise, Color tint, VfxLayer layer) {
     Mark(fx, VfxSprite::SoftGlow, at, size * 0.75f, 0.0f, Color{16, 14, 22, 255}, life, VfxLayer::Under, 1.0f, VfxBlend::Alpha, 0.5f);  // its shadow
     VfxSpec s;
     s.sprite = sprite;
-    s.layer = VfxLayer::Over;
+    s.layer = layer;
     s.color0 = s.color1 = s.color2 = tint;
     s.alpha0 = 1.0f;
     s.alpha1 = std::max(1.0f, life * 1.1f);  // clamped when drawn: it stands whole and goes in its last half second

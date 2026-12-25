@@ -58,9 +58,24 @@ Thưởng: 850 EXP, 160 Gold, 3 Shard, 4 Hide, 3 Fang, **1 Rime Crystal**.
 26 000 HP, DEF 35, **Frost Altar** cố định trong vùng Tundra (minimap ghi chữ xanh băng). Đứng cạnh đền, bấm **G** để dâng 1 Rime Crystal; rồng lượn từ trời xuống. Bãi đấu viền bằng cọc băng; rời bãi thì rồng bay đi.
 
 - **Điểm yếu / cửa phản công:** khi đang bay rồng chỉ nhận **30 %** sát thương. Sau cú Dive nó **đâm xuống đất (GROUNDED!)**, trái tim băng lộ ra 4,5 s, nhận ×1,6. Sau Claw/Tail/Breath/Pillars cũng có khoảng hồi đòn để đánh.
-- **Giai đoạn 1:** Claw (vuốt), Tail (quét đuôi khi người chơi ở phía sau), Breath (thở băng hình quạt, 5 nhịp, làm chậm), Pillars (hàng cột băng mọc theo làn).
+- **Giai đoạn 1:** Claw (vuốt), Tail (quét đuôi khi người chơi ở phía sau), Breath (thở băng hình quạt, 5 nhịp, làm chậm; từ 2026-12-24 xoè ra từ đầu rồng, tầm 620 tính từ đầu, mục tiêu ở sát thân thì rồng lùi lại khi lấy hơi), Pillars (hàng cột băng mọc theo làn).
 - **Giai đoạn 2 (66 %):** thêm Dive (bay lên, khoá làn + vòng rơi, bổ nhào 1500, đâm đất) và Hail (bay lơ lửng, mưa băng rơi trong bãi, có vòng báo).
+- **Glacial Dominion (từ giai đoạn 2, 2026-12-25):** chiêu tất sát diện rộng, như Lava Dominion của Infernal Dragon nhưng quanh thân rồng. Báo 1,8 s bằng vùng đỏ bán kính 560; rồng giáng xuống, một mảng băng lan ra tới rìa trong 0,7 s, tinh thể băng đâm lên theo ba đợt. Trúng: 120 sát thương, bị đóng băng ngay 1,6 s (mỗi mục tiêu một lần). Mảng băng ở lại 7 s: chậm 45 %, 10 sát thương mỗi 0,6 s, tích băng; thôi gây hại ở 0,9 s cuối khi đang vỡ. Hồi 18 s. Tâm mảng băng được kéo về phía giữa bãi nên lúc nào cũng còn đất trống để thoát. Sau đòn rồng hở 1,5 s. Số liệu là số thử.
 - **Giai đoạn 3 (33 %):** thêm Nova (3 vòng băng nở), Breath quét ngang, ra đòn nhanh hơn.
+
+**Ngang tầm Infernal Dragon (chủ dự án yêu cầu 2026-12-25; số thử):**
+
+| Chiêu | Sát thương | Quy mô |
+|---|---|---|
+| Claw | 110 → 120 | tầm 330 → 390, góc 120° → 130° |
+| Tail | 96 → 134 | tầm 410 → 480, góc 170° → 200° |
+| Breath | 5 × 31 → 6 × 28 | tầm 620 → 700, góc 70° → 76° |
+| Pillars | 94 → 110 | 1 → 3 hàng cột (giai đoạn 3: 5), dài 900 → 1000, rộng 64 → 74 |
+| Dive | 134 → 150 | vòng rơi 210 → 250 |
+| Hail | 77 → 100 | mỗi viên 92 → 105 |
+| Nova | 101 → 110 | vòng băng dày 140 → 160 |
+
+- **Mỗi đòn đánh trúng là đóng băng ngay** 1,6 s (`"frost": 4` = đủ stack trong một đòn), cả người chơi lẫn pet. Sau khi tan băng có 2,5 s (`BossSystem::kFreezeGuard`) chỉ bị chậm chứ không bị đóng băng lại, để không bị khoá đứng im tới chết. Vũng băng trên đất vẫn cộng dồn như cũ. Rimefang không đổi (đủ 4 lần mới đóng băng).
 
 Thưởng: 3200 EXP, 550 Gold, 10 Shard, 60 Stone, 6 Chitin, **1 Boss Core**.
 
@@ -74,6 +89,8 @@ Theo ảnh lineup: sói bóng tối bị tha hoá, lông tím sẫm dựng gai, 
 | Shadow Step | vòng 0,9 s | Chìm vào **đốm tối** dưới chân (để lại đốm), đi trong bóng tối (chỉ thấy đốm đen + hai mắt tím, nhận 20 % sát thương), trồi lên từ đốm tối gần con mồi nhất (hoặc mở đốm mới cạnh con mồi), vòng cảnh báo rồi cắn 62. Đốm tối tồn tại 12 s, đứng trong đó bị 8 sát thương/nhịp |
 | Shadow Split | mỗi cú vồ 0,7 s | Tách thành Duskweaver thật + **2 bóng** (dưới 40 %: 3) chạy vòng quanh con mồi, rồi lần lượt vồ (52) theo thứ tự ngẫu nhiên. Bóng hơi trong, nhấp nháy và **không có bóng đổ**: đó là dấu để nhận ra con thật. Đánh bóng không mất máu boss. **Đánh trúng con thật → REVEALED!**: mọi bóng tan, boss choáng 2,6 s (2,2 s khi điên), nhận ×1,3 |
 
+**Shadow Split và lửa / độc (2026-12-25, chủ dự án yêu cầu):** lúc bắt đầu tách, mọi hiệu ứng trên người nó (cháy, độc, chậm...) bị xoá, hiện chữ `CLEANSED!`. Trong lúc ẩn giữa các bóng không hiệu ứng nào bám được, vùng lửa / độc / dung nham dưới đất, gai bẫy và đạn dẫn đường bắn từ trước không trúng nó, pet bỏ mục tiêu đang đánh; đèn và chấm trên minimap cũng không chỉ ra con thật. Chỉ đòn đánh trực tiếp trúng con thật mới lộ diện (`Unit::hiddenSince`).
+
 Phản công: cửa sổ REVEALED trong Split, khoảng hồi đòn sau Rend/Web/Step. Khoảng cách không an toàn vì Web và Step đều đuổi được người chơi đứng xa. Dưới 40 % HP: nhanh hơn, thêm tơ, thêm bóng, đi bóng tối nhanh hơn.
 
 Thưởng: 900 EXP, 170 Gold, 3 Shard, 3 Hide, 4 Silk, **1 Dusk Spore**.
@@ -83,6 +100,7 @@ Theo ảnh lineup: vua nấm khổng lồ, mũ nấm tím phát sáng có đốm
 
 - **Điểm yếu:** 3 **ổ bào tử** mọc quanh bãi đấu (vòng 62 % bán kính bãi), nối với vua bằng mạch sáng. Còn ổ thì vua chỉ nhận **40 %** sát thương. Phá cả 3 ổ (1400 HP/ổ) → **WILTED!**: mũ ngửa ra, mang lộ 8 s, nhận ×1,6. Hết cửa sổ thì 3 ổ mới mọc ở chỗ khác.
 - **Giai đoạn 1:** Lash (quất xúc tu hình quạt, 88), Spores (ném 3 túi bào tử bay vòng cung, có vòng báo, nổ thành **mây độc**), Ring (vòng nấm mọc quanh con mồi, 80, để lại mây độc; giai đoạn 2+ thêm vòng thứ hai), Shift (chìm xuống, **mạch sáng** chạy dưới đất tới ổ gần con mồi nhất rồi trồi lên ở đó, 90).
+- **Sporeling vẽ lại (2026-12-25):** vỏ rễ nhợt dưới chiếc mũ nấm rách có chóp cong, hốc mắt và hàm răng lởm chởm sáng từ bên trong, vuốt rễ. Chạy nhún, mũ lắc theo sau, để lại bóng mờ tím; sắp nổ thì phồng lên, mũ bị ánh sáng đẩy bật lên. Luôn đứng thẳng: đi sang trái thì lật ngang (`DrawSpriteUpright`). Lỗi lộn ngược cũng có ở vòng nấm quanh bãi, cột băng của Frostwing, san hô của Kraken, đá của Infernal Dragon; đã sửa cùng chỗ. Máu, tốc độ, sát thương không đổi.
 - **Giai đoạn 2 (66 %):** thêm Swarm: mỗi ổ còn sống nhả một **sporeling** (220 HP) lạch bạch đuổi theo, tới gần thì phồng lên 0,7 s rồi nổ 48 + mây độc. Đánh chết sporeling trước khi nổ thì không sao.
 - **Giai đoạn 3 (33 %):** thêm Spiral: đứng yên xoay mũ, phun 2 nhánh xoắn bào tử (giai đoạn 3: 3 nhánh), mỗi viên 34. Mọi đòn ra nhanh hơn.
 - **Mây độc** (patch Spores): 10 sát thương/nhịp khi đứng trong, tan sau 6 s; mây gần nhau gộp lại thay vì chồng.
@@ -92,6 +110,9 @@ Thưởng: 3400 EXP, 600 Gold, 10 Shard, 5 Glow Grub, 4 Chitin, **1 Boss Core**.
 ## Save
 Format **v5**: khoá tuỳ chọn `bosses` (thời gian sinh lại, số lần hạ, Main Boss đang được triệu hồi). Lưu giữa trận Main Boss rồi Continue thì được trả lại vật phẩm đã dâng (Heartseed, Rime Crystal, Dusk Spore, Sunscar Relic, Abyssal Conch). Đọc v1–v4.
 
+## Hiệu ứng chiêu (2026-12-24, chờ chủ dự án xem)
+Hình của mọi chiêu làm lại, xem `docs/VFX_OVERHAUL.md` §2f. Chiêu, số liệu, vùng cảnh báo, âm và rung không đổi. Hình từng đòn ở `src/systems/bosses/*Art.cpp`.
+
 ## Code
 `data/bosses.json` → `data/BossDatabase`; `systems/BossSystem` (khung) + `systems/VerdantBosses` (AI Verdant, điều phối theo id) + `systems/TundraBosses` (AI Tundra + dáng sói/rồng) + `systems/ShadowBosses` (AI Shadow + dáng sói bóng/vua nấm); `BossVfx`, `BossAudio` (20 + 28 + 27 recipe); `core/BossActions` (nối vào GameSession); `gfx/BossArt` + `render/BossRenderer`; SVG `assets/svg/bosses/`, sinh bằng `tools/gen_boss_verdant_svg.py`, `tools/gen_boss_tundra_svg.py` và `tools/gen_boss_shadow_svg.py`.
 
@@ -100,7 +121,7 @@ Khung boss thêm cho Shadow: **minion** (`BossMinion`: bóng của Duskweaver, s
 Chữ và âm riêng từng boss nằm trong `bosses.json` (`summon`, `shrine`, `openText`, `exposedLabel`, `exposedMessage`, `nodeLabel`, `nodeMessage`, `roarSound`, `hurtSound`, `dieSound`, `airborneTaken`), nên biome sau chỉ thêm dữ liệu + file AI. Save vẫn v5 (dữ liệu boss khoá theo id).
 
 ## Thử nhanh
-**Boss Test:** chỉ `--spawn-boss <id>` (không `--quickstart`) thì mở màn hình chọn pet có tiêu đề "Boss Test: <tên boss>", chọn xong vào đấu ngay; không ghi save thật; `--pick-at N` tự chọn ở frame N (chụp ảnh). Có `--quickstart <pet>` thì bỏ qua bước chọn. `--spawn-boss brambleback|ancient_treant|rimefang|frostwing_dragon|duskweaver|mycelium_king` (player luôn Lv 50 + đồ mẫu, pet luôn Lv 40 và nâng đủ skill), `--boss-move <id>`, `--boss-hit <frame> <damage>` (-1 = phá điểm yếu), `--view arena0` (đền Verdant), `--view arena1` (Frost Altar), `--view arena2` (Fungal Ring), `--sprint` (giữ chạy nhanh để chụp thanh stamina).
+**Boss Test** (2026-12-24: có `Test Bosses.cmd`; người chơi có mọi vũ khí ở phím 1–9 và K, 10 000 Gold, nguyên liệu giáp; P đổi ngay sang bất kỳ pet nào trong 48)**:** chỉ `--spawn-boss <id>` (không `--quickstart`) thì mở màn hình chọn pet có tiêu đề "Boss Test: <tên boss>", chọn xong vào đấu ngay; không ghi save thật; `--pick-at N` tự chọn ở frame N (chụp ảnh). Có `--quickstart <pet>` thì bỏ qua bước chọn. `--spawn-boss brambleback|ancient_treant|rimefang|frostwing_dragon|duskweaver|mycelium_king` (player luôn Lv 50 + đồ mẫu, pet luôn Lv 40 và nâng đủ skill), `--boss-move <id>`, `--boss-hit <frame> <damage>` (-1 = phá điểm yếu), `--view arena0` (đền Verdant), `--view arena1` (Frost Altar), `--view arena2` (Fungal Ring), `--sprint` (giữ chạy nhanh để chụp thanh stamina).
 
 ## Golden Dunes
 

@@ -31,7 +31,7 @@ const char* BossStateName(BossState state);
 
 enum class StrikeShape : unsigned char { Circle, Lane, Cone, Ring };
 enum class StrikeLook : unsigned char { Slam, Gore, Charge, RootSpike, RootLine, Grasp, RootRing, Log,
-                                       IcePillar, Hail, Snowball, FrostCone, Bite, Dive, Crash, Claw, Tail, FrostRing, Erupt,
+                                       IcePillar, Hail, Snowball, FrostCone, Bite, Dive, Crash, Claw, Tail, FrostRing, IceField, Erupt,
                                        Rend, WebLine, ShadowRise, Pounce, Lash, SporePop, FungalRing, Vein, Sprout,
                                        SandBreak, AmberRing, SandLane, ThornBloom, SolarHammer, Sandstorm, Awakening,
                                        TideWing, TideWave, Undertow, Breach, Ripple, TentacleSlam, TentacleSweep, InkSplash,
@@ -98,7 +98,7 @@ struct BossShot {
 };
 
 struct BossPatch {
-    enum class Look : unsigned char { Bramble, Frost, Gloom, Spores, Ink, Lava };
+    enum class Look : unsigned char { Bramble, Frost, Gloom, Spores, Ink, Lava, Ice };  // Ice: Frostwing's field, one sheet
     Look look = Look::Bramble;
     Vector2 position{0.0f, 0.0f};
     float radius = 70.0f;
@@ -111,7 +111,12 @@ struct BossPatch {
     float burn = 0.0f;        // burn stacks per tick (lava)
     float tick = 0.0f;
     float rotation = 0.0f;
+    float grow = 0.0f;        // seconds it takes to spread from its middle to `radius` (0 = there at once)
     int boss = -1;
+    float Reach() const {     // how far it has spread: what is drawn is what hurts
+        const float left = grow > 0.0f && age < grow ? 1.0f - age / grow : 0.0f;
+        return radius * (1.0f - left * left * left);
+    }
 };
 
 // Body pose for the renderer (smoothed here, so drawing only reads it).
@@ -282,6 +287,7 @@ public:
     // Elemental afflictions from boss attacks (trial numbers, docs/BOSS_DESIGN.md "Hieu ung nguyen to").
     static constexpr int kFrostToFreeze = 4;       // frost stacks that freeze the player / pet
     static constexpr float kFrostWindow = 6.0f;    // stacks fade this long after the last one
+    static constexpr float kFreezeGuard = 2.5f;    // after a thaw a blow that freezes at once only slows for this long
     static constexpr float kFreezeSeconds = 1.6f;
     static constexpr float kPoisonDps = 4.0f;      // per stack
     static constexpr float kPoisonSeconds = 5.0f;
@@ -291,6 +297,7 @@ public:
     static constexpr float kBurnDps = 4.0f;        // per stack (Inferno Highlands)
     static constexpr float kBurnSeconds = 4.0f;
     static constexpr int kBurnMaxStacks = 3;
+    static constexpr float kIceGrow = 0.7f;        // Glacial Dominion: the sheet of ice runs out to its rim in this time
     int FrostStacks(bool player) const { return frost_[player ? 0 : 1]; }
 
 private:
@@ -338,7 +345,7 @@ private:
     Vector2 pushPet_{0.0f, 0.0f};
     std::array<int, 2> frost_{0, 0};             // player, pet
     std::array<float, 2> frostTimer_{0.0f, 0.0f};
-    std::array<float, 2> stunGuard_{0.0f, 0.0f};
+    std::array<float, 2> stunGuard_{0.0f, 0.0f}, freezeGuard_{0.0f, 0.0f};
     std::string forced_;
     std::mt19937 rng_{20261202u};
 };

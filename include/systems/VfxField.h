@@ -27,6 +27,7 @@ enum class FieldShape : std::uint8_t {
     Comet,   // the body of a projectile: round head at +X, tail burning off behind it. a = tail length
     Dome,    // a shell of energy seen from above: bright rim, thin inside
     Lava,    // lava: black crust in plates, fire in the cracks (owner's picture, 2026-12-23); only for the Magma Mythicals. a = part of its life it spreads, b = part it cools, c = size / 600
+    Ice,     // a sheet of ice: great slabs, white cracks, a rim of rime; only for Frostwing's Glacial Dominion (owner, 2026-12-24). a = part of its life it spreads, b = part it breaks up, c = size / 1200
 };
 
 // Four tones each: dark rim, body, bright, core. One ramp per pet, so two pets of an element never share a fire.
@@ -52,6 +53,8 @@ enum class VfxRamp : std::uint8_t {
     HydraAcid, BasiliskGaze, ManticorePlague,
     // Weapons: the seven ElemenStaff elements in the owner's colours, the Warhammer's gold
     StaffNature, StaffFire, StaffIce, StaffWater, StaffEarth, StaffVolt, StaffPoison, HammerGold,
+    // Biome bosses: Sub-Boss and Main Boss of each biome (Verdant, Tundra, Shadow, Dunes, Coast, Inferno)
+    BossBriar, BossTreant, BossRime, BossFrostwing, BossDusk, BossSpore, BossSandscar, BossColossus, BossReef, BossKraken, BossCinder, BossDragon,
     // Shared matter
     Smoke, Steam, Dust, Snow, Foam, White,
     Count

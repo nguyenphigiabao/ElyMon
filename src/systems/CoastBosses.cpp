@@ -14,6 +14,7 @@
 #include "entities/Pet.h"
 #include "entities/Player.h"
 #include "systems/BossBrain.h"
+#include "systems/BossArt.h"
 #include "systems/BossVfx.h"
 #include "systems/EffectsSystem.h"
 #include "world/CollisionSystem.h"
@@ -352,7 +353,7 @@ void BossSystem::SeverTentacle(Boss& b, Vector2 at, const Context& ctx) {
     if (const Unit* u = ctx.units->Get(b.unit)) {
         bossvfx::WaterRing(fx, u->position, u->radius * 0.6f, u->radius * 2.6f, 0.8f);
         bossvfx::Splash(fx, u->position, u->radius, 60);
-        bossvfx::Roar(fx, u->position, u->radius, kTide);
+        bossvfx::Roar(fx, u->position, u->radius, bossvfx::BossRamp(d.id));
         fx.Sound("boss/kraken_roar", u->position, 5, 1.0f);
     }
     pending_.push_back({Event::Kind::Exposed, b.def, 0});
@@ -443,7 +444,7 @@ void BossBrain::Coast(BossSystem& s, Boss& b, int slot, float dt, const Ctx& ctx
         b.phase = phase;
         b.enraged = !main || phase == 3;
         b.move = "roar";
-        bossvfx::Roar(*ctx.effects, u.position, u.radius, kTide);
+        bossvfx::Roar(*ctx.effects, u.position, u.radius, bossvfx::BossRamp(d.id));
         bossvfx::WaterRing(*ctx.effects, u.position, u.radius, u.radius * 2.8f, 0.7f);
         ctx.effects->Sound(d.roarSound.c_str(), u.position, 5, 1);
         report.events.push_back({BossSystem::Event::Kind::Phase, b.def, phase});

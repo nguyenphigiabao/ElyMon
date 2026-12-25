@@ -142,7 +142,7 @@ PostFrame WorldRenderer::MakePostFrame(const World& world, const CameraControlle
         for (const Boss& b : bosses.Bosses()) {
             const BossDef* def = bosses.DefOf(b);
             const Unit* u = b.def >= 0 ? s.Units().Get(b.unit) : nullptr;
-            if (def == nullptr || u == nullptr || !u->alive || b.burrowed) continue;
+            if (def == nullptr || u == nullptr || !u->alive || b.burrowed || u->hiddenSince >= 0.0f) continue;  // its glow would give it away among its shades
             AddLight(u->position, def->artRadius * 2.7f + 110.0f, MagicOf(def->biome), (def->tier == BossTier::Celestial ? 0.62f : 0.42f) * (1.0f - b.pose.sink), 0.10f, time, static_cast<float>(b.unit));
         }
         for (const BossShot& shot : bosses.Shots()) {
@@ -155,6 +155,7 @@ PostFrame WorldRenderer::MakePostFrame(const World& world, const CameraControlle
         for (const BossPatch& p : bosses.Patches()) {
             const float fade = std::min({1.0f, p.age * 3.0f, (p.life - p.age) * 1.5f});
             if (p.look == BossPatch::Look::Lava) AddLight(p.position, p.radius * 2.0f, Color{255, 108, 36, 255}, 0.55f * fade, 0.14f, time, p.rotation);
+            if (p.look == BossPatch::Look::Ice) AddLight(p.position, p.Reach() * 1.25f, Color{120, 200, 255, 255}, 0.34f * fade, 0.03f, time, p.rotation);
             if (p.look == BossPatch::Look::Spores || p.look == BossPatch::Look::Gloom) AddLight(p.position, p.radius * 1.6f, Color{160, 96, 240, 255}, 0.30f * fade, 0.08f, time, p.rotation);
         }
         for (int i = 0; i < kNpcCount; ++i) {

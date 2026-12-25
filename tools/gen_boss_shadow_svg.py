@@ -314,6 +314,62 @@ def mushroom_upright(x, y, h, w, seed, cap=CAP, glow=True):
     return out
 
 
+def sporeling(v):
+    """The Mycelium King's sporeling (owner 2026-12-25: finer, stronger, a little uncanny): a husk of pale root under a
+    tattered hood that bends back in a hooked tip, hollow eyes and a jagged maw lit from inside, root claws. Upright,
+    looking to +X; the parts move apart (BossRenderer): body, cap, arm, foot, and the inner light drawn on top."""
+    eyes = ("M -9,-13 C -3,-12 5,-7 8,-2 C 6,5 -5,6 -10,1 C -12,-4 -11,-9 -9,-13 Z",
+            "M 13,-2 C 16,-8 22,-12 27,-13 C 30,-7 28,3 20,4 C 15,4 12,2 13,-2 Z")
+    maw = "M -12,8 C -2,12 14,12 25,7 C 26,13 24,17 20,20 C 12,24 -2,24 -8,20 C -11,16 -13,12 -12,8 Z"
+    sil = "M -27,27 C -32,10 -27,-14 -20,-32 L 25,-32 C 32,-14 37,10 32,27 C 22,34 -16,34 -27,27 Z"
+    sh = path("M -40,14 C -18,24 22,24 44,12 L 44,44 L -40,44 Z", "#8D73B6") + path("M -40,24 C -18,32 22,32 44,22 L 44,44 L -40,44 Z", SKIN)
+    sh += path("M 25,-34 C 32,-10 31,14 25,34 L 46,34 L 46,-34 Z", "#A48BC8", None, 0, ' opacity="0.8"')
+    sh += path("M -21,-32 C -27,-12 -30,8 -25,22 C -20,6 -18,-14 -13,-32 Z", STEM_L, None, 0, ' opacity="0.85"')
+    for x, y0, y1, b in ((-19, 6, 26, -3), (-6, 27, 34, -2), (10, 27, 34, 2), (31, 2, 22, 2)):  # grain of the root
+        sh += path(f"M {x},{y0} Q {x + b},{(y0 + y1) / 2} {x + b * 0.5},{y1}", "none", SKIN_D, 2.5, ' opacity="0.7"')
+    body = clipped(sil, "#CDB9E4", sh, 6)
+    body += path("M -36,-31 C -20,-40 28,-40 44,-31 C 30,-21 -24,-21 -36,-31 Z", "#22103C", INK, 5)  # the gills under the hood
+    for i in range(9):
+        x = -26 + i * 7.2
+        body += path(f"M {x:.1f},-25 L {3 + (x - 3) * 0.55:.1f},-35", "none", GLOW if i % 2 else GLOW_D, 2.2, ' opacity="0.9"')
+    for e in eyes:
+        body += path(e, "#0E0619", INK, 3)
+    body += path(maw, "#0E0619", INK, 4)
+    body += path("M -7,14 C 0,17 13,17 20,13 C 19,18 13,21 6,21 C 0,21 -6,18 -7,14 Z", "#4F8F34")
+    fang = STEM_L
+    for x, y, w, h in ((-7, 9.6, 5, 6), (1, 11, 6, 7), (10, 11, 6, 7), (18, 9.6, 5, 6)):
+        body += path(f"M {x - w / 2},{y - 1} L {x + w / 2},{y - 1} L {x + 0.5},{y + h} Z", fang, INK, 1.8)
+    for x, y, w, h in ((-3, 21.6, 5, 5), (6, 22.4, 5, 6), (14, 21.6, 5, 5)):
+        body += path(f"M {x - w / 2},{y} L {x + w / 2},{y} L {x},{y - h} Z", fang, INK, 1.8)
+    write(v, "sporeling", "-46 -46 96 86", "0 30", body, "Shadow Woods - sporeling: the husk (bursts into spores).")
+
+    light = path("M -7,-9 C -2,-8 3,-5 5,-2 C 2,2 -5,3 -8,0 C -9,-3 -8,-6 -7,-9 Z", LIME) + path("M 15,-2 C 18,-6 22,-8 25,-9 C 26,-5 24,1 19,1.5 C 16,1.5 14.5,0 15,-2 Z", LIME)
+    light += path("M -5,-6 C -2,-5 1,-3 2,-1 C 0,1 -4,1 -6,-1 Z", "#F6FFE0") + path("M 18,-2 C 20,-4 22,-5.5 24,-6 C 24,-3 22,0 19.5,0 Z", "#F6FFE0")
+    light += path("M -5,15.5 C 2,18.5 12,18.5 18,15 C 16,18.5 11,20.5 6,20.5 C 1,20.5 -4,18.5 -5,15.5 Z", LIME)
+    write(v, "sporeling_light", "-46 -46 96 86", "0 30", light, "Shadow Woods - sporeling: eyes and maw lit from inside (additive).")
+
+    hood = ("M -50,-12 C -52,-32 -38,-50 -20,-58 C -13,-64 -14,-74 -36,-78 C -16,-94 14,-84 18,-62 C 38,-54 52,-34 50,-12 "
+            "L 44,0 L 36,-9 L 28,5 L 20,-8 L 11,2 L 2,-9 L -8,4 L -17,-8 L -27,6 L -35,-8 L -44,1 Z")
+    sh = path("M -60,-24 C -30,-8 30,-8 60,-24 L 60,12 L -60,12 Z", CAP_D) + path("M -60,-14 C -30,0 30,0 60,-14 L 60,12 L -60,12 Z", CAP_X)
+    sh += path("M 18,-66 C 40,-52 50,-30 46,-8 L 62,-8 L 62,-70 Z", CAP_D, None, 0, ' opacity="0.75"')
+    sh += path("M -42,-24 C -40,-42 -26,-52 -10,-58 C 0,-66 -2,-78 -18,-80 C -4,-86 10,-78 8,-60 C -10,-54 -28,-42 -42,-24 Z", CAP_L, None, 0, ' opacity="0.9"')
+    for d in ("M -30,-8 C -30,-24 -22,-36 -10,-46", "M -3,-10 C -5,-26 -1,-40 6,-54", "M 24,-9 C 26,-24 22,-38 13,-50", "M -24,-28 C -30,-30 -35,-28 -40,-22", "M 23,-28 C 30,-30 34,-26 38,-19"):
+        sh += path(d, "none", GLOW_D, 5, ' opacity="0.6"') + path(d, "none", GLOW, 2.2)
+    for x, y, r in ((-18, -40, 6.5), (13, -34, 7.5), (32, -30, 4.6), (-34, -20, 4.4), (2, -66, 4.2), (-9, -22, 3.6)):  # spots like pale eyes
+        sh += el(x, y, r + 2.4, r * 0.86 + 2, CAP_X) + el(x, y, r, r * 0.84, SPOT) + el(x + 0.22 * r, y + 0.1 * r, r * 0.42, r * 0.5, GLOW_D)
+    cap = clipped(hood, CAP, sh, 7)
+    for x, y, h in ((-27, 7, 9), (28, 6, 8), (-8, 5, 6)):  # slime off the rags
+        cap += path(f"M {x - 2.4},{y - 3} C {x - 3},{y + h * 0.5} {x - 3.4},{y + h} {x},{y + h + 2} C {x + 3.4},{y + h} {x + 3},{y + h * 0.5} {x + 2.4},{y - 3} Z", LIME, INK, 2)
+    write(v, "sporeling_cap", "-62 -100 124 122", "2 -14", cap, "Shadow Woods - sporeling: the tattered hood.")
+
+    arm = path("M -5,-6 C 10,-10 22,-6 28,2 L 42,0 L 34,7 L 44,13 L 32,13 L 34,24 L 24,14 C 16,6 6,5 -5,6 Z", SKIN_L, INK, 5)
+    arm += path("M 0,-3 C 10,-6 19,-3 25,3", "none", STEM, 3) + path("M 42,0 L 33,3 L 34,6 Z M 44,13 L 33,9 L 32,12 Z M 34,24 L 26,14 L 30,13 Z", STEM_L)
+    write(v, "sporeling_arm", "-14 -16 64 48", "0 0", arm, "Shadow Woods - sporeling: root claw.")
+    foot = path("M -9,-6 C -10,4 -14,10 -18,17 L -8,14 L -3,20 L 4,15 L 12,20 L 13,14 L 24,16 C 20,8 12,4 10,-6 Z", SKIN, INK, 5)
+    foot += path("M -4,-3 C -5,4 -7,8 -9,11", "none", SKIN_L, 3)
+    write(v, "sporeling_foot", "-26 -14 58 42", "0 0", foot, "Shadow Woods - sporeling: root foot.")
+
+
 def common():
     v = "shadow"
     # Spore nest: a mound of mycelium with a cluster of glowing mushrooms (upright, unrotated).
@@ -331,17 +387,7 @@ def common():
         nb += path(blob(x, y - h - 2, w * 0.3, w * 0.14, 8, 0.4, int(x + 90)), "#4A3A5E", INK, 4)
     write(v, "nest_broken", "-110 -70 220 140", "0 30", nb, "Shadow Woods - spent spore nest.")
 
-    # Sporeling: a little walking mushroom with a face under its cap (upright, unrotated).
-    sp = el(0, 30, 30, 9, "#120A20", 0.4)
-    for s in (-1, 1):
-        sp += path(blob(s * 12, 28, 9, 6, 8, 0.2, 80 + s), SKIN_D, INK, 4)
-    sp += path("M -16,26 C -18,6 -14,-6 -12,-10 L 12,-10 C 14,-6 18,6 16,26 Z", STEM, INK, 5)
-    sp += el(-5, 4, 4, 5, "#12081F") + el(7, 4, 4, 5, "#12081F") + el(-5, 3, 2, 2.4, LIME) + el(7, 3, 2, 2.4, LIME)
-    sp += path("M -4,14 Q 1,18 6,14", "none", INK, 3)
-    sp += path("M -34,-10 C -34,-34 -16,-44 0,-44 C 16,-44 34,-34 34,-10 C 20,-4 -20,-4 -34,-10 Z", CAP, INK, 6)
-    sp += path("M -28,-12 C -28,-30 -14,-38 2,-38 C -8,-30 -16,-20 -28,-12 Z", CAP_L, None, 0, ' opacity="0.8"')
-    sp += el(-12, -28, 5, 4, SPOT) + el(10, -32, 4, 3.4, SPOT) + el(18, -18, 4, 3, SPOT)
-    write(v, "sporeling", "-44 -54 88 96", "0 24", sp, "Shadow Woods - sporeling (bursts into spores).")
+    sporeling(v)
 
     pod = path(blob(0, 0, 30, 28, 12, 0.15, 90), CAP, INK, 6) + path(blob(-6, -6, 18, 16, 10, 0.2, 91), CAP_L, None, 0, ' opacity="0.85"')
     pod += el(8, 6, 6, 5, SPOT) + el(-10, 8, 4, 4, SPOT) + el(6, -12, 4, 3, SPOT) + el(-6, -10, 4, 3, "#FFFFFF", 0.8)

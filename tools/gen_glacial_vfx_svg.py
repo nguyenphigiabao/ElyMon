@@ -18,6 +18,8 @@ no "one long spike between two short ones" (columns of uneven height, chipped sl
   wyrm_spirit    Absolute Zero / Frost Breath: an ice dragon's head, front view, jaws open.
   frost_beam     A beam of cold light from the sky striking the ground (foot at the bottom).
   blizzard_curl  A curl of blowing snow pointing +X (blizzard swirls, wing gusts).
+  ice_crystals   Glacial Dominion (Frostwing Dragon): crystals of uneven height and lean driven up through the
+                 sheet, the arena rim's own colours and navy ink (foot at the bottom).
 
 Run:  python tools/gen_glacial_vfx_svg.py </dev/null
 """
@@ -461,6 +463,31 @@ def blizzard_curl():
     write("blizzard_curl", out, f"0 0 {W} {H}")
 
 
+def ice_crystals():
+    """Glacial Dominion (Frostwing Dragon, 2026-12-25): a clump of crystals driven up through the ice, in the arena's own colours."""
+    W, H, cx, foot = 260, 230, 128, 208
+    INK2, WHITE2, LIGHT, MID, DARK = "#1B2C4A", "#F4FCFF", "#BDEBFC", "#7CCBF2", "#3F8FD0"
+    out = ""
+    # broken plates of the sheet, pushed up round the foot
+    for pts in ([(26, 212), (52, 192), (96, 196), (88, 218)], [(236, 210), (206, 190), (164, 197), (174, 219)], [(92, 222), (116, 204), (156, 208), (148, 226)]):
+        out += path(poly(pts), MID, f' stroke="{INK2}" stroke-width="4" stroke-linejoin="round"')
+        out += path(poly([pts[0], pts[1], pts[2]]), LIGHT)
+    # x, lean (degrees), width, length; the far ones first, no two alike, the tallest off the middle
+    for x, lean, w, L in ((-32, -24, 32, 132), (46, 25, 34, 120), (8, 9, 40, 168), (-12, -7, 46, 200), (-56, -47, 26, 84), (64, 45, 28, 92), (28, 16, 30, 96), (-34, -18, 24, 66)):
+        c, n = math.cos(math.radians(lean)), math.sin(math.radians(lean))
+        def at(u, v):
+            px, py = u * w, -v * L
+            return (cx + x + px * c - py * n, foot + px * n + py * c)
+        shoulder, tip, back, ridge, foot_ridge = at(-0.54, 0.74), at(-0.08, 1.0), at(0.50, 0.82), at(0.04, 0.68), at(0.04, 0)
+        body = [at(-0.42, 0), shoulder, tip, back, at(0.42, 0)]
+        out += path(poly(body), MID, f' stroke="{INK2}" stroke-width="6" stroke-linejoin="round"')
+        out += path(poly([body[0], shoulder, ridge, foot_ridge]), LIGHT)
+        out += path(poly([foot_ridge, ridge, back, body[4]]), DARK)
+        out += path(poly([shoulder, tip, ridge]), WHITE2)
+        out += stroke([at(-0.26, 0.22), at(-0.31, 0.56)], WHITE2, 3.0, ' opacity="0.9"')
+    write("ice_crystals", out, f"0 0 {W} {H}")
+
+
 def main():
     ice_pillar()
     ice_block()
@@ -473,6 +500,7 @@ def main():
     wyrm_spirit()
     frost_beam()
     blizzard_curl()
+    ice_crystals()
     print("glacial vfx written to", ROOT)
 
 

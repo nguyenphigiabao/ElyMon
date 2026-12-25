@@ -82,7 +82,7 @@ enum class VfxSprite : std::uint8_t {
     LavaPillar, VolcanoCone, MagmaCrack, LavaPool, LavaBlob, VolcanicRock, MagmaFeather, PhoenixSpirit, HellMaw, MagmaFang,
     MoltenClaw,
     // Mythical Pets, Glacial (2026-12-10, assets/svg/vfx/glacial, tools/gen_glacial_vfx_svg.py)
-    GlacialPillar, GlacialBlock, GlacialLance, FrostCrack, FrozenGround, GlacialTomb, YetiSpirit, QilinSpirit, WyrmSpirit,
+    GlacialPillar, GlacialBlock, GlacialLance, FrostCrack, FrozenGround, GlacialTomb, GlacialCrystals, YetiSpirit, QilinSpirit, WyrmSpirit,
     FrostBeam, BlizzardCurl,
     // 2026-12-10: Magma Chimera Serpent Lash redone
     MagmaSerpent,

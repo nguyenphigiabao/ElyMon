@@ -11,6 +11,7 @@
 #include "entities/Pet.h"
 #include "entities/Player.h"
 #include "systems/BossBrain.h"
+#include "systems/BossArt.h"
 #include "systems/BossVfx.h"
 #include "systems/EffectsSystem.h"
 #include "world/World.h"
@@ -290,7 +291,7 @@ void BossBrain::Brambleback(BossSystem& s, Boss& b, int slot, float dt, const Ct
             b.phase = 2;
             s.SetState(b, BossState::Recover, 1.5f);
             b.move = "roar";
-            bossvfx::Roar(fx, u.position, u.radius, kSpirit);
+            bossvfx::Roar(fx, u.position, u.radius, bossvfx::BossRamp(d.id));
             bossvfx::Leaves(fx, u.position, u.radius, 30);
             fx.Sound("boss/boar_roar", u.position, 5, 1.0f);
             report.events.push_back({BossSystem::Event::Kind::Phase, b.def, 2});
@@ -316,7 +317,7 @@ void BossBrain::Brambleback(BossSystem& s, Boss& b, int slot, float dt, const Ct
                 s.SetState(b, BossState::Recover, 1.3f);
                 b.move = "roar";
                 Turn(u, player, 100.0f, 1.0f);
-                bossvfx::Roar(fx, u.position, u.radius, kSpirit);
+                bossvfx::Roar(fx, u.position, u.radius, bossvfx::BossRamp(d.id));
                 bossvfx::Leaves(fx, u.position, u.radius, 18);
                 fx.Sound("boss/boar_roar", u.position, 5, 1.0f);
                 report.events.push_back({BossSystem::Event::Kind::Engaged, b.def, 0});
@@ -512,7 +513,7 @@ void BossBrain::BeginTreantMove(BossSystem& s, Boss& b, int slot, const std::str
         }
         b.arm = 2;
     } else if (move == "fury") {
-        bossvfx::Roar(fx, u.position, u.radius, kSpirit);
+        bossvfx::Roar(fx, u.position, u.radius, bossvfx::BossRamp(d.id));
         fx.Sound("boss/treant_roar", u.position, 5, 1.0f, 0.5f);
         b.arm = 2;
         b.step = 0;
@@ -569,7 +570,7 @@ void BossBrain::Treant(BossSystem& s, Boss& b, int slot, float dt, const Ctx& ct
             s.SetState(b, BossState::Recover, 2.0f);
             b.move = "roar";
             b.step = 0;
-            bossvfx::Roar(fx, u.position, u.radius, kSpirit);
+            bossvfx::Roar(fx, u.position, u.radius, bossvfx::BossRamp(d.id));
             bossvfx::Leaves(fx, u.position, u.radius, 50);
             bossvfx::Motes(fx, u.position, u.radius * 1.6f, 30, kSpirit);
             fx.Sound("boss/treant_roar", u.position, 5, 1.0f);
@@ -593,7 +594,7 @@ void BossBrain::Treant(BossSystem& s, Boss& b, int slot, float dt, const Ctx& ct
             }
             if (b.step == 0 && b.stateTime > 2.5f) {
                 b.step = 1;
-                bossvfx::Roar(fx, u.position, u.radius, kSpirit);
+                bossvfx::Roar(fx, u.position, u.radius, bossvfx::BossRamp(d.id));
                 bossvfx::Leaves(fx, u.position, u.radius, 60);
                 bossvfx::Motes(fx, u.position, u.radius * 1.5f, 40, kSpirit);
                 bossvfx::Slam(fx, u.position, u.radius * 1.8f);
@@ -943,7 +944,7 @@ void BossBrain::Dying(BossSystem& s, Boss& b, float dt, const Ctx& ctx) {
         const bool ice = d.biome == Biome::FrozenTundra;
         const bool shadow = d.biome == Biome::ShadowWoods;
         const Color spirit = ice ? Color{140, 230, 255, 255} : shadow ? Color{196, 120, 255, 255} : kSpirit;
-        bossvfx::Roar(fx, u->position, u->radius, spirit);
+        bossvfx::Roar(fx, u->position, u->radius, bossvfx::BossRamp(d.id));
         if (ice) bossvfx::IceBurst(fx, u->position, u->radius, main ? 60 : 30);
         else if (shadow) bossvfx::Spores(fx, u->position, u->radius, main ? 90 : 46, spirit);
         else bossvfx::Leaves(fx, u->position, u->radius, main ? 90 : 46);

@@ -10,6 +10,7 @@
 #include "entities/Player.h"
 #include "systems/BossBrain.h"
 #include "systems/CelestialVfx.h"
+#include "systems/BossArt.h"
 #include "systems/BossVfx.h"
 #include "systems/EffectsSystem.h"
 #include "world/CollisionSystem.h"
@@ -565,7 +566,7 @@ void BossSystem::AddPatch(int slot, Vector2 at, float radius, const char* kind) 
     if (kind != nullptr) {  // Shadow Woods: "gloom" (Duskweaver's dark spots) or "cloud" (spores); Coast: "ink_pool"
         m = d->Move(kind);
         const std::string k = kind;
-        look = k == "gloom" ? BossPatch::Look::Gloom : k == "ink_pool" ? BossPatch::Look::Ink : k == "lava" ? BossPatch::Look::Lava : BossPatch::Look::Spores;
+        look = k == "gloom" ? BossPatch::Look::Gloom : k == "ink_pool" ? BossPatch::Look::Ink : k == "lava" ? BossPatch::Look::Lava : k == "ice" ? BossPatch::Look::Ice : BossPatch::Look::Spores;
     } else if ((m = d->Move("bramble")) == nullptr && (m = d->Move("frost")) != nullptr) {
         look = BossPatch::Look::Frost;
     }
@@ -593,174 +594,25 @@ void BossSystem::AddPatch(int slot, Vector2 at, float radius, const char* kind) 
 }
 
 namespace {
-// Golden Dunes impacts (presentation only): each attack throws its own kind of sand, stone or light.
+// Golden Dunes: the sound and the shake of each blow (the pictures: systems/bosses/DunesArt.cpp).
 void FireDunesStrike(const BossStrike& s, EffectsSystem& fx) {
-    const Vector2 f = FromAngle(s.angle);
-    const Vector2 n{-f.y, f.x};
     const char* sound = "boss/plate_chip";
     float shake = 0.18f;
     switch (s.look) {
         case StrikeLook::SandBreak:
-            if (s.shape == StrikeShape::Cone) {  // Pincer: the claws meet, sand is shoved out to both sides
-                const Vector2 bite = Add(s.position, Scale(f, s.radius * 0.62f));
-                for (float side : {-1.0f, 1.0f}) {
-                    const Vector2 edge = Add(bite, Scale(n, side * s.radius * 0.22f));
-                    bossvfx::SandSpray(fx, edge, s.angle + side * 1.25f, 0.7f, 16, 430.0f);
-                }
-                bossvfx::SandSpray(fx, bite, s.angle, 0.5f, 10, 360.0f);
-                bossvfx::RockChips(fx, bite, 5, 300.0f, s.angle, 1.4f);
-                bossvfx::Dust(fx, bite, 40.0f, 6);
-            } else if (s.part == 60) {  // Thorn Colossus rush: the ploughed sand under its feet
-                bossvfx::SandSpray(fx, s.position, s.angle + kPi * 0.5f, 0.7f, 6, 340.0f);
-                bossvfx::SandSpray(fx, s.position, s.angle - kPi * 0.5f, 0.7f, 6, 340.0f);
-                bossvfx::RockChips(fx, s.position, 4, 280.0f, s.angle, 1.6f);
-                bossvfx::Dust(fx, s.position, s.radius * 0.5f, 3);
-                sound = "boss/sand_rattle";
-                shake = 0.1f;
-            } else if (s.part >= 50 && s.part < 60) {  // Sandscar sting: a jab punches into the sand
-                bossvfx::SandBurst(fx, s.position, s.radius * 0.4f, 20, 380.0f);
-                bossvfx::AmberFlash(fx, s.position, s.radius * 0.6f, 6);
-                bossvfx::SandRing(fx, s.position, s.radius * 0.2f, s.radius * 1.1f, 14.0f, Color{240, 206, 148, 255}, 0.3f);
-                bossvfx::RockChips(fx, s.position, 6, 300.0f);
-                shake = 0.2f;
-            } else {  // Burrow: the scorpion bursts out, throwing sand and stone all round
-                bossvfx::SandBurst(fx, s.position, s.radius * 0.6f, 44, 470.0f);
-                bossvfx::Dust(fx, s.position, s.radius * 0.6f, 14);
-                bossvfx::DustSettle(fx, s.position, s.radius * 0.8f, 8);
-                bossvfx::SandRing(fx, s.position, s.radius * 0.3f, s.radius * 1.15f, 22.0f, Color{240, 206, 148, 255}, 0.42f);
-                VfxDecal crater;
-                crater.sprite = VfxSprite::EarthCracks;
-                crater.position = s.position;
-                crater.size = s.radius * 0.9f;
-                crater.rotation = s.seed;
-                crater.color = Color{112, 76, 46, 255};
-                crater.alpha = 0.65f;
-                crater.life = crater.maxLife = 2.2f;
-                fx.Decal(crater);
-                shake = 0.35f;
-            }
+            if (s.shape == StrikeShape::Cone) break;
+            if (s.part == 60) sound = "boss/sand_rattle", shake = 0.1f;  // Thorn Colossus rush
+            else shake = s.part >= 50 && s.part < 60 ? 0.2f : 0.35f;     // Sandscar sting / burrow
             break;
-        case StrikeLook::SandLane:  // Surge: the travelling ridge breaks along the whole lane at once
-            for (int i = 0; i < 9; ++i) {
-                const float t = (static_cast<float>(i) + 0.5f) / 9.0f;
-                const Vector2 at = Add(s.position, Scale(f, s.length * t));
-                bossvfx::SandSpray(fx, at, s.angle - kPi * 0.5f, 0.6f, 4, 300.0f);
-                bossvfx::SandSpray(fx, at, s.angle + kPi * 0.5f, 0.6f, 4, 300.0f);
-                bossvfx::SandSpray(fx, at, s.angle, 0.3f, 3, 380.0f);
-            }
-            bossvfx::RockChips(fx, Add(s.position, Scale(f, s.length)), 6, 320.0f, s.angle, 1.2f);
-            bossvfx::DustSettle(fx, Add(s.position, Scale(f, s.length * 0.5f)), s.half, 5);
-            sound = "boss/dune_gust";
-            shake = 0.2f;
-            break;
-        case StrikeLook::Sandstorm: {  // Sandstorm: long streams racing down the lane, a near and a far layer
-            VfxSpec far;
-            far.sprite = VfxSprite::Dust;
-            far.layer = VfxLayer::Under;
-            far.color0 = Color{246, 214, 156, 255};
-            far.color1 = Color{226, 186, 124, 255};
-            far.color2 = Color{200, 160, 110, 255};
-            far.alpha0 = 0.55f;
-            far.alpha1 = 0.4f;
-            far.sizeMin = 18.0f;
-            far.sizeMax = 30.0f;
-            far.sizeEnd = 1.8f;
-            far.speedMin = 380.0f;
-            far.speedMax = 620.0f;
-            far.direction = s.angle;
-            far.spread = 0.08f;
-            far.lifeMin = 0.45f;
-            far.lifeMax = 0.75f;
-            far.drag = 1.4f;
-            far.spawnRadius = s.half * 0.7f;
-            VfxSpec near = far;
-            near.sprite = VfxSprite::Spark;
-            near.layer = VfxLayer::Over;
-            near.color0 = Color{255, 240, 196, 255};
-            near.alpha0 = 0.9f;
-            near.alpha1 = 0.75f;
-            near.sizeMin = 3.0f;
-            near.sizeMax = 6.0f;
-            near.sizeEnd = 1.0f;
-            near.speedMin = 700.0f;
-            near.speedMax = 1000.0f;
-            near.alignToVelocity = true;
-            near.stretch = 0.03f;
-            near.lifeMin = 0.25f;
-            near.lifeMax = 0.45f;
-            for (int i = 0; i < 8; ++i) {
-                const Vector2 at = Add(s.position, Scale(f, s.length * static_cast<float>(i) / 8.0f));
-                fx.Emit(far, at, 2);
-                fx.Emit(near, at, 3);
-            }
-            sound = "boss/dune_gust";
-            shake = 0.15f;
-            break;
-        }
-        case StrikeLook::AmberRing:
-        case StrikeLook::Awakening: {  // the band lights up: a wave of amber, crystals cracking out of the sand
-            const bool big = s.look == StrikeLook::Awakening;
-            const float mid = (s.radius + s.inner) * 0.5f;
-            const int n = std::max(8, static_cast<int>(mid * kTau / (big ? 150.0f : 110.0f)));
-            for (int i = 0; i < n; ++i) {
-                const float a = s.seed + kTau * static_cast<float>(i) / static_cast<float>(n);
-                const Vector2 at = Add(s.position, Scale(FromAngle(a), mid));
-                if (i % 2 == 0) bossvfx::AmberFlash(fx, at, big ? 34.0f : 26.0f, 3);
-                bossvfx::SandSpray(fx, at, a, 0.7f, 3, 260.0f);
-                if (big && i % 3 == 0) bossvfx::RockChips(fx, at, 2, 260.0f, a, 1.0f);
-            }
-            bossvfx::SandRing(fx, s.position, s.inner, s.radius, big ? 26.0f : 20.0f, Color{255, 214, 140, 255}, 0.36f);
-            VfxShockwave glow;
-            glow.position = s.position;
-            glow.radiusStart = s.inner;
-            glow.radiusEnd = s.radius;
-            glow.thickness = big ? 18.0f : 14.0f;
-            glow.color = Color{255, 176, 64, 255};
-            glow.alpha = big ? 0.3f : 0.38f;
-            glow.blend = VfxBlend::Additive;
-            glow.life = glow.maxLife = 0.34f;
-            fx.Shockwave(glow);
-            sound = "boss/amber_resonance";
-            shake = big ? 0.32f : 0.2f;
-            break;
-        }
-        case StrikeLook::ThornBloom:  // spines punch up and needles fly
-            bossvfx::Thorns(fx, s.position, s.radius, 10);
-            bossvfx::RockChips(fx, s.position, 5, 260.0f);
-            bossvfx::Dust(fx, s.position, s.radius * 0.5f, 7);
-            sound = "boss/thorn_snap";
-            break;
-        case StrikeLook::SolarHammer:
-            if (s.shape == StrikeShape::Cone) {  // Sun Hammer: one centred blow, a shock ring and flying rock
-                const Vector2 at = Add(s.position, Scale(f, s.radius * 0.6f));
-                bossvfx::SandRing(fx, at, 30.0f, s.radius * 0.75f, 30.0f, Color{246, 214, 160, 255}, 0.45f);
-                bossvfx::AmberFlash(fx, at, 60.0f, 8);
-                bossvfx::RockChips(fx, at, 18, 520.0f);
-                bossvfx::SandSpray(fx, at, s.angle, s.spread, 22, 520.0f);
-                bossvfx::Dust(fx, at, 90.0f, 16);
-                bossvfx::DustSettle(fx, at, 110.0f, 10);
-                VfxDecal crack;
-                crack.sprite = VfxSprite::EarthCracks;
-                crack.position = at;
-                crack.size = s.radius * 0.6f;
-                crack.rotation = s.seed;
-                crack.color = Color{96, 62, 38, 255};
-                crack.alpha = 0.8f;
-                crack.life = crack.maxLife = 2.8f;
-                fx.Decal(crack);
-                shake = 0.55f;
-            } else {  // Ancient Quake: a sandstone slab heaves up
-                bossvfx::RockChips(fx, s.position, 9, 340.0f, -kPi * 0.5f, 2.6f);
-                bossvfx::Dust(fx, s.position, s.radius * 0.6f, 9);
-                bossvfx::DustSettle(fx, s.position, s.radius * 0.6f, 4);
-                bossvfx::SandRing(fx, s.position, s.radius * 0.3f, s.radius * 1.05f, 18.0f, Color{232, 196, 140, 255}, 0.32f);
-                shake = 0.28f;
-            }
-            sound = "boss/solar_impact";
-            break;
+        case StrikeLook::SandLane: sound = "boss/dune_gust", shake = 0.2f; break;
+        case StrikeLook::Sandstorm: sound = "boss/dune_gust", shake = 0.15f; break;
+        case StrikeLook::AmberRing: sound = "boss/amber_resonance", shake = 0.2f; break;
+        case StrikeLook::Awakening: sound = "boss/amber_resonance", shake = 0.32f; break;
+        case StrikeLook::ThornBloom: sound = "boss/thorn_snap"; break;
+        case StrikeLook::SolarHammer: sound = "boss/solar_impact", shake = s.shape == StrikeShape::Cone ? 0.55f : 0.28f; break;
         default: break;
     }
-    const Vector2 at = s.shape == StrikeShape::Lane ? Add(s.position, Scale(f, s.length * 0.5f)) : s.position;
+    const Vector2 at = s.shape == StrikeShape::Lane ? Add(s.position, Scale(FromAngle(s.angle), s.length * 0.5f)) : s.position;
     fx.Sound(sound, at, 4, 0.92f, 0.18f);
     fx.Shake(shake);
 }
@@ -769,7 +621,10 @@ void FireDunesStrike(const BossStrike& s, EffectsSystem& fx) {
 void BossSystem::FireStrike(BossStrike& s, const Context& ctx, Report& report) {
     s.fired = true;
     EffectsSystem& fx = *ctx.effects;
-    switch (s.look) {
+    if (const BossDef* owner = s.boss >= 0 && s.boss < static_cast<int>(bosses_.size()) ? DefOf(bosses_[static_cast<std::size_t>(s.boss)]) : nullptr) {
+        bossvfx::StrikeArt(fx, s, owner->id);
+    }
+    switch (s.look) {  // the sounds and shakes
         case StrikeLook::SandBreak:
         case StrikeLook::SandLane:
         case StrikeLook::Sandstorm:
@@ -806,143 +661,77 @@ void BossSystem::FireStrike(BossStrike& s, const Context& ctx, Report& report) {
         case StrikeLook::SkyCrash:
             bossvfx::InfernoImpact(fx, s);
             break;
-        case StrikeLook::Slam:
-            bossvfx::Slam(fx, s.position, s.radius);
-            fx.Sound("boss/slam", s.position, 5, 1.0f, 0.08f);
-            break;
+        case StrikeLook::Slam: fx.Sound("boss/slam", s.position, 5, 1.0f, 0.08f); break;
         case StrikeLook::Log:
-            bossvfx::Slam(fx, s.position, s.radius * 0.8f);
-            bossvfx::Splinters(fx, s.position, 22, 420.0f);
+            fx.Shake(0.4f);
             fx.Sound("boss/log", s.position, 4, 1.0f, 0.05f);
             break;
-        case StrikeLook::RootSpike: bossvfx::SpikesRise(fx, s.position, s.radius, true); break;
-        case StrikeLook::Grasp:
-            bossvfx::SpikesRise(fx, s.position, s.radius, true);
-            bossvfx::Leaves(fx, s.position, s.radius * 0.6f, 10);
-            break;
-        case StrikeLook::RootRing: {
-            const float mid = (s.radius + s.inner) * 0.5f;
-            const int n = static_cast<int>(mid * kTau / 130.0f);
-            for (int i = 0; i < n; ++i) {
-                bossvfx::Soil(fx, Add(s.position, Scale(FromAngle(kTau * static_cast<float>(i) / static_cast<float>(n)), mid)), 2, 220.0f);
-            }
+        case StrikeLook::RootSpike:
+        case StrikeLook::Grasp: fx.Sound("boss/roots", s.position, 4, 0.9f, 0.06f); break;
+        case StrikeLook::RootRing:
             fx.Sound("boss/roots", s.position, 5, 1.0f, 0.05f);
             fx.Shake(0.3f);
             break;
-        }
-        case StrikeLook::Gore: {
-            const Vector2 tip = Add(s.position, Scale(FromAngle(s.angle), s.radius * 0.6f));
-            bossvfx::Dust(fx, tip, s.radius * 0.4f, 10);
-            bossvfx::Leaves(fx, tip, 30.0f, 8, s.angle, 1.6f);
+        case StrikeLook::Gore:
             fx.Sound("boss/gore", s.position, 4, 1.0f, 0.05f);
             fx.Shake(0.2f);
             break;
-        }
-        case StrikeLook::IcePillar:
-            bossvfx::IceBurst(fx, s.position, s.radius, 14);
-            fx.Sound("boss/ice_crack", s.position, 4, 1.0f, 0.06f);
-            break;
-        case StrikeLook::Hail:
-            bossvfx::IceBurst(fx, s.position, s.radius, 12);
-            bossvfx::Snow(fx, s.position, s.radius * 0.8f, 10);
-            fx.Sound("boss/ice_shatter", s.position, 4, 0.9f, 0.08f);
-            break;
-        case StrikeLook::Snowball:
-            bossvfx::Snow(fx, s.position, s.radius, 22);
-            bossvfx::IceBurst(fx, s.position, s.radius * 0.6f, 5);
-            fx.Sound("boss/snow_thud", s.position, 4, 1.0f, 0.06f);
-            break;
-        case StrikeLook::FrostCone: {
-            const Vector2 tip = Add(s.position, Scale(FromAngle(s.angle), s.radius * 0.55f));
-            bossvfx::Snow(fx, tip, s.radius * 0.35f, 16);
-            fx.Shake(0.15f);
-            break;
-        }
-        case StrikeLook::Bite: {
-            const Vector2 tip = Add(s.position, Scale(FromAngle(s.angle), s.radius * 0.6f));
-            bossvfx::Snow(fx, tip, s.radius * 0.3f, 10);
-            bossvfx::IceBurst(fx, tip, 40.0f, 5);
+        case StrikeLook::IcePillar: fx.Sound("boss/ice_crack", s.position, 4, 1.0f, 0.06f); break;
+        case StrikeLook::Hail: fx.Sound("boss/ice_shatter", s.position, 4, 0.9f, 0.08f); break;
+        case StrikeLook::Snowball: fx.Sound("boss/snow_thud", s.position, 4, 1.0f, 0.06f); break;
+        case StrikeLook::FrostCone: fx.Shake(0.15f); break;
+        case StrikeLook::Bite:
             fx.Sound("boss/bite", s.position, 4, 1.0f, 0.05f);
             fx.Shake(0.2f);
             break;
-        }
         case StrikeLook::Erupt:  // Rimefang bursts out of the snow
-            bossvfx::Frost(fx, s.position, s.radius * 1.05f);
-            bossvfx::Snow(fx, s.position, s.radius * 0.9f, 26);
-            bossvfx::IceBurst(fx, s.position, s.radius * 0.8f, 8);
             fx.Sound("boss/wolf_erupt", s.position, 5, 1.0f);
             fx.Shake(0.4f);
             break;
-        case StrikeLook::Crash:
-            bossvfx::IceSlam(fx, s.position, s.radius);
-            fx.Sound("boss/dragon_crash", s.position, 5, 1.0f);
-            break;
+        case StrikeLook::Crash: fx.Sound("boss/dragon_crash", s.position, 5, 1.0f); break;
         case StrikeLook::Claw:
-        case StrikeLook::Tail: {
-            const Vector2 tip = Add(s.position, Scale(FromAngle(s.angle), s.radius * 0.6f));
-            bossvfx::Snow(fx, tip, s.radius * 0.35f, 14, s.angle, 1.8f);
-            bossvfx::IceBurst(fx, tip, 50.0f, 6);
+        case StrikeLook::Tail:
             fx.Sound(s.look == StrikeLook::Claw ? "boss/claw" : "boss/tail", s.position, 4, 1.0f, 0.05f);
             fx.Shake(0.25f);
             break;
-        }
-        case StrikeLook::FrostRing: {
-            const float mid = (s.radius + s.inner) * 0.5f;
-            const int n = static_cast<int>(mid * kTau / 150.0f);
-            for (int i = 0; i < n; ++i) {
-                const Vector2 at = Add(s.position, Scale(FromAngle(kTau * static_cast<float>(i) / static_cast<float>(n)), mid));
-                bossvfx::IceBurst(fx, at, 30.0f, 2);
-                bossvfx::Snow(fx, at, 30.0f, 2);
-            }
+        case StrikeLook::FrostRing:
             fx.Sound("boss/ice_shatter", s.position, 5, 1.0f, 0.05f);
             fx.Shake(0.3f);
             break;
-        }
+        case StrikeLook::IceField:  // Glacial Dominion: the ground locks, then crystals burst up further and further out
+            if (s.part == 0) fx.Sound("boss/dragon_crash", s.position, 5, 1.0f);
+            fx.Sound(s.part == 2 ? "boss/ice_shatter" : "boss/ice_crack", s.position, 5, 1.0f, 0.06f);
+            fx.Shake(s.part == 0 ? 0.6f : 0.4f);
+            break;
         case StrikeLook::Rend:
-        case StrikeLook::Lash: {
-            const Vector2 tip = Add(s.position, Scale(FromAngle(s.angle), s.radius * 0.62f));
-            bossvfx::Shadow(fx, tip, s.radius * 0.3f, 8, s.angle, 1.6f);
-            if (s.look == StrikeLook::Lash) bossvfx::Spores(fx, tip, s.radius * 0.3f, 10, kSporeGlow);
+        case StrikeLook::Lash:
             fx.Sound(s.look == StrikeLook::Rend ? "boss/rend" : "boss/lash", s.position, 4, 1.0f, 0.05f);
             fx.Shake(0.22f);
             break;
-        }
         case StrikeLook::ShadowRise:
         case StrikeLook::Pounce:
-            bossvfx::Shadow(fx, s.position, s.radius * 0.9f, s.look == StrikeLook::ShadowRise ? 26 : 14);
-            bossvfx::Gloomwave(fx, s.position, s.radius);
             fx.Sound(s.look == StrikeLook::ShadowRise ? "boss/shadow_rise" : "boss/rend", s.position, 5, 1.0f, 0.05f);
             fx.Shake(s.look == StrikeLook::ShadowRise ? 0.4f : 0.25f);
             break;
         case StrikeLook::SporePop:
             if (s.part >= 300) {  // Duskweaver's venom glob splashing down
-                bossvfx::Venom(fx, s.position, s.radius * 0.35f, 16);
-                bossvfx::Shadow(fx, s.position, s.radius * 0.5f, 4);
                 fx.Sound("boss/spore_burst", s.position, 4, 0.8f, 0.1f);
                 fx.Shake(0.12f);
                 break;
             }
             if (s.part >= 200) {  // Mycelium King's rot bloom
-                bossvfx::RotBloom(fx, s.position, s.radius);
                 if (s.part == 200) fx.Sound("boss/sprout", s.position, 4, 0.8f, 0.1f);
                 if (s.part == 200) fx.Shake(0.18f);
                 break;
             }
-            bossvfx::Spores(fx, s.position, s.radius, 26, kSporeGlow);
-            bossvfx::Gloomwave(fx, s.position, s.radius * 0.9f);
             fx.Sound("boss/spore_burst", s.position, 4, 1.0f, 0.08f);
             fx.Shake(0.2f);
             break;
         case StrikeLook::FungalRing:
-            bossvfx::Spores(fx, s.position, s.radius, 60, kSporeGlow);
-            bossvfx::Gloomwave(fx, s.position, s.radius);
             fx.Sound("boss/spore_burst", s.position, 5, 1.0f);
             fx.Shake(0.35f);
             break;
         case StrikeLook::Sprout:
-            bossvfx::Spores(fx, s.position, s.radius, 40, kSporeGlow);
-            bossvfx::Soil(fx, s.position, 18, s.radius * 3.0f);
-            bossvfx::Gloomwave(fx, s.position, s.radius);
             fx.Sound("boss/sprout", s.position, 5, 1.0f);
             fx.Shake(0.45f);
             break;
@@ -968,7 +757,7 @@ void BossSystem::FireStrike(BossStrike& s, const Context& ctx, Report& report) {
         const bool lava = s.look == StrikeLook::LavaErupt || s.look == StrikeLook::LavaFlood || s.look == StrikeLook::Meteor ||
                           s.look == StrikeLook::CoalImpact || s.look == StrikeLook::SkyCrash;
         const std::size_t before = patches_.size();
-        const char* kind = s.look == StrikeLook::InkSplash ? "ink_pool" : spores ? "cloud" : lava ? "lava" : nullptr;
+        const char* kind = s.look == StrikeLook::InkSplash ? "ink_pool" : spores ? "cloud" : lava ? "lava" : s.look == StrikeLook::IceField ? "ice" : nullptr;
         if (IsCelestialLook(s.look) && s.boss >= 0 && s.boss < static_cast<int>(bosses_.size())) {
             // A Celestial leaves its biome's ground (its "patch" move): brambles / frost (default lookup), gloom, lava.
             if (const BossDef* od = DefOf(bosses_[static_cast<std::size_t>(s.boss)]); od != nullptr) {
@@ -981,6 +770,7 @@ void BossSystem::FireStrike(BossStrike& s, const Context& ctx, Report& report) {
         if (IsCelestialLook(s.look) && patches_.size() > before) patches_.back().damage *= bosses_[static_cast<std::size_t>(s.boss)].power;
         // Inferno: a circle strike may give its lava its own lifetime in `length` (a short trail, a long flood).
         if (lava && patches_.size() > before && s.length > 0.0f && s.shape == StrikeShape::Circle) patches_.back().life = s.length;
+        if (s.look == StrikeLook::IceField && patches_.size() > before) patches_.back().grow = kIceGrow;
     }
     const BossDef* d = s.boss >= 0 && s.boss < static_cast<int>(bosses_.size()) ? DefOf(bosses_[static_cast<std::size_t>(s.boss)]) : nullptr;
     if (s.damage <= 0.0f || d == nullptr) return;
@@ -1018,6 +808,9 @@ void BossSystem::UpdateStrikes(float dt, const Context& ctx, Report& report) {
     for (BossStrike& s : strikes_) {
         if (!s.live) continue;
         s.delay -= dt;
+        if (const BossDef* owner = !s.fired && s.boss >= 0 && s.boss < static_cast<int>(bosses_.size()) ? DefOf(bosses_[static_cast<std::size_t>(s.boss)]) : nullptr) {
+            bossvfx::WarnTick(*ctx.effects, s, owner->id, dt);
+        }
         if (!s.fired && s.delay <= 0.0f) FireStrike(s, ctx, report);
         if (s.fired && s.delay < -s.linger) s.live = false;
     }
@@ -1028,6 +821,9 @@ void BossSystem::UpdateShots(float dt, const Context& ctx, Report& report) {
     for (BossShot& s : shots_) {
         if (s.age <= 0.0f) StampMove(s.boss, s);
         s.age += dt;
+        if (const BossDef* owner = s.boss >= 0 && s.boss < static_cast<int>(bosses_.size()) ? DefOf(bosses_[static_cast<std::size_t>(s.boss)]) : nullptr) {
+            bossvfx::ShotTick(*ctx.effects, s, owner->id, dt);
+        }
         if (s.look == BossShot::Look::Log || s.look == BossShot::Look::Snowball || s.look == BossShot::Look::Icicle ||
             s.look == BossShot::Look::SporePod || s.look == BossShot::Look::Ink || s.look == BossShot::Look::Venom ||
             s.look == BossShot::Look::Coal || s.look == BossShot::Look::Meteor) {
@@ -1064,11 +860,12 @@ void BossSystem::UpdatePatches(float dt, const Context& ctx, Report& report) {
     for (BossPatch& p : patches_) {
         p.age += dt;
         p.tick = std::max(0.0f, p.tick - dt);
-        if (p.age < 0.25f || p.age > p.life) continue;
+        bossvfx::PatchTick(*ctx.effects, p, dt);
+        if (p.age < 0.25f || p.age > p.life - (p.look == BossPatch::Look::Ice ? 0.9f : 0.0f)) continue;  // the ice lets go while it breaks up
         const BossDef* d = p.boss >= 0 && p.boss < static_cast<int>(bosses_.size()) ? DefOf(bosses_[static_cast<std::size_t>(p.boss)]) : nullptr;
         if (d == nullptr) continue;
-        const bool onPlayer = !ctx.playerProtected && Distance(p.position, ctx.player->Position()) < p.radius;
-        const bool onPet = ctx.pet != nullptr && !ctx.pet->IsKnockedOut() && Distance(p.position, ctx.pet->position) < p.radius;
+        const bool onPlayer = !ctx.playerProtected && Distance(p.position, ctx.player->Position()) < p.Reach();
+        const bool onPet = ctx.pet != nullptr && !ctx.pet->IsKnockedOut() && Distance(p.position, ctx.pet->position) < p.Reach();
         // Chill is the game's slow; a short refresh so it ends right after stepping out.
         if (onPlayer && p.slow > 0.0f) ctx.player->Status().Apply(StatusType::Chill, 0.3f, p.slow);
         if (onPet && p.slow > 0.0f) ctx.pet->status.Apply(StatusType::Chill, 0.3f, p.slow);
@@ -1136,12 +933,16 @@ void BossSystem::Afflict(bool player, float poison, float stun, int frost, const
         fx.Text({at.x, at.y - lift - 22.0f}, "STUNNED!", kStunText, 24.0f, 1.0f);
         fx.Sound("boss/stun_hit", at, 4, 0.9f, 0.05f);
     }
-    if (frost > 0 && !st->Has(StatusType::Freeze)) {
+    if (frost >= kFrostToFreeze && freezeGuard_[i] > 0.0f) {  // just thawed: the Frostwing Dragon cannot chain its freezes
+        st->Apply(StatusType::Chill, kFrostWindow * 0.5f, 0.4f);
+        bossvfx::FrostMotes(fx, at, 22.0f, 10);
+    } else if (frost > 0 && !st->Has(StatusType::Freeze)) {
         frost_[i] += frost;
         frostTimer_[i] = kFrostWindow;
         if (frost_[i] >= kFrostToFreeze) {
             frost_[i] = 0;
             st->Apply(StatusType::Freeze, kFreezeSeconds, 1.0f);
+            freezeGuard_[i] = kFreezeSeconds + kFreezeGuard;
             bossvfx::FreezeBurst(fx, at, player ? 36.0f : 30.0f);
             fx.Text({at.x, at.y - lift - 22.0f}, "FROZEN!", kFrostText, 26.0f, 1.2f);
             fx.Sound("boss/freeze_lock", at, 4, 1.0f, 0.04f);
@@ -1157,6 +958,7 @@ void BossSystem::Afflict(bool player, float poison, float stun, int frost, const
 void BossSystem::UpdateAfflictions(float dt, const Context& ctx) {
     for (std::size_t i = 0; i < 2; ++i) {
         stunGuard_[i] = std::max(0.0f, stunGuard_[i] - dt);
+        freezeGuard_[i] = std::max(0.0f, freezeGuard_[i] - dt);
         if (frost_[i] > 0) {
             frostTimer_[i] -= dt;
             if (frostTimer_[i] <= 0.0f) frost_[i] = 0;
@@ -1218,7 +1020,7 @@ void BossSystem::BreakNode(Boss& b, int nodeUnit, const Context& ctx) {
     b.move.clear();
     if (const Unit* u = ctx.units->Get(b.unit)) {
         const bool shadow = d.biome == Biome::ShadowWoods;
-        bossvfx::Roar(*ctx.effects, u->position, u->radius, shadow ? kSporeGlow : Color{150, 255, 120, 255});
+        bossvfx::Roar(*ctx.effects, u->position, u->radius, bossvfx::BossRamp(d.id));
         if (shadow) bossvfx::Spores(*ctx.effects, u->position, u->radius, 50, kSporeGlow);
         else bossvfx::Leaves(*ctx.effects, u->position, u->radius, 40);
         ctx.effects->Sound(d.hurtSound.c_str(), u->position, 5, 1.0f);

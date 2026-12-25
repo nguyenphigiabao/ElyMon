@@ -226,13 +226,6 @@ void RotBloom(EffectsSystem& fx, Vector2 at, float radius) {
     Soil(fx, at, 8, 240.0f);
 }
 
-void Geyser(EffectsSystem& fx, Vector2 at, float radius) {
-    Spout(fx, at, radius, 26);
-    Splash(fx, at, radius, 22);
-    WaterRing(fx, at, radius * 0.3f, radius * 1.4f, 0.45f);
-    Foam(fx, at, radius, 10);
-    Bubbles(fx, at, radius * 0.8f, 10);
-}
 
 // Execution Cleaver: the blade bites into armour - hot iron sparks thrown back along the swing, dark plate
 // chips, and a crimson flash that grows with every Armor Crush stack.

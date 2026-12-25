@@ -14,6 +14,7 @@
 #include "entities/Pet.h"
 #include "entities/Player.h"
 #include "systems/BossBrain.h"
+#include "systems/BossArt.h"
 #include "systems/BossVfx.h"
 #include "systems/EffectsSystem.h"
 #include "world/World.h"
@@ -25,6 +26,10 @@ using namespace elymon::math;
 namespace {
 constexpr Color kFrost{140, 230, 255, 255};
 constexpr float kBreathPulse = 0.3f;  // seconds between two pulses of frost breath
+// Frostwing's head, in art radii from the middle of its body (WorldRenderer::DrawFrostwing: neck 66 + 118, head 134
+// more, of 120 units). The breath and its warning fan out from inside the head; the frost shows from the jaws on.
+constexpr float kDragonHead = 1.9f;
+constexpr float kDragonMouth = 2.75f;
 
 float Ease(float current, float target, float rate, float dt) { return Lerp(current, target, ExpSmoothing(rate, dt)); }
 
@@ -296,7 +301,7 @@ void BossBrain::Rimefang(BossSystem& s, Boss& b, int slot, float dt, const Ctx& 
             b.phase = 2;
             s.SetState(b, BossState::Recover, 1.6f);
             b.move = "roar";
-            bossvfx::Roar(fx, u.position, u.radius, kFrost);
+            bossvfx::Roar(fx, u.position, u.radius, bossvfx::BossRamp(d.id));
             bossvfx::Snow(fx, u.position, u.radius, 30);
             fx.Sound("boss/wolf_howl", u.position, 5, 1.0f);
             report.events.push_back({BossSystem::Event::Kind::Phase, b.def, 2});
@@ -322,7 +327,7 @@ void BossBrain::Rimefang(BossSystem& s, Boss& b, int slot, float dt, const Ctx& 
                 s.SetState(b, BossState::Recover, 1.4f);
                 b.move = "roar";
                 Turn(u, player, 100.0f, 1.0f);
-                bossvfx::Roar(fx, u.position, u.radius, kFrost);
+                bossvfx::Roar(fx, u.position, u.radius, bossvfx::BossRamp(d.id));
                 bossvfx::Snow(fx, u.position, u.radius, 18);
                 fx.Sound("boss/wolf_howl", u.position, 5, 1.0f);
                 report.events.push_back({BossSystem::Event::Kind::Engaged, b.def, 0});
@@ -463,14 +468,21 @@ void BossBrain::BeginDragonMove(BossSystem& s, Boss& b, int slot, const std::str
         const int n = std::max(2, m.count);
         const float side = s.Rand(0.0f, 1.0f) < 0.5f ? 1.0f : -1.0f;
         b.arm = side > 0.0f ? 1 : 0;
+        // Prey under its neck: it backs off while it breathes in, so that its jaws point at them.
+        const float head = d.artRadius * kDragonHead;
+        const Vector2 back = Sub(u.position, Scale(b.dir, Clamp(head + 110.0f - Distance(target, u.position), 0.0f, 240.0f)));
+        const bool room = ctx.world->GetTerrain().MoveFree(back) > u.radius * 0.6f && Distance(back, b.home) < s.ArenaRadius() * 0.85f;
+        b.orbit = room ? back : u.position;
+        b.aim = Add(b.orbit, Scale(FromAngle(sweep ? angle - side * 0.7f : angle), m.range));  // faces the first pulse
         for (int i = 0; i < n; ++i) {
             const float f = static_cast<float>(i) / static_cast<float>(n - 1);
             const float a = sweep ? angle + side * (-0.7f + 1.4f * f) : angle;
-            BossStrike& k = Strike(s, slot, StrikeShape::Cone, StrikeLook::FrostCone, u.position, windup + kBreathPulse * static_cast<float>(i), m.damage);
+            BossStrike& k = Strike(s, slot, StrikeShape::Cone, StrikeLook::FrostCone, Add(b.orbit, Scale(FromAngle(a), head)),
+                                   windup + kBreathPulse * static_cast<float>(i), m.damage);
             k.angle = a;
             k.spread = m.spread * kDegToRad * (sweep ? 0.75f : 1.0f);
             k.radius = m.range;
-            k.inner = u.radius * 0.4f;
+            k.length = d.artRadius * (kDragonMouth - kDragonHead);  // drawing: where the frost leaves the jaws
             k.chill = m.slow;
             k.push = 90.0f;
             k.quiet = !sweep && i > 0;
@@ -478,7 +490,7 @@ void BossBrain::BeginDragonMove(BossSystem& s, Boss& b, int slot, const std::str
         fx.Sound("boss/dragon_inhale", u.position, 5, 1.0f, 0.5f);
     } else if (move == "pillars") {
         // Lines of ice pillars race out of the ground towards the target.
-        const int lanes = m.count + (b.phase >= 3 ? 2 : b.phase == 2 ? 1 : 0);
+        const int lanes = m.count + (b.phase >= 3 ? 2 : 0);  // odd, so that one always runs at the target
         const int group = s.nextGroup_++;
         for (int i = 0; i < lanes; ++i) {
             const float a = angle + (static_cast<float>(i) - static_cast<float>(lanes - 1) * 0.5f) * 0.46f;
@@ -510,6 +522,28 @@ void BossBrain::BeginDragonMove(BossSystem& s, Boss& b, int slot, const std::str
             k.chill = m.slow;
         }
         fx.Sound("boss/dragon_roar", u.position, 5, 1.0f, 0.5f);
+    } else if (move == "glacier") {
+        // Glacial Dominion (owner, 2026-12-24: like the Infernal Dragon's lava, but round itself): the ground freezes into
+        // one great sheet of ice that runs out from under it and stays; crystals burst up where it passes. Out is the way.
+        const Vector2 off = Sub(u.position, b.home);
+        const float slack = std::max(0.0f, s.ArenaRadius() + 60.0f - m.radius);  // always leaves open ground inside the arena
+        const Vector2 at = Length(off) > slack ? Add(b.home, Scale(Normalize(off), slack)) : u.position;
+        BossStrike& warn = Strike(s, slot, StrikeShape::Circle, StrikeLook::IceField, at, windup, 0.0f);
+        warn.radius = m.radius;
+        const int group = s.nextGroup_++;
+        static constexpr float kEdge[4] = {0.0f, 0.36f, 0.68f, 1.0f}, kLag[3] = {0.0f, 0.16f, 0.36f};  // keeps pace with BossPatch::Reach
+        for (int i = 0; i < 3; ++i) {
+            BossStrike& k = Strike(s, slot, StrikeShape::Ring, StrikeLook::IceField, at, windup + kLag[i], m.damage);
+            k.inner = m.radius * kEdge[i];
+            k.radius = m.radius * kEdge[i + 1];
+            k.quiet = true;  // the warning circle shows it
+            k.group = group;
+            k.part = i;
+            k.push = 180.0f;
+            k.chill = m.slow;
+            if (i == 0) k.patch = m.radius;  // the sheet itself
+        }
+        fx.Sound("boss/dragon_roar", u.position, 5, 1.0f, 0.4f);
     } else if (move == "dive" || move == "hail") {
         // Both start with a take-off (wind-up = the wings lifting it).
         b.stateLength = 0.85f;
@@ -588,13 +622,13 @@ void BossBrain::DragonFlight(BossSystem& s, Boss& b, int slot, float dt, const C
         const float base = std::atan2(b.dir.y, b.dir.x);
         const float side = b.arm == 1 ? 1.0f : -1.0f;
         const float a = b.phase >= 3 ? base + side * (-0.7f + 1.4f * f) : base;
-        u.facing = LerpAngle(u.facing, a, ExpSmoothing(10.0f, dt));
+        u.facing = LerpAngle(u.facing, a, ExpSmoothing(22.0f, dt));  // the head keeps up with the sweep
         u.velocity = Scale(u.velocity, std::exp(-8.0f * dt));
         b.dropTimer -= dt;
         if (b.dropTimer <= 0.0f && b.stateTime < b.stateLength - 0.1f) {
             b.dropTimer = 0.045f;
-            const Vector2 mouth = Add(u.position, Scale(FromAngle(u.facing), d.artRadius * 1.55f));
-            bossvfx::Breath(fx, mouth, u.facing, m.range, m.spread * kDegToRad * (b.phase >= 3 ? 0.75f : 1.0f), 5);
+            const Vector2 mouth = Add(u.position, Scale(FromAngle(u.facing), d.artRadius * kDragonMouth));
+            bossvfx::Breath(fx, mouth, u.facing, m.range - d.artRadius * (kDragonMouth - kDragonHead), m.spread * kDegToRad * (b.phase >= 3 ? 0.75f : 1.0f), 5);
         }
         if (b.stateTime >= b.stateLength) {
             b.step = 0;
@@ -689,9 +723,11 @@ void BossBrain::DragonFlight(BossSystem& s, Boss& b, int slot, float dt, const C
         const Vector2 front = Add(u.position, Scale(b.dir, u.radius * 0.6f));
         if (!b.hitPlayer && Distance(front, ctx.player->Position()) < u.radius * 0.8f + ctx.player->Radius() * 0.7f) {
             b.hitPlayer = s.HitPlayer(d, Sub(u.position, Scale(b.dir, 60.0f)), m.damage * 0.6f, 700.0f, 0.0f, ctx, report);
+            if (b.hitPlayer) s.Afflict(true, 0.0f, 0.0f, m.frost, ctx);
         }
         if (!b.hitPet && ctx.pet != nullptr && Distance(front, ctx.pet->position) < u.radius * 0.8f + ctx.pet->Radius() * 0.6f) {
             b.hitPet = s.HitPet(Sub(u.position, Scale(b.dir, 60.0f)), m.damage * 0.6f, 600.0f, 0.0f, ctx);
+            if (b.hitPet) s.Afflict(false, 0.0f, 0.0f, m.frost, ctx);
         }
     }
     b.dropTimer -= dt;
@@ -735,7 +771,7 @@ void BossBrain::Frostwing(BossSystem& s, Boss& b, int slot, float dt, const Ctx&
             s.SetState(b, BossState::Recover, 2.0f);
             b.move = "roar";
             b.step = 0;
-            bossvfx::Roar(fx, u.position, u.radius, kFrost);
+            bossvfx::Roar(fx, u.position, u.radius, bossvfx::BossRamp(d.id));
             bossvfx::Snow(fx, u.position, u.radius * 1.4f, 50);
             bossvfx::Motes(fx, u.position, u.radius * 1.6f, 30, kFrost);
             fx.Sound("boss/dragon_roar", u.position, 5, 1.0f);
@@ -766,7 +802,7 @@ void BossBrain::Frostwing(BossSystem& s, Boss& b, int slot, float dt, const Ctx&
                 b.altitude = 0.0f;
                 b.airborne = false;
                 bossvfx::IceSlam(fx, u.position, u.radius * 1.6f);
-                bossvfx::Roar(fx, u.position, u.radius, kFrost);
+                bossvfx::Roar(fx, u.position, u.radius, bossvfx::BossRamp(d.id));
                 bossvfx::Motes(fx, u.position, u.radius * 1.5f, 40, kFrost);
                 fx.Sound("boss/dragon_crash", u.position, 5, 1.0f);
                 fx.Sound("boss/dragon_roar", u.position, 5, 1.0f);
@@ -786,8 +822,9 @@ void BossBrain::Frostwing(BossSystem& s, Boss& b, int slot, float dt, const Ctx&
                 const float rel = std::fabs(Wrap(std::atan2(to.y, to.x) - u.facing));
                 std::string move;
                 const bool forced = !s.forced_.empty();
-                if (rel > 1.9f && dist < 380.0f) move = Pick(s, b, {"tail"}, dist);  // something behind it
+                if (rel > 1.9f && dist < 450.0f) move = Pick(s, b, {"tail"}, dist);  // something behind it
                 const bool close = dist < 400.0f;
+                if (move.empty() && b.phase >= 2) move = Pick(s, b, {"glacier"}, dist);  // its ultimate: as soon as it is ready
                 if (move.empty()) {
                     if (b.phase >= 3) {
                         move = close ? Pick(s, b, {"claw", "tail", "breath", "nova", "dive", "hail"}, dist)
@@ -814,7 +851,22 @@ void BossBrain::Frostwing(BossSystem& s, Boss& b, int slot, float dt, const Ctx&
         case BossState::Windup: {
             u.velocity = Scale(u.velocity, std::exp(-6.0f * dt));
             const float t = Clamp(b.stateTime / std::max(0.01f, b.stateLength), 0.0f, 1.0f);
-            if ((b.move == "claw" || b.move == "breath" || b.move == "pillars") && t < 0.65f) Turn(u, b.aim, 3.0f, dt);
+            if ((b.move == "claw" || b.move == "pillars") && t < 0.65f) Turn(u, b.aim, 3.0f, dt);
+            if (b.move == "breath") {
+                const Vector2 next = Lerp(u.position, b.orbit, ExpSmoothing(5.0f, dt));
+                u.velocity = Scale(Sub(next, u.position), 1.0f / std::max(0.001f, dt));
+                b.pose.walk -= Distance(next, u.position) * 0.02f;
+                u.position = next;
+                Turn(u, b.aim, 6.0f, dt);
+            }
+            if (b.move == "glacier") {  // the cold is drawn in from all round; the ground creaks
+                b.dropTimer -= dt;
+                if (b.dropTimer <= 0.0f) {
+                    b.dropTimer = 0.09f;
+                    bossvfx::FrostGather(fx, u.position, d.Move(b.move)->radius, t);
+                    if (b.step++ % 5 == 0) fx.Sound("boss/ice_crack", u.position, 4, 0.35f + 0.4f * t, 0.12f);
+                }
+            }
             if ((b.move == "dive" || b.move == "hail") && b.step == 0) {
                 b.airborne = t > 0.35f;  // the wings lift it off
                 b.dropTimer -= dt;
@@ -986,6 +1038,19 @@ void BossBrain::TundraPose(BossSystem& s, Boss& b, float dt, const Ctx& ctx) {
             crouch = 0.6f * t;
             spread = 0.35f * t;
             breath = 0.3f * t;
+        }
+    } else if (b.move == "glacier") {
+        if (windup) {  // rears up, wings wide, the cold gathering in it...
+            spread = 1.0f;
+            wingRate = 0.6f + 2.5f * t;
+            reach = -0.26f * t;
+            breath = 0.7f * t;
+        } else if (recover) {  // ...and comes down on the ground
+            const float k = 1.0f - t;
+            crouch = 0.9f * k;
+            spread = 0.35f + 0.5f * k;
+            reach = 0.12f * k;
+            breath = b.stateTime < 0.3f ? 1.0f : 0.0f;
         }
     } else if (b.move == "nova") {
         if (windup) {

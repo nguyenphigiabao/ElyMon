@@ -15,6 +15,7 @@
 #include "entities/Pet.h"
 #include "entities/Player.h"
 #include "systems/BossBrain.h"
+#include "systems/BossArt.h"
 #include "systems/BossVfx.h"
 #include "systems/EffectsSystem.h"
 #include "world/CollisionSystem.h"
@@ -519,7 +520,7 @@ void BossBrain::Inferno(BossSystem& s, Boss& b, int slot, float dt, const Ctx& c
         b.phase = phase;
         b.enraged = !main || phase == 3;
         b.move = "roar";
-        bossvfx::Roar(*ctx.effects, u.position, u.radius, kMagma);
+        bossvfx::Roar(*ctx.effects, u.position, u.radius, bossvfx::BossRamp(d.id));
         bossvfx::FireRing(*ctx.effects, u.position, u.radius * 0.5f, u.radius * (main ? 3.4f : 2.4f), 0.6f);
         bossvfx::Cinders(*ctx.effects, u.position, u.radius, main ? 40 : 20);
         if (main) {  // the ground round it cracks open and spits lava

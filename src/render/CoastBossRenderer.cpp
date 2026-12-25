@@ -10,6 +10,7 @@
 #include "gfx/Shapes.h"
 #include "render/SpriteDraw.h"
 #include "render/WorldRenderer.h"
+#include "systems/BossArt.h"
 #include "systems/BossSystem.h"
 
 namespace elymon {
@@ -210,18 +211,10 @@ void WorldRenderer::DrawCoastArena(Vector2 home, float r, float grow, float time
             }
         } else {
             const float sway = 5.0f * std::sin(time * 1.4f + fi);
-            DrawSpriteEx(assets_->Get(coastCoral_), p, 34.0f + 18.0f * Hash(fi * 1.3f), sway, Hash(fi * 2.9f) > 0.5f ? WHITE : Color{255, 220, 236, 255},
+            DrawSpriteUpright(assets_->Get(coastCoral_), p, 34.0f + 18.0f * Hash(fi * 1.3f), sway, Hash(fi * 2.9f) > 0.5f ? WHITE : Color{255, 220, 236, 255},
                          k, k, Hash(fi * 5.1f) > 0.5f);
         }
     }
-}
-
-void WorldRenderer::DrawCoastPatch(const BossPatch& p, float k, float fade, float time) {
-    DrawSprite(assets_->Get(coastInkPool_), p.position, p.radius * 1.15f * k, p.rotation * kRadToDeg, Tinted(WHITE, 0.72f * fade));
-    BeginBlendMode(BLEND_ADDITIVE);  // a slow oily sheen
-    const Vector2 g{p.position.x + std::cos(time * 0.7f + p.rotation) * p.radius * 0.3f, p.position.y - p.radius * 0.2f};
-    DrawSprite(assets_->Get(softGlow_), g, p.radius * 0.45f, 0.0f, gfx::WithAlpha(Color{120, 140, 230, 255}, 0.12f * fade));
-    EndBlendMode();
 }
 
 void WorldRenderer::DrawCoastShot(const BossShot& s, float time) {
@@ -323,11 +316,8 @@ void WorldRenderer::DrawReefbreaker(const Boss& b, const BossDef& d, const Unit&
     const float squash = 1.0f - 0.06f * p.crouch;
     auto at = [&](float x, float y) { return Add(pos, Rotate({x * unit, y * unit}, angle)); };
 
-    // Ground: the wet patch it lies in / lands on, and its shadow (smaller and lighter while it is high up).
-    if (sink > 0.02f || b.state == BossState::Stagger) {
-        const float wetA = std::max(sink * 2.0f, b.state == BossState::Stagger ? 0.8f : 0.0f);
-        DrawCircleV(u.position, r * 1.35f, gfx::WithAlpha(kWetSand, 0.3f * Clamp(wetA, 0.0f, 1.0f) * look.alpha));
-    }
+    // Ground: the wet patch it lies in, and its shadow (smaller and lighter while it is high up).
+    if (sink > 0.02f) DrawCircleV(u.position, r * 1.35f, gfx::WithAlpha(kWetSand, 0.3f * Clamp(sink * 2.0f, 0.0f, 1.0f) * look.alpha));
     DrawShadow(Add(u.position, {8.0f, 16.0f}), r * 1.35f * (1.0f - 0.35f * alt), 0.34f * look.alpha * (1.0f - 0.5f * alt) * (1.0f - 0.6f * sink));
 
     // Tail under everything, swinging; wings under the body.
@@ -371,9 +361,6 @@ void WorldRenderer::DrawReefbreaker(const Boss& b, const BossDef& d, const Unit&
             DrawSandHeap(q, a + kPi * 0.5f, r * 0.28f * heap, look.alpha);
         }
         FoamArc(u.position, r * 1.15f, r * 0.9f, 0.3f, kPi - 0.3f, 5.0f, 0.5f * heap * look.alpha, time);
-    }
-    if (b.state == BossState::Stagger) {  // BEACHED: puddles and foam round the gasping ray
-        FoamArc(u.position, r * 1.25f, r * 1.0f, 0.0f, kTau, 5.0f, 0.55f * look.alpha, time);
     }
 }
 
@@ -511,20 +498,21 @@ void WorldRenderer::DrawCoastWarning(const BossStrike& s, float t, float in, flo
         case StrikeLook::Whirlpool: {
             if (s.part == 1) {  // the current: spiral arms of foam turning inward over darkening water
                 const bool big = s.look == StrikeLook::Whirlpool;
-                if (big) DrawCircleV(s.position, s.radius * (0.3f + 0.6f * t), gfx::WithAlpha(kPoolMid, 0.35f * in));
-                DrawRing(s.position, s.radius - 4.0f, s.radius + 2.0f, 0.0f, 360.0f, 72, gfx::WithAlpha(kFoam, 0.45f * in));
-                const int arms = big ? 7 : 9;
-                for (int j = 0; j < arms; ++j) {
-                    float a = s.seed + kTau * static_cast<float>(j) / static_cast<float>(arms) - time * (big ? 2.4f : 1.8f);
-                    Vector2 prev = Add(s.position, Scale(FromAngle(a), s.radius * 0.97f));
-                    for (int k = 1; k <= 9; ++k) {
-                        const float rr = s.radius * (0.97f - 0.08f * static_cast<float>(k));
-                        a += 0.22f;
-                        const Vector2 q = Add(s.position, Scale(FromAngle(a), rr));
-                        DrawLineEx(prev, q, 7.0f - 0.4f * static_cast<float>(k), gfx::WithAlpha(kFoam, (0.45f + 0.4f * t) * in * (1.0f - 0.07f * static_cast<float>(k))));
-                        prev = q;
-                    }
-                }
+                VfxField w;
+                w.shape = FieldShape::Swirl;
+                w.ramp = bossvfx::BossRamp(big ? "abyssal_kraken" : "reefbreaker");
+                w.position = s.position;
+                w.size = s.radius * 1.06f;
+                w.rotation = s.seed - time * (big ? 1.6f : 1.0f);
+                w.a = 0.7f;
+                w.b = big ? 0.625f : 0.5f;
+                w.c = 0.1f;
+                w.age = 0.45f;  // held open: it neither grows nor dies while the current runs
+                w.life = 1.0f;
+                w.glow = 0.0f;
+                w.alpha = (0.34f + 0.26f * t) * in;
+                w.seed = Hash(s.seed);
+                DrawBody(w, time);
             } else {  // the crash point: a dark eye of water opening
                 DrawCircleV(s.position, s.radius * (0.25f + 0.65f * t), gfx::WithAlpha(kPoolDeep, 0.35f * in));
                 DrawRing(s.position, s.radius * 0.6f * t, s.radius * 0.6f * t + 4.0f, 0.0f, 360.0f, 40, gfx::WithAlpha(kFoam, 0.6f * in));
@@ -601,47 +589,6 @@ void WorldRenderer::DrawCoastWarning(const BossStrike& s, float t, float in, flo
             break;
         }
         default: break;
-    }
-}
-
-void WorldRenderer::DrawCoastAfter(const BossStrike& s, float k, float age, float time) {
-    (void)time;
-    const float fade = Clamp((s.linger - age) / std::max(0.05f, s.linger * 0.7f), 0.0f, 1.0f);
-    if (fade <= 0.01f || s.damage <= 0.0f) return;
-    const Vector2 f = FromAngle(s.angle), n{-f.y, f.x};
-    switch (s.shape) {
-        case StrikeShape::Circle: {  // a wet splat on the ground, foam flecks round its rim
-            const Color film = s.look == StrikeLook::InkSplash ? kInkDark : kSeaWater;
-            DrawCircleV(s.position, s.radius * 0.9f * k, gfx::WithAlpha(film, 0.2f * fade));
-            for (int i = 0; i < 10; ++i) {
-                const float fi = static_cast<float>(i);
-                const float a = s.seed + kTau * fi / 10.0f;
-                DrawCircleV(Add(s.position, Scale(FromAngle(a), s.radius * (0.85f + 0.2f * Hash(fi + s.seed)) * k)), 5.0f + 5.0f * Hash(fi * 1.7f),
-                            gfx::WithAlpha(kFoam, 0.7f * fade));
-            }
-            break;
-        }
-        case StrikeShape::Ring:
-        case StrikeShape::Cone: {
-            const float mid = s.inner > 0.0f ? (s.radius + s.inner) * 0.5f : s.radius * 0.75f;
-            const float span = s.shape == StrikeShape::Ring ? kTau : s.spread;
-            const int count = std::max(6, static_cast<int>(mid * span / 60.0f));
-            for (int i = 0; i < count; ++i) {
-                const float fi = static_cast<float>(i);
-                const float a = s.angle - span * 0.5f + span * (fi + 0.5f) / static_cast<float>(count);
-                DrawCircleV(Add(s.position, Scale(FromAngle(a), mid + (Hash(fi + s.seed) - 0.5f) * 30.0f)), 5.0f + 6.0f * Hash(fi * 1.3f + s.seed),
-                            gfx::WithAlpha(kFoam, 0.7f * fade));
-            }
-            break;
-        }
-        case StrikeShape::Lane: {
-            for (int i = 0; i < 10; ++i) {
-                const float fi = static_cast<float>(i);
-                const Vector2 c = Add(Add(s.position, Scale(f, s.length * (fi + 0.5f) / 10.0f)), Scale(n, (Hash(fi + s.seed) - 0.5f) * s.half * 1.6f));
-                DrawCircleV(c, 6.0f + 6.0f * Hash(fi * 2.1f + s.seed), gfx::WithAlpha(kFoam, 0.7f * fade));
-            }
-            break;
-        }
     }
 }
 

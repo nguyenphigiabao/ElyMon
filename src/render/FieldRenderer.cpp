@@ -68,6 +68,12 @@ vec4 plates(vec2 x, float drift) {
     return best;
 }
 
+// A saw of straight edges round the circle: random heights at n corners, joined by lines.
+float broken(float turn, float n, float seed) {
+    float u = turn * n, i = floor(u);
+    return mix(hash2(vec2(mod(i, n), seed)).x, hash2(vec2(mod(i + 1.0, n), seed)).x, u - i);
+}
+
 void main() {
     float t = info.x, s = info.y;
     float code = floor(info.z);
@@ -103,7 +109,7 @@ void main() {
         v = d < 0.0 ? d * 6.0 : 1.15 - d * 1.05 + (m - 0.5) * 1.5 * min(1.0, d * 2.0 + 0.3);
         v -= smoothstep(0.30, 1.0, t) * 0.6 + smoothstep(0.48, 0.80, gap) * smoothstep(0.05, 0.7, t) * 2.0;   // open in places: never a closed ring
         fade = 1.0 - smoothstep(0.32, 0.72, t);          // gone before it can lie on the ground as ribbons
-        if (b < 0.5) fade *= smoothstep(0.0, 0.55, d);   // no outline
+        if (b < 0.89) fade *= smoothstep(0.0, 0.55, d);  // no outline (the wave of a shot, b = 0.9, keeps its lip)
         if (c > 0.0) v -= smoothstep(c * PI * 0.72, c * PI * (0.92 + 0.16 * n), abs(an)) * 2.4;
         soft = 0.22;
     } else if (shape == 2) {                            // Breath
@@ -246,6 +252,52 @@ void main() {
         float out1 = 1.0 - smoothstep(-0.8, 0.8, d), char1 = smoothstep(-0.10 * px - 6.0, 0.0, d) * out1 * (1.0 - cool) * par.w;   // the ground round it is singed and lit
         finalColor = vec4(col * cover + red * 0.30 * glow * char1 * char1, cover + 0.50 * char1);
         if (finalColor.a + finalColor.r < 0.004) discard;
+        return;
+    } else if (shape == 13) {                           // Ice (owner, 2026-12-24): one frozen sheet, great slabs with white cracks through them; it lies still
+        float px = c * 1200.0, big = 104.0;             // world units: the grain does not depend on the size
+        float open = clamp(t / max(a, 0.004), 0.0, 1.0), gone = smoothstep(1.0 - b, 1.0, t);
+        float sn = sin(s * 40.0), cs = cos(s * 40.0);
+        mat2 spin = mat2(cs, sn, -sn, cs);
+        vec2 p = spin * uv * px, light = spin * vec2(-0.55, -0.83);
+        vec2 w = p / big + o + 0.55 * (vec2(nz(p / 560.0 + o).r, nz(p.yx / 560.0 - o).r) - 0.5) + 0.12 * (vec2(nz(p / 130.0 - o).r, nz(p.yx / 130.0 + o).r) - 0.5);
+        float wob = 0.6 * sin(an * 3.0 + s * 17.0) + 0.4 * sin(an * 5.0 - s * 29.0);
+        float d = ((0.80 + 0.02 * wob) * out3(open) - r) * px;
+        d += 58.0 * (broken(ang + 0.5, 31.0, s * 91.0) - 0.5) + 20.0 * (broken(ang + 0.5, 97.0, s * 53.0) - 0.5);   // a rim snapped off in straight lines
+        if (d < -70.0) discard;
+        vec4 A = plates(w, 1.7), B = plates(w * 2.7 + 5.0, 4.1);
+        float slab = A.x * big, chip = B.x * big / 2.7;
+        // Three flat tones of ice, deep where it is thick; every slab a little different.
+        float deep = 0.62 * nz(p / 640.0 + o).r + 0.24 * nz(p.yx / 210.0 - o).r + 0.30 * (A.w - 0.5) + 0.10 * (B.w - 0.5);
+        vec3 c0 = texelFetch(rampMap, ivec2(0, row), 0).rgb, c1 = texelFetch(rampMap, ivec2(1, row), 0).rgb;
+        vec3 c2 = texelFetch(rampMap, ivec2(2, row), 0).rgb, c3 = texelFetch(rampMap, ivec2(3, row), 0).rgb;
+        vec3 ice = mix(mix(c0, c1, 0.42), mix(c0, c1, 0.80), smoothstep(0.30, 0.33, deep));
+        ice = mix(ice, mix(c1, c2, 0.38), smoothstep(0.50, 0.53, deep));
+        // Slabs have an edge: lit towards the light, shaded away from it, as if cut from thick glass.
+        float face = dot(A.yz, light);
+        float bevel = 1.0 - smoothstep(7.0, 9.0, slab);
+        ice = mix(ice, c2, 0.75 * bevel * smoothstep(0.15, 0.35, face));
+        ice = mix(ice, c0, 0.50 * bevel * smoothstep(0.15, 0.35, -face));
+        // Cracks: long white ones between the slabs, hairlines inside some of them. They gape when it breaks up.
+        float hair = smoothstep(0.52, 0.60, nz(p / 300.0 - o).g + 0.25 * (A.w - 0.5));
+        float wide = 2.6 + 7.0 * gone;
+        float crack = max(1.0 - smoothstep(wide - 0.9, wide + 0.9, slab), hair * (1.0 - smoothstep(0.3, 1.9, chip)));
+        ice = mix(ice, mix(c2, c3, 0.8), crack);
+        // Gloss: short slanting strokes of light.
+        vec2 g = vec2(dot(p, spin * vec2(0.80, 0.60)), dot(p, spin * vec2(-0.60, 0.80)));
+        float gloss = smoothstep(0.70, 0.73, nz(vec2(g.x / 150.0, g.y / 900.0) + o).r) * smoothstep(0.52, 0.56, nz(p / 420.0 + 3.0 * o).r) * (1.0 - crack);
+        ice = mix(ice, c3, 0.55 * gloss);
+        // Rime grows on the rim and where it has only just frozen.
+        float fresh = 1.0 - smoothstep(0.0, a * 2.2 + 0.01, t);
+        float fine = nz(p / 90.0 + o).r;
+        float rime = 1.0 - smoothstep(10.0, 13.0, d - 34.0 * fine - 120.0 * fresh * fine);
+        ice = mix(ice, mix(c2, c3, 0.75), rime * 0.92);
+        ice = mix(ice, mix(c0, vec3(0.05, 0.12, 0.24), 0.35), 1.0 - smoothstep(2.6, 4.2, d));   // the drawn outline
+        // It breaks up slab by slab.
+        float rest = 1.0 - smoothstep(0.0, 0.22, gone * 1.22 - A.w);
+        float cover = smoothstep(-0.8, 0.8, d) * rest * par.w;
+        float frost = smoothstep(-58.0, 0.0, d + 30.0 * (fine - 0.5)) * (1.0 - smoothstep(-0.8, 0.8, d)) * (1.0 - gone) * 0.55 * par.w;   // hoar on the ground round it
+        finalColor = vec4(ice * cover + c3 * frost, cover + frost);
+        if (finalColor.a < 0.004) discard;
         return;
     } else {                                            // Dome
         float n = nz(uv * 0.5 + o + vec2(time * 0.06, time * 0.03)).r, m = nz(uv * 0.9 - o - vec2(time * 0.09, 0.0)).g;

@@ -216,7 +216,7 @@ Game::Game(GameConfig config, LaunchOptions options)
         const int def = bossDb_.IndexOf(options_.spawnBoss);
         const std::string name = def >= 0 ? bossDb_.Bosses()[static_cast<std::size_t>(def)].name : options_.spawnBoss;
         starterSelect_.SetHeading("Boss Test: " + name,
-                                  "Pick a pet and fight " + name + " right away: you at Level 50 with sample gear, your pet at Level 40 with every skill.");
+                                  "Pick a pet and fight " + name + " right away: you at Level 50 with every weapon and 10,000 Gold, your pet at Level 40. P in the fight = any of the 48 pets.");
     }
     if (!options_.quickstartPet.empty() && !galleryActive_) {
         StartNewGame(options_.quickstartPet, config_.player.defaultName);
@@ -490,7 +490,7 @@ Game::Game(GameConfig config, LaunchOptions options)
     }
     if (options_.openCollection && states_.Current() == GameState::Playing) {
         session_.UpdateEvolution();  // a Lv 40 pet shows in its Mythical form (it would evolve on the first frame)
-        petCollection_.Reset(session_, labActive_ || !options_.celestialTest.empty() || options_.rideTest);
+        petCollection_.Reset(session_, labActive_ || AnyPetTest());
         if (!options_.swapPet.empty()) petCollection_.Select(options_.swapPet);
         states_.Push(GameState::Collection);
     }
@@ -513,7 +513,7 @@ void Game::ApplyFrameLimit() {
 void Game::SaveSettingsNow() {
     // Automatic screenshot / benchmark runs never write the player's settings: a stray click on
     // their window (or a temporary --lab-quality) must not change the saved Master Volume etc.
-    if (!options_.screenshotPath.empty() || !options_.labSheet.empty() || options_.benchFrames > 0 || options_.benchSeconds > 0.0f || options_.benchQuality > 0.0f) return;
+    if (!options_.screenshotPath.empty() || !options_.labSheet.empty() || !options_.bossSheet.empty() || options_.benchFrames > 0 || options_.benchSeconds > 0.0f || options_.benchQuality > 0.0f) return;
     settings_.fullscreen = window_.IsFullscreen();
     SaveSettings(Paths::Saves("settings.json"), settings_);
 }
@@ -613,6 +613,89 @@ void Game::CaptureLabSheet() {
     if (!sheetPets_.empty()) return;
     UnloadImage(sheet_);
     quit_ = true;
+}
+
+// --boss-sheet: one row per move, the warning and then three moments counted from its first blow or shot.
+void Game::UpdateBossSheet() {
+    if (options_.bossSheet.empty() || states_.Current() != GameState::Playing) return;
+    const Boss* b = session_.Bosses().ActiveBoss();
+    const Unit* u = b != nullptr ? session_.Units().Get(b->unit) : nullptr;
+    if (u == nullptr) return;
+    const BossDef& d = *session_.Bosses().DefOf(*b);
+    session_.GetPlayer().Heal(1.0e6f);
+    if (sheetPets_.empty()) {
+        for (auto m = d.moves.rbegin(); m != d.moves.rend(); ++m) {
+            static const std::string kGroundOnly = ",bramble,frost,gloom,cloud,ink_pool,lava,ice,";  // what a move leaves, not a move
+            const bool named = ("," + options_.bossSheetMoves + ",").find("," + m->id + ",") != std::string::npos;
+            if (named || (options_.bossSheetMoves == "all" && kGroundOnly.find("," + m->id + ",") == std::string::npos)) sheetPets_.push_back(m->id);
+        }
+        if (sheetPets_.empty()) { quit_ = true; return; }
+        sheet_ = GenImageColor(kSheetCellW * 4, kSheetCellH * static_cast<int>(sheetPets_.size()), BLACK);
+        sheetFrame_ = -1;
+    }
+    const std::string& move = sheetPets_.back();
+    int coming = 0, struck = static_cast<int>(session_.Bosses().Shots().size());
+    for (const BossStrike& k : session_.Bosses().Strikes()) ++(k.fired ? struck : coming);
+    const bool blow = struck > sheetStruck_ || coming < sheetComing_;
+    sheetStruck_ = struck;
+    sheetComing_ = coming;
+    if (sheetFrame_ < 0 && ++sheetWait_ > 1500) {  // a move only the enraged boss has, or one it cannot use here
+        TraceLog(LOG_WARNING, "BOSS SHEET: no %s", move.c_str());
+        sheetWait_ = 0;
+        sheetWarned_ = false;
+        sheetFrame_ = -1;
+        ++sheetKey_;
+        sheetPets_.pop_back();
+        quit_ = quit_ || sheetPets_.empty();
+        return;
+    }
+    if (sheetFrame_ == -1 && !b->enraged && (move == "circle" || move == "quills")) {
+        if (u->hp > u->maxHp * d.enrageAt * 0.98f) session_.DevDamageBoss(d.id, u->maxHp * 0.1f, false);
+        return;
+    }
+    if (sheetFrame_ == -1 && (b->state == BossState::Hunt || b->state == BossState::Recover) && coming + struck == 0) {  // from where the move is meant to be used
+        const float dist = std::clamp(d.Move(move)->range * 0.5f, u->radius + 90.0f, 330.0f);
+        const float side = u->position.x > b->home.x + 1.0f ? -1.0f : 1.0f;  // always back towards its home: never out of the leash
+        session_.DevTeleport({u->position.x + side * dist, u->position.y + (u->position.y > b->home.y ? -40.0f : 40.0f)}, world_);
+        session_.DevForceBossMove(move);
+        sheetFrame_ = -2;
+    } else if (sheetFrame_ == -2 && b->move == move && b->state == BossState::Windup) {
+        sheetFrame_ = -3;
+    } else if (sheetFrame_ == -3 && (blow || b->state == BossState::Recover)) {
+        sheetFrame_ = 0;
+    } else if (sheetFrame_ >= 0) {
+        ++sheetFrame_;
+    }
+}
+
+void Game::CaptureBossSheet() {
+    if (options_.bossSheet.empty() || sheetPets_.empty()) return;
+    const Boss* b = session_.Bosses().ActiveBoss();
+    static const std::vector<int> kMoments{4, 16, 40};
+    const std::vector<int>& moments = options_.screenshotFrames.size() == 3 ? options_.screenshotFrames : kMoments;
+    int column = sheetFrame_ == -3 && !sheetWarned_ && b != nullptr && (b->state != BossState::Windup || b->stateTime > b->stateLength * 0.8f) ? 0 : -1;
+    for (int i = 0; i < 3; ++i) column = sheetFrame_ == moments[static_cast<std::size_t>(i)] ? i + 1 : column;
+    if (column >= 0) {
+        sheetWarned_ = true;
+        rlDrawRenderBatchActive();
+        Image shot = LoadImageFromScreen();
+        const float h = static_cast<float>(shot.height) * 0.76f, w = h * static_cast<float>(kSheetCellW) / static_cast<float>(kSheetCellH);
+        ImageCrop(&shot, {(static_cast<float>(shot.width) - w) * 0.5f, static_cast<float>(shot.height) * 0.12f, w, h});
+        ImageResize(&shot, kSheetCellW - 3, kSheetCellH - 3);
+        const Vector2 corner{static_cast<float>(column * kSheetCellW), static_cast<float>(sheetKey_ * kSheetCellH)};
+        ImageDrawImageRec(&sheet_, shot, {0.0f, 0.0f, static_cast<float>(shot.width), static_cast<float>(shot.height)}, corner, WHITE);
+        const std::string label = sheetPets_.back() + (column == 0 ? " warn" : " +" + std::to_string(sheetFrame_));
+        ImageDrawText(&sheet_, label.c_str(), static_cast<int>(corner.x) + 6, static_cast<int>(corner.y) + 4, 20, WHITE);
+        UnloadImage(shot);
+    }
+    if (sheetFrame_ < moments[2]) return;
+    ExportImage(sheet_, (options_.labSheetDir + "/" + options_.bossSheet + (options_.bossSheetMoves == "all" ? "" : "_" + options_.bossSheetMoves) + ".png").c_str());
+    ++sheetKey_;
+    sheetFrame_ = -1;
+    sheetWait_ = 0;
+    sheetWarned_ = false;
+    sheetPets_.pop_back();
+    quit_ = quit_ || sheetPets_.empty();
 }
 
 // Scripted load for the benchmark, on the game's own paths (TryCast, CommandAttack): nothing here runs without its flag.
@@ -768,6 +851,7 @@ void Game::SetUpHudDemo() {
 
 void Game::CaptureScreenshotIfRequested() {
     CaptureLabSheet();
+    CaptureBossSheet();
     // Development aid (--shot): grabs the finished back buffer before it is presented.
     const std::vector<int>& frames = options_.screenshotFrames;
     if (options_.screenshotPath.empty() || std::find(frames.begin(), frames.end(), frameIndex_) == frames.end()) return;
@@ -852,9 +936,15 @@ int Game::Run() {
         input_.Update();
         HandleGlobalInput();
         UpdateBenchScript();
+        UpdateBossSheet();
         {
             ELYMON_PROF_CPU(Update);
             Update(dt);
+            for (int i = 0; i < 7 && !options_.bossSheet.empty() && sheetFrame_ < 0 && !quit_; ++i) {  // no need to draw the waiting
+                UpdateBossSheet();
+                if (sheetFrame_ >= 0 || (sheetFrame_ == -3 && !sheetWarned_)) break;
+                Update(dt);
+            }
         }
 
         // Presentation-only systems: mixer volumes, VFX quality, screen shake (visual only).
@@ -1063,7 +1153,7 @@ void Game::Update(float dt) {
         return;
     }
     // Pet Test screenshots: --open-collection --swap-pet id N presses Equip Pet in the open collection at frame N.
-    if (labActive_ && options_.swapAtFrame > 0 && frameIndex_ == options_.swapAtFrame && states_.Current() == GameState::Collection) {
+    if ((labActive_ || AnyPetTest()) && options_.swapAtFrame > 0 && frameIndex_ == options_.swapAtFrame && states_.Current() == GameState::Collection) {
         pending_ = Command::EquipPet;
     }
     auto closeByKey = [this] {
@@ -1081,6 +1171,7 @@ void Game::Update(float dt) {
                 testArmor_ = (testArmor_ + 1) % (kArmorSetCount + 1);
                 WearTestArmor(true);
             }
+            if (!options_.spawnBoss.empty() && !inventoryOpen_ && !shopOpen_ && IsKeyPressed(KEY_K)) session_.DevSwapHotbar();
             if (!labActive_ && input_.IsPressed(Action::Build)) {
                 buildMode_ = buildMode_ == BuildMode::Closed ? BuildMode::Menu : BuildMode::Closed;
                 uiCue_ = buildMode_ == BuildMode::Closed ? ui::Sound::Back : ui::Sound::Click;
@@ -1160,7 +1251,7 @@ void Game::Update(float dt) {
             }
             if (input_.IsPressed(Action::PetCollection)) {  // VFX Lab too: the Pet Test swaps pets here
                 session_.CancelAim();
-                petCollection_.Reset(session_, labActive_ || !options_.celestialTest.empty() || options_.rideTest);  // Celestial Test: every form
+                petCollection_.Reset(session_, labActive_ || AnyPetTest());  // the test runs: every form
                 states_.Push(GameState::Collection);
                 uiCue_ = ui::Sound::Click;
                 break;
@@ -1348,7 +1439,7 @@ void Game::UpdateGameplay(float dt) {
         if (labActive_) {  // Pet Test: same path as Equip in the collection
             if (states_.Current() == GameState::Collection) states_.Pop();
             SetUpVfxLab(options_.swapPet);
-        } else if (!options_.celestialTest.empty()) {
+        } else if (AnyPetTest()) {
             if (states_.Current() == GameState::Collection) states_.Pop();
             session_.DevSwapPet(options_.swapPet, world_);
         } else {
@@ -1784,7 +1875,7 @@ void Game::ExecuteCommand() {
                 SetUpVfxLab(id);
                 break;
             }
-            if (!options_.celestialTest.empty() || options_.rideTest) {  // Celestial / Ride Test: any form at once
+            if (AnyPetTest()) {  // any form at once
                 states_.Pop();
                 session_.DevSwapPet(id, world_);
                 break;
@@ -1824,6 +1915,7 @@ void Game::ExecuteCommand() {
                 session_.DevCelestialKit();  // the test player stays Lv 50
                 WearTestArmor(false);        // and gets the armour back (player gear is lost on death)
             }
+            if (!options_.spawnBoss.empty()) session_.DevBossKit(options_.spawnBoss);  // Boss Test: the kit comes back
             if (options_.rideTest) session_.DevRideKit();  // Ride Test: the kit comes back
             if (options_.staffTest) session_.DevStaffKit();  // Staff Test: the kit comes back
             if (states_.Current() == GameState::Dead) states_.Pop();
@@ -1905,6 +1997,7 @@ void Game::SetUpBossTest() {
     if (options_.spawnBoss.empty()) return;
     if (!options_.bossMove.empty()) session_.DevForceBossMove(options_.bossMove);
     if (session_.DevSpawnBoss(options_.spawnBoss, world_)) {
+        session_.DevBossKit(options_.spawnBoss);
         camera_.SnapTo(session_.GetPlayer().Position(), world_.Bounds(), GetScreenWidth(), GetScreenHeight());
     } else {
         TraceLog(LOG_WARNING, "BOSS TEST: could not spawn '%s'", options_.spawnBoss.c_str());

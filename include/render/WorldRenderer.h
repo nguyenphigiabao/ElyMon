@@ -197,8 +197,9 @@ private:
     // Phase 4G biome bosses (BossRenderer.cpp)
     void InitBossArt(const AssetManager& assets);
     void DrawBossGround(const GameSession& session, const World& world, float time);
-    void DrawBossStrike(const BossStrike& strike, float time);
+    void DrawBossStrike(const BossStrike& strike, bool briar, float time);  // briar: Brambleback's thorny runners instead of roots
     void DrawRootSpike(Vector2 at, float size, float k, float seed, float alpha);
+    void DrawRootWhip(Vector2 foot, Vector2 tip, float height, float width, float k, float seed, bool briar, float time);  // a living root or thorny runner
     void DrawBosses(const GameSession& session, float time);
     void DrawBrambleback(const Boss& boss, const BossDef& def, const Unit& unit, float time);
     void DrawTreant(const Boss& boss, const BossDef& def, const Unit& unit, const GameSession& session, float time);
@@ -219,17 +220,14 @@ private:
     void DrawColossus(const Boss& boss, const BossDef& def, const Unit& unit, float time);
     void DrawDunesWarning(const BossStrike& strike, float t, float in, float time);  // desert art over a red telegraph
     void DrawDunesAfter(const BossStrike& strike, float k, float age, float time);    // what an attack leaves behind
-    void DrawDuneProp(SpriteHandle sprite, Vector2 at, float size, float k, float seed, float alpha);  // upright
     void DrawSandHeap(Vector2 at, float facing, float size, float alpha);  // a soft drift of sand, long along facing
     // Azure Coast (CoastBossRenderer.cpp)
     void DrawReefbreaker(const Boss& boss, const BossDef& def, const Unit& unit, float time);
     void DrawKraken(const Boss& boss, const BossDef& def, const Unit& unit, float time);
     void DrawCoastExtras(const Boss& boss, const BossDef& def, const GameSession& session, float time);  // tentacles
     void DrawCoastWarning(const BossStrike& strike, float t, float in, float time);  // sea art over a red telegraph
-    void DrawCoastAfter(const BossStrike& strike, float k, float age, float time);
     void DrawKrakenPool(Vector2 at, float radius, float grow, float time);            // ground: the dark pool
     void DrawCoastArena(Vector2 home, float radius, float grow, float time);         // coral and rocks round the fight
-    void DrawCoastPatch(const BossPatch& patch, float k, float fade, float time);    // an ink slick
     void DrawCoastShot(const BossShot& shot, float time);                             // a lobbed glob of ink
     // A tapered tentacle through `points` (base first): ink rim, navy flesh, a lit top, suckers, rune dots.
     void DrawTentacle(const Vector2* points, int count, float baseWidth, float tipWidth, Color tint, float glow, float time);
@@ -244,11 +242,12 @@ private:
     void DrawInfernoWarning(const BossStrike& strike, float t, float in, float time);  // fire art over a red telegraph
     void DrawInfernoAfter(const BossStrike& strike, float k, float age, float time);
     void DrawInfernoArena(Vector2 home, float radius, float grow, float time);         // basalt and lava round the fight
-    void DrawInfernoPatch(const BossPatch& patch, float k, float fade, float time);    // a lava pool
+    void DrawIceSheets(const GameSession& session, float time) const;  // Frostwing's Glacial Dominion: one still sheet of ice
+    void DrawLava(Vector2 at, float radius, VfxRamp ramp, float age, float life, float time) const;  // black crust, fire in the cracks
     void DrawInfernoShot(const BossShot& shot, float time);                             // a coal or a meteor
     struct CinderSprites { SpriteHandle body, spikes, head, leg, tail, tailTip; } cinder_{};
     struct InfernalSprites { SpriteHandle body, spines, core, plate, neck, head, wing, leg, tail, tailTip; } infernal_{};
-    SpriteHandle infernoAltar_ = kInvalidSprite, infernoLava_ = kInvalidSprite, infernoCoal_ = kInvalidSprite,
+    SpriteHandle infernoAltar_ = kInvalidSprite, infernoCoal_ = kInvalidSprite,
                  infernoMeteor_ = kInvalidSprite, infernoRock_ = kInvalidSprite, infernoCrack_ = kInvalidSprite;
     struct ScorpionSprites { SpriteHandle body, leg, claw, tail; } scorpion_{};
     struct ColossusSprites { SpriteHandle body, arm, foot, mask, cactus, core, shutter; } colossus_{};
@@ -271,8 +270,7 @@ private:
     std::array<CelestialSprites, 12> celestial_{};    // biome * 2 + (massive ? 1 : 0)
     std::array<SpriteHandle, 18> crystalArt_{};       // biome * 3 + tier
     std::array<SpriteHandle, 6> crystalShard_{};
-    SpriteHandle dunesAltar_ = kInvalidSprite, dunesWake_ = kInvalidSprite, dunesSlab_ = kInvalidSprite,
-                 dunesShard_ = kInvalidSprite, dunesCrack_ = kInvalidSprite, dunesSpine_ = kInvalidSprite;
+    SpriteHandle dunesAltar_ = kInvalidSprite;
     struct BoarSprites {
         SpriteHandle body = kInvalidSprite, mane = kInvalidSprite, head = kInvalidSprite, ear = kInvalidSprite,
                      hoof = kInvalidSprite, tail = kInvalidSprite;
@@ -299,9 +297,10 @@ private:
         SpriteHandle cap = kInvalidSprite, crown = kInvalidSprite, gills = kInvalidSprite, face = kInvalidSprite,
                      tendril = kInvalidSprite, base = kInvalidSprite;
     } king_;
-    SpriteHandle bossNest_ = kInvalidSprite, bossNestBroken_ = kInvalidSprite, bossSporeling_ = kInvalidSprite,
+    SpriteHandle bossNest_ = kInvalidSprite, bossNestBroken_ = kInvalidSprite, bossSporeling_ = kInvalidSprite, sporelingLight_ = kInvalidSprite, sporelingCap_ = kInvalidSprite,
+                 sporelingArm_ = kInvalidSprite, sporelingFoot_ = kInvalidSprite,
                  bossPod_ = kInvalidSprite, bossShroom_ = kInvalidSprite, bossFungalRing_ = kInvalidSprite,
-                 bossGloom_ = kInvalidSprite, bossCloud_ = kInvalidSprite, bossWeb_ = kInvalidSprite;
+                 bossWeb_ = kInvalidSprite;
     SpriteHandle bossBramble_ = kInvalidSprite, bossSpike_ = kInvalidSprite, bossLog_ = kInvalidSprite,
                  bossLeaf_ = kInvalidSprite, bossShrine_ = kInvalidSprite;
     SpriteHandle bossIceSpike_ = kInvalidSprite, bossFrost_ = kInvalidSprite, bossSnowball_ = kInvalidSprite,

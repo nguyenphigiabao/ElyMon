@@ -1,7 +1,7 @@
 # PERFORMANCE_AUDIT_V1.md — ELYMON (chuẩn bị v1.0.0)
 
 Đợt kiểm tra hiệu năng và độ ổn định sau khi nâng cấp đồ hoạ và VFX. Bắt đầu 2026-12-23.
-**Trạng thái 2026-12-24: chủ dự án duyệt cả 5 nhóm ("Sửa cả 5 nhóm"); đã sửa, đo lại và review xong, chưa commit. Kết quả ở mục 7–10; mục 1–6 là bản phân tích trước khi sửa, giữ nguyên để so.**
+**Trạng thái 2026-12-24: chủ dự án duyệt cả 5 nhóm ("Sửa cả 5 nhóm"); đã sửa, đo lại và review xong, commit `484bf66` theo yêu cầu chủ dự án. Kết quả ở mục 7–10; mục 1–6 là bản phân tích trước khi sửa, giữ nguyên để so.**
 
 Mọi con số là số đo thật (dữ liệu trong `outputs/perf/base/`, git-ignored). Chỗ nào là ước tính thì ghi rõ.
 Số đo của bản cũ (tháng 11) nằm ở `docs/PERFORMANCE_BENCHMARK.md`.

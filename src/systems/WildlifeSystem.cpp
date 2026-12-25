@@ -70,6 +70,11 @@ int WildlifeSystem::AliveCount(const UnitSystem& units) const {
 // ---------------------------------------------------------------------------------------------
 // Nests
 // ---------------------------------------------------------------------------------------------
+// Within `reach` of the water where the Reefbreaker or the Kraken fights.
+static bool NearSeaBoss(const Terrain& t, Vector2 p, float reach) {
+    return (t.HasBossSite(kCoastRegion) && Distance(p, t.BossSite(kCoastRegion)) < reach) || (t.HasSeaLair() && Distance(p, t.SeaLair()) < reach);
+}
+
 bool WildlifeSystem::NestSpot(const World& world, int region, const WildSpecies& s, Vector2& out) {
     const Terrain& t = world.GetTerrain();
     const Rectangle b = t.RegionBounds(region);
@@ -114,13 +119,64 @@ bool WildlifeSystem::MemberSpot(const World& world, const Nest& nest, const Wild
         const float a = Rand(rng_, 0.0f, kTau);
         const float r = Rand(rng_, 0.0f, 150.0f);
         const Vector2 p{nest.center.x + std::cos(a) * r, nest.center.y + std::sin(a) * r};
-        if (t.Free(p) > s.radius + 12.0f && clear(p)) {
+        if ((nest.sea ? t.SeaFree(p) - 30.0f : t.Free(p)) > s.radius + 12.0f && clear(p)) {
             out = p;
             return true;
         }
     }
     out = nest.center;
-    return t.Free(nest.center) > s.radius && clear(out);
+    return (nest.sea ? t.SeaFree(nest.center) : t.Free(nest.center)) > s.radius && clear(out);
+}
+
+// Sea life from the shore out to the far sea (owner 2026-12-25), and a ring of it round each of the two sea bosses, so
+// neither fight is in empty water. The Coast and its sea never move with a biome shift: built once per run.
+void WildlifeSystem::BuildSeaNests(const Terrain& t) {
+    std::vector<int> swimmers;
+    const auto& species = db_->Species();
+    for (std::size_t i = 0; i < species.size(); ++i) {
+        if (species[i].enabled && species[i].swims && species[i].atSea > 0) swimmers.push_back(static_cast<int>(i));
+    }
+    if (swimmers.empty()) return;
+    constexpr float kStep = 320.0f;
+    const Rectangle b = t.RegionBounds(kCoastRegion);
+    std::vector<Vector2> water;
+    for (float y = b.y; y < b.y + b.height; y += kStep) {
+        for (float x = b.x; x < b.x + b.width; x += kStep) {
+            const Vector2 p{x, y};
+            if (t.SeaFree(p) > 180.0f && t.LiquidAt(p) == Terrain::Liquid::Sea) water.push_back(p);
+        }
+    }
+    auto add = [&](int si, Vector2 p, float keepOut) {
+        if (t.SeaFree(p) < 180.0f || t.LiquidAt(p) != Terrain::Liquid::Sea || NearSeaBoss(t, p, keepOut)) return;
+        for (const Nest& n : nests_) {
+            if (std::fabs(n.center.x - p.x) < kNestSpacing && Distance(n.center, p) < kNestSpacing) return;
+        }
+        const WildSpecies& s = species[static_cast<std::size_t>(si)];
+        Nest n;
+        n.species = si;
+        n.region = kCoastRegion;
+        n.sea = true;
+        n.center = p;
+        n.size = std::clamp(s.packMin + static_cast<int>(Roll() * static_cast<float>(s.packMax - s.packMin + 1)), s.packMin, s.packMax);
+        nests_.push_back(n);
+    };
+    constexpr int kRing = 16;
+    for (int site = 0; site < 2; ++site) {
+        if (site == 0 ? !t.HasBossSite(kCoastRegion) : !t.HasSeaLair()) continue;
+        const Vector2 c = site == 0 ? t.BossSite(kCoastRegion) : t.SeaLair();
+        for (int i = 0; i < kRing; ++i) {
+            const float a = kTau * (static_cast<float>(i) + Rand(rng_, -0.2f, 0.2f)) / kRing;
+            add(swimmers[static_cast<std::size_t>(i) % swimmers.size()], Add(c, Scale(FromAngle(a), Rand(rng_, 780.0f, 1300.0f))), Terrain::kBossArenaClear);
+        }
+    }
+    const float seas = static_cast<float>(water.size()) * kStep * kStep / db_->Rules().referenceRegionArea;
+    for (int si : swimmers) {
+        const int count = static_cast<int>(std::lround(static_cast<float>(species[static_cast<std::size_t>(si)].atSea) * seas));
+        for (int i = 0; i < count; ++i) {
+            const Vector2 cell = water[static_cast<std::size_t>(Roll() * static_cast<float>(water.size() - 1))];
+            add(si, {cell.x + Rand(rng_, -0.5f, 0.5f) * kStep, cell.y + Rand(rng_, -0.5f, 0.5f) * kStep}, 1200.0f);
+        }
+    }
 }
 
 void WildlifeSystem::BuildNests(const World& world, const BiomeAssignment& assignment, bool keepExisting) {
@@ -137,7 +193,7 @@ void WildlifeSystem::BuildNests(const World& world, const BiomeAssignment& assig
             if (!s.enabled || !s.LivesIn(biome)) continue;
             // Nests of this species already living in this region (kept across a shift) count.
             int existing = 0;
-            for (const Nest& n : nests_) existing += (!n.retired && n.region == r && n.species == static_cast<int>(si)) ? 1 : 0;
+            for (const Nest& n : nests_) existing += (!n.retired && !n.sea && n.region == r && n.species == static_cast<int>(si)) ? 1 : 0;
             const int count = std::max(1, static_cast<int>(std::lround(static_cast<float>(s.perRegion) * scale)));
             for (int i = existing; i < count; ++i) {
                 Nest n;
@@ -162,6 +218,7 @@ void WildlifeSystem::Reset(const World& world, UnitSystem& units) {
     training_ = world.TrainingCenter();
     rng_.seed(world.GetTerrain().Seed() ^ 0x4B1D0u);
     BuildNests(world, world.GetTerrain().Assignment(), false);
+    BuildSeaNests(world.GetTerrain());
     // A new run starts with every nest full (nothing pops in on the first frame).
     for (std::size_t ni = 0; ni < nests_.size(); ++ni) {
         Nest& n = nests_[ni];
@@ -676,18 +733,21 @@ void WildlifeSystem::Think(Unit& u, const WildSpecies& s, float dt, const Contex
             u.position = Add(u.position, Scale(u.velocity, dt));
             if (u.stateTimer <= 0.0f) {
                 const float r = Roll();
+                const Terrain& land = ctx.world->GetTerrain();
+                const bool atSea = u.nest >= 0 && nests_[static_cast<std::size_t>(u.nest)].sea;
                 if (bonding) {
                     // Being fed: it waits by the player for the next bite instead of wandering out of reach
                     // (Phase 4H QA: a fed fox walked off mid-bond and its trust ran out).
                     u.wildState = WildState::Idle;
                     u.stateTimer = Rand(rng_, 1.5f, 3.0f);
-                } else if (r < 0.6f) {
-                    // Wander to a free spot inside the territory.
+                } else if (atSea || r < 0.6f) {
+                    // Wander to a free spot inside the territory. Sea life hardly ever stops and ranges wider.
                     for (int attempt = 0; attempt < 6; ++attempt) {
                         const float a = Rand(rng_, 0.0f, kTau);
-                        const float dist = Rand(rng_, 0.2f, 1.0f) * u.territory;
+                        const float dist = Rand(rng_, 0.2f, 1.0f) * u.territory * (atSea ? 1.6f : 1.0f);
                         const Vector2 g{u.home.x + std::cos(a) * dist, u.home.y + std::sin(a) * dist};
-                        if (ctx.world->GetTerrain().MoveFree(g) > u.radius + 20.0f) {
+                        if (atSea ? land.SeaFree(g) > u.radius + 60.0f && !NearSeaBoss(land, g, Terrain::kBossArenaClear)
+                                  : land.MoveFree(g) > u.radius + 20.0f) {
                             u.goal = g;
                             break;
                         }
@@ -707,7 +767,7 @@ void WildlifeSystem::Think(Unit& u, const WildSpecies& s, float dt, const Contex
             const Vector2 to = Sub(u.goal, u.position);
             if (LengthSq(to) < 24.0f * 24.0f || u.stateTimer <= 0.0f) {
                 u.wildState = WildState::Idle;
-                u.stateTimer = Rand(rng_, 1.0f, 4.0f);
+                u.stateTimer = u.nest >= 0 && nests_[static_cast<std::size_t>(u.nest)].sea ? Rand(rng_, 0.1f, 0.8f) : Rand(rng_, 1.0f, 4.0f);
                 break;
             }
             Move(u, s, Normalize(to), s.speed, dt, ctx, s.behavior == WildBehavior::Aggressive);

@@ -37,7 +37,6 @@ void RockChips(EffectsSystem& fx, Vector2 at, int count, float speed, float dire
 void AmberFlash(EffectsSystem& fx, Vector2 at, float radius, int glints);  // amber light, glints and splinters
 void DustSettle(EffectsSystem& fx, Vector2 at, float radius, int count);   // low dust that hangs, then settles
 void SandRing(EffectsSystem& fx, Vector2 at, float from, float to, float thickness, Color color, float life);  // shockwave
-void Thorns(EffectsSystem& fx, Vector2 at, float radius, int count);       // cactus needles flung out
 void SandSink(EffectsSystem& fx, Vector2 at, float radius, int count);     // grains pouring into a hole
 void Steam(EffectsSystem& fx, Vector2 at, float radius, int count);        // heat venting upwards
 // Azure Coast
@@ -57,7 +56,6 @@ void AshSmoke(EffectsSystem& fx, Vector2 at, float radius, int count);    // dar
 void HeatHaze(EffectsSystem& fx, Vector2 at, float radius, int count);    // pale shimmering wisps rising off hot things
 void FireRing(EffectsSystem& fx, Vector2 at, float from, float to, float life);  // a rolling ring of heat
 void Scorched(EffectsSystem& fx, Vector2 at, float radius, float life);   // burnt ground + glowing cracks
-void FireBreath(EffectsSystem& fx, Vector2 from, float angle, float range, float spread, int count);  // a stream of flame
 void MeteorBlast(EffectsSystem& fx, Vector2 at, float radius);            // a meteor strikes: flash, rock, fire, ring
 void BurnFlare(EffectsSystem& fx, Vector2 at, float radius, int count);   // burn catching on the player / pet
 // What an Inferno strike throws when it lands (presentation only).
@@ -65,12 +63,12 @@ void InfernoImpact(EffectsSystem& fx, const BossStrike& strike);
 // Elements on the player / pet (src/systems/ElementBossVfx.cpp)
 void Venom(EffectsSystem& fx, Vector2 at, float radius, int count);        // poison splash, mist and bubbles
 void StunDust(EffectsSystem& fx, Vector2 at, float radius);                // earth jolt + dizzy stars
+void FrostGather(EffectsSystem& fx, Vector2 at, float radius, float t);     // Glacial Dominion: the cold drawn in from `radius` round it, t = 0..1 of the wind-up
 void FrostMotes(EffectsSystem& fx, Vector2 at, float radius, int count);   // frost gathering (a stack)
 void FreezeBurst(EffectsSystem& fx, Vector2 at, float radius);             // frozen solid
 void TideHeal(EffectsSystem& fx, Vector2 at, float radius, bool cut);      // sea boss regeneration (cut: Decay)
 void VineBind(EffectsSystem& fx, Vector2 at, float radius);                // vines snapping shut
 void RotBloom(EffectsSystem& fx, Vector2 at, float radius);                // Mycelium King: a rot vein bursting
-void Geyser(EffectsSystem& fx, Vector2 at, float radius);                  // Reefbreaker: a water spout erupting
 void ArmorCrush(EffectsSystem& fx, Vector2 at, float radius, int stacks, Vector2 dir);  // Execution Cleaver: a stack bites in
 void ArmorShatter(EffectsSystem& fx, Vector2 at, float radius);           // armour / shield broken by the cleaver
 // What a Coast strike throws when it lands (presentation only; nothing for a strike that does no damage).

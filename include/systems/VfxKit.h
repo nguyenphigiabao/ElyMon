@@ -25,7 +25,7 @@ struct Look {              // every body of energy; the defaults fit most
 void Flash(EffectsSystem& fx, Vector2 at, float size, VfxRamp ramp, float life = 0.2f);
 void Blast(EffectsSystem& fx, Vector2 at, float radius, VfxRamp ramp, const Look& look = {}, float spikes = 0.35f);
 // Runs outwards along the ground; spread > 0: only a fan.
-void Front(EffectsSystem& fx, Vector2 at, float radius, VfxRamp ramp, const Look& look = {}, float angle = 0.0f, float spread = 0.0f, float thick = 0.5f);
+void Front(EffectsSystem& fx, Vector2 at, float radius, VfxRamp ramp, const Look& look = {}, float angle = 0.0f, float spread = 0.0f, float thick = 0.5f, float start = 0.15f);
 void Breath(EffectsSystem& fx, Vector2 from, float angle, float spread, float range, VfxRamp ramp, const Look& look = {});
 // Claw arcs round `pivot`, opening toward `angle`, reaching `size`.
 void Claws(EffectsSystem& fx, Vector2 pivot, float angle, float spread, float size, VfxRamp ramp, int cuts, bool mirror, const Look& look = {}, float thick = 0.5f);
@@ -40,6 +40,7 @@ void Dome(EffectsSystem& fx, Vector2 at, float radius, VfxRamp ramp, const Look&
 // (flames, frost glints, bubbles, sparks, leaves). Only the Earth pets and the Polar Bear break the ground.
 VfxField Stain(VfxRamp ramp, Vector2 at, float radius);  // the mark alone, for a zone drawn by a renderer
 VfxField LavaPool(VfxRamp ramp, Vector2 at, float radius, float life);  // Magma Mythicals only (owner, 2026-12-23)
+VfxField IceSheet(VfxRamp ramp, Vector2 at, float radius, float life, float grow);  // Frostwing Dragon only (owner, 2026-12-24)
 void Trace(EffectsSystem& fx, Vector2 at, float radius, VfxRamp ramp, float life);
 // The same along a line (a charge, a dive).
 void TraceLine(EffectsSystem& fx, Vector2 from, Vector2 to, float halfWidth, VfxRamp ramp, float life);
@@ -92,7 +93,8 @@ void Mark(EffectsSystem& fx, VfxSprite sprite, Vector2 at, float size, float ang
 void Decal(EffectsSystem& fx, VfxSprite sprite, Vector2 at, float size, float angle, Color c, float life, float alpha = 0.7f);
 // Something hard that comes up out of the ground and stands there (`at` = its foot), then fades: blocks and pillars of ice,
 // stone spikes, spears planted in the soil. `rise` = seconds it takes to come up. Only where the owner asked for it.
-void Stand(EffectsSystem& fx, VfxSprite sprite, Vector2 at, float size, float tilt, float life, float rise = 0.18f, Color tint = WHITE);
+void Stand(EffectsSystem& fx, VfxSprite sprite, Vector2 at, float size, float tilt, float life, float rise = 0.18f, Color tint = WHITE,
+           VfxLayer layer = VfxLayer::Over);
 // A spear or needle stuck point down in the ground, leaning (0: upright). reach: how far its middle stands above the hole, in sizes.
 Vector2 Planted(Vector2 at, float size, float lean, float reach = 2.4f);  // where its middle is
 void Plant(EffectsSystem& fx, VfxSprite sprite, Vector2 at, float size, float lean, float life, float reach = 2.4f, Color earth = WHITE);

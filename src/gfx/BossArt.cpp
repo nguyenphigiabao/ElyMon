@@ -60,7 +60,7 @@ void RegisterBossArt(AssetManager& assets, const std::string& assetRoot) {
         {"tundra", {"ice_spike", "frost_patch", "snowball", "icicle", "shrine"}, 6.0f},
         {"sandscar_scorpion", {"body", "leg", "claw", "tail"}, 8.0f},
         {"thorn_colossus", {"body", "arm", "foot", "mask", "cactus", "core", "shutter"}, 9.0f},
-        {"dunes", {"shrine", "sand_wake", "slab", "amber_shard", "crack", "spine"}, 6.0f},
+        {"dunes", {"shrine"}, 6.0f},
         {"duskweaver", {"body", "crest", "mane", "head", "ear", "hoof", "tail"}, 8.0f},
         {"mycelium_king", {"cap", "crown", "gills", "face", "tendril", "base"}, 8.0f},
         {"reefbreaker", {"body", "wing", "tail"}, 8.0f},
@@ -68,8 +68,8 @@ void RegisterBossArt(AssetManager& assets, const std::string& assetRoot) {
         {"coast", {"shrine", "coral", "ink_pool", "ink_blob"}, 6.0f},
         {"cindermaw", {"body", "spikes", "head", "leg", "tail", "tail_tip"}, 8.0f},
         {"infernal_dragon", {"body", "spines", "core", "plate", "neck", "head", "wing", "leg", "tail", "tail_tip"}, 8.0f},
-        {"inferno", {"shrine", "lava_pool", "coal", "meteor", "magma_rock", "crack"}, 6.0f},
-        {"shadow", {"nest", "nest_broken", "sporeling", "spore_pod", "mushroom", "shrine", "gloom", "spore_cloud", "web"}, 6.0f},
+        {"inferno", {"shrine", "coal", "meteor", "magma_rock", "crack"}, 6.0f},
+        {"shadow", {"nest", "nest_broken", "sporeling", "sporeling_light", "sporeling_cap", "sporeling_arm", "sporeling_foot", "spore_pod", "mushroom", "shrine", "web"}, 6.0f},
     };
     for (const Set& s : sets) {
         for (const char* part : s.parts) {

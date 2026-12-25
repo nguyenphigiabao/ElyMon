@@ -12,6 +12,7 @@
 #include "gfx/Shapes.h"
 #include "render/SpriteDraw.h"
 #include "render/WorldRenderer.h"
+#include "systems/BossArt.h"
 #include "systems/BossSystem.h"
 #include "ui/UI.h"
 #include "world/World.h"
@@ -97,11 +98,6 @@ void WorldRenderer::InitBossArt(const AssetManager& assets) {
     coastCoral_ = find("coast", "coral");
     coastInkPool_ = find("coast", "ink_pool");
     coastInkBlob_ = find("coast", "ink_blob");
-    dunesWake_ = find("dunes", "sand_wake");
-    dunesSlab_ = find("dunes", "slab");
-    dunesShard_ = find("dunes", "amber_shard");
-    dunesCrack_ = find("dunes", "crack");
-    dunesSpine_ = find("dunes", "spine");
     dunesAltar_ = find("dunes", "shrine");
     boar_ = {find("brambleback", "body"), find("brambleback", "mane"), find("brambleback", "head"),
              find("brambleback", "ear"),  find("brambleback", "hoof"), find("brambleback", "tail")};
@@ -131,11 +127,13 @@ void WorldRenderer::InitBossArt(const AssetManager& assets) {
     bossNest_ = find("shadow", "nest");
     bossNestBroken_ = find("shadow", "nest_broken");
     bossSporeling_ = find("shadow", "sporeling");
+    sporelingLight_ = find("shadow", "sporeling_light");
+    sporelingCap_ = find("shadow", "sporeling_cap");
+    sporelingArm_ = find("shadow", "sporeling_arm");
+    sporelingFoot_ = find("shadow", "sporeling_foot");
     bossPod_ = find("shadow", "spore_pod");
     bossShroom_ = find("shadow", "mushroom");
     bossFungalRing_ = find("shadow", "shrine");
-    bossGloom_ = find("shadow", "gloom");
-    bossCloud_ = find("shadow", "spore_cloud");
     bossWeb_ = find("shadow", "web");
     InitInfernoArt(assets);
     InitCelestialArt(assets);
@@ -147,7 +145,7 @@ void WorldRenderer::DrawIceSpike(Vector2 at, float size, float k, float seed, fl
     const Sprite& s = assets_->Get(bossIceSpike_);
     const float lean = (Hash(seed) - 0.5f) * 16.0f;
     DrawShadow({at.x + 4.0f, at.y + 4.0f}, size * 0.5f, 0.25f * alpha);
-    DrawSpriteEx(s, at, size, lean, Tinted(WHITE, alpha), 0.7f + 0.3f * k, k, Hash(seed * 1.7f) > 0.5f);
+    DrawSpriteUpright(s, at, size, lean, Tinted(WHITE, alpha), 0.7f + 0.3f * k, k, Hash(seed * 1.7f) > 0.5f);
 }
 
 // A lumpy heap of snow, long along `facing`. Lumps merge into one shape: one ink pass under every lump, then
@@ -180,6 +178,55 @@ void WorldRenderer::DrawRootSpike(Vector2 at, float size, float k, float seed, f
     const float lean = (Hash(seed) - 0.5f) * 14.0f;
     DrawShadow({at.x + 4.0f, at.y + 4.0f}, size * 0.55f, 0.3f * alpha);
     DrawSpriteEx(s, at, size, lean, Tinted(WHITE, alpha), 0.7f + 0.3f * k, k, false);
+}
+
+// A root (or, thinner and thorned, a bramble runner) that breaks out at `foot`, arches over and hooks down at `tip`.
+// k = how much of it is out of the ground: it lashes over, and is pulled back the same way.
+void WorldRenderer::DrawRootWhip(Vector2 foot, Vector2 tip, float height, float width, float k, float seed, bool briar, float time) {
+    if (k <= 0.03f) return;
+    constexpr int kN = 16;
+    std::array<Vector2, kN + 1> p{};
+    std::array<float, kN + 1> w{};
+    const Vector2 along = Normalize(Sub(tip, foot)), side{-along.y, along.x};
+    for (int i = 0; i <= kN; ++i) {
+        const float t = static_cast<float>(i) / static_cast<float>(kN), u = t * k;
+        const float sway = std::sin(u * 8.0f + seed * 6.0f + time * 1.6f) * width * 0.55f * u;
+        p[static_cast<std::size_t>(i)] = Add(Add(Lerp(foot, tip, u), Scale(side, sway)), {0.0f, -height * std::sin(kPi * std::pow(u, 0.8f))});
+        w[static_cast<std::size_t>(i)] = width * (1.0f - 0.86f * t) + 2.0f;
+        if (i > 0) DrawLineEx(Lerp(foot, tip, u - k / kN), Lerp(foot, tip, u), w[static_cast<std::size_t>(i)] * 1.2f, Color{14, 20, 12, 60});  // its shadow, on the ground
+    }
+    const Color ink{33, 24, 20, 255}, dark = briar ? Color{62, 74, 30, 255} : Color{88, 58, 36, 255}, lit = briar ? Color{136, 156, 62, 255} : Color{156, 112, 68, 255};
+    DrawShadow({foot.x + 2.0f, foot.y + 3.0f}, width * 1.5f, 0.5f);
+    const auto strand = [&](float grow, float scale, Vector2 shift, Color c) {
+        for (int i = 0; i <= kN; ++i) {
+            const Vector2 q = Add(p[static_cast<std::size_t>(i)], Scale(shift, w[static_cast<std::size_t>(i)]));
+            const float r = (w[static_cast<std::size_t>(i)] * scale + grow) * 0.5f;
+            DrawCircleV(q, r, c);
+            if (i > 0) DrawLineEx(Add(p[static_cast<std::size_t>(i - 1)], Scale(shift, w[static_cast<std::size_t>(i - 1)])), q, r * 2.0f, c);
+        }
+    };
+    if (briar) {  // thorns stand off it on both sides
+        for (int i = 2; i < kN; i += 2) {
+            const Vector2 d = Normalize(Sub(p[static_cast<std::size_t>(i + 1)], p[static_cast<std::size_t>(i - 1)])), out = Scale(Vector2{-d.y, d.x}, i % 4 == 0 ? 1.0f : -1.0f);
+            const Vector2 q = p[static_cast<std::size_t>(i)];
+            const float s = w[static_cast<std::size_t>(i)] * 0.5f + 11.0f;
+            gfx::FillTriangle(Add(q, Scale(d, 7.0f)), Sub(q, Scale(d, 7.0f)), Add(q, Scale(out, s + 5.0f)), ink);
+            gfx::FillTriangle(Add(q, Scale(d, 4.0f)), Sub(q, Scale(d, 4.0f)), Add(q, Scale(out, s)), Color{226, 214, 150, 255});
+        }
+    }
+    strand(6.0f, 1.0f, {0.0f, 0.0f}, ink);
+    strand(0.0f, 1.0f, {0.0f, 0.0f}, dark);
+    strand(0.0f, 0.42f, {-0.16f, -0.2f}, lit);
+    for (int i = 4; i < kN; i += 5) {  // a leaf here and there
+        const Vector2 q = p[static_cast<std::size_t>(i)];
+        const float a = Hash(seed + static_cast<float>(i)) * 360.0f + 14.0f * std::sin(time * 5.0f + static_cast<float>(i));
+        DrawSprite(assets_->Get(bossLeaf_), q, width * 0.75f + 5.0f, a, WHITE);
+    }
+    for (int i = 0; i < 5; ++i) {  // the earth it pushed up
+        const float a = 0.2f + 0.65f * static_cast<float>(i);
+        gfx::FillCircleOutlined({foot.x + std::cos(a) * width * 0.95f, foot.y + std::sin(a) * width * 0.5f + 2.0f}, width * (0.26f + 0.16f * Hash(seed + static_cast<float>(i) * 1.7f)), 2.5f,
+                                Color{126, 92, 58, 255}, ink);
+    }
 }
 
 // Ground layer: shrine, arena ring, bramble patches and every attack telegraph.
@@ -257,42 +304,13 @@ void WorldRenderer::DrawBossGround(const GameSession& session, const World& worl
         if (!CheckCollisionCircleRec(p.position, p.radius * 1.4f, view_)) continue;
         const float k = PopOut(p.age / 0.25f);
         const float fade = Clamp((p.life - p.age) / 0.7f, 0.0f, 1.0f);
-        if (p.look == BossPatch::Look::Ink) {
-            DrawCoastPatch(p, k, fade, time);
-            continue;
-        }
         if (p.look == BossPatch::Look::Lava) {
-            DrawInfernoPatch(p, k, fade, time);
+            DrawLava(p.position, p.radius, bossvfx::PatchRamp(p.look), p.age, p.life, time);
             continue;
         }
-        if (p.look == BossPatch::Look::Gloom) {  // a pool of shadow on the ground
-            DrawSprite(assets_->Get(bossGloom_), p.position, p.radius * 1.2f * k, p.rotation * kRadToDeg + time * 6.0f, Tinted(WHITE, 0.85f * fade));
-            BeginBlendMode(BLEND_ADDITIVE);
-            DrawSprite(assets_->Get(softGlow_), p.position, p.radius * 0.7f, 0.0f,
-                       gfx::WithAlpha(kSporeGlow, (0.05f + 0.04f * std::sin(time * 2.0f + p.rotation)) * fade));
-            EndBlendMode();
-            continue;
-        }
-        if (p.look == BossPatch::Look::Spores) {  // a drifting cloud of toxic spores
-            const float breath = 1.0f + 0.05f * std::sin(time * 2.2f + p.rotation);
-            DrawSprite(assets_->Get(bossCloud_), p.position, p.radius * 1.2f * k * breath, p.rotation * kRadToDeg + time * 9.0f,
-                       Tinted(WHITE, 0.7f * fade));
-            BeginBlendMode(BLEND_ADDITIVE);
-            for (int i = 0; i < 4; ++i) {  // glowing motes drifting up through it
-                const float fi = static_cast<float>(i);
-                const float t = std::fmod(time * 0.5f + fi * 0.25f + p.rotation, 1.0f);
-                const Vector2 q{p.position.x + std::cos(fi * 2.4f + p.rotation) * p.radius * 0.6f, p.position.y + p.radius * (0.4f - 0.9f * t)};
-                DrawSprite(assets_->Get(softGlow_), q, 16.0f, 0.0f, gfx::WithAlpha(Color{200, 255, 140, 255}, 0.5f * std::sin(kPi * t) * fade));
-            }
-            EndBlendMode();
-            continue;
-        }
-        if (p.look == BossPatch::Look::Frost) {  // a flat slick of ice, glinting
-            DrawSprite(assets_->Get(bossFrost_), p.position, p.radius * 1.1f * k, p.rotation * kRadToDeg, Tinted(WHITE, 0.78f * fade));
-            BeginBlendMode(BLEND_ADDITIVE);
-            DrawSprite(assets_->Get(softGlow_), p.position, p.radius * 0.8f, 0.0f,
-                       gfx::WithAlpha(kFrostGlow, (0.08f + 0.05f * std::sin(time * 3.0f + p.rotation)) * fade));
-            EndBlendMode();
+        if (p.look == BossPatch::Look::Ice) continue;  // DrawIceSheets
+        if (p.look != BossPatch::Look::Bramble) {  // frost, gloom, spores, ink: one still tone; what lives on it is an effect
+            DrawStain(p.position, p.radius, bossvfx::PatchRamp(p.look), k * fade);
             continue;
         }
         DrawShadow(p.position, p.radius * 1.15f * k, 0.5f * fade);
@@ -300,10 +318,23 @@ void WorldRenderer::DrawBossGround(const GameSession& session, const World& worl
                    Tinted(WHITE, fade));
     }
 
-    for (const BossStrike& s : bosses.Strikes()) DrawBossStrike(s, time);
+    for (const BossStrike& s : bosses.Strikes()) {
+        const BossDef* owner = s.boss >= 0 && s.boss < static_cast<int>(bosses.Bosses().size()) ? bosses.DefOf(bosses.Bosses()[static_cast<std::size_t>(s.boss)]) : nullptr;
+        DrawBossStrike(s, owner != nullptr && owner->id == "brambleback", time);
+    }
 }
 
-void WorldRenderer::DrawBossStrike(const BossStrike& s, float time) {
+void WorldRenderer::DrawIceSheets(const GameSession& session, float time) const {
+    for (const BossPatch& p : session.Bosses().Patches()) {
+        if (p.look != BossPatch::Look::Ice || !CheckCollisionCircleRec(p.position, p.radius * 1.4f, view_)) continue;
+        VfxField ice = vfx::kit::IceSheet(bossvfx::PatchRamp(p.look), p.position, p.radius, p.life, p.grow);
+        ice.age = std::min(p.age, p.life);
+        ice.seed = std::fmod(std::fabs(p.position.x * 0.013f + p.position.y * 0.007f), 1.0f);
+        DrawBody(ice, time);
+    }
+}
+
+void WorldRenderer::DrawBossStrike(const BossStrike& s, bool briar, float time) {
     const float reach = std::max(s.radius, s.length) + 120.0f;
     if (!s.live || !CheckCollisionCircleRec(s.position, reach, view_)) return;
     if (!s.fired) {
@@ -357,9 +388,9 @@ void WorldRenderer::DrawBossStrike(const BossStrike& s, float time) {
                         DrawLineEx(s.position, q, 2.0f + 2.5f * t, gfx::WithAlpha(kFrostCrack, 0.6f * t * in));
                     }
                 }
+                if (s.look == StrikeLook::IceField) DrawStain(s.position, s.radius * (0.25f + 0.75f * t), VfxRamp::BossFrostwing, (0.35f + 0.65f * t) * in);  // hoar creeps out over the ground that will freeze
                 if (s.look == StrikeLook::ShadowRise || s.look == StrikeLook::Pounce) {  // the shadow pools where it will strike
-                    DrawSprite(assets_->Get(bossGloom_), s.position, s.radius * 1.1f * (0.4f + 0.6f * t), time * 30.0f,
-                               Tinted(WHITE, 0.55f * in));
+                    DrawStain(s.position, s.radius * (0.4f + 0.6f * t), VfxRamp::BossDusk, 0.8f * in);
                 }
                 if (s.look == StrikeLook::SporePop || s.look == StrikeLook::Sprout || s.look == StrikeLook::FungalRing) {
                     // hyphae spread through the soil, glowing
@@ -446,58 +477,24 @@ void WorldRenderer::DrawBossStrike(const BossStrike& s, float time) {
         DrawDunesAfter(s, k, age, time);
         return;
     }
-    if (IsCoastLook(s.look)) {
-        DrawCoastAfter(s, k, age, time);
-        return;
-    }
     if (IsInfernoLook(s.look)) {
         DrawInfernoAfter(s, k, age, time);
         return;
     }
-    if (s.look == StrikeLook::Erupt) {  // the crater it burst out of: a blue-grey hollow and chips of broken crust
-        const float fade = Clamp((s.linger - age) / 0.4f, 0.0f, 1.0f);
-        DrawCircleV(s.position, s.radius * 0.9f * k, gfx::WithAlpha(Color{120, 150, 190, 255}, 0.3f * fade));
-        const Color ink = gfx::WithAlpha(Color{27, 44, 74, 255}, fade);
-        for (int i = 0; i < 9; ++i) {
-            const float fi = static_cast<float>(i);
-            const float a = s.seed + kTau * fi / 9.0f + 0.3f * Hash(fi);
-            const Vector2 q = Add(s.position, Scale(FromAngle(a), s.radius * (0.95f + 0.22f * Hash(fi * 2.3f + s.seed)) * k));
-            gfx::FillCircleOutlined(q, 5.0f + 4.0f * Hash(fi * 1.7f), 2.0f, gfx::WithAlpha(Color{214, 232, 248, 255}, fade), gfx::WithAlpha(ink, 0.6f * fade));
+    if (s.look == StrikeLook::RootSpike) {  // roots (the boar: thorny runners) lash over the spot from all sides
+        const int count = briar ? 4 : 3;
+        for (int i = 0; i < count; ++i) {
+            const float a = -kPi * 0.5f + s.seed + kTau * static_cast<float>(i) / static_cast<float>(count);
+            const Vector2 foot = Add(s.position, {std::cos(a) * s.radius * 0.8f, std::sin(a) * s.radius * 0.6f});
+            const Vector2 tip = Add(s.position, {-std::cos(a + 0.7f) * s.radius * 0.6f, -std::sin(a + 0.7f) * s.radius * 0.45f});
+            DrawRootWhip(foot, tip, s.radius * (0.8f + 0.4f * Hash(s.seed + static_cast<float>(i))), s.radius * (briar ? 0.13f : 0.23f), std::min(1.0f, k), s.seed + static_cast<float>(i), briar, time);
         }
-        return;
-    }
-    if (s.look == StrikeLook::RootSpike) {
-        for (int i = 0; i < 4; ++i) {  // far ones first, the big one in front
-            const float a = s.seed * 6.0f + kTau * static_cast<float>(i) / 4.0f;
-            const Vector2 q = Add(s.position, {std::cos(a) * s.radius * 0.55f, std::sin(a) * s.radius * 0.36f - s.radius * 0.12f});
-            DrawRootSpike(q, s.radius * 0.62f, k, s.seed + static_cast<float>(i), 1.0f);
-        }
-        DrawRootSpike({s.position.x, s.position.y + s.radius * 0.22f}, s.radius * 0.98f, k, s.seed + 9.0f, 1.0f);
-    } else if (s.look == StrikeLook::Grasp) {
-        for (int i = 0; i < 9; ++i) {
-            const float a = -kPi * 0.5f + kTau * static_cast<float>((i * 2) % 9) / 9.0f;
-            const Vector2 q = Add(s.position, {std::cos(a) * s.radius * 0.78f, std::sin(a) * s.radius * 0.6f});
-            DrawRootSpike(q, s.radius * 0.62f, k, s.seed + static_cast<float>(i), 1.0f);
-        }
-    } else if (s.look == StrikeLook::IcePillar) {
-        for (int i = 0; i < 3; ++i) {
-            const float a = s.seed * 6.0f + kTau * static_cast<float>(i) / 3.0f;
-            const Vector2 q = Add(s.position, {std::cos(a) * s.radius * 0.5f, std::sin(a) * s.radius * 0.34f - s.radius * 0.12f});
-            DrawIceSpike(q, s.radius * 0.6f, k, s.seed + static_cast<float>(i), 1.0f);
-        }
-        DrawIceSpike({s.position.x, s.position.y + s.radius * 0.2f}, s.radius * 1.05f, k, s.seed + 9.0f, 1.0f);
-    } else if (s.look == StrikeLook::Hail) {  // the icicle stuck in the ground, shards around it
-        DrawIceSpike({s.position.x - s.radius * 0.3f, s.position.y}, s.radius * 0.42f, k, s.seed + 1.0f, 1.0f);
-        DrawIceSpike({s.position.x + s.radius * 0.32f, s.position.y + s.radius * 0.1f}, s.radius * 0.36f, k, s.seed + 2.0f, 1.0f);
-        DrawIceSpike({s.position.x, s.position.y + s.radius * 0.18f}, s.radius * 0.75f, k, s.seed + 3.0f, 1.0f);
-    } else if (s.look == StrikeLook::FrostRing) {
-        const float mid = (s.radius + s.inner) * 0.5f;
-        const int n = std::max(8, static_cast<int>(mid * kTau / 100.0f));
-        for (int i = 0; i < n; ++i) {
-            const float fi = static_cast<float>(i);
-            const float at = mid + (Hash(fi + s.seed) - 0.5f) * (s.radius - s.inner) * 0.5f;
-            const Vector2 q = Add(s.position, Scale(FromAngle(kTau * fi / static_cast<float>(n)), at));
-            if (CheckCollisionCircleRec(q, 90.0f, view_)) DrawIceSpike(q, 52.0f + 22.0f * Hash(fi), k, fi + s.seed, 1.0f);
+    } else if (s.look == StrikeLook::Grasp) {  // fingers of root close over what stands there
+        for (int i = 0; i < 7; ++i) {
+            const float a = -kPi * 0.5f + kTau * (static_cast<float>((i * 2) % 7) + 0.5f * Hash(s.seed)) / 7.0f;
+            const Vector2 foot = Add(s.position, {std::cos(a) * s.radius * 0.95f, std::sin(a) * s.radius * 0.74f});
+            const Vector2 tip = Add(s.position, {-std::cos(a + 0.4f) * s.radius * 0.2f, -std::sin(a + 0.4f) * s.radius * 0.16f});
+            DrawRootWhip(foot, tip, s.radius * (0.75f + 0.25f * Hash(s.seed + static_cast<float>(i))), s.radius * 0.19f, std::min(1.0f, k), s.seed + static_cast<float>(i), false, time);
         }
     } else if (s.look == StrikeLook::FungalRing) {
         const int n = std::max(10, static_cast<int>(s.radius * kTau / 80.0f));
@@ -506,14 +503,14 @@ void WorldRenderer::DrawBossStrike(const BossStrike& s, float time) {
             const Vector2 q = Add(s.position, Scale(FromAngle(kTau * fi / static_cast<float>(n) + s.seed), s.radius - 10.0f));
             if (CheckCollisionCircleRec(q, 90.0f, view_)) DrawGlowShroom(q, 110.0f + 50.0f * Hash(fi + s.seed), k, fi + s.seed, 1.0f, time);
         }
-    } else if (s.look == StrikeLook::RootRing) {
+    } else if (s.look == StrikeLook::RootRing) {  // one root after another dives through the ground all the way round
         const float mid = (s.radius + s.inner) * 0.5f;
-        const int n = std::max(8, static_cast<int>(mid * kTau / 92.0f));
+        const int n = std::max(7, static_cast<int>(mid * kTau / 190.0f));
         for (int i = 0; i < n; ++i) {
-            const float fi = static_cast<float>(i);
-            const float at = mid + (Hash(fi + s.seed) - 0.5f) * (s.radius - s.inner) * 0.5f;
-            const Vector2 q = Add(s.position, Scale(FromAngle(kTau * fi / static_cast<float>(n)), at));
-            if (CheckCollisionCircleRec(q, 90.0f, view_)) DrawRootSpike(q, 62.0f + 20.0f * Hash(fi), k, fi + s.seed, 1.0f);
+            const float fi = static_cast<float>(i), step = kTau / static_cast<float>(n);
+            const float r0 = mid + (Hash(fi + s.seed) - 0.5f) * 60.0f, r1 = mid + (Hash(fi * 2.3f + s.seed) - 0.5f) * 60.0f;
+            const Vector2 foot = Add(s.position, Scale(FromAngle(step * fi + s.seed), r0)), tip = Add(s.position, Scale(FromAngle(step * (fi + 0.72f) + s.seed), r1));
+            if (CheckCollisionCircleRec(foot, 220.0f, view_)) DrawRootWhip(foot, tip, 70.0f + 40.0f * Hash(fi * 1.7f), 24.0f, std::min(1.0f, k), fi + s.seed, false, time);
         }
     }
 }
@@ -601,13 +598,6 @@ void DrawCrackLine(Vector2 a, Vector2 b, float seed, float reveal, float width, 
 }
 }  // namespace
 
-void WorldRenderer::DrawDuneProp(SpriteHandle sprite, Vector2 at, float size, float k, float seed, float alpha) {
-    if (k <= 0.02f || alpha <= 0.01f) return;
-    const float lean = (Hash(seed) - 0.5f) * 16.0f;
-    DrawShadow({at.x + 4.0f, at.y + 4.0f}, size * 0.45f, 0.25f * alpha * Clamp(k, 0.0f, 1.0f));
-    DrawSpriteEx(assets_->Get(sprite), at, size, lean, Tinted(WHITE, alpha), 0.7f + 0.3f * Clamp(k, 0.0f, 1.2f), k, false);
-}
-
 // A drift of sand: lumps merged into one shape (one ink pass, the shaded fill, the lit top-left of each lump).
 void WorldRenderer::DrawSandHeap(Vector2 at, float facing, float size, float alpha) {
     if (size <= 2.0f || alpha <= 0.01f) return;
@@ -626,7 +616,6 @@ void WorldRenderer::DrawSandHeap(Vector2 at, float facing, float size, float alp
 
 void WorldRenderer::DrawDunesWarning(const BossStrike& s, float t, float in, float time) {
     const Vector2 f = FromAngle(s.angle), n{-f.y, f.x};
-    const float deg = s.angle * kRadToDeg;
     switch (s.look) {
         case StrikeLook::SandBreak:
             if (s.shape == StrikeShape::Cone) {  // Pincer: sand dragged in towards the claws, the bite line glowing
@@ -655,10 +644,6 @@ void WorldRenderer::DrawDunesWarning(const BossStrike& s, float t, float in, flo
                         prev = q;
                     }
                 }
-                if (t > 0.45f) {
-                    DrawSprite(assets_->Get(dunesCrack_), s.position, s.radius * 0.62f, s.seed * 57.0f,
-                               Tinted(WHITE, Clamp((t - 0.45f) * 2.4f, 0.0f, 1.0f) * in));
-                }
             }
             break;
         case StrikeLook::SandLane: {  // Surge: a sand ridge runs down the lane and breaks as it reaches the end
@@ -668,10 +653,6 @@ void WorldRenderer::DrawDunesWarning(const BossStrike& s, float t, float in, flo
                 const float a = 0.4f * in * Clamp(q / std::max(1.0f, x), 0.2f, 1.0f);
                 DrawLineEx(Add(c, Scale(n, s.half * 0.78f)), Sub(c, Scale(f, 12.0f)), 4.0f, gfx::WithAlpha(kSandLit, a));
                 DrawLineEx(Sub(c, Scale(f, 12.0f)), Sub(c, Scale(n, s.half * 0.78f)), 4.0f, gfx::WithAlpha(kSandLit, a));
-            }
-            if (x > 10.0f) {
-                const float wob = 1.0f + 0.08f * std::sin(time * 24.0f);
-                DrawSpriteEx(assets_->Get(dunesWake_), Add(s.position, Scale(f, x)), s.half * 1.25f, deg, Tinted(WHITE, in), wob, 1.0f);
             }
             break;
         }
@@ -693,13 +674,6 @@ void WorldRenderer::DrawDunesWarning(const BossStrike& s, float t, float in, flo
         case StrikeLook::Awakening: {
             const float mid = (s.radius + s.inner) * 0.5f;
             const bool big = s.look == StrikeLook::Awakening;
-            const int count = std::max(10, static_cast<int>(mid * kTau / (big ? 120.0f : 90.0f)));
-            for (int i = 0; i < count; ++i) {  // amber tips pushing up through the band
-                const float fi = static_cast<float>(i);
-                const float at = mid + (Hash(fi + s.seed) - 0.5f) * (s.radius - s.inner) * 0.5f;
-                const Vector2 q = Add(s.position, Scale(FromAngle(kTau * fi / static_cast<float>(count) + s.seed), at));
-                if (CheckCollisionCircleRec(q, 60.0f, view_)) DrawDuneProp(dunesShard_, q, 26.0f + 10.0f * Hash(fi * 1.9f), 0.32f * t * in, fi + s.seed, 1.0f);
-            }
             BeginBlendMode(BLEND_ADDITIVE);
             // A bright arc closes round the band: when it meets itself the ring goes off.
             DrawRing(s.position, mid - 4.0f, mid + 4.0f, -90.0f, -90.0f + 360.0f * t, 120, gfx::WithAlpha(kAmberGlow, 0.65f * in));
@@ -723,12 +697,11 @@ void WorldRenderer::DrawDunesWarning(const BossStrike& s, float t, float in, flo
             }
             break;
         }
-        case StrikeLook::ThornBloom: {  // tips of spines pierce the sand; the centre one points to the gap
+        case StrikeLook::ThornBloom: {  // the sand splits from the middle; the chevrons point to the gap
             for (int i = 0; i < 5; ++i) {
                 const float fi = static_cast<float>(i);
                 const Vector2 q = i == 0 ? s.position : Add(s.position, Scale(FromAngle(s.seed + kTau * fi / 4.0f), s.radius * 0.5f));
                 DrawCrackLine(s.position, q, s.seed + fi, 1.0f, 6.0f, 0.4f * t * in, 0.0f);
-                DrawDuneProp(dunesSpine_, q, (i == 0 ? 40.0f : 30.0f), 0.3f * t * in, fi + s.seed, 1.0f);
             }
             if (s.part == 0) DrawEscapeChevrons(s.position, s.angle, s.radius * 1.6f, 0.85f * in, time);
             break;
@@ -745,111 +718,20 @@ void WorldRenderer::DrawDunesWarning(const BossStrike& s, float t, float in, flo
                 const float spacing = s.radius * 1.875f;  // range / count of the move (840 / 4)
                 const Vector2 from = Sub(s.position, Scale(f, spacing));
                 DrawCrackLine(from, s.position, s.seed, Clamp(t * 1.25f, 0.0f, 1.0f), 9.0f, 0.85f * in, 0.9f);
-                if (t > 0.65f) {
-                    DrawDuneProp(dunesSlab_, {s.position.x, s.position.y + s.radius * 0.2f}, s.radius * 0.8f,
-                                 0.3f * (t - 0.65f) / 0.35f, s.seed, in);
-                }
             }
             break;
         default: break;
     }
 }
 
+// What a blow leaves standing: only the cactus of a Thorn Bloom. The rest are effects (systems/bosses/DunesArt.cpp).
 void WorldRenderer::DrawDunesAfter(const BossStrike& s, float k, float age, float time) {
-    const Vector2 f = FromAngle(s.angle), n{-f.y, f.x};
-    const float deg = s.angle * kRadToDeg;
+    if (s.look != StrikeLook::ThornBloom) return;
     const float fade = Clamp((s.linger - age) / 0.3f, 0.0f, 1.0f);
-    switch (s.look) {
-        case StrikeLook::SandBreak:
-            if (s.shape == StrikeShape::Cone) {  // sand shoved aside: drifts heaped along both edges of the bite
-                for (float side : {-1.0f, 1.0f}) {
-                    const float a = s.angle + side * s.spread * 0.5f;
-                    for (int i = 0; i < 3; ++i) {
-                        const float x = s.radius * (0.45f + 0.22f * static_cast<float>(i));
-                        const Vector2 q = Add(s.position, Scale(FromAngle(a), x));
-                        DrawSandHeap(q, a, (34.0f + 8.0f * static_cast<float>(i)) * k, fade);
-                    }
-                }
-            } else {  // the breach: a crater rim, a dark hollow and broken stones
-                DrawCircleV(s.position, s.radius * 0.7f * k, gfx::WithAlpha(kSandDeep, 0.3f * fade));
-                DrawSprite(assets_->Get(dunesCrack_), s.position, s.radius * 0.7f, s.seed * 57.0f, Tinted(WHITE, fade));
-                for (int i = 0; i < 8; ++i) {
-                    const float a = s.seed + kTau * static_cast<float>(i) / 8.0f;
-                    const Vector2 q = Add(s.position, Scale(FromAngle(a), s.radius * 0.92f * k));
-                    DrawSandHeap(q, a + kPi * 0.5f, 40.0f * k, fade);
-                }
-                for (int i = 0; i < 7; ++i) {
-                    const float fi = static_cast<float>(i);
-                    const Vector2 q = Add(s.position, Scale(FromAngle(s.seed * 3.0f + fi * 0.9f), s.radius * (0.4f + 0.7f * Hash(fi + s.seed)) * k));
-                    gfx::FillCircleOutlined(q, 5.0f + 5.0f * Hash(fi * 1.3f), 2.0f, gfx::WithAlpha(Color{222, 176, 118, 255}, fade),
-                                            gfx::WithAlpha(Color{73, 48, 45, 255}, fade));
-                }
-            }
-            break;
-        case StrikeLook::SandLane:  // the ridge broke along the whole lane: a wall of sand slumping back down
-            for (float x = 40.0f; x < s.length; x += 86.0f) {
-                const float h = Hash(x * 0.01f + s.seed);
-                const Vector2 q = Add(Add(s.position, Scale(f, x)), Scale(n, (h - 0.5f) * s.half * 0.4f));
-                const float slump = k * (0.55f + 0.45f * fade);
-                DrawSpriteEx(assets_->Get(dunesWake_), q, s.half * (0.95f + 0.3f * h), deg, Tinted(WHITE, fade), 1.0f, slump);
-            }
-            break;
-        case StrikeLook::Sandstorm:  // layered streams still racing down the lane, thinning out
-            for (int layer = 0; layer < 2; ++layer) {
-                const bool near = layer == 1;
-                for (int i = 0; i < 16; ++i) {
-                    const float fi = static_cast<float>(i) + (near ? 40.0f : 0.0f);
-                    const float x = std::fmod(time * (near ? 2.2f : 1.3f) + Hash(fi * 2.3f + s.seed), 1.0f);
-                    const float across = (Hash(fi * 5.1f) - 0.5f) * 1.7f * s.half;
-                    const float len = near ? 150.0f : 100.0f;
-                    const Vector2 p0 = Add(Add(s.position, Scale(f, x * (s.length - len))), Scale(n, across));
-                    DrawLineEx(p0, Add(p0, Scale(f, len)), near ? 5.0f : 14.0f,
-                               gfx::WithAlpha(near ? kSandLit : kSandMid, (near ? 0.7f : 0.32f) * fade * std::sin(kPi * x)));
-                }
-            }
-            break;
-        case StrikeLook::AmberRing:
-        case StrikeLook::Awakening: {  // amber crystals crack out of the band, flare, then sink back
-            const float mid = (s.radius + s.inner) * 0.5f;
-            const bool big = s.look == StrikeLook::Awakening;
-            const int count = std::max(10, static_cast<int>(mid * kTau / (big ? 120.0f : 90.0f)));
-            for (int i = 0; i < count; ++i) {
-                const float fi = static_cast<float>(i);
-                const float at = mid + (Hash(fi + s.seed) - 0.5f) * (s.radius - s.inner) * 0.5f;
-                const Vector2 q = Add(s.position, Scale(FromAngle(kTau * fi / static_cast<float>(count) + s.seed), at));
-                if (CheckCollisionCircleRec(q, 80.0f, view_)) {
-                    DrawDuneProp(dunesShard_, q, (big ? 46.0f : 38.0f) + 14.0f * Hash(fi * 1.9f), k * (0.4f + 0.6f * fade), fi + s.seed, 1.0f);
-                }
-            }
-            BeginBlendMode(BLEND_ADDITIVE);
-            DrawRing(s.position, s.inner, s.radius, 0.0f, 360.0f, 120, gfx::WithAlpha(kAmberGlow, (big ? 0.1f : 0.16f) * fade * k));
-            EndBlendMode();
-            break;
-        }
-        case StrikeLook::ThornBloom:  // a thicket of spines and a cactus burst out of the circle
-            for (int i = 0; i < 6; ++i) {
-                const float a = static_cast<float>(i) * kTau / 6.0f + s.seed;
-                DrawDuneProp(dunesSpine_, Add(s.position, Scale(FromAngle(a), s.radius * 0.55f)), s.radius * 0.6f, k * fade, s.seed + static_cast<float>(i), 1.0f);
-            }
-            DrawSpriteEx(assets_->Get(colossus_.cactus), {s.position.x, s.position.y + s.radius * 0.15f}, s.radius * 0.9f,
-                         std::sin(s.seed) * 10.0f, Tinted(WHITE, fade), 0.85f, k);
-            if (s.part == 0 && age < 0.45f) DrawEscapeChevrons(s.position, s.angle, s.radius * 1.6f, 0.85f * fade, time);
-            break;
-        case StrikeLook::SolarHammer:
-            if (s.shape == StrikeShape::Cone) {  // the crater of the blow and its shock ring rolling outwards
-                const Vector2 at = Add(s.position, Scale(f, s.radius * 0.6f));
-                DrawSprite(assets_->Get(dunesCrack_), at, s.radius * 0.55f, s.seed * 57.0f, Tinted(WHITE, fade));
-                DrawSprite(assets_->Get(dunesCrack_), at, s.radius * 0.45f, s.seed * 57.0f + 70.0f, Tinted(WHITE, fade));
-                const float wave = 40.0f + s.radius * 0.7f * Clamp(age / 0.35f, 0.0f, 1.0f);
-                DrawRing(at, wave - 10.0f, wave, 0.0f, 360.0f, 64, gfx::WithAlpha(kSandLit, 0.7f * Clamp(1.0f - age / 0.4f, 0.0f, 1.0f)));
-            } else {  // sandstone slabs heaved out of the ground, a big one and two small
-                DrawDuneProp(dunesSlab_, {s.position.x - s.radius * 0.45f, s.position.y - s.radius * 0.1f}, s.radius * 0.8f, k * fade, s.seed + 1.0f, 1.0f);
-                DrawDuneProp(dunesSlab_, {s.position.x + s.radius * 0.45f, s.position.y - s.radius * 0.05f}, s.radius * 0.72f, k * fade, s.seed + 2.0f, 1.0f);
-                DrawDuneProp(dunesSlab_, {s.position.x, s.position.y + s.radius * 0.25f}, s.radius * 1.2f, k * fade, s.seed, 1.0f);
-            }
-            break;
-        default: break;
-    }
+    DrawShadow({s.position.x, s.position.y + s.radius * 0.5f}, s.radius * 0.6f * k, 0.4f * fade);
+    DrawSpriteEx(assets_->Get(colossus_.cactus), {s.position.x, s.position.y + s.radius * 0.15f}, s.radius * 0.9f, std::sin(s.seed) * 10.0f,
+                 Tinted(WHITE, fade), 0.85f, k);
+    if (s.part == 0 && age < 0.45f) DrawEscapeChevrons(s.position, s.angle, s.radius * 1.6f, 0.85f * fade, time);
 }
 
 // Sandscar Scorpion: drawn along its facing. Every joint follows BossPose (DunesPose in DunesBosses.cpp).
@@ -1463,7 +1345,7 @@ void WorldRenderer::DrawGlowShroom(Vector2 at, float size, float k, float seed, 
     if (k <= 0.02f || alpha <= 0.01f) return;
     const float lean = (Hash(seed) - 0.5f) * 14.0f + 2.0f * std::sin(time * 1.3f + seed);
     DrawShadow({at.x + 3.0f, at.y + 3.0f}, size * 0.3f, 0.25f * alpha);
-    DrawSpriteEx(assets_->Get(bossShroom_), at, size, lean, Tinted(WHITE, alpha), 0.75f + 0.25f * k, k, Hash(seed * 1.9f) > 0.5f);
+    DrawSpriteUpright(assets_->Get(bossShroom_), at, size, lean, Tinted(WHITE, alpha), 0.75f + 0.25f * k, k, Hash(seed * 1.9f) > 0.5f);
     BeginBlendMode(BLEND_ADDITIVE);
     DrawSprite(assets_->Get(softGlow_), {at.x, at.y - size * 0.55f * k}, size * 0.42f, 0.0f,
                gfx::WithAlpha(kSporeGlow, (0.12f + 0.06f * std::sin(time * 2.0f + seed * 3.0f)) * alpha * k));
@@ -1535,16 +1417,49 @@ void WorldRenderer::DrawShadowExtras(const Boss& b, const BossDef& d, const Game
             DrawDuskRig(b, d, pose, n->position, n->facing, Color{196, 176, 236, 255}, in * flicker, n->hitFlash, time, true);
             continue;
         }
-        // Sporeling: waddles, then swells up and bursts.
-        const float swell = m.step >= 1 ? Clamp(m.age > 0.0f ? 1.0f - std::max(0.0f, m.timer) / 0.7f : 0.0f, 0.0f, 1.0f) : 0.0f;
-        const float hop = std::fabs(std::sin(m.walk * 3.0f)) * 6.0f * (1.0f - swell);
-        const float size = n->radius * 4.4f * PopOut(m.age / 0.4f) * (1.0f + 0.35f * swell + 0.05f * swell * std::sin(time * 40.0f));
-        DrawShadow({n->position.x + 3.0f, n->position.y + 6.0f}, n->radius * 1.1f, 0.3f);
-        const float tilt = 10.0f * std::sin(m.walk * 3.0f) * (1.0f - swell);
-        DrawSpriteEx(assets_->Get(bossSporeling_), {n->position.x, n->position.y - hop}, size, tilt, WHITE, 1.0f, 1.0f, n->facing > kPi * 0.5f || n->facing < -kPi * 0.5f);
+        // Sporeling: scuttles after its prey, claws out, then swells until its light splits the hood, and bursts.
+        const float swell = m.step >= 1 ? Clamp(1.0f - std::max(0.0f, m.timer) / 0.7f, 0.0f, 1.0f) : 0.0f;
+        const float size = n->radius * 4.7f * PopOut(m.age / 0.4f) * (1.0f + 0.3f * swell + 0.05f * swell * std::sin(time * 40.0f));
+        const float unit = size / 120.0f, gait = m.walk * 2.2f, run = 1.0f - swell;
+        const float hop = std::fabs(std::sin(gait)) * 9.0f * run;
+        const bool left = std::cos(n->facing) < 0.0f;  // it stands upright: turned round by a sideways mirror, never on its head
+        const float lean = (9.0f + 4.0f * std::sin(gait * 2.0f)) * run;
+        auto part = [&](SpriteHandle sprite, Vector2 at, float x, float y, float deg, Color c, float sx = 1.0f, float sy = 1.0f) {
+            const Vector2 r = Rotate({x * unit, y * unit}, lean * kDegToRad);
+            DrawSpriteUpright(assets_->Get(sprite), {at.x + (left ? -r.x : r.x), at.y + r.y}, size, deg, c, sx, sy, left);
+        };
+        auto drawBody = [&](Vector2 at, Color c) {
+            const float squash = 1.0f + 0.05f * std::sin(gait * 2.0f) * run + 0.16f * swell;
+            const float reach = 14.0f * std::sin(gait) * run - 50.0f * swell;
+            part(sporelingArm_, at, 26.0f, -26.0f, -30.0f - reach, c);
+            part(bossSporeling_, at, 0.0f, 0.0f, lean, c, squash, 2.0f - squash);
+            // The hood drags behind the run; swelling lifts it off the light.
+            part(sporelingCap_, at, 3.0f - 3.0f * run, -55.0f - 15.0f * swell, lean * 0.4f - 5.0f * std::sin(gait * 2.0f + 0.9f) * run + 3.0f * swell * std::sin(time * 46.0f), c,
+                 1.0f + 0.1f * swell, 1.0f + 0.04f * std::sin(time * 3.1f + m.walk));
+            part(sporelingArm_, at, -25.0f, -22.0f, 58.0f + reach, c);
+        };
+        DrawShadow({n->position.x + 3.0f, n->position.y + 4.0f}, n->radius * 1.25f, 0.34f);
+        const Vector2 feet{n->position.x, n->position.y};
+        for (int i = 0; i < 2; ++i) {
+            const float ph = gait + kPi * static_cast<float>(i);
+            const float lift = std::max(0.0f, std::sin(ph)) * 11.0f * run;
+            const float x = (i == 0 ? 13.0f : -12.0f) + 9.0f * std::cos(ph) * run;
+            DrawSpriteUpright(assets_->Get(sporelingFoot_), {feet.x + (left ? -x : x) * unit, feet.y - (4.0f + lift) * unit}, size, 0.0f, WHITE, 1.0f, 1.0f, left);
+        }
+        const Vector2 at{feet.x, feet.y - (6.0f + hop) * unit};
+        BeginBlendMode(BLEND_ADDITIVE);  // a spectre of itself trails behind
+        if (m.step == 0) {
+            for (int k = 2; k >= 1; --k) drawBody(Sub(at, Scale(FromAngle(n->facing), 15.0f * static_cast<float>(k))), gfx::WithAlpha(kSporeGlow, 0.16f / static_cast<float>(k)));
+        }
+        DrawSprite(assets_->Get(softGlow_), {at.x, at.y - 30.0f * unit}, size * (0.62f + 0.4f * swell), 0.0f, gfx::WithAlpha(kSporeGlow, 0.16f + 0.4f * swell));
+        EndBlendMode();
+        drawBody(at, WHITE);
         BeginBlendMode(BLEND_ADDITIVE);
-        DrawSprite(assets_->Get(softGlow_), {n->position.x, n->position.y - size * 0.25f}, size * (0.4f + 0.4f * swell), 0.0f,
-                   gfx::WithAlpha(kSporeGlow, 0.18f + 0.5f * swell + 0.6f * n->hitFlash));
+        const float burn = 0.62f + 0.22f * std::sin(time * 7.0f + m.walk) + 0.4f * swell;
+        part(sporelingLight_, at, 0.0f, 0.0f, lean, gfx::WithAlpha(WHITE, std::min(1.0f, burn)));
+        DrawSprite(assets_->Get(softGlow_), {at.x + (left ? -8.0f : 8.0f) * unit, at.y - 30.0f * unit}, size * (0.2f + 0.34f * swell), 0.0f,
+                   gfx::WithAlpha(Color{176, 240, 116, 255}, 0.24f + 0.5f * swell));
+        if (n->hitFlash > 0.0f) drawBody(at, gfx::WithAlpha(Color{120, 100, 140, 255}, 0.8f * n->hitFlash));
         EndBlendMode();
     }
 }
@@ -1634,7 +1549,7 @@ void WorldRenderer::DrawDuskweaver(const Boss& b, const BossDef& d, const Unit& 
     const float spot = b.burrowed ? 1.0f : p.sink;
     if (spot > 0.02f) {
         const float size = d.artRadius * (0.7f + 0.5f * spot);
-        DrawSprite(assets_->Get(bossGloom_), u.position, size * 1.2f, time * 20.0f, Tinted(WHITE, 0.9f * spot * look.alpha));
+        DrawStain(u.position, size * 1.2f, VfxRamp::BossDusk, spot * look.alpha);
     }
     if (b.burrowed) {
         // Travelling through the shadows: only the spot, two eyes and a trail of smoke show.

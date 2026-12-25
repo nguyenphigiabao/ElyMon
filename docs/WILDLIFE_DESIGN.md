@@ -215,3 +215,12 @@ theo `Terrain::MoveFree` (nước sâu chặn, chỉ băng ở Tundra đi đư�
 ## 13. Loài sống dưới nước bơi bằng tốc độ trên cạn (2026-12-19)
 
 Chủ dự án yêu cầu. `"swims": true` (`WildSpecies::swims`): Wild Otter, Crab, Blue Crab, Sea Turtle, Crocodile, Electric Eel, Octopus bơi không chậm (`footSpeed` 1) và không tránh biển sâu. Snow Owl thêm `"flies": true` (bay qua nước như Golden Eagle, Peregrine Falcon). Các loài khác vẫn bơi ×0,2 như §12.
+
+## 14. Thú biển bơi ngoài khơi (2026-12-25)
+
+Chủ dự án yêu cầu: Electric Eel, Crab, Blue Crab, Sea Turtle, Octopus bơi qua lại ngoài biển, từ bờ ra khơi xa, để trận Reefbreaker và Abyssal Kraken không trống trơn.
+
+- `"atSea": N` trong `data/wildlife.json` = số nhóm trên mỗi `referenceRegionArea` (34,56 triệu đơn vị²) mặt biển: Crab 5, Blue Crab 5, Octopus 6, Sea Turtle 7, Electric Eel 7 (số thử). Thú trên bờ giữ nguyên số lượng.
+- Mỗi boss biển có thêm một vòng tối đa 16 nhóm ở cách tâm 780–1300. Lõi bãi đấu (640) không có tổ và không là đích bơi, nên thú ở quanh trận chứ không tụ giữa trận.
+- Bơi gần như không nghỉ, tầm lang thang rộng gấp 1,6 lần `territory`, đích luôn ở mặt nước hở (`Nest::sea`, `WildlifeSystem::BuildSeaNests`). Biển và Azure Coast không đổi chỗ khi xoay biome nên tổ biển chỉ dựng một lần mỗi thế giới.
+- Tính cách, máu, phần thưởng, thuần hoá, hồi sinh như con trên bờ: chỉ đánh lại khi bị đánh. Loài sống dưới nước (`swims`) khi bơi không còn lớp nước phủ và vòng bọt tròn: thay bằng quầng nước sáng dưới thân và vệt rẽ nước hình chữ V, để nhìn rõ trên nền biển sâu.

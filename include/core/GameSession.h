@@ -93,6 +93,9 @@ public:
     void DevCelestialTest(Biome biome, int tier, int level, bool prepare, World& world);
     // Celestial Test: the player back to Lv 50 with the sample gear (after a respawn).
     void DevCelestialKit();
+    // Boss Test (owner 2026-12-24): every weapon (DevArsenal), all 48 pets, 10 000 Gold, the materials every armour
+    // set costs, Meat, Salves and what the boss `id` asks for. Also after a respawn.
+    void DevBossKit(const std::string& id);
     // Celestial Test: every Base Pet (Lv 40, every rank) owned, so all 30 Base and 18 Mythical forms can be equipped.
     void DevOwnAllPets();
     // Celestial Test: swap to any owned form at once (Base or Mythical, even the active species' other form):

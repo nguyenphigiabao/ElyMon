@@ -8,6 +8,7 @@
 
 #include "core/MathUtils.h"
 #include "systems/BossSystem.h"
+#include "systems/BossArt.h"
 #include "systems/BossVfx.h"
 #include "systems/EffectsSystem.h"
 
@@ -64,25 +65,6 @@ VfxSpec Light(Color color, float size, float life, float alpha, VfxLayer layer =
     return s;
 }
 
-void Peak(EffectsSystem& fx, Vector2 at, float size, float life) {  // the eight-petal fire burst at the heart of a blast
-    VfxSpec s;
-    s.sprite = VfxSprite::FireBurst;
-    s.layer = VfxLayer::Over;
-    s.color0 = s.color1 = WHITE;
-    s.color2 = Color{190, 110, 90, 255};
-    s.alpha0 = 1.0f;
-    s.alpha1 = 0.9f;
-    s.alpha2 = 0.0f;
-    s.sizeMin = s.sizeMax = size;
-    s.sizeEnd = 1.5f;
-    s.popIn = 0.3f;
-    s.speedMin = s.speedMax = 0.0f;
-    s.spinMin = 0.6f;
-    s.spinMax = 1.4f;
-    s.lifeMin = s.lifeMax = life;
-    s.essential = true;
-    fx.Emit(s, at, 1);
-}
 }  // namespace
 
 void Flames(EffectsSystem& fx, Vector2 at, float radius, int count, float direction, float spread) {
@@ -247,34 +229,13 @@ void HeatHaze(EffectsSystem& fx, Vector2 at, float radius, int count) {
     fx.Emit(s, at, count);
 }
 
-void FireRing(EffectsSystem& fx, Vector2 at, float from, float to, float life) {
-    VfxShockwave w;
-    w.position = at;
-    w.radiusStart = from;
-    w.radiusEnd = to;
-    w.thickness = 30.0f;
-    w.color = Color{255, 150, 60, 255};
-    w.alpha = 0.6f;
-    w.blend = VfxBlend::Additive;
-    w.life = w.maxLife = life;
-    fx.Shockwave(w);
-    VfxShockwave d = w;  // its dark scorched trailing edge
-    d.thickness = 16.0f;
-    d.color = Color{90, 36, 30, 255};
-    d.alpha = 0.45f;
-    d.blend = VfxBlend::Alpha;
-    d.radiusStart = from * 0.92f;
-    d.radiusEnd = to * 0.94f;
-    fx.Shockwave(d);
-    const int n = std::clamp(static_cast<int>(to * kTau / 120.0f), 8, 40);
-    VfxSpec f = FlameSpec(14.0f, 24.0f, 0.3f, 0.55f);
-    f.speedMin = (to - from) / life * 0.7f;
-    f.speedMax = (to - from) / life * 1.0f;
-    f.spread = 0.0f;
-    f.gravity = -60.0f;
-    for (int i = 0; i < n; ++i) {
-        const float a = kTau * static_cast<float>(i) / static_cast<float>(n) + fx.RandomUnit() * 0.2f;
-        fx.Emit(f, Add(at, Scale(FromAngle(a), from)), 1, a);
+void FireRing(EffectsSystem& fx, Vector2 at, float from, float to, float life) {  // the heat of something big: a torn wave of fire, tongues in it
+    using namespace art;
+    Front(fx, at, to, R::BossDragon, {life, 0.4f, 0.85f, 0.4f, 0.7f, 1}, 0.0f, 0.0f, 0.38f);
+    for (int k = 0; k < 11; ++k) {
+        const float a = kTau * (static_cast<float>(k) + Rnd(fx, -0.3f, 0.3f)) / 11.0f, len = (to - from) * Rnd(fx, 0.35f, 0.6f);
+        Beat beat(fx, Rnd(fx, 0.0f, 0.1f));
+        Jet(fx, At(at, a, from), a, len, len * 0.3f, R::BossDragon, {life * Rnd(fx, 0.6f, 0.9f), 0.5f, 0.95f, 0.3f, 0.65f, 1}, 0.35f);
     }
 }
 
@@ -300,45 +261,26 @@ void Scorched(EffectsSystem& fx, Vector2 at, float radius, float life) {
     fx.Decal(c);
 }
 
-void FireBreath(EffectsSystem& fx, Vector2 from, float angle, float range, float spread, int count) {
-    VfxSpec s = FlameSpec(22.0f, 40.0f, 0.4f, 0.62f);
-    s.speedMin = range * 1.3f;
-    s.speedMax = range * 1.9f;
-    s.direction = angle;
-    s.spread = spread;
-    s.gravity = -30.0f;
-    s.drag = 1.6f;
-    s.sizeEnd = 1.5f;  // the stream billows as it spreads
-    s.essential = true;
-    fx.Emit(s, from, count);
-    VfxSpec core = s;  // white-hot core of the stream
-    core.sprite = VfxSprite::Spark;
-    core.frames = 1;
-    core.frameRate = 0.0f;
-    core.blend = VfxBlend::Additive;
-    core.color0 = Color{255, 250, 220, 255};
-    core.color1 = kGold;
-    core.color2 = kMolten;
-    core.sizeMin = 6.0f;
-    core.sizeMax = 10.0f;
-    core.sizeEnd = 1.0f;
-    core.spread = spread * 0.5f;
-    core.stretch = 0.0016f;
-    core.lifeMin = 0.25f;
-    core.lifeMax = 0.4f;
-    fx.Emit(core, from, std::max(2, count / 2));
-    AshSmoke(fx, Add(from, Scale(FromAngle(angle), range * 0.7f)), range * 0.2f, 1);
-}
 
-void MeteorBlast(EffectsSystem& fx, Vector2 at, float radius) {
-    fx.Emit(Light(Color{255, 230, 170, 255}, radius * 1.6f, 0.25f, 0.8f, VfxLayer::Top), at, 1);
-    Peak(fx, at, radius * 0.95f, 0.42f);
-    MagmaChunks(fx, at, 14, 520.0f, kUp, 3.6f);
-    LavaBurst(fx, at, radius * 0.6f, 12);
-    AshSmoke(fx, at, radius * 0.7f, 6);
-    Cinders(fx, at, radius * 0.5f, 10);
-    FireRing(fx, at, radius * 0.25f, radius * 1.25f, 0.35f);
-    Scorched(fx, at, radius * 0.95f, 3.0f);
+void MeteorBlast(EffectsSystem& fx, Vector2 at, float radius) {  // a rock the size of a cart: fire, black stone, smoke
+    using namespace art;
+    constexpr R ramp = R::BossDragon;
+    Flash(fx, at, radius * 0.9f, ramp, 0.16f);
+    Blast(fx, at, radius * 0.9f, ramp, {0.5f, 0.5f, 1.0f, 1.0f, 0.55f, 1}, 0.8f);
+    Front(fx, at, radius * 1.35f, R::Smoke, {0.55f, 0.0f, 0.85f, 0.0f, 0.7f, 1}, 0.0f, 0.0f, 0.45f);
+    for (int k = 0; k < 9; ++k) {
+        const float a = kTau * (static_cast<float>(k) + Rnd(fx, -0.32f, 0.32f)) / 9.0f, len = radius * Rnd(fx, 0.7f, 1.2f);
+        Beat beat(fx, Rnd(fx, 0.0f, 0.08f));
+        Jet(fx, At(at, a, radius * 0.42f), a, len, len * 0.27f, ramp, {Rnd(fx, 0.4f, 0.58f), 0.5f, 1.0f, 0.3f, 0.6f, k % 3 == 0 ? 2 : 1}, 0.35f);
+    }
+    Throw(fx, at, 11, Matter::Stone, R::ChimeraMagma, {11.0f, radius * 2.4f, 400.0f, 0.0f, kTau, radius * 0.3f, 1.8f, true, S::VolcanicRock});
+    Throw(fx, at, 24, Matter::Ember, ramp, {4.0f, radius * 2.8f, 360.0f, 0.0f, kTau, radius * 0.3f, 1.1f});
+    for (int k = 0; k < 5; ++k) {
+        Beat beat(fx, 0.05f + 0.03f * static_cast<float>(k));
+        const Vector2 p = Around(fx, at, radius * 0.9f);
+        Cloud(fx, p, radius * Rnd(fx, 0.3f, 0.44f), R::Smoke, {Rnd(fx, 1.1f, 1.7f), 0.0f, 0.6f, 0.0f, 0.65f, 1}, {(p.x - at.x) * 0.5f, -44.0f});
+    }
+    Trace(fx, at, radius * 0.95f, ramp, 3.0f);
 }
 
 void BurnFlare(EffectsSystem& fx, Vector2 at, float radius, int count) {
@@ -346,115 +288,34 @@ void BurnFlare(EffectsSystem& fx, Vector2 at, float radius, int count) {
     Cinders(fx, at, radius * 0.7f, count);
 }
 
+// The sound and the shake of each blow (the pictures: systems/bosses/InfernoArt.cpp).
 void InfernoImpact(EffectsSystem& fx, const BossStrike& s) {
     if (s.damage <= 0.0f && s.look != StrikeLook::LavaFlood) return;  // a pure warning (breath cone, charge lane)
-    const Vector2 f = FromAngle(s.angle);
-    const char* sound = "boss/rock_crack";
-    float shake = 0.15f;
+    const char* sound = nullptr;
+    float shake = 0.0f;
     switch (s.look) {
-        case StrikeLook::MoltenBite: {  // jaws snapping shut: a gout of fire from the glowing maw
-            const Vector2 tip = Add(s.position, Scale(f, s.radius * 0.62f));
-            Flames(fx, tip, 30.0f, 10, s.angle, 1.4f);
-            Cinders(fx, tip, 30.0f, 10);
-            MagmaChunks(fx, tip, 4, 260.0f, s.angle, 1.2f);
-            sound = "boss/cinder_bite";
-            shake = 0.2f;
+        case StrikeLook::MoltenBite: sound = "boss/cinder_bite", shake = 0.2f; break;
+        case StrikeLook::CoalImpact: sound = "boss/coal_land", shake = 0.08f; break;
+        case StrikeLook::LavaErupt: sound = "boss/lava_erupt", shake = 0.22f; break;
+        case StrikeLook::HeatWave: sound = "boss/heat_wave", shake = 0.3f; break;
+        case StrikeLook::DragonClaw: sound = "boss/dragon_claw", shake = 0.3f; break;
+        case StrikeLook::TailSweep: sound = "boss/tail_sweep", shake = 0.5f; break;
+        case StrikeLook::WingGust: sound = "boss/wing_flap", shake = 0.4f; break;
+        case StrikeLook::FireBreath: shake = 0.06f; break;  // the breath sound runs over the whole stream
+        case StrikeLook::Meteor: sound = "boss/meteor_impact", shake = 0.32f; break;
+        case StrikeLook::LavaFlood:
+            if (s.shape == StrikeShape::Cone || s.part != 0) return;
+            sound = "boss/lava_dominion", shake = 0.45f;
             break;
-        }
-        case StrikeLook::CoalImpact:  // a glowing coal smashes and scatters
-            Peak(fx, s.position, s.radius * 0.6f, 0.3f);
-            MagmaChunks(fx, s.position, 7, 330.0f, kUp, 3.2f);
-            Cinders(fx, s.position, s.radius * 0.4f, 6);
-            Scorched(fx, s.position, s.radius * 0.7f, 2.2f);
-            sound = "boss/coal_land";
-            shake = 0.08f;
-            break;
-        case StrikeLook::LavaErupt:  // the ground splits and lava fountains out
-            LavaBurst(fx, s.position, s.radius, 22);
-            MagmaChunks(fx, s.position, 8, 380.0f, kUp, 3.0f);
-            HeatHaze(fx, s.position, s.radius * 0.6f, 3);
-            Scorched(fx, s.position, s.radius * 1.05f, 2.0f);
-            sound = "boss/lava_erupt";
-            shake = 0.22f;
-            break;
-        case StrikeLook::HeatWave:  // the roar's heat rolls out
-            if (s.shape == StrikeShape::Circle) {
-                Peak(fx, s.position, s.radius * 0.8f, 0.36f);
-                FireRing(fx, s.position, s.radius * 0.2f, s.radius, 0.3f);
-                Cinders(fx, s.position, s.radius * 0.6f, 18);
-            } else {
-                FireRing(fx, s.position, s.inner, s.radius, 0.32f);
-                HeatHaze(fx, s.position, s.radius * 0.8f, 6);
-            }
-            sound = "boss/heat_wave";
-            shake = 0.3f;
-            break;
-        case StrikeLook::DragonClaw:
-        case StrikeLook::TailSweep:
-        case StrikeLook::WingGust: {
-            const bool tail = s.look == StrikeLook::TailSweep, gust = s.look == StrikeLook::WingGust;
-            const int n = gust ? 9 : 6;
-            for (int i = 0; i < n; ++i) {  // fire raked along the arc of the blow
-                const float a = s.angle + s.spread * (static_cast<float>(i) / static_cast<float>(n - 1) - 0.5f);
-                const Vector2 p = Add(s.position, Scale(FromAngle(a), s.radius * (gust ? 0.7f : 0.78f)));
-                Flames(fx, p, 26.0f, gust ? 3 : 2, a, 0.8f);
-                if (!gust && i % 2 == 0) MagmaChunks(fx, p, 2, 300.0f, a, 1.0f);
-            }
-            if (gust) {
-                FireRing(fx, s.position, s.radius * 0.3f, s.radius, 0.35f);
-                AshSmoke(fx, Add(s.position, Scale(f, s.radius * 0.6f)), s.radius * 0.3f, 5);
-            } else {
-                Scorched(fx, Add(s.position, Scale(f, s.radius * 0.6f)), s.radius * 0.35f, 2.4f);
-            }
-            sound = gust ? "boss/wing_flap" : tail ? "boss/tail_sweep" : "boss/dragon_claw";
-            shake = tail ? 0.5f : gust ? 0.4f : 0.3f;
-            break;
-        }
-        case StrikeLook::FireBreath:  // one pulse of the stream
-            {  // from the jaws (s.length, set by the dragon) or the inner edge of the cone
-                const float jaws = s.length > s.inner ? s.length : s.inner;
-                FireBreath(fx, Add(s.position, Scale(f, jaws)), s.angle, s.radius - jaws, s.spread * 0.5f, 10);
-            }
-            Scorched(fx, Add(s.position, Scale(f, s.radius * 0.7f)), s.radius * 0.18f, 2.0f);
-            sound = nullptr;  // the breath sound runs over the whole stream
-            shake = 0.06f;
-            break;
-        case StrikeLook::Meteor:
-            MeteorBlast(fx, s.position, s.radius);
-            sound = "boss/meteor_impact";
-            shake = 0.32f;
-            break;
-        case StrikeLook::LavaFlood:  // the lava wells up through the cracked ground
-            if (s.shape == StrikeShape::Cone) return;  // the quarter's warning cone
-            LavaBurst(fx, s.position, s.radius * 0.7f, 10);
-            HeatHaze(fx, s.position, s.radius * 0.6f, 2);
-            Scorched(fx, s.position, s.radius, 4.0f);
-            sound = s.part == 0 ? "boss/lava_dominion" : nullptr;
-            shake = s.part == 0 ? 0.45f : 0.0f;
-            break;
-        case StrikeLook::SkyCrash:  // the dragon smashes down out of the sky
-            if (s.shape == StrikeShape::Circle) {
-                fx.Emit(Light(Color{255, 236, 190, 255}, s.radius * 1.8f, 0.3f, 0.85f, VfxLayer::Top), s.position, 1);
-                Peak(fx, s.position, s.radius * 0.9f, 0.5f);
-                MagmaChunks(fx, s.position, 24, 640.0f);
-                LavaBurst(fx, s.position, s.radius * 0.7f, 26);
-                AshSmoke(fx, s.position, s.radius, 12);
-                FireRing(fx, s.position, s.radius * 0.3f, s.radius * 1.2f, 0.4f);
-                Scorched(fx, s.position, s.radius * 1.1f, 4.0f);
-                sound = "boss/meteor_impact";
-                shake = 0.9f;
-            } else {
-                FireRing(fx, s.position, s.inner, s.radius, 0.4f);
-                Cinders(fx, s.position, s.radius * 0.7f, 20);
-                sound = "boss/heat_wave";
-                shake = 0.35f;
-            }
+        case StrikeLook::SkyCrash:
+            sound = s.shape == StrikeShape::Circle ? "boss/meteor_impact" : "boss/heat_wave";
+            shake = s.shape == StrikeShape::Circle ? 0.9f : 0.35f;
             break;
         default: return;
     }
-    const Vector2 at = s.shape == StrikeShape::Lane ? Add(s.position, Scale(f, s.length * 0.5f)) : s.position;
+    const Vector2 at = s.shape == StrikeShape::Lane ? Add(s.position, Scale(FromAngle(s.angle), s.length * 0.5f)) : s.position;
     if (sound != nullptr) fx.Sound(sound, at, 4, 0.95f, 0.06f);
-    if (shake > 0.0f) fx.Shake(shake);
+    fx.Shake(shake);
 }
 
 }  // namespace elymon::bossvfx

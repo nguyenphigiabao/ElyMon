@@ -59,6 +59,7 @@ namespace {
 //   --ride-test               (with --quickstart) Lv 50, every weapon and armour, Saddle on the pet, P swaps pets
 //   --lab-cycle <frames>      VFX Lab: next pet every n frames (long-session test)
 //   --lab-sheet <ids|element|all> <folder>  contact sheet (B Q E F R x 4 moments) of each pet as <folder>/<id>.png, then quit
+//   --boss-sheet <boss> <move,move|all> <folder>  the same for a boss: warning + 3 moments after it (--shot-frame a,b,c) of each move
 //   --bench-out <file>        append the profile summary to that file (+ <file>.mem.csv timeline)
 //   --bench-label <text>      scenario name written with the summary
 elymon::LaunchOptions ParseArgs(int argc, char** argv) {
@@ -170,6 +171,12 @@ elymon::LaunchOptions ParseArgs(int argc, char** argv) {
         } else if (arg == "--lab-sheet" && i + 2 < argc) {
             options.vfxLab = options.labClean = options.fixedStep = options.benchUncapped = true;
             options.labSheet = argv[++i];
+            options.labSheetDir = argv[++i];
+        } else if (arg == "--boss-sheet" && i + 3 < argc) {
+            options.fixedStep = options.benchUncapped = true;
+            options.quickstartPet = "red_fox";
+            options.spawnBoss = options.bossSheet = argv[++i];
+            options.bossSheetMoves = argv[++i];
             options.labSheetDir = argv[++i];
         } else if (arg == "--bench-out" && hasValue) {
             options.benchOut = argv[++i];
@@ -346,7 +353,7 @@ int main(int argc, char** argv) {
         const elymon::LaunchOptions options = ParseArgs(argc, argv);
         // Automatic screenshot runs open without taking the keyboard focus, so keys typed in
         // another window cannot leak into the capture (raylib ORs this with the window flags).
-        if (!options.screenshotPath.empty() || !options.labSheet.empty() || options.benchFrames > 0 || options.benchSeconds > 0.0f) {
+        if (!options.screenshotPath.empty() || !options.labSheet.empty() || !options.bossSheet.empty() || options.benchFrames > 0 || options.benchSeconds > 0.0f) {
             SetConfigFlags(FLAG_WINDOW_UNFOCUSED);
         }
         if (options.windowWidth > 0 && options.windowHeight > 0) {  // UI checks at other window sizes

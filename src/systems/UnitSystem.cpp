@@ -317,7 +317,7 @@ void UnitSystem::ApplyStatus(int id, StatusType type, float duration, float stre
                              int petTag) {
     Unit* u = Get(id);
     if (u == nullptr || !u->alive) return;
-    if (u->kind == UnitKind::BossPart) return;  // wood does not burn or freeze; the boss itself does
+    if (u->kind == UnitKind::BossPart || u->hiddenSince >= 0.0f) return;  // wood does not burn or freeze; the boss itself does
     if (IsDriven(u->kind)) {
         u->lastPetTouch = clock_;  // crowd control by the pet counts as an assist
         if (petTag == 0 || petTag == activePet_) u->activePetTouch = clock_;
@@ -328,7 +328,7 @@ void UnitSystem::ApplyStatus(int id, StatusType type, float duration, float stre
 
 bool UnitSystem::ApplyGlacialFreeze(int id, int petTag) {
     Unit* u = Get(id);
-    if (u == nullptr || !u->alive || u->kind == UnitKind::BossPart) return false;
+    if (u == nullptr || !u->alive || u->kind == UnitKind::BossPart || u->hiddenSince >= 0.0f) return false;
     if (u->isBoss && u->glacialGuard > 0.0f && !u->status.Has(StatusType::Freeze)) return false;
     if (IsDriven(u->kind)) {
         u->lastPetTouch = clock_;

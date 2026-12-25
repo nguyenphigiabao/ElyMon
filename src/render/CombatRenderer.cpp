@@ -431,7 +431,19 @@ void WorldRenderer::DrawWildUnit(const Unit& u, const WildSpecies& s, const Worl
 
     const float fade = Clamp(u.fade, 0.0f, 1.0f);
     const float grow = 0.75f + 0.25f * fade;
-    DrawShadow({u.position.x + 5.0f, u.position.y + 8.0f}, u.radius * 1.25f * grow, 0.3f * fade);
+    if (u.swimming && s.swims) {
+        // At home in the water: pale water round it (a dark eel stays readable over the deep sea) and the V of its wake.
+        const Vector2 back = FromAngle(u.facing + kPi), side{-back.y, back.x};
+        DrawSprite(assets_->Get(softGlow_), Add(u.position, Scale(back, u.radius * 0.5f)), u.radius * 3.0f * grow, 0.0f, gfx::WithAlpha(Color{118, 212, 232, 255}, 0.5f * fade));
+        const float run = Clamp(Length(u.velocity) / 90.0f, 0.0f, 1.0f) * (0.85f + 0.15f * std::sin(time * 5.0f + static_cast<float>(u.id)));
+        for (float k : {-1.0f, 1.0f}) {
+            const Vector2 from = Add(u.position, Add(Scale(back, u.radius * 0.5f), Scale(side, k * u.radius * 1.15f)));
+            const Vector2 to = Add(u.position, Add(Scale(back, u.radius * (1.2f + 2.0f * run)), Scale(side, k * u.radius * (1.3f + 0.75f * run))));
+            DrawLineEx(from, to, 2.6f, gfx::WithAlpha(Color{236, 250, 255, 255}, 0.5f * run * fade));
+        }
+    } else {
+        DrawShadow({u.position.x + 5.0f, u.position.y + 8.0f}, u.radius * 1.25f * grow, 0.3f * fade);
+    }
     const bool stone = u.status.Has(StatusType::Petrify);
     const bool frozen = u.status.Has(StatusType::Freeze);
     Color tint = stone ? Color{150, 146, 140, 255} : frozen ? Color{190, 230, 255, 255}
@@ -445,7 +457,7 @@ void WorldRenderer::DrawWildUnit(const Unit& u, const WildSpecies& s, const Worl
     }
     rigTint_ = WHITE;
     // Swimming (2026-12-17): the same water veil and foam line as a swimming pet.
-    if (u.swimming) DrawImmersion(world, u.position, p.Radius() * palette::kPetVisualScale * grow, time, static_cast<float>(u.id) * 0.37f);
+    if (u.swimming && !s.swims) DrawImmersion(world, u.position, p.Radius() * palette::kPetVisualScale * grow, time, static_cast<float>(u.id) * 0.37f);
     if (u.hitFlash > 0.0f) FillCircleAlpha(u.position, u.radius * 1.05f, WHITE, 0.4f * u.hitFlash * fade);
     DrawStatusVisuals(u.status, u.position, u.radius, time, u.iceChillVisual > 0.0f);
 }

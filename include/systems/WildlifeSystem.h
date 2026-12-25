@@ -34,6 +34,7 @@ public:
         int size = 1;                  // animals the nest keeps alive
         std::vector<int> members;      // unit ids (alive or dying)
         std::vector<float> respawns;   // seconds until the next missing member may return
+        bool sea = false;              // out in the open sea: its members swim back and forth, never on the shore
         bool retired = false;          // its region no longer shows this biome: members leave, no respawns
     };
     // What happened to the player / pet this frame (GameSession turns it into feedback and death).
@@ -100,6 +101,7 @@ public:
 private:
     void BuildNests(const World& world, const BiomeAssignment& assignment, bool keepExisting);
     bool NestSpot(const World& world, int region, const WildSpecies& s, Vector2& out);
+    void BuildSeaNests(const Terrain& t);
     bool MemberSpot(const World& world, const Nest& nest, const WildSpecies& s, Vector2& out);
     void UpdateAnimal(Unit& u, const WildSpecies& s, float dt, const Context& ctx, Report& report);
     bool BiteBuilding(Unit& u, const WildSpecies& species, float dt, const Context& ctx);

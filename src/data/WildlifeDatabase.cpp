@@ -127,6 +127,7 @@ bool WildlifeDatabase::Load(const std::string& path) {
         s.gold = std::max(0, static_cast<int>(Num(n, "gold", static_cast<float>(s.gold))));
         s.shardChance = std::clamp(Num(n, "shardChance", 0.0f), 0.0f, 1.0f);
         s.perRegion = std::max(0, static_cast<int>(Num(n, "perRegion", static_cast<float>(s.perRegion))));
+        s.atSea = std::max(0, static_cast<int>(Num(n, "atSea", 0.0f)));
         if (n.contains("pack") && n.at("pack").is_array() && n.at("pack").size() == 2) {
             s.packMin = std::max(1, n.at("pack")[0].get<int>());
             s.packMax = std::max(s.packMin, n.at("pack")[1].get<int>());

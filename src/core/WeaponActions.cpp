@@ -137,7 +137,11 @@ float GameSession::WeaponBonus(const WeaponDef& w, int hitsPerAttack) const {
 std::vector<int> GameSession::WeaponTargets(Vector2 center, float radius) const {
     std::vector<int> out;
     for (const Unit& u : units_.Units()) {
-        if (!u.alive || u.kind == UnitKind::BossPart) continue;
+        if (!u.alive) continue;
+        if (u.kind == UnitKind::BossPart) {  // a weak point on a boss in reach is struck through that boss (UnitSystem::WeakPoint)
+            const Unit* owner = units_.Get(u.ownerUnit);
+            if (owner != nullptr && owner->alive && Distance(owner->position, center) - owner->radius <= radius) continue;
+        }
         if (u.kind == UnitKind::Wild && (u.dormant || u.wildState == WildState::Leaving)) continue;
         if (Distance(u.position, center) - u.radius <= radius) out.push_back(u.id);
     }
@@ -896,7 +900,7 @@ void GameSession::ElemenField(WeaponShot& s, float dt) {
         s.tick += 0.4f;
         for (int id : WeaponTargets(s.position, s.radius)) {
             Unit* u = units_.Get(id);
-            if (u == nullptr) continue;
+            if (u == nullptr || u->hiddenSince >= 0.0f) continue;  // the ground does not find Duskweaver among its shades
             const bool animal = u->kind == UnitKind::Wild && !u->isBoss;
             WeaponHit(id, w, s.damage, s.position, u->position, 0.0f, false);
             if (!u->alive) continue;

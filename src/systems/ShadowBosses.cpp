@@ -16,6 +16,7 @@
 #include "entities/Pet.h"
 #include "entities/Player.h"
 #include "systems/BossBrain.h"
+#include "systems/BossArt.h"
 #include "systems/BossVfx.h"
 #include "systems/EffectsSystem.h"
 #include "world/World.h"
@@ -125,7 +126,11 @@ void BossBrain::BeginShadeMove(BossSystem& s, Boss& b, int slot, const std::stri
         bossvfx::Shadow(fx, u.position, u.radius * 0.6f, 10);
         fx.Sound("boss/shadow_sink", u.position, 5, 1.0f, 0.1f);
     } else if (move == "split") {
-        // Shadows gather round it, then it bursts into shades.
+        // Shadows gather round it and smother every element on it (owner 2026-12-25), then it bursts into shades.
+        const auto& on = u.status.All();
+        if (std::any_of(on.begin(), on.end(), [](const StatusEffect& e) { return IsDebuff(e.type) && e.type != StatusType::Knockback; }))
+            fx.Text({u.position.x, u.position.y - u.radius - 40.0f}, "CLEANSED!", kShade, 26.0f, 1.1f);
+        u.status.Clear();
         bossvfx::Shadow(fx, u.position, u.radius, 14);
         fx.Sound("boss/dusk_howl", u.position, 5, 0.8f, 0.3f);
     }
@@ -266,6 +271,7 @@ void BossBrain::Duskweaver(BossSystem& s, Boss& b, int slot, float dt, const Ctx
     EffectsSystem& fx = *ctx.effects;
     const Vector2 player = ctx.player->Position();
     const bool hurt = ctx.units->Clock() - std::max(u.lastPetTouch, u.lastPlayerHit) < 0.5f;
+    if (b.state != BossState::Act || b.move != "split") u.hiddenSince = -1.0f;
     auto clearShades = [&] {
         while (!b.minions.empty()) s.DropMinion(b, b.minions.size() - 1, *ctx.units, fx, true);
         b.burrowed = false;
@@ -288,7 +294,7 @@ void BossBrain::Duskweaver(BossSystem& s, Boss& b, int slot, float dt, const Ctx
             b.phase = 2;
             s.SetState(b, BossState::Recover, 1.6f);
             b.move = "roar";
-            bossvfx::Roar(fx, u.position, u.radius, kShade);
+            bossvfx::Roar(fx, u.position, u.radius, bossvfx::BossRamp(d.id));
             bossvfx::Shadow(fx, u.position, u.radius, 30);
             fx.Sound("boss/dusk_howl", u.position, 5, 1.0f);
             report.events.push_back({BossSystem::Event::Kind::Phase, b.def, 2});
@@ -314,7 +320,7 @@ void BossBrain::Duskweaver(BossSystem& s, Boss& b, int slot, float dt, const Ctx
                 s.SetState(b, BossState::Recover, 1.4f);
                 b.move = "roar";
                 Turn(u, player, 100.0f, 1.0f);
-                bossvfx::Roar(fx, u.position, u.radius, kShade);
+                bossvfx::Roar(fx, u.position, u.radius, bossvfx::BossRamp(d.id));
                 bossvfx::Shadow(fx, u.position, u.radius, 20);
                 fx.Sound("boss/dusk_howl", u.position, 5, 1.0f);
                 report.events.push_back({BossSystem::Event::Kind::Engaged, b.def, 0});
@@ -423,6 +429,13 @@ void BossBrain::Duskweaver(BossSystem& s, Boss& b, int slot, float dt, const Ctx
                 bossvfx::Shadow(fx, u.position, u.radius, 26);
                 b.orbit = prey;
                 b.clock = ctx.units->Clock();
+                // From here only a fresh, direct hit finds it: nothing burns on, and the pet loses its scent.
+                u.status.Clear();
+                u.hiddenSince = b.clock;
+                if (ctx.pet != nullptr) {
+                    ctx.pet->targetUnit = -1;
+                    ctx.pet->followUps.clear();
+                }
                 b.travelled = base;
                 b.arm = 0;
                 u.position = OpenGround(*ctx.world, Add(prey, Scale(FromAngle(base), kOrbit)), prey, u.radius * 0.5f);
@@ -432,7 +445,10 @@ void BossBrain::Duskweaver(BossSystem& s, Boss& b, int slot, float dt, const Ctx
                     if (s.AddMinion(b, BossMinion::Kind::Shade, at, 1.0f, radius * 0.8f, *ctx.units) < 0) continue;
                     BossMinion& mn = b.minions.back();
                     mn.angle = a;
-                    if (Unit* n = ctx.units->Get(mn.unit)) n->facing = a + kPi * 0.5f;
+                    if (Unit* n = ctx.units->Get(mn.unit)) {
+                        n->facing = a + kPi * 0.5f;
+                        n->hiddenSince = b.clock;
+                    }
                     bossvfx::Shadow(fx, at, radius * 0.6f, 14);
                 }
                 b.step = 0;
@@ -774,7 +790,7 @@ void BossBrain::MyceliumKing(BossSystem& s, Boss& b, int slot, float dt, const C
             s.SetState(b, BossState::Recover, 2.0f);
             b.move = "roar";
             b.step = 0;
-            bossvfx::Roar(fx, u.position, u.radius, kSpore);
+            bossvfx::Roar(fx, u.position, u.radius, bossvfx::BossRamp(d.id));
             bossvfx::Spores(fx, u.position, u.radius * 1.4f, 60, kSpore);
             fx.Sound("boss/king_roar", u.position, 5, 1.0f);
             report.events.push_back({BossSystem::Event::Kind::Phase, b.def, want});
@@ -799,7 +815,7 @@ void BossBrain::MyceliumKing(BossSystem& s, Boss& b, int slot, float dt, const C
             }
             if (b.step == 0 && b.stateTime > 2.2f) {
                 b.step = 1;
-                bossvfx::Roar(fx, u.position, u.radius, kSpore);
+                bossvfx::Roar(fx, u.position, u.radius, bossvfx::BossRamp(d.id));
                 bossvfx::Spores(fx, u.position, u.radius * 1.5f, 70, kSpore);
                 fx.Sound("boss/king_roar", u.position, 5, 1.0f);
             }

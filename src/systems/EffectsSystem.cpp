@@ -54,6 +54,11 @@ Color RampTone(VfxRamp ramp, int tone) {
         // ElemenStaff: leaf green, fire red, pale ice, deep blue, stone, gold, dark green venom; Warhammer gold
         {0x1E5C22, 0x4FB63C, 0x9BE35C, 0xDDF7A6}, {0x8A1410, 0xEE4420, 0xFFA838, 0xFFF2BC}, {0x4680C2, 0x92D6FC, 0xDCF5FF, 0xFFFFFF}, {0x123A8E, 0x2C74E6, 0x86C6FF, 0xF2FBFF},
         {0x45423E, 0x87827A, 0xC4BEB2, 0xF4EFE4}, {0x8E5A06, 0xF8B71E, 0xFFE884, 0xFFFFFF}, {0x0E3A1E, 0x23803C, 0x7FDB4C, 0xEBFFC0}, {0x7E400A, 0xFFA326, 0xFFDC76, 0xFFFFF0},
+        // Bosses: thorny olive, spirit green with resin; violet-white powder, glacier cyan; night violet, spore light on purple;
+        // warm dune, sunlit amber; clear reef, black-teal trench; coals under crust, dragon fire
+        {0x32300E, 0x748026, 0xC2D45A, 0xF8FFC4}, {0x1A4824, 0x4E9C38, 0xB8E858, 0xFFF4AE}, {0x4C5C9A, 0xA8BEEA, 0xE6EEFF, 0xFFFFFF}, {0x0C3A88, 0x2C98E8, 0x96ECFF, 0xFFFFFF},
+        {0x120720, 0x40215E, 0x8E50C6, 0xE8C6FF}, {0x260E4C, 0x7236BC, 0xCC8CFF, 0xF0FFBE}, {0x6A3C16, 0xC2803A, 0xF0C47C, 0xFFF2D0}, {0x7C3206, 0xEA8A1C, 0xFFD058, 0xFFFCE2},
+        {0x08466C, 0x1C92CC, 0x82E2F4, 0xFFFFFF}, {0x0A1C46, 0x2560A4, 0x62C4E0, 0xE4FFFA}, {0x2C0C08, 0xC6340C, 0xFF8826, 0xFFE8A0}, {0x3C0606, 0xE02608, 0xFFA222, 0xFFF8D0},
         // Shared
         {0x1E1A1A, 0x3E3836, 0x66605C, 0x96908A}, {0x8CA4B4, 0xC4D6E0, 0xEAF4F8, 0xFFFFFF}, {0x7A6446, 0xB49A70, 0xDCC8A0, 0xF8EED8},
         {0x9CC4E4, 0xD6ECFA, 0xF6FCFF, 0xFFFFFF}, {0x5AA0DC, 0xB6E4FA, 0xECFAFF, 0xFFFFFF}, {0xB4B4BE, 0xE4E4EA, 0xFFFFFF, 0xFFFFFF},
@@ -173,6 +178,7 @@ const char* VfxSpriteName(VfxSprite sprite) {
         case VfxSprite::FrostCrack: return "glacial/frost_crack";
         case VfxSprite::FrozenGround: return "glacial/frozen_ground";
         case VfxSprite::GlacialTomb: return "glacial/ice_tomb";
+        case VfxSprite::GlacialCrystals: return "glacial/ice_crystals";
         case VfxSprite::YetiSpirit: return "glacial/yeti_spirit";
         case VfxSprite::QilinSpirit: return "glacial/qilin_spirit";
         case VfxSprite::WyrmSpirit: return "glacial/wyrm_spirit";

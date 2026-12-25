@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "core/MathUtils.h"
+#include "systems/BossArt.h"
 #include "systems/EffectsSystem.h"
 
 namespace elymon::bossvfx {
@@ -109,33 +110,34 @@ void Motes(EffectsSystem& fx, Vector2 at, float radius, int count, Color color) 
     fx.Emit(s, at, count);
 }
 
-void Slam(EffectsSystem& fx, Vector2 at, float radius) {
-    VfxShockwave w;
-    w.position = at;
-    w.radiusStart = radius * 0.25f;
-    w.radiusEnd = radius * 1.15f;
-    w.thickness = 26.0f;
-    w.color = Color{232, 214, 170, 255};
-    w.alpha = 0.85f;
-    w.life = w.maxLife = 0.42f;
-    fx.Shockwave(w);
-    VfxDecal crack;
-    crack.sprite = VfxSprite::EarthCracks;
-    crack.position = at;
-    crack.size = radius * 0.95f;
-    crack.rotation = fx.RandomUnit() * kTau;
-    crack.color = Color{74, 54, 38, 255};
-    crack.alpha = 0.8f;
-    crack.life = crack.maxLife = 2.6f;
-    fx.Decal(crack);
-    Dust(fx, at, radius, 22);
-    Soil(fx, at, 16, radius * 3.0f);
+void Slam(EffectsSystem& fx, Vector2 at, float radius) {  // something the weight of a tree comes down on a forest floor
+    using namespace art;
+    constexpr R ramp = R::BossTreant;
+    Flash(fx, at, radius * 0.8f, ramp, 0.16f);
+    Blast(fx, at, radius * 0.95f, R::BoarMud, {0.5f, 0.0f, 1.0f, 0.0f, 0.6f, 1}, 0.8f);
+    for (int i = 0; i < 11; ++i) {  // earth and green light burst out from under it, long and short
+        const float a = kTau * (static_cast<float>(i) + Rnd(fx, -0.3f, 0.3f)) / 11.0f, len = radius * Rnd(fx, 0.65f, 1.15f);
+        Beat beat(fx, Rnd(fx, 0.0f, 0.08f));
+        Jet(fx, At(at, a, radius * 0.5f), a, len, len * 0.27f, i % 3 == 0 ? ramp : R::BoarMud, {Rnd(fx, 0.4f, 0.6f), i % 3 == 0 ? 0.4f : 0.0f, 1.0f, i % 3 == 0 ? 0.3f : 0.0f, 0.62f, i % 3 == 0 ? 2 : 1}, 0.35f);
+    }
+    Blast(fx, at, radius * 0.5f, ramp, {0.34f, 0.5f, 0.95f, 0.6f, 0.45f, 2}, 0.7f);
+    Front(fx, at, radius * 1.3f, R::Dust, {0.55f, 0.0f, 0.85f, 0.0f, 0.65f, 1}, 0.0f, 0.0f, 0.45f);
+    Throw(fx, at, 26, Matter::Clod, R::BoarMud, {8.0f, radius * 2.4f, 390.0f, 0.0f, kTau, radius * 0.4f, 2.2f, true});
+    Throw(fx, at, 9, Matter::Stone, R::BoarMud, {10.0f, radius * 2.0f, 340.0f, 0.0f, kTau, radius * 0.3f, 1.9f, true, S::WoodChip});
+    for (int i = 0; i < 9; ++i) {
+        Beat beat(fx, 0.04f + 0.015f * static_cast<float>(i));
+        const float a = kTau * (static_cast<float>(i) + Rnd(fx, -0.3f, 0.3f)) / 9.0f;
+        Cloud(fx, At(at, a, radius * Rnd(fx, 0.6f, 1.0f)), radius * Rnd(fx, 0.24f, 0.36f), R::Dust, {Rnd(fx, 0.9f, 1.4f), 0.0f, 0.6f, 0.0f, 0.6f, 1}, {std::cos(a) * 60.0f, std::sin(a) * 60.0f - 14.0f});
+    }
+    Leaves(fx, at, radius * 0.6f, 24);
+    Trace(fx, at, radius * 0.86f, ramp, 2.8f);
     fx.Shake(0.4f);
 }
 
-void SpikesRise(EffectsSystem& fx, Vector2 at, float radius, bool sound) {
-    Soil(fx, at, 6, radius * 4.0f);
-    Dust(fx, at, radius, 6);
+void SpikesRise(EffectsSystem& fx, Vector2 at, float radius, bool sound) {  // the forest floor heaves
+    using namespace art;
+    Blast(fx, at, radius * 0.8f, R::BoarMud, {0.38f, 0.0f, 1.0f, 0.0f, 0.6f, 1}, 0.8f);
+    Throw(fx, at, 7, Matter::Clod, R::BoarMud, {6.0f, radius * 2.4f, 330.0f, 0.0f, kTau, radius * 0.3f, 1.8f, true});
     if (sound) fx.Sound("boss/roots", at, 4, 0.9f, 0.06f);
 }
 
@@ -174,15 +176,9 @@ void Amber(EffectsSystem& fx, Vector2 at, bool broken) {
     fx.Emit(s, at, broken ? 26 : 6);
     if (!broken) return;
     Splinters(fx, at, 14, 360.0f);
-    VfxShockwave w;
-    w.position = at;
-    w.radiusStart = 20.0f;
-    w.radiusEnd = 150.0f;
-    w.color = Color{255, 196, 84, 255};
-    w.alpha = 0.9f;
-    w.blend = VfxBlend::Additive;
-    w.layer = VfxLayer::Over;
-    fx.Shockwave(w);
+    art::Flash(fx, at, 90.0f, VfxRamp::BossColossus, 0.18f);
+    art::Blast(fx, at, 84.0f, VfxRamp::BossColossus, {0.46f, 0.5f, 1.0f, 0.8f, 0.5f, 2}, 0.9f);
+    art::Front(fx, at, 150.0f, VfxRamp::BossColossus, {0.45f, 0.4f, 0.8f, 0.5f, 0.65f, 1}, 0.0f, 0.0f, 0.4f);
     fx.Shake(0.35f);
 }
 
@@ -192,8 +188,8 @@ void Amber(EffectsSystem& fx, Vector2 at, bool broken) {
 // ---------------------------------------------------------------------------------------------
 void Snow(EffectsSystem& fx, Vector2 at, float radius, int count, float direction, float spread) {
     VfxSpec s;
-    s.sprite = VfxSprite::IceMist;
-    s.layer = VfxLayer::Over;
+    s.sprite = VfxSprite::Mist;
+    s.layer = VfxLayer::Under;  // never a smudge on the body that throws it
     s.color0 = Color{250, 252, 255, 255};
     s.color1 = Color{222, 236, 250, 255};
     s.color2 = Color{190, 214, 238, 255};
@@ -280,101 +276,56 @@ void Frost(EffectsSystem& fx, Vector2 at, float radius) {
     fx.Decal(d);
 }
 
-void Furrow(EffectsSystem& fx, Vector2 at, float angle) {
-    // A soft blue-grey groove of broken snow, with a lighter crust thrown up beside it.
-    VfxDecal d;
-    d.sprite = VfxSprite::SoftGlow;
-    d.position = at;
-    d.size = 50.0f;
-    d.rotation = angle;
-    d.color = Color{112, 140, 184, 255};
-    d.alpha = 0.34f;
-    d.life = d.maxLife = 2.8f;
-    fx.Decal(d);
-    VfxDecal crust = d;
-    crust.size = 30.0f;
-    crust.color = Color{255, 255, 255, 255};
-    crust.alpha = 0.5f;
-    const Vector2 side{-std::sin(angle), std::cos(angle)};
-    for (float s : {-1.0f, 1.0f}) {
-        crust.position = Add(at, Scale(side, 38.0f * s));
-        fx.Decal(crust);
+void Furrow(EffectsSystem& fx, Vector2 at, float angle) {  // the drift it swims under is thrown open to both sides
+    using namespace art;
+    for (float side : {-1.0f, 1.0f}) {
+        const float a = angle + side * 1.9f;
+        Cloud(fx, At(at, angle + side * kPi * 0.5f, 34.0f), Rnd(fx, 26.0f, 38.0f), R::Snow, {0.9f, 0.05f, 0.8f, 0.0f, 0.6f, 1}, {std::cos(a) * 60.0f, std::sin(a) * 60.0f - 10.0f});
     }
+    VfxField mark = Stain(R::BossRime, at, 52.0f);
+    mark.life = 2.6f;
+    fx.Field(mark);
 }
 
-void IceSlam(EffectsSystem& fx, Vector2 at, float radius) {
-    VfxShockwave w;
-    w.position = at;
-    w.radiusStart = radius * 0.25f;
-    w.radiusEnd = radius * 1.2f;
-    w.thickness = 28.0f;
-    w.color = Color{200, 236, 255, 255};
-    w.alpha = 0.9f;
-    w.life = w.maxLife = 0.45f;
-    fx.Shockwave(w);
-    VfxShockwave g = w;
-    g.color = Color{120, 210, 255, 255};
-    g.blend = VfxBlend::Additive;
-    g.layer = VfxLayer::Over;
-    g.thickness = 16.0f;
-    g.alpha = 0.6f;
-    fx.Shockwave(g);
-    Frost(fx, at, radius * 1.05f);
-    VfxDecal crack;
-    crack.sprite = VfxSprite::EarthCracks;
-    crack.position = at;
-    crack.size = radius * 0.8f;
-    crack.rotation = fx.RandomUnit() * kTau;
-    crack.color = Color{70, 110, 160, 255};
-    crack.alpha = 0.6f;
-    crack.life = crack.maxLife = 2.4f;
-    fx.Decal(crack);
-    Snow(fx, at, radius, 26);
-    IceBurst(fx, at, radius * 0.6f, 18);
+void IceSlam(EffectsSystem& fx, Vector2 at, float radius) {  // the dragon hits the ground: glass and snow
+    using namespace art;
+    constexpr R ramp = R::BossFrostwing;
+    Flash(fx, at, radius * 0.85f, ramp, 0.18f);
+    Blast(fx, at, radius * 0.85f, ramp, {0.5f, 0.35f, 1.0f, 0.7f, 0.45f, 1}, 0.85f);
+    for (int w = 0; w < 2; ++w) {
+        Beat beat(fx, 0.09f * static_cast<float>(w));
+        Front(fx, at, radius * (1.3f + 0.25f * static_cast<float>(w)), w == 0 ? ramp : R::Snow, {0.6f, 0.3f - 0.2f * static_cast<float>(w), 0.95f - 0.25f * static_cast<float>(w), 0.4f, 0.6f, 1}, 0.0f, 0.0f, 0.42f);
+    }
+    for (int i = 0; i < 12; ++i) {  // splinters of light and tongues of snow, long and short
+        const float a = kTau * (static_cast<float>(i) + Rnd(fx, -0.3f, 0.3f)) / 12.0f;
+        Beat beat(fx, Rnd(fx, 0.0f, 0.1f));
+        const float len = radius * Rnd(fx, 0.7f, 1.2f);
+        Jet(fx, At(at, a, radius * 0.45f), a, len, len * 0.22f, i % 2 == 0 ? ramp : R::Snow, {Rnd(fx, 0.4f, 0.6f), i % 2 == 0 ? 0.4f : 0.1f, 0.95f, 0.2f, 0.55f, 1}, 0.35f);
+        if (i % 2 == 0) Cloud(fx, At(at, a, radius * 0.8f), radius * 0.28f, R::Snow, {1.2f, 0.1f, 0.6f, 0.0f, 0.6f, 2}, {std::cos(a) * 70.0f, std::sin(a) * 70.0f - 18.0f});
+    }
+    Throw(fx, at, 26, Matter::Ice, ramp, {9.0f, radius * 2.4f, 400.0f, 0.0f, kTau, radius * 0.4f, 1.8f, true});
+    Throw(fx, at, 40, Matter::Snow, R::Snow, {4.6f, radius * 2.0f, 260.0f, 0.0f, kTau, radius * 0.5f, 1.5f});
+    Drift(fx, S::Star4, at, 14, {13.0f, 20.0f, 0.0f, kTau, -12.0f, 1.0f, 0.8f, radius, 0.6f, RampTone(ramp, 3), true, 2});
+    Trace(fx, at, radius * 0.95f, ramp, 3.4f);
     fx.Shake(0.45f);
 }
 
-void Breath(EffectsSystem& fx, Vector2 from, float angle, float range, float spread, int count) {
-    VfxSpec s;
-    s.sprite = VfxSprite::IceMist;
-    s.layer = VfxLayer::Over;
-    s.color0 = Color{236, 250, 255, 255};
-    s.color1 = Color{170, 224, 252, 255};
-    s.color2 = Color{120, 180, 236, 255};
-    s.alpha0 = 0.85f;
-    s.alpha1 = 0.6f;
-    s.sizeMin = 18.0f;
-    s.sizeMax = 30.0f;
-    s.sizeEnd = 3.2f;
-    s.popIn = 0.08f;
-    s.speedMin = range * 1.3f;
-    s.speedMax = range * 1.9f;
-    s.direction = angle;
-    s.spread = spread * 0.8f;
-    s.lifeMin = 0.45f;
-    s.lifeMax = 0.6f;
-    s.drag = 1.6f;
-    s.spinMin = -2.0f;
-    s.spinMax = 2.0f;
-    s.essential = true;
-    fx.Emit(s, from, count);
-    VfxSpec g;
-    g.sprite = VfxSprite::IceShard;
-    g.color0 = Color{255, 255, 255, 255};
-    g.color1 = Color{180, 230, 255, 255};
-    g.color2 = Color{120, 190, 245, 255};
-    g.sizeMin = 4.0f;
-    g.sizeMax = 8.0f;
-    g.speedMin = range * 1.4f;
-    g.speedMax = range * 2.0f;
-    g.direction = angle;
-    g.spread = spread * 0.9f;
-    g.lifeMin = 0.4f;
-    g.lifeMax = 0.55f;
-    g.drag = 1.2f;
-    g.alignToVelocity = true;
-    g.stretch = 0.02f;
-    fx.Emit(g, from, count / 2 + 1);
+void FrostGather(EffectsSystem& fx, Vector2 at, float radius, float t) {
+    using namespace art;
+    for (int i = 0; i < 2; ++i) {
+        const float a = Rnd(fx, 0.0f, kTau), from = radius * Rnd(fx, 0.55f, 0.95f);
+        Streak(fx, At(at, a, from), At(at, a + 0.25f, from * 0.45f), Rnd(fx, 6.0f, 11.0f), i == 0 ? R::BossFrostwing : R::Snow, {0.32f, 0.4f, 0.4f + 0.4f * t, 0.1f, 0.5f, 1});
+    }
+    const Vector2 p = Around(fx, at, radius * (0.3f + 0.6f * t));  // the ground whitens and crackles
+    Drift(fx, S::Star4, p, 2, {10.0f, 10.0f, 0.0f, kTau, -10.0f, 1.0f, 0.5f, 30.0f, 0.5f, RampTone(R::BossFrostwing, 3), true, 1});
+    Throw(fx, p, 2, Matter::Ice, R::BossFrostwing, {4.5f, 50.0f, 130.0f + 90.0f * t, 0.0f, kTau, 20.0f, 0.7f});
+}
+
+void Breath(EffectsSystem& fx, Vector2 from, float angle, float range, float spread, int count) {  // between the gusts: what the wind carries
+    using namespace art;
+    const float a = angle + Rnd(fx, -0.42f, 0.42f) * spread;
+    Streak(fx, At(from, a, range * 0.12f), At(from, a, range * Rnd(fx, 0.5f, 0.9f)), Rnd(fx, 8.0f, 14.0f), R::BossFrostwing, {0.26f, 0.55f, 0.8f, 0.2f, 0.45f, 2});
+    Drift(fx, S::IceSnow, from, count * 2, {5.0f, range * 1.6f, angle, spread * 0.85f, 10.0f, 1.4f, 0.6f, 14.0f, 3.0f});
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -431,10 +382,10 @@ void Shadow(EffectsSystem& fx, Vector2 at, float radius, int count, float direct
 void Spores(EffectsSystem& fx, Vector2 at, float radius, int count, Color glow) {
     VfxSpec s;
     s.sprite = VfxSprite::Mist;
-    s.layer = VfxLayer::Over;
+    s.layer = VfxLayer::Under;  // never a smudge on the King's own cap
     s.color0 = Color{170, 120, 220, 255};
-    s.color1 = Color{128, 168, 92, 255};
-    s.color2 = Color{90, 70, 120, 255};
+    s.color1 = Color{146, 92, 208, 255};
+    s.color2 = Color{74, 48, 122, 255};
     s.alpha0 = 0.0f;
     s.alpha1 = 0.6f;
     s.alpha2 = 0.0f;
@@ -472,22 +423,14 @@ void Spores(EffectsSystem& fx, Vector2 at, float radius, int count, Color glow) 
     fx.Emit(m, at, count);
 }
 
-void Gloomwave(EffectsSystem& fx, Vector2 at, float radius) {
-    VfxShockwave w;
-    w.position = at;
-    w.radiusStart = radius * 0.3f;
-    w.radiusEnd = radius * 1.2f;
-    w.thickness = 24.0f;
-    w.color = Color{70, 40, 110, 255};
-    w.alpha = 0.7f;
-    w.life = w.maxLife = 0.45f;
-    fx.Shockwave(w);
-    VfxShockwave g = w;
-    g.color = Color{190, 120, 255, 255};
-    g.blend = VfxBlend::Additive;
-    g.thickness = 10.0f;
-    g.alpha = 0.55f;
-    fx.Shockwave(g);
+void Gloomwave(EffectsSystem& fx, Vector2 at, float radius) {  // the dark lets go of the ground
+    using namespace art;
+    Front(fx, at, radius * 1.3f, R::BossDusk, {0.5f, 0.15f, 0.9f, 0.3f, 0.75f, 1}, 0.0f, 0.0f, 0.45f);
+    for (int i = 0; i < 8; ++i) {
+        const float a = kTau * (static_cast<float>(i) + Rnd(fx, -0.3f, 0.3f)) / 8.0f, len = radius * Rnd(fx, 0.6f, 1.0f);
+        Beat beat(fx, Rnd(fx, 0.0f, 0.08f));
+        Jet(fx, At(at, a, radius * 0.4f), a, len, len * 0.28f, R::BossDusk, {Rnd(fx, 0.4f, 0.55f), 0.1f, 0.95f, 0.2f, 0.7f, 1}, 0.35f);
+    }
 }
 
 void WebSnare(EffectsSystem& fx, Vector2 at) {
@@ -677,37 +620,16 @@ void DustSettle(EffectsSystem& fx, Vector2 at, float radius, int count) {
     fx.Emit(s, at, count);
 }
 
-void SandRing(EffectsSystem& fx, Vector2 at, float from, float to, float thickness, Color color, float life) {
-    VfxShockwave w;
-    w.position = at;
-    w.radiusStart = from;
-    w.radiusEnd = to;
-    w.thickness = thickness;
-    w.color = color;
-    w.alpha = 0.55f;
-    w.life = w.maxLife = life;
-    fx.Shockwave(w);
+void SandRing(EffectsSystem& fx, Vector2 at, float from, float to, float thickness, Color color, float life) {  // sand driven outwards, ragged
+    using namespace art;
+    (void)color;
+    Front(fx, at, to, R::BossSandscar, {life * 1.3f, 0.0f, 0.8f, 0.0f, 0.7f, 1}, 0.0f, 0.0f, Clamp(thickness / 60.0f, 0.3f, 0.6f));
+    for (int i = 0; i < 9; ++i) {
+        const float a = kTau * (static_cast<float>(i) + Rnd(fx, -0.3f, 0.3f)) / 9.0f, v = (to - from) * 0.8f;
+        Cloud(fx, At(at, a, from), (to - from) * Rnd(fx, 0.18f, 0.28f), i % 3 == 0 ? R::Dust : R::BossSandscar, {Rnd(fx, 0.7f, 1.1f), 0.0f, 0.65f, 0.0f, 0.65f, 1}, {std::cos(a) * v, std::sin(a) * v - 12.0f});
+    }
 }
 
-void Thorns(EffectsSystem& fx, Vector2 at, float radius, int count) {
-    VfxSpec s;
-    s.sprite = VfxSprite::Spark;
-    s.color0 = Color{250, 236, 170, 255};
-    s.color1 = Color{170, 214, 120, 255};
-    s.color2 = Color{80, 140, 90, 255};
-    s.sizeMin = 3.0f;
-    s.sizeMax = 5.0f;
-    s.speedMin = 260.0f;
-    s.speedMax = 520.0f;
-    s.lifeMin = 0.22f;
-    s.lifeMax = 0.4f;
-    s.drag = 4.0f;
-    s.alignToVelocity = true;
-    s.stretch = 0.012f;
-    s.spawnRadius = radius * 0.4f;
-    s.essential = true;
-    fx.Emit(s, at, count);
-}
 
 void SandSink(EffectsSystem& fx, Vector2 at, float radius, int count) {
     VfxSpec s;

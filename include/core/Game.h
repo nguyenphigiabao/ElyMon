@@ -89,6 +89,8 @@ struct LaunchOptions {
     int labCycle = 0;            // --lab-cycle N: VFX Lab switches to the next pet every N frames
     std::string labSheet;        // --lab-sheet <pets> <folder>: a contact sheet of every skill of each pet, then quit
     std::string labSheetDir;
+    std::string bossSheet;       // --boss-sheet <boss> <moves|all> <folder>: a contact sheet of the boss's moves, then quit
+    std::string bossSheetMoves;
     int labPauseAt = -1;         // --lab-pause-at N: VFX Lab pauses at frame N (screenshots of the PAUSED banner)
     int labMuteAt = -1;          // --lab-mute-at N: VFX Lab mutes at frame N (screenshots of the MUTED banner)
     float labPeriod = 0.0f;      // --lab-period S: repeat --lab-cast every S seconds (instead of frames)
@@ -220,6 +222,8 @@ private:
     void DrawLoadingFrame(float done);  // 0..1; at most 30 a second, so loading does not wait for the screen
     void SetUpHudDemo();
     bool BossTestPicksPet() const;  // --spawn-boss without --quickstart: choose the pet first
+    // Boss, Celestial and Ride Test: the Pet Collection swaps to any of the 48 forms at once.
+    bool AnyPetTest() const { return !options_.spawnBoss.empty() || !options_.celestialTest.empty() || options_.rideTest; }
     void SetUpBossTest();           // after the run starts: spawn the boss, Lv 50 player, Lv 40 pet
     struct CelestialSpec { int biome = -1, tier = -1, level = 0; };  // biome -1 = unreadable
     CelestialSpec ParseCelestialTest() const;  // --celestial-test
@@ -229,6 +233,8 @@ private:
     void UpdateBenchScript();  // --bench-cast / --bench-quality
     void UpdateLabSheet();   // --lab-sheet: sets up pet after pet, casts key after key
     void CaptureLabSheet();
+    void UpdateBossSheet();  // --boss-sheet: forces move after move with the player at a fair distance
+    void CaptureBossSheet();
     void DrawVfxLabOverlay(ui::Context& ctx);
     void SaveSettingsNow();
     void ApplyFrameLimit();
@@ -350,6 +356,9 @@ private:
     bool labSecondRow_ = false;  // K: the other weapons are on the hotbar
     std::vector<std::string> sheetPets_;  // --lab-sheet: still to do, last one first
     int sheetKey_ = 0, sheetFrame_ = 0;
+    int sheetWait_ = 0;                      // --boss-sheet: frames spent waiting for the move
+    int sheetStruck_ = 0, sheetComing_ = 0;  // --boss-sheet: blows landed / still coming, last frame
+    bool sheetWarned_ = false;  // --boss-sheet: the warning of this move is in the picture
     Image sheet_{};
     // Benchmark (D7, development only).
     double startupMs_ = 0.0;

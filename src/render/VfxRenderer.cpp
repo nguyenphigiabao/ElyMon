@@ -53,6 +53,7 @@ float Pivot(VfxSprite s) {
         case VfxSprite::VolcanoCone: return 0.86f;
         case VfxSprite::GlacialPillar: return 0.95f;
         case VfxSprite::GlacialBlock: return 0.93f;
+        case VfxSprite::GlacialCrystals: return 0.9f;
         case VfxSprite::FrostBeam: return 0.94f;
         case VfxSprite::WaterSpout: return 0.96f;
         case VfxSprite::KrakenArm: return 0.95f;

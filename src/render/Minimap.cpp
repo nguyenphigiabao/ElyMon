@@ -187,7 +187,8 @@ void Minimap::AddBosses(Markers& m, const World& world, const GameSession& sessi
         if (d == nullptr || u == nullptr || !u->alive || !session.Discovered(d->biome)) continue;
         const bool main = d->tier == BossTier::Main;
         if (main) mainUp[static_cast<std::size_t>(d->biome)] = true;
-        m.bosses.push_back({u->position, BossMapColor(d->biome), main, main, d->name});
+        // Duskweaver among its shades: the map only knows the middle of the ring.
+        m.bosses.push_back({u->hiddenSince >= 0.0f ? b.orbit : u->position, BossMapColor(d->biome), main, main, d->name});
     }
     for (const BossDef& d : session.Bosses().Database()->Bosses()) {
         Vector2 at;

@@ -73,14 +73,16 @@
       "exp": 3200, "petExp": 3200, "gold": 550, "shards": 10, "bossCores": 1,
       "drops": [ {"item": "stone", "count": 60}, {"item": "chitin", "count": 6} ],
       "moves": [
-        {"id": "claw",    "damage": 110, "windup": 0.75, "recover": 0.7, "cooldown": 2.2,  "range": 330, "spread": 120, "frost": 1},
-        {"id": "tail",    "damage": 96, "windup": 0.9,  "recover": 0.8, "cooldown": 5.5,  "range": 410, "spread": 170, "frost": 1},
-        {"id": "breath",  "damage": 31, "windup": 1.1,  "recover": 1.5, "cooldown": 8.0,  "range": 620, "spread": 70, "count": 5, "slow": 0.45, "frost": 1},
-        {"id": "pillars", "damage": 94, "windup": 0.95, "recover": 0.9, "cooldown": 6.5,  "range": 900, "width": 64, "count": 1, "slow": 0.35, "frost": 1},
-        {"id": "dive",    "damage": 134, "windup": 1.0, "recover": 1.0, "cooldown": 11.0, "range": 1100, "width": 120, "radius": 210, "speed": 1500, "frost": 2},
-        {"id": "hail",    "damage": 77, "windup": 1.0,  "recover": 1.0, "cooldown": 12.0, "range": 1400, "radius": 92, "duration": 3.4, "frost": 1},
-        {"id": "nova",    "damage": 101, "windup": 1.2,  "recover": 1.2, "cooldown": 13.0, "range": 760, "width": 140, "count": 3, "slow": 0.4, "frost": 2},
-        {"id": "frost",   "damage": 8,  "radius": 90, "duration": 7.0, "slow": 0.45, "frost": 1}
+        {"id": "claw",    "damage": 120, "windup": 0.75, "recover": 0.7, "cooldown": 2.2,  "range": 390, "spread": 130, "frost": 4},
+        {"id": "tail",    "damage": 134, "windup": 0.9,  "recover": 0.8, "cooldown": 5.5,  "range": 480, "spread": 200, "frost": 4},
+        {"id": "breath",  "damage": 28, "windup": 1.1,  "recover": 1.5, "cooldown": 8.0,  "range": 700, "spread": 76, "count": 6, "slow": 0.45, "frost": 4},
+        {"id": "pillars", "damage": 110, "windup": 0.95, "recover": 0.9, "cooldown": 6.5,  "range": 1000, "width": 74, "count": 3, "slow": 0.35, "frost": 4},
+        {"id": "dive",    "damage": 150, "windup": 1.0, "recover": 1.0, "cooldown": 11.0, "range": 1100, "width": 120, "radius": 250, "speed": 1500, "frost": 4},
+        {"id": "hail",    "damage": 100, "windup": 1.0,  "recover": 1.0, "cooldown": 12.0, "range": 1400, "radius": 105, "duration": 3.4, "frost": 4},
+        {"id": "nova",    "damage": 110, "windup": 1.2,  "recover": 1.2, "cooldown": 13.0, "range": 760, "width": 160, "count": 3, "slow": 0.4, "frost": 4},
+        {"id": "glacier", "damage": 120, "windup": 1.8, "recover": 1.5, "cooldown": 18.0, "range": 800, "radius": 560, "slow": 0.45, "frost": 4},
+        {"id": "frost",   "damage": 8,  "radius": 90, "duration": 7.0, "slow": 0.45, "frost": 1},
+        {"id": "ice",     "damage": 10, "radius": 560, "duration": 7.0, "slow": 0.45, "frost": 1}
       ]
     },
     {

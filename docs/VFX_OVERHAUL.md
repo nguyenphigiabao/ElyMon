@@ -7,9 +7,9 @@ tên chiêu, cơ chế, sát thương, hồi chiêu, hitbox, quỹ đạo, AI, l
 |---|---|---|
 | 1 | Nền tảng dùng chung | xong, chủ dự án duyệt, commit `2e5bc33` |
 | 2 | 30 Base Pet, mọi chiêu | xong, chủ dự án duyệt, commit `2e5bc33` |
-| 3 | 18 Mythical Pet, mọi chiêu | xong 2026-12-23 (§2d), sửa theo góp ý chủ dự án cùng ngày (§2e); chờ chủ dự án xem lại, chưa commit |
+| 3 | 18 Mythical Pet, mọi chiêu | xong 2026-12-23 (§2d), sửa theo góp ý chủ dự án cùng ngày (§2e); chủ dự án duyệt, commit `df60989` |
 | 4 | Vũ khí (trừ Starfall Glaive) | mới làm ElemenStaff và Warhammer theo yêu cầu chủ dự án (2026-12-23), các món khác chưa làm |
-| 5 | Sub-Boss, Main Boss | chưa làm |
+| 5 | Sub-Boss, Main Boss | xong 2026-12-24 (§2f), chờ chủ dự án xem, chưa commit |
 | 6 | Celestial | chưa làm |
 | 7 | Tích hợp, chỉnh cuối | chưa làm |
 
@@ -17,13 +17,13 @@ tên chiêu, cơ chế, sát thương, hồi chiêu, hitbox, quỹ đạo, AI, l
 
 **Khối năng lượng** (`systems/VfxField.h`, `render/FieldRenderer.cpp`). Một shader vẽ 13 hình từ nhiễu luôn chuyển động và mòn dần theo
 tuổi, cắt thành 4 tông phẳng: Blast, Front (sóng rách, không bao giờ khép thành vòng tròn), Breath, Claw, Streak, Plume, Rays, Swirl,
-Cloud, Stain (vết trên đất: một tông mềm, đứng yên), Comet, Dome, Lava (chỉ 3 pet Mythical hệ Magma, §2e). Riêng Stain, Cloud, Swirl và sóng Front của chiêu là hình mềm, không cắt tông (xem §2c). Phần sáng được cộng vào nền, phần viền che nền, nên đọc được cả trên tuyết lẫn ban đêm. Texture nhiễu, bảng màu
+Cloud, Stain (vết trên đất: một tông mềm, đứng yên), Comet, Dome, Lava (3 pet Mythical hệ Magma §2e, dung nham của boss và Celestial §2f). Riêng Stain, Cloud, Swirl và sóng Front của chiêu là hình mềm, không cắt tông (xem §2c). Phần sáng được cộng vào nền, phần viền che nền, nên đọc được cả trên tuyết lẫn ban đêm. Texture nhiễu, bảng màu
 và shader tạo một lần lúc khởi động; mỗi lớp vẽ là một lượt.
 
 **Bảng màu** `VfxRamp`: mỗi Base Pet một bộ 4 tông riêng (`RampTone`), hai pet cùng hệ không dùng chung màu.
 
 **Đất vỡ thật** (`VfxBreak`, `render/NovaScar.cpp`, `render/ScarRenderer.cpp`): kỹ thuật của Starfall Nova. **Chỉ dùng cho 5 pet hệ Earth
-và Polar Bear, 3 pet Quake và Yeti** (chủ dự án chốt cho Base Pet 2026-12-23; `TestPetEffects` kiểm), đòn tụ lực của ElemenStaff Earth và của Warhammer, Starfall Nova. Vỡ tròn, vỡ hình
+và Polar Bear, 3 pet Quake và Yeti, Sun Hammer của Thorn Colossus** (chủ dự án chốt cho Base Pet 2026-12-23; `TestPetEffects` kiểm), đòn tụ lực của ElemenStaff Earth và của Warhammer, Starfall Nova. Vỡ tròn, vỡ hình
 quạt, hoặc rãnh dài theo đường húc; mảng nền thật bị hất lên, rơi xuống, có thành đất, bóng, ánh sáng dưới khe; phủ được sương giá, muội,
 nhầy độc. Không vỡ trên nước.
 
@@ -102,7 +102,7 @@ chất lỏng, không thật và rối. Đã bỏ hết ở 30 Base Pet, ElemenS
 - Mây giông R Cheetah bỏ hai lớp xoáy, còn chín cụm mây chồng nhau.
 - Giữ nguyên: vết vuốt, dấu chân, sọc cháy, mạng nhện, đất vỡ của pet hệ Earth và Polar Bear.
 - `TestPetEffects` chặn việc thêm lại: trên mặt đất, 30 pet chỉ được để vết `Stain`.
-- Chưa đụng: boss, Celestial còn các vũng dung nham, axit, nước cũ (giai đoạn 5, 6). Pet Mythical đã bỏ ở §2d.
+- Boss đổi ở §2f, pet Mythical ở §2d. Celestial chưa làm lại chiêu (giai đoạn 6).
 
 ## 2d. 18 Mythical Pet (Phase 3, 2026-12-23)
 
@@ -172,6 +172,38 @@ Tất cả chỉ để nhìn: không thêm sát thương, không chặn đườn
 
 **FPS** không khoá, Ultra, cắm sạc, tung R mỗi 2 s trong 6 s: đứng yên 677, Cerberus 590, Manticore 599, Raiju 562, Qilin 600, Thunderbird 533, Frost Wyrm 606, Gargoyle 413, World Turtle 442, Yeti 456; khung chậm nhất 6,4 ms.
 
+## 2f. 12 boss của sáu biome (Phase 5, 2026-12-24)
+
+Mỗi biome một file `src/systems/bosses/*Art.cpp` (Verdant, Tundra, Shadow, Dunes, Coast, Inferno), mỗi boss một bảng 4 màu riêng (`VfxRamp::Boss*`). Cửa chung
+là `systems/BossArt.h`: `StrikeArt` (đòn rơi xuống), `ShotTick` (vệt đạn), `PatchTick` (vết để lại), `WarnTick` (sóng cát của Sandscar đang chạy tới), `Roar`.
+Vùng cảnh báo đỏ, khoảng an toàn, lối thoát giữ nguyên hình và cỡ.
+
+| Boss | Ngôn ngữ |
+|---|---|
+| Brambleback | đất cỏ bị xới, lá, dây gai quật vòng quanh |
+| Ancient Treant | gỗ, rêu, ánh xanh lá với lõi nhựa vàng, rễ sống |
+| Rimefang | tuyết bột trắng, bóng tím; chỉ cú cắn là sắc |
+| Frostwing Dragon | xanh băng, luồng gió thẳng, băng vỡ như kính |
+| Duskweaver | lưỡi bóng tối gần đen viền tím, nhanh và im |
+| Mycelium King | mũ nấm tím nổ thành bào tử, ánh vàng bệnh bên trong |
+| Sandscar Scorpion | cát bị cày, hất, thổi; ánh hổ phách lấp lánh |
+| Thorn Colossus | mặt trời nhốt trong đá: ánh vàng trước, sức nặng theo sau |
+| Reefbreaker | sóng vỗ sáng, nhanh, toàn bọt và tia nước |
+| Abyssal Kraken | nước sâu xanh đậm, chậm, nặng, có ánh lạnh và mực |
+| Cindermaw | than, khói đen, lửa cam từng cục |
+| Infernal Dragon | lửa đỏ thẫm và vàng, lưỡi dài, chỗ trúng cháy tiếp |
+
+- **Dung nham** của Cindermaw và Infernal Dragon giờ là loại vỏ đá đen nứt, lửa trong khe, như 3 pet Magma. Các vết khác trên đất là một tông, đứng yên.
+- **Đất vỡ thật** chỉ ở Sun Hammer của Thorn Colossus. **Băng đứng** chỉ ở Pillars của Frostwing (dùng sprite cột băng đã duyệt cho Frost Wyrm) và, từ 2026-12-25, ở Glacial Dominion của nó (chủ dự án yêu cầu).
+- **Glacial Dominion (2026-12-25):** một mảng băng nguyên khối thay cho vết một tông: `FieldShape::Ice` trong `FieldRenderer.cpp` (tảng băng ba tông phẳng, cạnh sáng / tối, vết nứt trắng, viền gãy thẳng, tuyết ở rìa, vỡ dần theo từng tảng), dựng bằng `kit::IceSheet`, vẽ ở `WorldRenderer::DrawIceSheets` trước lớp `Under` để tinh thể và bàn thờ đứng trên băng. Chỉ Frostwing dùng.
+- **Đòn vòng tròn:** sóng rách nằm trong dải bị trúng, giữa vòng để trống nên vẫn thấy chỗ an toàn (có test).
+- **Ảnh hưởng tới Celestial** (chưa làm lại, giai đoạn 6): các vết để lại trên đất dùng chung với boss nên cũng đổi sang loại mới; bào tử của Celestial Shadow từ xám xanh thành tím.
+- File SVG cũ của boss không còn dùng vẫn để lại trong `assets/`.
+
+**Kiểm chứng.** Cho bản cũ và bản mới đánh cùng một trận từng khung 1/60 s (12 boss × 170 s, thêm 6 boss lúc nổi giận × 100 s): vị trí, máu, trạng thái, số đòn, đạn, vũng
+giống hệt; mọi âm giống tên, độ to và khung phát; mọi lần rung giống lực và khung. `quills` và `circle` (chỉ có khi boss nổi giận) có thêm
+hai trận riêng, cũng giống hệt. `TestBossEffects` (8 bài) kiểm hình của mọi đòn ở Low và Ultra.
+
 ## 3. Gameplay
 
 Dữ liệu (`skills.json`, `pets.json`, `balance.json`) không đổi; `SkillSystem.cpp` chỉ đổi thời gian vùng đổ nát để nhìn của Quake (§2e); `PetController.cpp`, `UnitSystem.cpp` chỉ đổi tham số lời gọi hiệu ứng. `CombatSystem` chỉ
@@ -182,6 +214,7 @@ thêm: ghi tên pet vào vùng (`GroundZone::signature`, chỉ để vẽ) và g
 - Test: `TestVfxFoundation`, `TestPetEffects` (mọi chiêu của 30 Base Pet và 18 Mythical ở Low và Ultra: có hình, không số hỏng, hết sạch trong 9 s, Mythical 14 s);
   chạy riêng `ELYMON_TEST_ONLY=vfx`.
 - `--lab-sheet <pet,pet|Fire|all> <thư mục>`: một ảnh cho mỗi pet, 5 hàng B Q E F R × 4 thời điểm. Kèm được `--lab-quality 0..3`, `--time night`.
+- `--boss-sheet <boss> <chiêu,chiêu|all> <thư mục>`: một ảnh mỗi boss, mỗi hàng một chiêu × 4 thời điểm (lúc cảnh báo, rồi +4, +16, +40 khung; `--shot-frame a,b,c` đổi ba mốc sau). Ô đen ở cột cảnh báo là lỗi của công cụ chụp, không phải của game.
 - `--shot-frame 205,225,300`: nhiều ảnh trong một lần chạy, mỗi ảnh lưu `<tên>_<khung>.png`.
 - VFX Lab phím V: 12 hình đầu (chưa có Lava), đất vỡ, vật ném cạnh nhau.
 - Đo và ảnh: xem mục đầu của `docs/PROGRESS.md`.
