@@ -26,7 +26,7 @@ nên `core/SaveManager` là module mới, dùng lại nlohmann JSON và cách gh
 |---|---|
 | `world` | `seed`, `rotationIndex`, `phase` (calm/warning/shifting), `secondsToShift`, `discovered` (bitmask biome), `explored` (sương mù World Map, run-length) |
 | `player` | `name`, `level`, `experience`, `hp`, `x`, `y`, `gold`, `selectedSlot`, `deaths`, `dead` |
-| `inventory` | `[ô, "item", số lượng]` cho 33 ô (hotbar 0–8 + ba lô 9–32). Công cụ nằm trong túi = trang bị |
+| `inventory` | `[ô, "item", số lượng]` cho 81 ô (hotbar 0–8 + ba lô 9–80; trước 2026-12-26 là 33 ô, save cũ mở được, ô mới trống). Công cụ nằm trong túi = trang bị |
 | `pet` | `id`, `level`, `experience`, `hp`, `ranks` [Q,E,F,R], `knockedOutFor` (hoặc `null`). Từ v4 thêm `cooldowns` [4], `cooldownTotals` [4], `origin` (`starter`/`tamed`), `evolution` (`basic`/`awakened`) |
 | `collection` | Từ v3, mỗi loài đã sở hữu có một bản ghi cùng các thuộc tính của `pet`. Pet đồng hành được đồng bộ khi lưu. Với v1/v2, dùng bản ghi pet đồng hành để khởi tạo bộ sưu tập. |
 | `petSwitchCooldown` | Từ v4: số giây còn lại trước khi đổi pet tiếp (0–15, giá trị lớn hơn bị kẹp về 15) |

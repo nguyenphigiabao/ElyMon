@@ -33,7 +33,7 @@ Theo brief "ELYMON – PLAYER EQUIPMENT SYSTEM, CHARACTER VISUAL OVERHAUL & UI I
 - Gallery trang 12 (`--gallery-page 11`): 6 cột (không giáp + 5 bộ) × 3 tư thế (đứng, đi, chém kiếm).
 
 ## 5. Shop
-- Shop là overlay không dừng game (như Inventory), một khung cố định chiếm ~94 % màn hình; danh sách Buy / Sell cuộn bằng lăn chuột (có thanh cuộn, hàng khuất không bấm được): mở bằng nút **Shop** trên HUD (cạnh trái minimap, có hover/nhấn), đóng bằng **Close**, Esc hoặc bấm lại nút. Mọi cú nhấp khi Shop mở không lọt xuống gameplay. Esc lần đầu đóng Shop, lần sau mới mở Pause. Pause Menu không còn mục Shop.
+- Shop là overlay không dừng game (như Inventory), một khung **1000 × 660** đơn vị nhân Interface Scale (2026-12-26; trước đó chiếm ~94 % màn hình và không theo Interface Scale; `ShopMenu::PanelRect`); danh sách Buy / Sell cuộn bằng lăn chuột (có thanh cuộn, hàng khuất không bấm được): mở bằng nút **Shop** trên HUD (cạnh trái minimap, có hover/nhấn), đóng bằng **Close**, Esc hoặc bấm lại nút. Mọi cú nhấp khi Shop mở không lọt xuống gameplay. Esc lần đầu đóng Shop, lần sau mới mở Pause. Pause Menu không còn mục Shop.
 - Tab mới **Player Equipments** với ba nhóm: **Armor** (5 nút bộ, chấm đỏ = chưa đủ cấp; 4 thẻ món: icon, tên, Armor/HP, cấp yêu cầu, Gold và từng nguyên liệu có/cần, trạng thái Available / Need Gold / Need materials / Locked / Owned / Equipped, nút Buy), **Weapons** (Serpent Fang, Execution Cleaver), **Pet Equipment** (DuckFeed Boots, Pet Float — theo brief, dù giày là đồ người chơi). Đây là chính các offer cũ được gắn nhóm, không nhân bản; tab Buy không liệt kê lại chúng.
 - Mua trừ một lần, đồ đã sở hữu (trong túi hoặc đang mặc) không bán lại, không đủ cấp thì bị từ chối (`TradeResult::LevelTooLow / AlreadyOwned`), có dòng báo lý do.
 
@@ -54,3 +54,5 @@ Celestial Test (2026-12-15): K đổi vòng bộ giáp (không giáp, Leather �
 - Minimap không hiện pha lê Celestial (chỉ boss, trại, Training Ground, pet, waypoint).
 - Waypoint không lưu vào save.
 - Ảnh chỉ chụp tĩnh; chưa xem animation đi/chém của giáp khi chạy thật ngoài Gallery. Âm click/discover dùng lại âm có sẵn.
+
+**Shop gọn (2026-12-26).** Ở 100 % trên 1920 × 1080 khung là 1000 × 660 thay vì ~1523 × 1015. Chữ nhỏ nhất 17 đơn vị; thẻ, icon, nút và khoảng cách thu nhỏ theo mức khác nhau chứ không đều. Mọi thứ, kể cả vùng bấm, dùng cùng một tỉ lệ `ctx.scale` (đã gồm Interface Scale, không nhân hai lần); chỉ khi cửa sổ quá nhỏ mới bị giới hạn để không tràn màn hình. HUD nằm dưới Shop không còn sáng lên hay nhận cú bấm (`Game::OverShop`). Mở Build hoặc Storage Chest thì Shop tự đóng.

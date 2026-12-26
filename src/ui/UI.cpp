@@ -222,6 +222,23 @@ bool Slider(Context& ctx, Rectangle rect, float& value, bool& dragging, bool foc
     return std::fabs(value - before) > 1e-5f;
 }
 
+bool UpdateScroll(Context& ctx, Rectangle view, Scroll& scroll, float content, float step) {
+    const bool over = CheckCollisionPointRec(ctx.mouse, view);
+    if (over) scroll.target -= GetMouseWheelMove() * step;
+    scroll.target = Clamp(scroll.target, 0.0f, std::max(0.0f, content - view.height / ctx.scale));
+    scroll.pos += (scroll.target - scroll.pos) * std::min(1.0f, ctx.dt * 14.0f);
+    if (std::fabs(scroll.pos - scroll.target) < 0.5f) scroll.pos = scroll.target;
+    return over;
+}
+
+void DrawScrollbar(Rectangle track, const Scroll& scroll, float content, float viewH) {
+    if (content <= viewH) return;
+    const float thumb = track.height * viewH / content;
+    const float y = track.y + (track.height - thumb) * Clamp(scroll.pos / (content - viewH), 0.0f, 1.0f);
+    DrawRectangleRounded(track, 1.0f, 6, Color{255, 255, 255, 30});
+    DrawRectangleRounded({track.x, y, track.width, thumb}, 1.0f, 6, theme::kGoldLight);
+}
+
 void DrawTooltip(Context& ctx) {
     if (ctx.tooltip.empty()) return;
     const float size = ctx.S(20.0f);

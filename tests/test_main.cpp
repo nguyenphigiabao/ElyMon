@@ -57,6 +57,9 @@
 #include "systems/BossArt.h"
 #include "systems/BossAudio.h"
 #include "systems/WildlifeAudio.h"
+#include "ui/HUD.h"
+#include "ui/InventoryScreen.h"
+#include "ui/ShopMenu.h"
 #include "world/World.h"
 #include "core/Quests.h"
 #include "core/DiscordPresence.h"
@@ -4327,7 +4330,7 @@ void TestInventory(PetDatabase& db) {
     std::printf("[Phase 4C-1 inventory and items]\n");
     // --- The container ---
     Inventory inv;
-    Check(Inventory::kSlots == 33 && Inventory::kHotbar == 9, "one 33-slot container: hotbar 0-8 + backpack 9-32");
+    Check(Inventory::kSlots == 81 && Inventory::kHotbar == 9, "one 81-slot container: hotbar 0-8 + backpack 9-80");
     Check(inv.Add(ItemId::Sword, 1) == 0 && inv.Slot(0).id == ItemId::Sword, "a crafted Sword goes to its home slot (key 1)");
     inv.Add(ItemId::AppleCrossbow, 1);
     Check(inv.Slot(5).id == ItemId::AppleCrossbow, "the Apple Crossbow sits on key 6 as before");
@@ -4362,6 +4365,22 @@ void TestInventory(PetDatabase& db) {
     Inventory full;
     for (int i = 0; i < Inventory::kSlots; ++i) full.Add(ItemId::Hide, 99);
     Check(full.Full() && full.Add(ItemId::Stone, 10) == 10, "a full inventory refuses (the session drops a bag instead)");
+    // The slots added on 2026-12-26 behave like the old ones.
+    Inventory wide;
+    for (int i = 0; i < Inventory::kSlots; ++i) wide.Slot(i) = ItemStack{static_cast<ItemId>(1 + i % (kItemCount - 1)), 1};
+    wide.Slot(80) = ItemStack{ItemId::Meat, GetItemInfo(ItemId::Meat).stack - 1};
+    wide.Slot(33) = ItemStack{ItemId::Meat, 3};
+    wide.Move(33, 80);
+    Check(wide.Slot(80).count == GetItemInfo(ItemId::Meat).stack && wide.Slot(33).count == 2, "a merge in the last slot stops at the stack limit");
+    wide.Move(80, 40);
+    Check(wide.Slot(40).id == ItemId::Meat && !wide.Slot(80).Empty(), "stacks swap between the new rows");
+    std::array<int, kItemCount> before{};
+    for (int i = 1; i < kItemCount; ++i) before[static_cast<std::size_t>(i)] = wide.Count(static_cast<ItemId>(i));
+    wide.SortBackpack();
+    bool kept = true;
+    for (int i = 1; i < kItemCount; ++i) kept = kept && wide.Count(static_cast<ItemId>(i)) == before[static_cast<std::size_t>(i)];
+    for (int i = 0; i < Inventory::kSlots; ++i) kept = kept && wide.Slot(i).count <= GetItemInfo(wide.Slot(i).id).stack;
+    Check(kept, "Sort keeps every item of a full 81-slot bag, no stack over its limit");
     Check(ItemFromKey("silk") == ItemId::Silk && GetItemInfo(ItemId::Arrow).stack == 99, "item table: keys and stack sizes");
 
     // --- In a run ---
@@ -4469,7 +4488,7 @@ void TestInventory(PetDatabase& db) {
     session.GiveItem(ItemId::Silk, 1, {here.x + 2000.0f, here.y});
     Run(session, world, idle, cfg.items.bagLifetime + 1.0f);
     Check(session.Bags().empty(), "a bag nobody picks up disappears after its lifetime");
-    player.Items().Remove(ItemId::Shell, 99 * 33);
+    player.Items().Remove(ItemId::Shell, 99 * Inventory::kSlots);
 
     // Bow and Arrows.
     session.DevTeleport(here, world);
@@ -4738,6 +4757,8 @@ void TestSaveSystem(PetDatabase& db) {
     Player& player = session.GetPlayer();
     player.Items().Add(ItemId::Meat, 4);
     player.Items().Add(ItemId::Feather, 7);
+    for (int i = 33; i < Inventory::kSlots; ++i) player.Items().Slot(i) = ItemStack{static_cast<ItemId>(1 + i % (kItemCount - 1)), 1};  // the 48 slots of 2026-12-26
+    player.Items().Slot(80) = {ItemId::Ember, 42};
     const Vector2 home = world.SpawnPoint();
     Check(session.PlaceBuilding(world, BuildingKind::Chest, Add(home, {92, 0})), "save test: place a chest");
     Check(session.PlaceBuilding(world, BuildingKind::Windmill, Add(home, {0, -150})), "save test: place a windmill");
@@ -4799,6 +4820,26 @@ void TestSaveSystem(PetDatabase& db) {
         sameSlots = sameSlots && p2.Items().Slot(i).id == player.Items().Slot(i).id && p2.Items().Slot(i).count == player.Items().Slot(i).count;
     }
     Check(sameSlots && p2.Items().Has(ItemId::Bow) && p2.Items().Has(ItemId::Arrow), "hotbar and backpack slot by slot (Bow, Arrows)");
+    Check(p2.Items().Slot(80).id == ItemId::Ember && p2.Items().Slot(80).count == 42, "the last of the 81 slots is saved");
+    {   // A save from before the expansion: only slots 0-32. Same items in the same places, the new slots empty.
+        json old = saved;
+        json& slots = old["inventory"];
+        for (auto it = slots.begin(); it != slots.end();) it = (*it)[0].get<int>() >= 33 ? slots.erase(it) : std::next(it);
+        const std::size_t stacks = slots.size();
+        bool ok = other.RestoreSave(old, world2, &error);
+        int used = 0;
+        for (int i = 0; i < Inventory::kSlots; ++i) {
+            const ItemStack& a = other.GetPlayer().Items().Slot(i);
+            const ItemStack& b = player.Items().Slot(i);
+            used += a.Empty() ? 0 : 1;
+            ok = ok && (i < 33 ? a.id == b.id && a.count == b.count : a.Empty());
+        }
+        Check(ok && used == static_cast<int>(stacks) && other.CaptureSave(world2)["inventory"] == slots, "a 33-slot save loads: nothing lost, doubled or moved");
+        json bad = saved;
+        bad["inventory"].push_back(json::array({Inventory::kSlots, "wood", 1}));
+        Check(!other.RestoreSave(bad, world2, &error), "a slot past the last one is refused");
+        Check(other.RestoreSave(saved, world2, &error), "back to the full save");
+    }
     Check(other.Equipment().Owns(ToolKind::Sword) == session.Equipment().Owns(ToolKind::Sword), "equipment follows the inventory");
     const Pet& pet2 = other.ActivePet();
     const Pet& pet1 = session.ActivePet();
@@ -9984,6 +10025,50 @@ void TestPetEffects(const PetDatabase& db) {
     Check(ended == skills, "VFX: all of it is gone within 9 s (" + std::to_string(ended) + " " + endless + ")");
 }
 
+// Inventory grid and Shop window at every Interface Scale (2026-12-26): on screen, clear of each other.
+void TestUiLayout() {
+    std::printf("[Inventory & Shop layout]\n");
+    const auto inside = [](Rectangle a, Rectangle b) {
+        return a.x >= b.x - 0.1f && a.y >= b.y - 0.1f && a.x + a.width <= b.x + b.width + 0.1f && a.y + a.height <= b.y + b.height + 0.1f;
+    };
+    bool slots = true, bag = true, scrolled = true, shop = true, proportional = true, clear = true;
+    const int sizes[][2] = {{1920, 1080}, {1920, 1200}, {1766, 993}, {1024, 576}, {2560, 1080}};
+    for (const auto& size : sizes) {
+        ui::Context ctx;
+        ctx.screenWidth = size[0];
+        ctx.screenHeight = size[1];
+        const float layout = std::min(size[0] / 1920.0f, size[1] / 1080.0f);
+        const Rectangle screen{0.0f, 0.0f, static_cast<float>(size[0]), static_cast<float>(size[1])};
+        for (int pct = 80; pct <= 130; pct += 10) {
+            ctx.scale = layout * pct / 100.0f;
+            const Rectangle panel = InventoryScreen::PanelRect(ctx), view = InventoryScreen::SlotView(ctx), bagView = InventoryScreen::BagView(ctx);
+            slots = slots && inside(panel, screen) && inside(view, panel);
+            bag = bag && inside(bagView, panel);
+            clear = clear && panel.y + panel.height < HUD::HotbarSlotRect(ctx, 0).y - ctx.S(56.0f);  // the level line over the hotbar
+            for (int i = 0; i < Inventory::kSlots; ++i) {
+                const Rectangle r = InventoryScreen::SlotRect(ctx, i), b = InventoryScreen::BagRect(ctx, i);
+                if (Inventory::IsHotbar(i)) {
+                    slots = slots && inside(r, panel) && !CheckCollisionRecs(r, view);
+                    bag = bag && inside(b, panel) && !CheckCollisionRecs(b, bagView);
+                }
+            }
+            // Scrolled to the end, the last slot is in view in full.
+            const float end = InventoryScreen::SlotRect(ctx, 80).y + InventoryScreen::SlotRect(ctx, 80).height - (view.y + view.height);
+            const float bagEnd = InventoryScreen::BagRect(ctx, 80).y + InventoryScreen::BagRect(ctx, 80).height - (bagView.y + bagView.height);
+            scrolled = scrolled && end > 0.0f && inside(InventoryScreen::SlotRect(ctx, 80, end / ctx.scale), view) &&
+                       bagEnd > 0.0f && inside(InventoryScreen::BagRect(ctx, 80, bagEnd / ctx.scale), bagView);
+            const Rectangle s = ShopMenu::PanelRect(ctx);
+            shop = shop && inside(s, screen);
+            proportional = proportional && std::fabs(s.width - ctx.S(1000.0f)) < 0.1f && std::fabs(s.height - ctx.S(660.0f)) < 0.1f;
+        }
+    }
+    Check(slots, "Inventory: panel on screen, the grid view inside it and clear of the hotbar row, 80-130 %");
+    Check(bag, "gear tabs: the compact bag view inside the panel and clear of its hotbar row");
+    Check(scrolled, "the last backpack slot scrolls fully into view");
+    Check(clear, "the Inventory stays above the level bar at every scale");
+    Check(shop && proportional, "Shop: 1000 x 660 times the Interface Scale (applied once), always on screen");
+}
+
 void TestUiSounds() {
     std::printf("[UI sounds & cursor]\n");
     struct Cue {
@@ -10185,6 +10270,7 @@ int main() {
         return g_failures == 0 ? 0 : 1;
     }
     if (const char* only = std::getenv("ELYMON_TEST_ONLY"); only != nullptr && std::string(only) == "ui") {
+        TestUiLayout();
         TestUiSounds();
         std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
         return g_failures == 0 ? 0 : 1;
@@ -10283,6 +10369,7 @@ int main() {
     if (mine()) TestDiscordPresence();
     if (mine()) TestRound1219(db);
     if (mine()) TestLavaCrossing(db);
+    if (mine()) TestUiLayout();
     std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

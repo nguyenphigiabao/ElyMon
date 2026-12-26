@@ -59,6 +59,7 @@ struct LaunchOptions {
     int hudDemo = 0;         // --hud-demo 1|2: skill bar in mixed states (with --quickstart)
     bool noCooldown = false; // --no-cooldown: with --quickstart, pet skills (Q/E/F/R) never cool down (dev testing)
     int petLevel = 0;        // --pet-level N: with --quickstart, the pet starts at Level N with every skill point spent
+    float uiScale = 0.0f;     // --ui-scale S: Interface Scale of this run only, never saved (0 = the setting)
     float uiMouseX = -1.0f;   // --ui-mouse X Y: fixed UI cursor (hover / tooltip screenshots)
     float uiMouseY = -1.0f;
     float shotCropX = 0.0f, shotCropY = 0.0f, shotCropW = 0.0f, shotCropH = 0.0f;  // --shot-crop
@@ -303,6 +304,7 @@ private:
     BuildMode buildMode_ = BuildMode::Closed;
     BuildingKind buildKind_ = BuildingKind::Spike;
     int chestId_ = -1;
+    ui::Scroll chestScroll_;  // the bag beside the open chest
     void DrawBuildingUI(ui::Context& ctx);
     Vector2 BuildPoint() const;
     bool inventoryOpen_ = false;  // Phase 4C-1: an overlay that does not pause the world
@@ -313,6 +315,7 @@ private:
     void WearTestArmor(bool announce);
     ui::ButtonAnim shopButton_;
     void OpenShopOverlay();
+    bool OverShop(const ui::Context& ctx, Vector2 mouse) const;  // on the open Shop: the HUD under it takes nothing
     void OpenDialogue(int npc, int page = 0);
     void CloseDialogue();
     void DrawQuestUI(ui::Context& ctx);

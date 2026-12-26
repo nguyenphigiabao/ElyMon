@@ -29,6 +29,7 @@ namespace {
 //   --pet-level <N>        with --quickstart: the pet starts at Level N (1-40), every skill point spent (Q/E/F/R)
 //   --no-cooldown          with --quickstart: pet skills Q/E/F/R have no cooldown (dev run, no real save)
 //   --ui-mouse <x> <y>     fixed UI cursor position (hover / tooltip screenshots)
+//   --ui-scale <s>         Interface Scale for this run only, 0.8-1.3 (never saved)
 //   --shot-crop <x> <y> <w> <h> [scale]  save only that screen region, enlarged (default 2x)
 //   --gallery-pet <n>      Skill Icons page at zoom 2x: which pet (0-5)
 //   --vfx-lab [pet]        skill effects preview: pet Lv 40, all ranks, Training Ground, no cooldowns
@@ -330,6 +331,8 @@ elymon::LaunchOptions ParseArgs(int argc, char** argv) {
             options.petLevel = std::atoi(argv[++i]);
         } else if (arg == "--hud-demo" && hasValue) {
             options.hudDemo = std::atoi(argv[++i]);
+        } else if (arg == "--ui-scale" && hasValue) {
+            options.uiScale = std::clamp(static_cast<float>(std::atof(argv[++i])), 0.8f, 1.3f);
         } else if (arg == "--ui-mouse" && i + 2 < argc) {
             options.uiMouseX = static_cast<float>(std::atof(argv[++i]));
             options.uiMouseY = static_cast<float>(std::atof(argv[++i]));

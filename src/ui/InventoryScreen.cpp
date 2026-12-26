@@ -21,9 +21,20 @@ namespace theme = ui::theme;
 namespace {
 constexpr float kSlot = 66.0f;
 constexpr float kGap = 8.0f;
-constexpr int kCols = 8;
+constexpr int kCols = 9;  // the columns stand over the hotbar's nine slots
+constexpr int kRows = (Inventory::kSlots - Inventory::kHotbar + kCols - 1) / kCols;
+constexpr int kRowsShown = 4;
+constexpr float kGridTop = 126.0f;
+constexpr float kGridH = kRows * (kSlot + kGap) - kGap;
 constexpr float kPanelW = 760.0f;
-constexpr float kPanelH = 520.0f;
+constexpr float kPanelH = 540.0f;
+// Compact bag of the gear tabs.
+constexpr float kBagSlot = 48.0f;
+constexpr float kBagGap = 5.0f;
+constexpr int kBagRowsShown = 5;
+constexpr float kBagTop = 132.0f;
+constexpr float kBagH = kRows * (kBagSlot + kBagGap) - kBagGap;
+constexpr float kEdge = 2.0f;  // the view is this much larger than the rows, so the borders are not cut
 }  // namespace
 
 Rectangle InventoryScreen::PanelRect(const ui::Context& ctx) {
@@ -41,31 +52,43 @@ bool InventoryScreen::OutsidePanel(const ui::Context& ctx) {
     return !CheckCollisionPointRec(ctx.mouse, r);
 }
 
-Rectangle InventoryScreen::SlotRect(const ui::Context& ctx, int slot) {
+Rectangle InventoryScreen::SlotRect(const ui::Context& ctx, int slot, float scroll) {
     const Rectangle p = PanelRect(ctx);
     const float s = ctx.S(kSlot), g = ctx.S(kGap);
     if (Inventory::IsHotbar(slot)) {  // hotbar row at the bottom of the panel, 9 slots
         const float rowW = 9.0f * s + 8.0f * g;
-        return {p.x + p.width * 0.5f - rowW * 0.5f + static_cast<float>(slot) * (s + g), p.y + p.height - ctx.S(30.0f) - s, s, s};
+        return {p.x + p.width * 0.5f - rowW * 0.5f + static_cast<float>(slot) * (s + g), p.y + p.height - ctx.S(26.0f) - s, s, s};
     }
     const int i = slot - Inventory::kHotbar;
     const float gridW = kCols * s + (kCols - 1) * g;
     return {p.x + p.width * 0.5f - gridW * 0.5f + static_cast<float>(i % kCols) * (s + g),
-            p.y + ctx.S(132.0f) + static_cast<float>(i / kCols) * (s + g), s, s};
+            p.y + ctx.S(kGridTop - scroll) + static_cast<float>(i / kCols) * (s + g), s, s};
 }
 
-// Gear tabs: a doll of slots on the left, the whole bag (33 slots, smaller) on the right.
-Rectangle InventoryScreen::BagRect(const ui::Context& ctx, int slot) {
+Rectangle InventoryScreen::SlotView(const ui::Context& ctx) {
+    const Rectangle first = SlotRect(ctx, Inventory::kHotbar);
+    const float e = ctx.S(kEdge);
+    return {first.x - e, first.y - e, ctx.S(kCols * (kSlot + kGap) - kGap) + 2.0f * e, ctx.S(kRowsShown * (kSlot + kGap) - kGap) + 2.0f * e};
+}
+
+// Gear tabs: a doll of slots on the left, the whole bag (smaller slots) on the right.
+Rectangle InventoryScreen::BagRect(const ui::Context& ctx, int slot, float scroll) {
     const Rectangle p = PanelRect(ctx);
-    const float s = ctx.S(48.0f), g = ctx.S(5.0f);
-    const int cols = 9;
-    const float gridW = cols * s + (cols - 1) * g;
+    const float s = ctx.S(kBagSlot), g = ctx.S(kBagGap);
+    const float gridW = kCols * s + (kCols - 1) * g;
     const float x0 = p.x + p.width - ctx.S(28.0f) - gridW;
     // Hotbar first (row 0), a little gap, then the backpack rows.
-    const int row = Inventory::IsHotbar(slot) ? 0 : 1 + (slot - Inventory::kHotbar) / cols;
-    const int col = Inventory::IsHotbar(slot) ? slot : (slot - Inventory::kHotbar) % cols;
-    const float y = p.y + ctx.S(132.0f) + static_cast<float>(row) * (s + g) + (row > 0 ? ctx.S(14.0f) : 0.0f);
+    const int row = Inventory::IsHotbar(slot) ? 0 : 1 + (slot - Inventory::kHotbar) / kCols;
+    const int col = Inventory::IsHotbar(slot) ? slot : (slot - Inventory::kHotbar) % kCols;
+    const float y = p.y + ctx.S(kBagTop) + static_cast<float>(row) * (s + g) + (row > 0 ? ctx.S(14.0f - scroll) : 0.0f);
     return {x0 + static_cast<float>(col) * (s + g), y, s, s};
+}
+
+Rectangle InventoryScreen::BagView(const ui::Context& ctx) {
+    const Rectangle first = BagRect(ctx, Inventory::kHotbar);
+    const float e = ctx.S(kEdge);
+    return {first.x - e, first.y - e, ctx.S(kCols * (kBagSlot + kBagGap) - kBagGap) + 2.0f * e,
+            ctx.S(kBagRowsShown * (kBagSlot + kBagGap) - kBagGap) + 2.0f * e};
 }
 
 Rectangle InventoryScreen::GearRect(const ui::Context& ctx, int gearSlot, bool pet) {
@@ -165,10 +188,15 @@ InventoryScreen::Request InventoryScreen::DrawGear(ui::Context& ctx, const GameS
     ui::DrawTextOutlined(*ctx.font, "Bag (drag gear onto its slot, or right click it)", {BagRect(ctx, 0).x, BagRect(ctx, 0).y - ctx.S(26.0f)},
                          ctx.S(16.0f), theme::kTextMuted, theme::kOutline, ctx.S(1.2f));
     int hovered = -1;
+    const Rectangle view = BagView(ctx);
+    const bool overView = ui::UpdateScroll(ctx, view, bagScroll_, kBagH + 2.0f * kEdge, kBagSlot + kBagGap);
+    // Hotbar row first, then the backpack, clipped to its view.
     for (int i = 0; i < Inventory::kSlots; ++i) {
-        const Rectangle r = BagRect(ctx, i);
+        if (i == Inventory::kHotbar) BeginScissorMode(static_cast<int>(view.x), static_cast<int>(view.y), static_cast<int>(view.width), static_cast<int>(view.height));
+        const Rectangle r = BagRect(ctx, i, bagScroll_.pos);
+        if (!Inventory::IsHotbar(i) && !CheckCollisionRecs(r, view)) continue;
         const ItemStack& st = inv.Slot(i);
-        const bool over = CheckCollisionPointRec(ctx.mouse, r);
+        const bool over = CheckCollisionPointRec(ctx.mouse, r) && (overView || Inventory::IsHotbar(i));
         if (over) hovered = i;
         const ItemInfo& info = GetItemInfo(st.id);
         const bool wearable = !st.Empty() && info.category == ItemCategory::Equipment && info.petGear == pet;
@@ -183,6 +211,8 @@ InventoryScreen::Request InventoryScreen::DrawGear(ui::Context& ctx, const GameS
                                  theme::kTextDisabled, theme::kOutline, ctx.S(1.4f));
         }
     }
+    EndScissorMode();
+    ui::DrawScrollbar({view.x + view.width + ctx.S(7.0f), view.y, ctx.S(6.0f), view.height}, bagScroll_, kBagH + 2.0f * kEdge, view.height / ctx.scale);
     // Mouse.
     if (hoveredGear >= 0) {
         const ItemId worn = pet ? session.PetWorn(static_cast<PetGearSlot>(hoveredGear)) : inv.gear[static_cast<std::size_t>(hoveredGear)];
@@ -312,10 +342,15 @@ InventoryScreen::Request InventoryScreen::Draw(ui::Context& ctx, const InputMana
 
     // Slots.
     int hovered = -1;
+    const Rectangle view = SlotView(ctx);
+    const bool overView = ui::UpdateScroll(ctx, view, scroll_, kGridH + 2.0f * kEdge, kSlot + kGap);
+    // Hotbar row first, then the backpack, clipped to its view.
     for (int i = 0; i < Inventory::kSlots; ++i) {
-        const Rectangle r = SlotRect(ctx, i);
+        if (i == Inventory::kHotbar) BeginScissorMode(static_cast<int>(view.x), static_cast<int>(view.y), static_cast<int>(view.width), static_cast<int>(view.height));
+        const Rectangle r = SlotRect(ctx, i, scroll_.pos);
+        if (!Inventory::IsHotbar(i) && !CheckCollisionRecs(r, view)) continue;
         const ItemStack& st = inv.Slot(i);
-        const bool over = CheckCollisionPointRec(ctx.mouse, r);
+        const bool over = CheckCollisionPointRec(ctx.mouse, r) && (overView || Inventory::IsHotbar(i));
         if (over) hovered = i;
         const bool selected = Inventory::IsHotbar(i) && session.SelectedSlot() == i;
         const bool match = st.Empty() || Matches(st.id);
@@ -333,6 +368,8 @@ InventoryScreen::Request InventoryScreen::Draw(ui::Context& ctx, const InputMana
                                  match ? theme::kText : theme::kTextDisabled, theme::kOutline, ctx.S(1.8f));
         }
     }
+    EndScissorMode();
+    ui::DrawScrollbar({view.x + view.width + ctx.S(14.0f), view.y, ctx.S(6.0f), view.height}, scroll_, kGridH + 2.0f * kEdge, view.height / ctx.scale);
     for (int i = 0; i < Inventory::kHotbar; ++i) {
         const Rectangle r = SlotRect(ctx, i);
         ui::DrawTextOutlined(*ctx.font, std::to_string(i + 1), {r.x + ctx.S(6.0f), r.y + ctx.S(3.0f)}, ctx.S(15.0f), theme::kTextMuted,
@@ -371,7 +408,7 @@ InventoryScreen::Request InventoryScreen::Draw(ui::Context& ctx, const InputMana
             }
         }
     }
-    ui::DrawTextCentered(*ctx.font, "Drag to move   Drag out of the bag: drop   Shift+click: hotbar <-> backpack   Right click: split   Tab / Esc: close",
+    ui::DrawTextCentered(*ctx.font, "Drag to move   Drag out of the bag: drop   Shift+click: hotbar <-> backpack   Right click: split   Wheel: scroll   Tab / Esc: close",
                          {panel.x + panel.width * 0.5f, panel.y + panel.height + ctx.S(14.0f)}, ctx.S(16.0f), theme::kTextMuted,
                          theme::kOutline, ctx.S(1.5f));
     return request;

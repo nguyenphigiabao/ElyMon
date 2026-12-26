@@ -82,6 +82,16 @@ void DrawBar(Context& ctx, Rectangle rect, float ratio, Color fill, Color back, 
 bool Slider(Context& ctx, Rectangle rect, float& value, bool& dragging, bool focused, bool stepLeft, bool stepRight,
             float step = 0.05f);
 
+// A list scrolled with the mouse wheel. Sizes are reference pixels (Context::S), so a change of scale keeps the place.
+struct Scroll {
+    float pos = 0.0f;
+    float target = 0.0f;
+};
+// Call once per frame before drawing the rows. `content` = height of all rows, `step` = one wheel notch.
+// Returns whether the mouse is over `view`: rows outside it must not take the mouse.
+bool UpdateScroll(Context& ctx, Rectangle view, Scroll& scroll, float content, float step);
+void DrawScrollbar(Rectangle track, const Scroll& scroll, float content, float viewH);  // nothing when all fits
+
 void DrawTooltip(Context& ctx);
 void DimScreen(const Context& ctx, float alpha);
 

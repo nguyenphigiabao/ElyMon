@@ -4,8 +4,8 @@
 #include <cstdint>
 #include <string>
 
-// Phase 4C-1: items, stacks and the player's 33-slot inventory (PHASE_4_PLAN section 6).
-// Slots 0-8 are the hotbar (keys 1-9), slots 9-32 the backpack: one container, never two copies.
+// Phase 4C-1: items, stacks and the player's 81-slot inventory (33 until 2026-12-26).
+// Slots 0-8 are the hotbar (keys 1-9), slots 9-80 the backpack: one container, never two copies.
 // Gold is a separate balance (not an item).
 namespace elymon {
 
@@ -84,7 +84,7 @@ struct ItemStack {
 
 class Inventory {
 public:
-    static constexpr int kSlots = 33;
+    static constexpr int kSlots = 81;
     static constexpr int kHotbar = 9;
 
     int gold = 0;

@@ -13,6 +13,8 @@ class ShopMenu {
 public:
     void Reset(TradeSide side = TradeSide::Buy);
     static constexpr int kBack = -2;
+    // The window on screen: 1000 x 660 reference pixels times the Interface Scale, like every other screen.
+    static Rectangle PanelRect(const ui::Context& ctx);
     static constexpr int kBuyPet = -3;  // Pets tab: PendingPet() asked to be bought
     // Returns an offer index, kBack, kBuyPet or -1 for no transaction. `session` feeds the Pets tab.
     int Draw(ui::Context& ctx, const Inventory& inventory, const std::vector<ShopOffer>& offers, const AssetManager& assets,
@@ -40,8 +42,7 @@ private:
     TradeSide side_ = TradeSide::Buy;
     int DrawList(ui::Context& ctx, const Inventory& inventory, const std::vector<ShopOffer>& offers, const AssetManager& assets,
                  float left, float top, float scale);
-    float scroll_ = 0.0f;        // Buy / Sell list, design units (mouse wheel)
-    float scrollTarget_ = 0.0f;
+    ui::Scroll scroll_;  // Buy / Sell list and the weapon / pet gear cards
     bool petsTab_ = false;
     bool equipTab_ = false;
     int equipGroup_ = 0;

@@ -1239,6 +1239,7 @@ void Game::Update(float dt) {
                 buildMode_ = buildMode_ == BuildMode::Closed ? BuildMode::Menu : BuildMode::Closed;
                 uiCue_ = buildMode_ == BuildMode::Closed ? ui::Sound::Back : ui::Sound::Click;
                 inventoryOpen_ = false;
+                shopOpen_ = false;  // one panel at a time: a click must never reach both
                 session_.CancelAim();
             } else if (!labActive_ && !inventoryOpen_ && !shopOpen_ && buildMode_ == BuildMode::Closed &&
                        (input_.IsPressed(Action::PetSkill2) || input_.IsPressed(Action::Interact)) && session_.NearbyNpc() >= 0) {
@@ -1257,6 +1258,8 @@ void Game::Update(float dt) {
                     uiCue_ = ui::Sound::Back;
                 } else if (buildMode_ == BuildMode::Closed && (chestId_ = session_.NearbyChest(world_)) >= 0) {
                     buildMode_ = BuildMode::Chest;
+                    chestScroll_ = {};
+                    shopOpen_ = false;
                     uiCue_ = ui::Sound::Click;
                     session_.CancelAim();
                 } else if (buildMode_ == BuildMode::Closed && session_.NearbyShrine(world_) >= 0) {
@@ -1382,8 +1385,9 @@ void Game::UpdateGameplay(float dt) {
     // The open Shop takes every click (it is a modal panel over a running world); the HUD Shop button and the minimap too.
     const bool overHud = HUD::IsOverHud(ctx, mouse, session_.HasPet()) || shopOpen_ ||
                          (!labActive_ && (CheckCollisionPointRec(mouse, ShopButtonRect(ctx)) || OverMinimap(ctx, mouse))) ||
-                         (inventoryOpen_ && (CheckCollisionPointRec(mouse, InventoryScreen::PanelRect(ctx)) || inventoryScreen_.Dragging()));
-    const int hoveredSlot = HUD::HotbarSlotAt(ctx, mouse);
+                         (inventoryOpen_ && (!InventoryScreen::OutsidePanel(ctx) || inventoryScreen_.Dragging()));
+    const bool underShop = OverShop(ctx, mouse);
+    const int hoveredSlot = underShop ? -1 : HUD::HotbarSlotAt(ctx, mouse);
     const bool leftPressed = input_.IsPressed(Action::UseTool);
 
     GameSession::FrameInput frame;
@@ -1419,7 +1423,7 @@ void Game::UpdateGameplay(float dt) {
     if (buildMode_ == BuildMode::Closed && hoveredSlot >= 0 && leftPressed && !onMap) frame.selectItem = hoveredSlot;
 
     // "+" buttons on the skill bar spend a Skill Point (same as Ctrl+key).
-    if (leftPressed && buildMode_ == BuildMode::Closed && !onMap) {
+    if (leftPressed && buildMode_ == BuildMode::Closed && !onMap && !underShop) {
         const int plus = HUD::SkillPlusAt(ctx, mouse, session_);
         if (plus >= 0) session_.UpgradeSkill(static_cast<SkillSlot>(plus));
     }
@@ -1583,7 +1587,7 @@ ui::Context Game::MakeUIContext(float dt) const {
     ui::Context ctx;
     ctx.font = &assets_.GetFont(FontRole::UI);
     ctx.titleFont = &assets_.GetFont(FontRole::Title);
-    ctx.scale = window_.LayoutScale() * settings_.uiScale;
+    ctx.scale = window_.LayoutScale() * (options_.uiScale > 0.0f ? options_.uiScale : settings_.uiScale);
     ctx.dt = dt;
     ctx.time = time_;
     ctx.screenWidth = GetScreenWidth();
@@ -1701,6 +1705,9 @@ void Game::Render(float dt) {
                                                kShort[static_cast<int>(a[4])], kRegion[5], kShort[static_cast<int>(a[5])],
                                                world_.Settled() ? "0" : "yes");
         }
+        const Vector2 realMouse = ctx.mouse;
+        const bool buildPanel = buildMode_ == BuildMode::Menu || buildMode_ == BuildMode::Chest;
+        if (buildPanel || OverShop(ctx, realMouse)) ctx.mouse = {-10000.0f, -10000.0f};  // the HUD below a panel neither lights up nor takes the click
         // The Pet Collection covers the whole screen and shows the pet details itself.
         if (states_.Current() != GameState::Collection) {
             ELYMON_PROF_CPU(Hud);
@@ -1738,6 +1745,7 @@ void Game::Render(float dt) {
                 DrawQuestTracker(ctx, session_, {static_cast<float>(ctx.screenWidth) - ctx.S(18.0f), mm.y + mm.height + ctx.S(34.0f)});
             }
         }
+        ctx.mouse = realMouse;
         if (shopOpen_ && states_.Current() == GameState::Playing) {
             ui::DimScreen(ctx, 0.22f);  // light: the world keeps running behind the Shop
             pendingOffer_ = shopMenu_.Draw(ctx, session_.GetPlayer().Items(), shopOffers_, assets_, &session_);
@@ -2168,6 +2176,10 @@ void Game::DrawWaypointGuide(ui::Context& ctx) {
     ui::DrawTextCentered(*ctx.font, label, Add(pp, Scale(dir, ctx.S(150.0f))), ctx.S(18.0f), WHITE, ui::theme::kOutline, ctx.S(1.8f));
 }
 
+bool Game::OverShop(const ui::Context& ctx, Vector2 mouse) const {
+    return shopOpen_ && states_.Current() == GameState::Playing && CheckCollisionPointRec(mouse, ShopMenu::PanelRect(ctx));
+}
+
 void Game::OpenShopOverlay() {
     shopOpen_ = true;
     inventoryOpen_ = false;
@@ -2206,6 +2218,7 @@ void Game::DrawShopButton(ui::Context& ctx) {
         ctx.sound = shopOpen_ ? ui::Sound::Back : ui::Sound::Click;
         if (shopOpen_) shopOpen_ = false;
         else OpenShopOverlay();
+        ctx.mousePressed = false;  // the Shop opens under the cursor in this very frame: the click must not buy
     }
     const float grow = 1.0f + 0.07f * a.hover - 0.08f * a.press;
     const Vector2 c{r.x + r.width * 0.5f, r.y + r.height * 0.5f};
