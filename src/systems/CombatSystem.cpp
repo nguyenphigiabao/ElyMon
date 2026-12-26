@@ -25,17 +25,6 @@ Color MixColor(Color a, Color b, float t) {
     return Color{lerp(a.r, b.r), lerp(a.g, b.g), lerp(a.b, b.b), 255};
 }
 
-bool HitsWorld(const World& world, Vector2 p, float radius, std::vector<int>& scratch) {
-    world.QueryColliders(p, radius, scratch);
-    for (int id : scratch) {
-        const WorldProp& prop = world.Props()[static_cast<std::size_t>(id)];
-        if (!prop.active) continue;
-        const float r = prop.colliderRadius + radius;
-        if (DistanceSq(p, prop.position) < r * r) return true;
-    }
-    return false;
-}
-
 float AngleDiff(float a, float b) {
     float d = std::fmod(a - b + kPi, kTau);
     if (d < 0.0f) d += kTau;
@@ -94,6 +83,7 @@ void CombatSystem::Clear() {
     zones_.clear();
     lava_.clear();
     lifesteal_.clear();
+    broken_.clear();
 }
 
 float CombatSystem::TakeLifesteal(int petTag) {
@@ -131,6 +121,7 @@ int CombatSystem::CancelPetApples() {
 
 void CombatSystem::RemapProps(const std::vector<int>& remap) {
     if (remap.empty()) return;
+    broken_.clear();
     for (GroundZone& z : zones_) {
         std::vector<int> kept;
         for (int id : z.burningProps) {
@@ -481,6 +472,10 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
             SpawnTrail(p, effects);
         }
         if (p.homingPet) continue;
+        if (p.homingUnit < 0) {
+            world.BushesAt(p.position, p.radius, scratch);
+            broken_.insert(broken_.end(), scratch.begin(), scratch.end());
+        }
         if(tidal){
             // Sweep a flat wave front: rectangular strip of width150, no spherical end-cap.
             const Vector2 axis=Normalize(p.velocity),side{-axis.y,axis.x};
@@ -499,14 +494,20 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
 
         if (inferno) {
             float contact = 2.0f;
+            int wall = -1;
             for (const Unit& u : units.Units()) {
                 if (u.alive) contact = std::min(contact, SweepCircle(previous, step, u.position, p.radius + u.radius));
             }
             world.QueryColliders(Add(previous, Scale(step, 0.5f)), Length(step) * 0.5f + p.radius, scratch);
             for (int id : scratch) {
                 const auto& prop = world.Props()[static_cast<std::size_t>(id)];
-                if (prop.active) contact = std::min(contact, SweepCircle(previous, step, prop.position, p.radius + prop.colliderRadius));
+                const float at = prop.active ? SweepCircle(previous, step, prop.position, p.radius + prop.colliderRadius) : 2.0f;
+                if (at < contact) {
+                    contact = at;
+                    wall = id;
+                }
             }
+            if (wall >= 0) broken_.push_back(wall);
             if (contact <= 1.0f || p.traveled >= p.range - 0.001f) {
                 if (contact <= 1.0f) p.position = Add(previous, Scale(step, contact));
                 Explode(p, world, units, effects);
@@ -573,7 +574,9 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
         if (!p.alive) continue;
 
         // Trees and rocks stop skill shots (homing basic attacks fly over them).
-        const bool blocked = p.homingUnit < 0 && HitsWorld(world, p.position, p.radius * 0.6f, scratch);
+        const int wall = p.homingUnit < 0 ? world.BlockerAt(p.position, p.radius * 0.6f, scratch) : -1;
+        const bool blocked = wall >= 0;
+        if (blocked) broken_.push_back(wall);
         if (blocked || p.traveled >= p.range) {
             if(newLook)vfx::ElementHit(effects,p.element,p.position,p.homingUnit>=0);
             if (stormLook) vfx::StormHit(effects, p.position, plasmaLook);
@@ -588,6 +591,7 @@ CombatEvents CombatSystem::Update(float dt, const World& world, UnitSystem& unit
     }
     projectiles_.erase(std::remove_if(projectiles_.begin(), projectiles_.end(), [](const Projectile& p) { return !p.alive; }),
                        projectiles_.end());
+    events.brokenProps.swap(broken_);
 
     ground_ = true;
     for (GroundZone& z : zones_) {

@@ -213,6 +213,10 @@ void PetController::UpdateDash(Pet& pet, float dt, World& world, CollisionSystem
     pet.velocity = Scale(pet.dashDirection, rules_.dashSpeed * 0.3f);
     pet.dashRemaining -= step;
     if (pet.dashRemaining <= 0.5f || moved < step * 0.3f) {
+        if (moved < step * 0.3f) {  // ran into something: it stops the dash and breaks
+            std::vector<int> near;
+            if (const int wall = world.BlockerAt(Add(start, Scale(pet.dashDirection, step)), pet.Radius(), near); wall >= 0) combat.BreakProp(wall);
+        }
         pet.dashing = false;
         pet.dashRemaining = 0.0f;
         pet.velocity = {0.0f, 0.0f};

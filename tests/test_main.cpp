@@ -3409,7 +3409,7 @@ struct PlainShift {
                     props[i].fade = 1.0f;
                     continue;
                 }
-                props[i].fade = 1.0f - local;
+                props[i].fade = !p.active && local < 0.5f ? 0.0f : 1.0f - local;  // used up already: nothing to draw
                 if (local >= 0.5f) p.active = false;
             } else {
                 props[i].fade = local;
@@ -7372,6 +7372,159 @@ void TestBossBuffs(const PetDatabase& db) {
 }
 
 // Player Equipment (2026-12-14): armour stats, set bonuses, save/load, the Player Equipments shop, Guardian Emblem, minimap view.
+// Owner 2026-12-26: what stops a shot (trees, rocks, crystals) breaks, bushes are blown away; the next shot gets through.
+void TestBreakableProps(const PetDatabase& db) {
+    std::printf("[breakable props: obstacles that stop a shot shatter]\n");
+    GameConfig cfg;
+    LoadGameConfig(Paths::Data("balance.json"), cfg);
+    World world;
+    world.Generate(cfg.world);
+    EffectsSystem fx;
+    std::vector<int> near;
+    // A prop standing alone: nothing else to break within `room`.
+    auto find = [&](auto&& wanted, float room) {
+        for (std::size_t i = 0; i < world.Props().size(); ++i) {
+            const WorldProp& p = world.Props()[i];
+            if (!p.active || !wanted(p) || world.GetTerrain().Free(p.position) < room) continue;
+            bool alone = true;
+            world.QueryVisible({p.position.x - room, p.position.y - room, room * 2.0f, room * 2.0f}, near);
+            for (int id : near) alone = alone && (id == static_cast<int>(i) || !IsSolidProp(world.Props()[static_cast<std::size_t>(id)]) || Distance(world.Props()[static_cast<std::size_t>(id)].position, p.position) > room);
+            if (alone) return static_cast<int>(i);
+        }
+        return -1;
+    };
+    auto prop = [&](int id) -> const WorldProp& { return world.Props()[static_cast<std::size_t>(id)]; };
+    auto crystalOf = [](const char* name) {
+        return [name](const WorldProp& p) { return p.kind == PropKind::Scenery && std::string(Scenery(p.style).name) == name; };
+    };
+    const int crystal = find(crystalOf("Shadow Crystal"), 150.0f);
+    const int rock = find([](const WorldProp& p) { return p.kind == PropKind::Rock; }, 150.0f);
+    const int tree = find([](const WorldProp& p) { return p.kind == PropKind::Tree; }, 150.0f);
+    const int bush = find([](const WorldProp& p) { return p.kind == PropKind::Bush; }, 150.0f);
+    Check(crystal >= 0 && rock >= 0 && tree >= 0 && bush >= 0, "found a lone crystal, rock, tree and bush");
+    if (crystal < 0 || rock < 0 || tree < 0 || bush < 0) return;
+
+    {   // Pet skill shots, plain and the Red Fox's Inferno.
+        UnitSystem units;
+        units.SpawnTrainingGround(world, cfg.world.training);
+        for (const auto& v : units.Units()) units.Get(v.id)->position = {100.0f, 100.0f};
+        Unit* target = units.Get(units.Units().front().id);
+        target->hp = target->maxHp = 100000.0f;
+        CombatSystem combat;
+        for (const bool inferno : {false, true}) {
+            for (int id : {crystal, rock, tree, bush}) {
+                world.SetPropActive(id, true);
+                target->position = Add(prop(id).position, {prop(id).colliderRadius + target->radius + 60.0f, 0.0f});
+                Projectile shot;
+                shot.look = inferno ? ProjectileLook::InfernoOrb : ProjectileLook::Shard;
+                shot.element = inferno ? Element::Fire : Element::Ice;
+                shot.position = Add(prop(id).position, {-prop(id).colliderRadius - 60.0f, 0.0f});
+                shot.velocity = {600.0f, 0.0f};
+                shot.speed = 600.0f;
+                shot.radius = 14.0f;
+                shot.range = 900.0f;
+                shot.payload.damage = 50.0f;
+                if (inferno) shot.explodeRadius = 40.0f;  // too small to reach round the obstacle
+                auto fire = [&] {
+                    const float before = target->hp;
+                    combat.Clear();
+                    combat.Fire(shot);
+                    for (int i = 0; i < 90; ++i) {
+                        for (int broken : combat.Update(1.0f / 60.0f, world, units, nullptr, fx).brokenProps) world.BreakProp(broken);
+                        if (combat.Projectiles().empty()) break;
+                    }
+                    return target->hp < before;
+                };
+                const bool solid = prop(id).colliderRadius > 0.0f;
+                const bool first = fire();
+                const bool gone = !prop(id).active;
+                const bool second = fire();
+                Check(first == !solid && gone && second, std::string(inferno ? "Inferno orb: " : "skill shot: ") +
+                          (solid ? "the obstacle stops it and breaks, the next one hits what stood behind" : "it flies through the bush, which is gone"));
+            }
+        }
+        // A homing basic attack flies over everything and breaks nothing.
+        world.SetPropActive(rock, true);
+        target->position = Add(prop(rock).position, {prop(rock).colliderRadius + target->radius + 60.0f, 0.0f});
+        Projectile basic;
+        basic.position = Add(prop(rock).position, {-prop(rock).colliderRadius - 60.0f, 0.0f});
+        basic.velocity = {600.0f, 0.0f};
+        basic.speed = 600.0f;
+        basic.radius = 8.0f;
+        basic.range = 900.0f;
+        basic.homingUnit = target->id;
+        combat.Clear();
+        combat.Fire(basic);
+        std::size_t broken = 0;
+        for (int i = 0; i < 90; ++i) broken += combat.Update(1.0f / 60.0f, world, units, nullptr, fx).brokenProps.size();
+        Check(broken == 0, "a homing basic attack leaves the rock alone");
+
+        // A pet's dash that runs into the rock breaks it.
+        Pet pet;
+        pet.Init(db.Pet("rhinoceros"), cfg.pets, 40);
+        pet.position = Add(prop(rock).position, {-prop(rock).colliderRadius - pet.Radius() - 60.0f, 0.0f});
+        pet.dashing = true;
+        pet.dashDirection = {1.0f, 0.0f};
+        pet.dashRemaining = 400.0f;
+        Player player;
+        player.Reset(cfg.player, cfg.progression, Add(pet.position, {-60.0f, 0.0f}));
+        PetController controller;
+        controller.Init(cfg.pets);
+        CollisionSystem collision;
+        SkillSystem skills;
+        skills.Init(&db, &cfg.pets);
+        combat.Clear();
+        for (int i = 0; i < 60 && pet.dashing; ++i) {
+            controller.Update(pet, 1.0f / 60.0f, world, collision, player, units, combat, skills, fx);
+            for (int id : combat.Update(1.0f / 60.0f, world, units, &pet, fx).brokenProps) world.BreakProp(id);
+        }
+        Check(!pet.dashing && !prop(rock).active, "a dash stopped by a rock breaks it");
+        for (int id : {crystal, rock, tree, bush}) world.SetPropActive(id, true);
+    }
+    {   // The player's bolt: the rock is used up without paying Stone, comes back in its usual time; the crystal does not.
+        GameSession s;
+        s.Init(cfg, EquipmentConfig::Defaults(), &db, world, nullptr);
+        s.StartNewRun(world, "red_fox");
+        for (const auto& [id, back] : {std::pair<int, bool>{rock, true}, std::pair<int, bool>{crystal, false}}) {
+            s.DevTeleport(Add(prop(id).position, {-prop(id).colliderRadius - 110.0f, 0.0f}), world);
+            s.DevGiveWeapon(WeaponKind::HeavyCrossbow, true);
+            const int stone = s.GetPlayer().Items().Count(ItemId::Stone);
+            GameSession::FrameInput in;
+            in.aimWorld = prop(id).position;
+            for (int i = 0; i < 120; ++i) s.Update(1.0f / 60.0f, in, world);  // the crossbow is cranked again
+            in.usePressed = in.useHeld = true;
+            s.Update(1.0f / 60.0f, in, world);
+            in.usePressed = in.useHeld = false;
+            for (int i = 0; i < 60 && prop(id).active; ++i) s.Update(1.0f / 60.0f, in, world);
+            const ResourceNode* node = s.Resources().NodeForProp(id);
+            Check(!prop(id).active && s.GetPlayer().Items().Count(ItemId::Stone) == stone && (node != nullptr) == back && (!back || node->depleted),
+                  back ? "a crossbow bolt breaks the rock, no free Stone" : "a crossbow bolt breaks the crystal");
+            ResourceSystem copy = s.Resources();
+            for (int i = 0; i < 70; ++i) copy.Update(1.0f, world, {100.0f, 100.0f}, 20.0f);
+            Check(prop(id).active == back, back ? "the rock is back after its usual respawn time" : "the crystal stays gone");
+        }
+    }
+    {   // Broken in the middle of a biome shift: it does not pop up again.
+        const BiomeAssignment next = world.AssignmentFor(1);
+        world.BeginShift(World::BuildEcology(world.Config(), world.GetTerrain(), world.SpawnPoint(), world.StaticProps(), world.ProtectedAreas(), next, 1), next);
+        world.UpdateShift(0.5f, {}, world.SpawnPoint(), nullptr);
+        int grown = -1, old = -1;
+        for (std::size_t i = 0; i < world.Props().size() && (grown < 0 || old < 0); ++i) {
+            const WorldProp& p = world.Props()[i];
+            if (!p.active || p.colliderRadius <= 0.0f) continue;
+            if (p.shift == PropShift::Growing) grown = static_cast<int>(i);
+            if (p.shift == PropShift::Withering) old = static_cast<int>(i);
+        }
+        Check(grown >= 0 && old >= 0, "half-way through a shift old and new obstacles stand");
+        if (grown < 0 || old < 0) return;
+        world.BreakProp(grown);
+        world.BreakProp(old);
+        world.UpdateShift(0.55f, {}, world.SpawnPoint(), nullptr);
+        Check(!prop(grown).active && prop(grown).shift == PropShift::None && !prop(old).active && world.FadeOf(prop(old)) < 0.5f,
+              "obstacles broken during a shift stay broken");
+    }
+}
+
 void TestPlayerArmor(const PetDatabase& db) {
     using namespace elymon::math;
     std::printf("[player armour, equipment shop, minimap]\n");
@@ -7516,10 +7669,22 @@ void TestPlayerArmor(const PetDatabase& db) {
         const ShopOffer* gc = offer(ItemId::GuardianChestplate);
         const ShopOffer* cc = offer(ItemId::CelestialChestplate);
         const ShopOffer* ec = offer(ItemId::ElementalChestplate);
-        Check(lb && lb->buyGold == 0 && lb->costItem == ItemId::Feather && lb->costCount == 15 && gc && gc->buyGold == 300 &&
-                  gc->costItem == ItemId::GuardianEmblem && gc->costCount == 1 && ec && ec->buyGold == 350 && ec->costItem == ItemId::ElementalShard &&
-                  ec->costCount == 5 && cc && cc->buyGold == 800 && cc->level == 40,
-              "prices: Leather Boots 15 Feathers, Guardian Chest 300 + Emblem, Elemental Chest 350 + 5 shards, Celestial Chest 800 Lv 40");
+        Check(lb && lb->buyGold == 0 && lb->costItem == ItemId::Feather && lb->costCount == 15 && gc && gc->buyGold == 600 &&
+                  gc->costItem == ItemId::GuardianEmblem && gc->costCount == 1 && ec && ec->buyGold == 1100 && ec->costItem == ItemId::ElementalShard &&
+                  ec->costCount == 5 && cc && cc->buyGold == 5000 && cc->level == 40,
+              "prices: Leather Boots 15 Feathers, Guardian Chest 600 + Emblem, Elemental Chest 1100 + 5 shards, Celestial Chest 5000 Lv 40");
+        auto setGold = [&](std::initializer_list<ItemId> pieces) {
+            int sum = 0;
+            for (ItemId id : pieces) sum += offer(id) != nullptr ? offer(id)->buyGold : 0;
+            return sum;
+        };
+        const int knight = setGold({ItemId::KnightHelmet, ItemId::KnightChestplate, ItemId::KnightPants, ItemId::KnightBoots});
+        const int guardian = setGold({ItemId::GuardianHelmet, ItemId::GuardianChestplate, ItemId::GuardianPants, ItemId::GuardianBoots});
+        const int elemental = setGold({ItemId::ElementalHelmet, ItemId::ElementalChestplate, ItemId::ElementalPants, ItemId::ElementalBoots});
+        const int celestial = setGold({ItemId::CelestialHelmet, ItemId::CelestialChestplate, ItemId::CelestialPants, ItemId::CelestialBoots});
+        Check(knight < guardian && guardian < elemental && elemental < celestial && celestial == 15000,
+              "armour sets cost more tier by tier, a Celestial set 15 000 Gold (" + std::to_string(guardian) + ", " +
+                  std::to_string(elemental) + ", " + std::to_string(celestial) + ")");
         Check(offer(ItemId::SerpentFang)->group == "weapon" && offer(ItemId::ExecutionCleaver)->group == "weapon" &&
                   offer(ItemId::DuckFeedBoots)->group == "petgear" && offer(ItemId::PetFloat)->group == "petgear",
               "existing gear sits in the Weapons / Pet Equipment groups (same offers, not copies)");
@@ -7528,11 +7693,11 @@ void TestPlayerArmor(const PetDatabase& db) {
             inv.gold = 1000;
             inv.Add(ItemId::GuardianEmblem, 1);
             Check(Trade(inv, *gc, TradeSide::Buy, 20) == TradeResult::LevelTooLow && inv.gold == 1000, "Lv 20 cannot buy Royal Guardian");
-            Check(Trade(inv, *gc, TradeSide::Buy, 25) == TradeResult::Success && inv.gold == 700 && inv.Count(ItemId::GuardianEmblem) == 0 &&
+            Check(Trade(inv, *gc, TradeSide::Buy, 25) == TradeResult::Success && inv.gold == 400 && inv.Count(ItemId::GuardianEmblem) == 0 &&
                       inv.Count(ItemId::GuardianChestplate) == 1 && inv.Worn(GearSlot::Chestplate) == ItemId::None,
-                  "Lv 25 buys it once: 300 Gold + the Emblem, it goes to the bag, not worn");
+                  "Lv 25 buys it once: 600 Gold + the Emblem, it goes to the bag, not worn");
             inv.Add(ItemId::GuardianEmblem, 1);
-            Check(Trade(inv, *gc, TradeSide::Buy, 25) == TradeResult::AlreadyOwned && inv.gold == 700, "owned gear is not sold twice");
+            Check(Trade(inv, *gc, TradeSide::Buy, 25) == TradeResult::AlreadyOwned && inv.gold == 400, "owned gear is not sold twice");
         }
     }
     // --- Guardian Emblem: every Sub-Boss drops one ---
@@ -10032,6 +10197,7 @@ int main() {
     // ELYMON_TEST_ONLY=weapons: only the Shop weapon / ElemenStaff / key binding checks.
     if (const char* only = std::getenv("ELYMON_TEST_ONLY"); only != nullptr && std::string(only) == "weapons") {
         TestWeapons(db);
+        TestBreakableProps(db);
         std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
         return g_failures == 0 ? 0 : 1;
     }
@@ -10110,6 +10276,7 @@ int main() {
     if (mine()) TestBossBuffs(db);
     if (mine()) TestPlayerArmor(db);
     if (mine()) TestWeapons(db);
+    if (mine()) TestBreakableProps(db);
     if (mine()) TestNpcQuests(db);
     if (mine()) TestMusicAndDeathSounds(db);
     if (mine()) TestUiSounds();

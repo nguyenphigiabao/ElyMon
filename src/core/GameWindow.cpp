@@ -5,6 +5,7 @@
 #include <stdexcept>
 #include <string>
 
+#include "core/ProcessStats.h"
 #include "raylib.h"
 
 #if !defined(RAYLIB_VERSION_MAJOR) || (RAYLIB_VERSION_MAJOR < 5)
@@ -17,6 +18,10 @@ GameWindow::GameWindow(const WindowConfig& config) {
     unsigned int flags = FLAG_WINDOW_RESIZABLE;
     if (config.vsync) flags |= FLAG_VSYNC_HINT;
     if (config.msaa) flags |= FLAG_MSAA_4X_HINT;
+    // A chosen screen: Windows opens every window on the main screen first, which threw the owner out of a fullscreen game
+    // there. So it stays hidden until it stands on its own screen.
+    const bool hidden = !config.monitor.empty();
+    if (hidden) flags |= FLAG_WINDOW_HIDDEN;
     SetConfigFlags(flags);
 
     InitWindow(config.width, config.height, config.title.c_str());
@@ -27,6 +32,7 @@ GameWindow::GameWindow(const WindowConfig& config) {
     SetWindowMinSize(config.minWidth, config.minHeight);
     const int chosen = ResolveMonitor(config.monitor);
     FitToMonitor(config.width, config.height, chosen >= 0 ? chosen : GetCurrentMonitor(), chosen >= 0);
+    if (hidden && !(config.quiet && proc::ShowWindowQuietly(GetWindowHandle()))) ClearWindowState(FLAG_WINDOW_HIDDEN);
     SetExitKey(KEY_NULL);  // ESC opens the pause menu instead of closing the game
     SetTargetFPS(config.targetFps);
 

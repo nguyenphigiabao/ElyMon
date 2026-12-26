@@ -120,6 +120,7 @@ struct GroundZone {
 
 struct CombatEvents {
     int applesDelivered = 0;  // Apple Crossbow shots that reached the pet
+    std::vector<int> brokenProps;  // obstacles that stopped a skill, bushes it flew through (GameSession::BreakProp)
 };
 
 // Owns projectiles and ground zones and applies hits to units.
@@ -134,6 +135,7 @@ public:
     // Phase 4F: the pet was recalled; apples still flying to it are removed. Returns how many.
     int CancelPetApples();
     void AddZone(const GroundZone& zone);
+    void BreakProp(int id) { broken_.push_back(id); }  // reported by the next Update (a pet's dash ran into it)
     // Mythical Quake Ultimates: the broken ground and the rock jutting up stay for `seconds` (visual only).
     void AddQuakeRuins(Vector2 at, float radius, float seconds, float riseFrom, float riseSpan, std::uint8_t variant) {
         GroundZone z;
@@ -178,6 +180,7 @@ private:
     void SpawnTrail(const Projectile& p, EffectsSystem& effects);
 
     std::vector<Projectile> projectiles_;
+    std::vector<int> broken_;
     std::vector<GroundZone> zones_;
     struct Lava { Vector2 at; float radius, delay, remaining; HitPayload burn; };
     std::vector<Lava> lava_;

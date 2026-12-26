@@ -654,7 +654,7 @@ bool World::SpotClear(const WorldProp& prop) const {
 float World::FadeOf(const WorldProp& prop) const {
     if (prop.shift != PropShift::Growing && prop.shift != PropShift::Withering) return 1.0f;
     const float local = terrain_.LocalShift(prop.position);
-    if (prop.shift == PropShift::Withering) return 1.0f - local;
+    if (prop.shift == PropShift::Withering) return !prop.active && local < 0.5f ? 0.0f : 1.0f - local;  // used up / broken already
     // A faint sapling until the spot is free.
     return local >= 0.5f && !prop.active && prop.colliderRadius > 0.0f ? std::min(local, 0.3f) : local;
 }
@@ -825,6 +825,34 @@ void World::QueryColliders(Vector2 center, float radius, std::vector<int>& out) 
     out.clear();
     const float reach = radius + maxColliderRadius_;
     colliderGrid_.Query({center.x - reach, center.y - reach, reach * 2.0f, reach * 2.0f}, out);
+}
+
+int World::BlockerAt(Vector2 position, float radius, std::vector<int>& scratch) const {
+    QueryColliders(position, radius, scratch);
+    int best = -1;
+    float bestGap = radius;
+    for (int id : scratch) {
+        const WorldProp& p = props_[static_cast<std::size_t>(id)];
+        const float gap = Distance(position, p.position) - p.colliderRadius;
+        if (!p.active || gap >= bestGap) continue;
+        best = id;
+        bestGap = gap;
+    }
+    return best;
+}
+
+void World::BushesAt(Vector2 position, float radius, std::vector<int>& out) const {
+    QueryVisible({position.x - radius, position.y - radius, radius * 2.0f, radius * 2.0f}, out);
+    out.erase(std::remove_if(out.begin(), out.end(), [&](int id) {
+        const WorldProp& p = props_[static_cast<std::size_t>(id)];
+        return !p.active || p.colliderRadius > 0.0f || !IsSolidProp(p) || Distance(position, p.position) >= radius + p.radius * 0.6f;
+    }), out.end());
+}
+
+void World::BreakProp(int id) {
+    WorldProp& p = props_[static_cast<std::size_t>(id)];
+    p.active = false;
+    if (p.shift == PropShift::Growing) p.shift = PropShift::None;  // else the running shift would raise it again at once
 }
 
 const Building* World::FindBuilding(int id) const {

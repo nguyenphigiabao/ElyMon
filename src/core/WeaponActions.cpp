@@ -240,7 +240,9 @@ void GameSession::UpdateWeapon(float dt, const FrameInput& input, World& world) 
         a.dash = std::max(0.0f, dashTime_);
         Vector2 p = Add(player_.Position(), Scale(dashDir_, dashSpeed_ * dt));
         const CollisionSystem::Mode ground = PlayerGround(world, p);
+        const Vector2 wanted = p;
         collision_.ResolveCircle(world, p, player_.Radius(), 4, ground);
+        if (Distance(player_.Position(), p) < dashSpeed_ * dt * 0.3f) ShotStopped(world, wanted, player_.Radius());  // it stops the dash and breaks
         player_.SetPosition(p);
         const WeaponDef& w = GetWeaponDef(dashWeapon_);
         weaponvfx::Dash(effects_, dashWeapon_, p, dashDir_, dt, chargeAcc_);
@@ -558,7 +560,6 @@ void GameSession::WeaponExplode(const WeaponShot& s, Vector2 at) {
 }
 
 void GameSession::UpdateWeaponShots(float dt, World& world) {
-    std::vector<int> nearby;
     const std::size_t count = weaponShots_.size();  // explosions append shards / fields: handled next frame
     for (std::size_t i = 0; i < count; ++i) {
         WeaponShot s = weaponShots_[i];  // a copy: WeaponExplode may grow the vector
@@ -630,11 +631,7 @@ void GameSession::UpdateWeaponShots(float dt, World& world) {
         // Trees, rocks and the world edge stop bolts, orbs and shells (waves and shards fly over props).
         bool blocked = world.GetTerrain().Edge(s.position) < 0.0f;
         if (!blocked && (s.kind == ShotKind::Bolt || s.kind == ShotKind::Orb || s.kind == ShotKind::Shell)) {
-            world.QueryColliders(s.position, s.radius, nearby);
-            for (int id : nearby) {
-                const WorldProp& p = world.Props()[static_cast<std::size_t>(id)];
-                if (p.active && p.colliderRadius > 0.0f && Distance(p.position, s.position) < p.colliderRadius + s.radius * 0.5f) blocked = true;
-            }
+            blocked = ShotStopped(world, s.position, s.radius * 0.5f);
         }
         if (blocked || s.travelled >= s.range) {
             if (s.kind == ShotKind::Orb || s.kind == ShotKind::Shell) {

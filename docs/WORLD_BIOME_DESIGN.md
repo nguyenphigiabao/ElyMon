@@ -188,3 +188,10 @@ vùng bảo vệ) và các điểm cần chốt R1–R8: `docs/PHASE_4_PLAN.md` 
 | HUD | `HUD::DrawResources` (đồng hồ dưới nhãn vùng) |
 
 Va chạm (`Free`) không phụ thuộc bố cục: không có trường hợp nước/dung nham xuất hiện dưới chân người chơi hay dưới công trình.
+
+## 14. Vật cản vỡ khi trúng chiêu (2026-12-26, yêu cầu chủ dự án)
+- Vật có va chạm (cây, đá, khúc gỗ, xương rồng, nấm khổng lồ, tinh thể trang trí) chặn phát bắn rồi vỡ: một phát phá một vật (`World::BlockerAt` lấy vật gần nhất).
+- Bụi cây không có va chạm: chiêu bay xuyên qua và thổi bay bụi (`World::BushesAt`).
+- Nguồn phá: đạn chiêu của pet, cú lướt của pet bị chặn đứng (`CombatSystem::BreakProp` → `CombatEvents::brokenProps`), tên, bolt, orb, shell, Shadow Dash, Lunge (`GameSession::ShotStopped`). Không phá: đòn thường tự dẫn, sóng, chiêu vùng, chém gần, đòn của quái và boss.
+- `ResourceSystem::Smash`: node cạn, không thưởng, mọc lại theo `respawnSeconds` trong `data/balance.json`. Vật không phải node (tinh thể, bụi thường, nấm) mất tới lần Biome Shift sau; save không ghi nên load lại là có lại.
+- Đang chuyển biome: vật mới vừa mọc mà vỡ thì `PropShift::None` để không mọc lại ngay; vật cũ đã vỡ hoặc cạn thì không vẽ nữa (`World::FadeOf`).

@@ -27,6 +27,7 @@ struct WindowConfig {
     // Dev (--monitor): which screen opens the window. Empty = where the OS puts it (primary).
     // "laptop" = the built-in panel (smallest physical screen), "primary", or a monitor index.
     std::string monitor;
+    bool quiet = false;  // automatic runs (--shot, --bench-*): never takes the focus, never goes fullscreen
 };
 
 struct CameraConfig {

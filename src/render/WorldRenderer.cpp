@@ -248,6 +248,8 @@ void WorldRenderer::Render(const World& world, const CameraController& camera, c
     for (int id : visible_) {
         const WorldProp& p = props[static_cast<std::size_t>(id)];
         const float r = p.radius * 1.2f;
+        // Shattered by a shot (a used-up resource node still shows its stump).
+        if (!Standing(p) && scene.resources != nullptr && scene.resources->NodeForProp(id) == nullptr) continue;
         if (RectsOverlap(view, {p.position.x - r, p.position.y - r, r * 2.0f, r * 2.0f})) visible_[kept++] = id;
     }
     visible_.resize(kept);

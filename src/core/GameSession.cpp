@@ -919,6 +919,7 @@ void GameSession::Update(float dt, const FrameInput& rawInput, World& world) {
         events = combat_.Update(dt, world, units_, pet_.Valid() ? &pet_ : nullptr, effects_);
     }
     for (int i = 0; i < events.applesDelivered; ++i) FeedPet();
+    for (int id : events.brokenProps) BreakProp(world, id);
     // Phase 4B: the pet supporting the player (heal, shield, buff) counts towards kill assists.
     {
         const StatusEffects& st = player_.Status();
@@ -1242,6 +1243,73 @@ void GameSession::OnPetLevelsGained(int gained, int previousPoints) {
     notifications_.Push(text, kGoldText, 3.5f);
     Play(SoundId::LevelUp, 0.7f);
     CheckPetShopUnlocks(true);
+}
+
+bool GameSession::ShotStopped(World& world, Vector2 at, float radius) {
+    std::vector<int> near;
+    world.BushesAt(at, radius, near);
+    for (int id : near) BreakProp(world, id);
+    const int wall = world.BlockerAt(at, radius, near);
+    if (wall >= 0) BreakProp(world, wall);
+    return wall >= 0;
+}
+
+void GameSession::BreakProp(World& world, int id) {
+    const WorldProp p = world.Props()[static_cast<std::size_t>(id)];
+    if (!p.active) return;  // two shots in one frame
+    world.BreakProp(id);
+    resources_.Smash(id);
+
+    const SceneryDef* def = p.kind == PropKind::Scenery ? &Scenery(p.style) : nullptr;
+    const SceneryResource res = def != nullptr ? def->resource : SceneryResource::None;
+    const bool crystal = def != nullptr && res == SceneryResource::None && p.colliderRadius > 0.0f && def->layer == SceneryLayer::Object;
+    const bool stone = p.kind == PropKind::Rock || res == SceneryResource::Rock;
+    const bool wood = p.kind == PropKind::Tree || p.kind == PropKind::Log || res == SceneryResource::Tree || res == SceneryResource::Log;
+    const float size = Clamp(std::max(p.colliderRadius, p.radius * 0.45f), 14.0f, 60.0f);
+
+    VfxSpec bits;  // thrown pieces that fall back and lie for a moment
+    bits.sprite = stone || crystal ? VfxSprite::Debris : wood ? VfxSprite::WoodChip : VfxSprite::Leaf;
+    if (crystal) {
+        const Color c = def->glow.a > 0 ? ColorLerp(Color{def->glow.r, def->glow.g, def->glow.b, 255}, WHITE, 0.4f) : Color{120, 96, 150, 255};  // obsidian
+        bits.color0 = bits.color1 = bits.color2 = c;
+        if (def->biome == Biome::FrozenTundra) bits.sprite = VfxSprite::IceShard;
+    }
+    bits.sizeMin = size * 0.12f;
+    bits.sizeMax = size * 0.3f;
+    bits.speedMin = 50.0f;
+    bits.speedMax = 190.0f;
+    bits.lifeMin = 0.6f;
+    bits.lifeMax = 1.1f;
+    bits.liftMin = 90.0f;
+    bits.liftMax = 230.0f;
+    bits.fall = 620.0f;
+    bits.bounce = 0.3f;
+    bits.spinMin = -8.0f;
+    bits.spinMax = 8.0f;
+    bits.spawnRadius = size * 0.6f;
+    bits.essential = true;
+    effects_.Emit(bits, p.position, 10 + static_cast<int>(size * 0.2f));
+    if (wood && LayerOf(p) == RenderLayer::Canopy) {
+        bits.sprite = VfxSprite::Leaf;
+        bits.spawnRadius = p.radius * 0.7f;
+        bits.fall = 180.0f;
+        bits.bounce = 0.0f;
+        bits.liftMax = 120.0f;
+        effects_.Emit(bits, p.position, 16);
+    }
+    VfxSpec dust;
+    dust.sprite = VfxSprite::Dust;
+    dust.color0 = dust.color1 = dust.color2 = crystal ? bits.color0 : Color{206, 196, 176, 255};
+    dust.alpha0 = 0.55f;
+    dust.alpha1 = 0.35f;
+    dust.sizeMin = size * 0.35f;
+    dust.sizeMax = size * 0.6f;
+    dust.sizeEnd = 1.6f;
+    dust.speedMin = 20.0f;
+    dust.speedMax = 90.0f;
+    dust.spawnRadius = size * 0.4f;
+    effects_.Emit(dust, p.position, 7);
+    PlaySfx(crystal ? "glacial/shatter" : stone ? "quake/rubble" : "earth/pebble_hit", p.position, SoundPriority::Impact, crystal ? 0.55f : 0.7f, 0.05f);
 }
 
 void GameSession::PerformImpact(World& world) {
@@ -2043,7 +2111,6 @@ void GameSession::UpdateBow(float dt, const FrameInput& input) {
 }
 
 void GameSession::UpdateArrows(float dt, World& world) {
-    std::vector<int> nearby;
     for (ArrowShot& a : arrows_) {
         if (a.stuck >= 0.0f) {
             a.stuck += dt;
@@ -2071,14 +2138,7 @@ void GameSession::UpdateArrows(float dt, World& world) {
             continue;
         }
         // Trees, rocks and the world border stop it (it stays stuck for a moment).
-        bool blocked = world.GetTerrain().Edge(a.position) < 0.0f;
-        if (!blocked) {
-            world.QueryColliders(a.position, 6.0f, nearby);
-            for (int id : nearby) {
-                const WorldProp& p = world.Props()[static_cast<std::size_t>(id)];
-                if (p.active && p.colliderRadius > 0.0f && Distance(p.position, a.position) < p.colliderRadius + 4.0f) blocked = true;
-            }
-        }
+        const bool blocked = world.GetTerrain().Edge(a.position) < 0.0f || ShotStopped(world, a.position, 4.0f);
         if (blocked || a.travelled >= a.range) {
             a.stuck = 0.0f;
             if (blocked) PlaySfx("bow/hit", a.position, SoundPriority::Basic, 0.5f, 0.04f);

@@ -48,4 +48,15 @@ int LogicalCores() {
 #endif
 }
 
+bool ShowWindowQuietly(void* window) {
+#if defined(_WIN32)
+    if (window == nullptr) return false;
+    ShowWindow(static_cast<HWND>(window), SW_SHOWNA);
+    return true;
+#else
+    (void)window;
+    return false;
+#endif
+}
+
 }  // namespace elymon::proc

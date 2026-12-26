@@ -14,5 +14,7 @@ struct Sample {
 
 Sample Read();
 int LogicalCores();
+// Shows a hidden window without activating it (raylib / GLFW always activate). False: not done, show it the usual way.
+bool ShowWindowQuietly(void* window);
 
 }  // namespace elymon::proc

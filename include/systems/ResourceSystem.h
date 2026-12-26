@@ -59,6 +59,9 @@ public:
     int FindTarget(const World& world, Vector2 hitCenter, float hitRadius) const;
     GatherResult Gather(World& world, int nodeIndex, const ToolStats& tool, Vector2 hitCenter);
 
+    // A shot broke it: used up without giving anything, back after its usual respawn time.
+    void Smash(int propId);
+
     const ResourceNode* NodeForProp(int propId) const;
     const std::vector<ResourceNode>& Nodes() const { return nodes_; }
     int DepletedCount() const;

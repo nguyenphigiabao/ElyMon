@@ -105,6 +105,12 @@ public:
     // Candidate solid props near a circle. Clears `out` first.
     void QueryColliders(Vector2 center, float radius, std::vector<int>& out) const;
 
+    // Owner 2026-12-26: a tree, rock, log or crystal that stops a shot shatters; bushes are blown away as it passes.
+    // The standing obstacle a circle touches first (-1 = none), and the walk-through bushes it touches.
+    int BlockerAt(Vector2 position, float radius, std::vector<int>& scratch) const;
+    void BushesAt(Vector2 position, float radius, std::vector<int>& out) const;
+    void BreakProp(int id);  // gone at once; a resource node comes back by itself (ResourceSystem::Smash)
+
     int CountOf(PropKind kind) const;
 
     // Resource nodes disappear when used up and come back later.

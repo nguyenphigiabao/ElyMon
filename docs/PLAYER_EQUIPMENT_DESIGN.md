@@ -13,10 +13,11 @@ Theo brief "ELYMON – PLAYER EQUIPMENT SYSTEM, CHARACTER VISUAL OVERHAUL & UI I
 |---|---|---|---|---|
 | Leather | 1 | 15 / 20 / 30 / 15 Feather | 2/10, 2/15, 3/25, 3/10 | — |
 | Knight | 17 | 150 / 180 / 250 / 150 Gold | 4/20, 4/25, 6/40, 5/25 | — |
-| Royal Guardian | 25 | 150 / 180 / 300 / 150 Gold; Chest + 1 Guardian Emblem | 6/30, 6/35, 8/55, 7/30 | — |
-| Elemental | 32 | 180 / 220 / 350 / 180 Gold + Elemental Shard 2 / 3 / 5 / 2 | 7/35, 7/40, 10/65, 8/35 | −8 % sát thương nguyên tố |
-| Celestial | 40 | 400 / 500 / 800 / 400 Gold + Celestial Shard 6 / 8 / 12 / 6 + Elemental Core 1 / 1 / 2 / 1; Chest + 1 Crystal Essence | 9/45, 9/50, 12/80, 10/45 | dưới 30 % HP: khiên 25 % Max HP trong 8 s, hồi 60 s, không chồng |
+| Royal Guardian | 25 | 300 / 400 / 600 / 300 Gold (cả bộ 1600); Chest + 1 Guardian Emblem | 6/30, 6/35, 8/55, 7/30 | — |
+| Elemental | 32 | 600 / 700 / 1100 / 600 Gold (cả bộ 3000) + Elemental Shard 2 / 3 / 5 / 2 | 7/35, 7/40, 10/65, 8/35 | −8 % sát thương nguyên tố |
+| Celestial | 40 | 3200 / 3600 / 5000 / 3200 Gold (cả bộ 15 000) + Celestial Shard 6 / 8 / 12 / 6 + Elemental Core 1 / 1 / 2 / 1; Chest + 1 Crystal Essence | 9/45, 9/50, 12/80, 10/45 | dưới 30 % HP: khiên 25 % Max HP trong 8 s, hồi 60 s, không chồng |
 
+- Giá Guardian / Elemental / Celestial nâng ngày 2026-12-26 theo yêu cầu chủ dự án (trước: cả bộ 780 / 930 / 2100 Gold); nguyên liệu, cấp, chỉ số không đổi; bán lại vẫn 1/3 giá Gold.
 - **Guardian Emblem** (vật phẩm mới): Sub-Boss luôn rơi 1; thú Elite (9 loài có cờ `elite`, ví dụ Bear, Tiger, Lion, Polar Bear) rơi 8 % (số thử). Không dùng Sub Boss Core.
 - Không có Iron Ore/Ingot, không có 6 bộ Elemental.
 

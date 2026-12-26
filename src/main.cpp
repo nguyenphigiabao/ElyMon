@@ -357,6 +357,8 @@ int main(int argc, char** argv) {
         // another window cannot leak into the capture (raylib ORs this with the window flags).
         if (!options.screenshotPath.empty() || !options.labSheet.empty() || !options.bossSheet.empty() || options.benchFrames > 0 || options.benchSeconds > 0.0f) {
             SetConfigFlags(FLAG_WINDOW_UNFOCUSED);
+            config.window.quiet = true;
+            config.window.monitor = "laptop";  // the owner plays on the other screen (2026-12-26); --monitor still wins
         }
         if (options.windowWidth > 0 && options.windowHeight > 0) {  // UI checks at other window sizes
             config.window.width = std::max(config.window.minWidth, options.windowWidth);

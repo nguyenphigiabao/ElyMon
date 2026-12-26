@@ -518,6 +518,8 @@ public:
 
 private:
     void PerformImpact(World& world);
+    void BreakProp(World& world, int id);  // a shot hit it: it shatters and stops being in the way
+    bool ShotStopped(World& world, Vector2 at, float radius);  // the player's arrows, bolts, orbs and shells: breaks what they meet
     void RefreshHeld();
     void UpdateBow(float dt, const FrameInput& input);
     // Weapon Expansion (src/core/WeaponActions.cpp)

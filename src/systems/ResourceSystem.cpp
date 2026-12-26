@@ -175,6 +175,14 @@ GatherResult ResourceSystem::Gather(World& world, int nodeIndex, const ToolStats
     return result;
 }
 
+void ResourceSystem::Smash(int propId) {
+    if (NodeForProp(propId) == nullptr) return;
+    ResourceNode& node = nodes_[static_cast<std::size_t>(propToNode_[static_cast<std::size_t>(propId)])];
+    node.durability = 0;
+    node.depleted = true;
+    node.respawnTimer = ConfigFor(node.configKind).respawnSeconds;
+}
+
 const ResourceNode* ResourceSystem::NodeForProp(int propId) const {
     if (propId < 0 || propId >= static_cast<int>(propToNode_.size())) return nullptr;
     const int index = propToNode_[static_cast<std::size_t>(propId)];

@@ -113,7 +113,7 @@ Game::Game(GameConfig config, LaunchOptions options)
     if (!LoadEnvironmentConfig(Paths::Data("environment.json"), environment)) TraceLog(LOG_WARNING, "ENVIRONMENT: data/environment.json not read, using defaults");
     environment_.SetConfig(environment);
     input_.ApplyOverrides(settings_.keyBinds);
-    if (settings_.fullscreen != window_.IsFullscreen()) window_.ToggleFullscreen();
+    if (!config_.window.quiet && settings_.fullscreen != window_.IsFullscreen()) window_.ToggleFullscreen();
     ApplyFrameLimit();
     phase("settings");
 
