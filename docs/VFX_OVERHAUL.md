@@ -10,7 +10,7 @@ tên chiêu, cơ chế, sát thương, hồi chiêu, hitbox, quỹ đạo, AI, l
 | 3 | 18 Mythical Pet, mọi chiêu | xong 2026-12-23 (§2d), sửa theo góp ý chủ dự án cùng ngày (§2e); chủ dự án duyệt, commit `df60989` |
 | 4 | Vũ khí (trừ Starfall Glaive) | mới làm ElemenStaff và Warhammer theo yêu cầu chủ dự án (2026-12-23), các món khác chưa làm |
 | 5 | Sub-Boss, Main Boss | xong 2026-12-24 (§2f), chủ dự án duyệt, commit `d20a5ed` |
-| 6 | Celestial | xong 2026-12-25 (§2g), chờ chủ dự án xem, chưa commit |
+| 6 | Celestial | xong 2026-12-25 (§2g), commit `7f4e184` |
 | 7 | Tích hợp, chỉnh cuối | chưa làm |
 
 ## 1. Nền tảng (Phase 1)
