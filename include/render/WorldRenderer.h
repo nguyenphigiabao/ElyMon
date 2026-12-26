@@ -317,6 +317,7 @@ private:
     void DrawMythicAura(const Pet& pet, Vector2 ground, float radius, float time, float windup, float coil);
     void MythicEyeGlow(const std::string& petId, Vector2 at, float size, float strength, float time);
     void DrawMythicZone(const GroundZone& zone, float fade, float time);
+    void DrawCyclones(const GameSession& session, float time);  // Cyclone Wings: the standing funnel, over the bodies
     void DrawMythicProjectile(const Projectile& projectile, float time);
     void DrawGlacialTomb(Vector2 position, float radius, float elapsed, float remaining);
     void DrawRaijuFlash(const Pet& pet, float radius, float time);  // the Raiju as a bolt (Flashstep)

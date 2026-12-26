@@ -23,22 +23,6 @@ constexpr Color kInkDark{20, 26, 56, 255};
 constexpr Color kInkMid{40, 50, 96, 255};
 constexpr Color kTideGlow{125, 240, 255, 255};
 
-void Main(EffectsSystem& fx, VfxSprite sprite, Vector2 at, float size, float life, float angle, VfxLayer layer, float alpha = 1.0f) {
-    VfxSpec s;
-    s.sprite = sprite;
-    s.layer = layer;
-    s.randomAngle = false;
-    s.direction = angle;
-    s.spread = 0.0f;
-    s.speedMin = s.speedMax = 0.0f;
-    s.sizeMin = s.sizeMax = size;
-    s.lifeMin = s.lifeMax = life;
-    s.popIn = 0.12f;
-    s.sizeEnd = 1.2f;
-    s.alpha0 = s.alpha1 = alpha;
-    s.essential = true;
-    fx.Emit(s, at, 1);
-}
 }  // namespace
 
 void Splash(EffectsSystem& fx, Vector2 at, float radius, int count, float direction, float spread) {
@@ -144,32 +128,6 @@ void InkCloud(EffectsSystem& fx, Vector2 at, float radius, int count) {
     using namespace art;
     for (int i = 0; i < std::max(1, count / 3); ++i) Cloud(fx, Around(fx, at, radius * 0.8f), radius * Rnd(fx, 0.4f, 0.65f), R::OctoInk, {Rnd(fx, 0.8f, 1.3f), 0.0f, 0.65f, 0.0f, 0.7f, 1}, {Rnd(fx, -20.0f, 20.0f), -20.0f});
     Throw(fx, at, count, Matter::Slime, R::OctoInk, {4.6f, radius * 2.2f, 200.0f, 0.0f, kTau, radius * 0.3f, 0.8f});
-}
-
-void Spout(EffectsSystem& fx, Vector2 at, float radius, int count) {
-    VfxSpec c;  // a column: drops thrown almost straight up, stretched, falling back around the base
-    c.sprite = VfxSprite::Droplet;
-    c.color0 = kFoamWhite;
-    c.color1 = kSprayLight;
-    c.color2 = kSprayMid;
-    c.sizeMin = 6.0f;
-    c.sizeMax = 12.0f;
-    c.sizeEnd = 0.7f;
-    c.speedMin = 420.0f;
-    c.speedMax = 720.0f;
-    c.direction = -kPi * 0.5f;
-    c.spread = 0.45f;
-    c.lifeMin = 0.45f;
-    c.lifeMax = 0.85f;
-    c.drag = 1.2f;
-    c.gravity = 980.0f;
-    c.alignToVelocity = true;
-    c.stretch = 0.006f;
-    c.spawnRadius = radius * 0.35f;
-    c.essential = true;
-    fx.Emit(c, at, count);
-    Main(fx, VfxSprite::WaterSplash, {at.x, at.y - radius * 0.3f}, radius * 1.1f, 0.4f, 0.0f, VfxLayer::Over);
-    Main(fx, VfxSprite::WaterRipple, at, radius * 1.4f, 0.6f, 0.0f, VfxLayer::Ground);
 }
 
 // The sound and the shake of each blow (the pictures: systems/bosses/CoastArt.cpp).

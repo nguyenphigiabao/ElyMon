@@ -743,7 +743,7 @@ void BossSystem::FireStrike(BossStrike& s, const Context& ctx, Report& report) {
         case StrikeLook::CrystalStar: {
             const Boss* owner = s.boss >= 0 && s.boss < static_cast<int>(bosses_.size()) ? &bosses_[static_cast<std::size_t>(s.boss)] : nullptr;
             const BossDef* od = owner != nullptr ? DefOf(*owner) : nullptr;
-            celestialvfx::Impact(fx, s, od != nullptr ? od->biome : Biome::VerdantForest, od != nullptr && od->build == 'h');
+            celestialvfx::Impact(fx, s, od != nullptr ? od->biome : Biome::VerdantForest, od != nullptr && od->build == 'h', owner != nullptr ? owner->move : std::string());
             break;
         }
         case StrikeLook::WebLine:
@@ -774,8 +774,8 @@ void BossSystem::FireStrike(BossStrike& s, const Context& ctx, Report& report) {
     }
     const BossDef* d = s.boss >= 0 && s.boss < static_cast<int>(bosses_.size()) ? DefOf(bosses_[static_cast<std::size_t>(s.boss)]) : nullptr;
     if (s.damage <= 0.0f || d == nullptr) return;
-    // The element rides on the blow: extra particles wherever an afflicting strike lands.
-    {
+    // The element rides on the blow: extra particles wherever an afflicting strike lands (a Celestial's art has them already).
+    if (!IsCelestialLook(s.look)) {
         const Vector2 mid = s.shape == StrikeShape::Lane ? Add(s.position, Scale(FromAngle(s.angle), s.length * 0.5f)) : s.position;
         const float r = std::min(s.radius, 160.0f);
         if (s.poison > 0.0f) bossvfx::Venom(fx, mid, r * 0.35f, 8);
@@ -822,7 +822,8 @@ void BossSystem::UpdateShots(float dt, const Context& ctx, Report& report) {
         if (s.age <= 0.0f) StampMove(s.boss, s);
         s.age += dt;
         if (const BossDef* owner = s.boss >= 0 && s.boss < static_cast<int>(bosses_.size()) ? DefOf(bosses_[static_cast<std::size_t>(s.boss)]) : nullptr) {
-            bossvfx::ShotTick(*ctx.effects, s, owner->id, dt);
+            if (s.look == BossShot::Look::Crystal) celestialvfx::Trail(*ctx.effects, s, owner->biome, dt);
+            else bossvfx::ShotTick(*ctx.effects, s, owner->id, dt);
         }
         if (s.look == BossShot::Look::Log || s.look == BossShot::Look::Snowball || s.look == BossShot::Look::Icicle ||
             s.look == BossShot::Look::SporePod || s.look == BossShot::Look::Ink || s.look == BossShot::Look::Venom ||

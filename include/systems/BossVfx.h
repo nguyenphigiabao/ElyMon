@@ -16,7 +16,6 @@ void Soil(EffectsSystem& fx, Vector2 at, int count, float speed);  // rock and e
 void Motes(EffectsSystem& fx, Vector2 at, float radius, int count, Color color);
 void Slam(EffectsSystem& fx, Vector2 at, float radius);
 void SpikesRise(EffectsSystem& fx, Vector2 at, float radius, bool sound);
-void Roar(EffectsSystem& fx, Vector2 at, float radius, Color color);
 void Amber(EffectsSystem& fx, Vector2 at, bool broken);
 // Frozen Tundra
 void Snow(EffectsSystem& fx, Vector2 at, float radius, int count, float direction = 0.0f, float spread = 6.2831853f);
@@ -45,7 +44,6 @@ void Foam(EffectsSystem& fx, Vector2 at, float radius, int count);         // wh
 void WaterRing(EffectsSystem& fx, Vector2 at, float from, float to, float life);  // a ripple/shock ring of water
 void Bubbles(EffectsSystem& fx, Vector2 at, float radius, int count);      // bubbles rising and popping
 void InkCloud(EffectsSystem& fx, Vector2 at, float radius, int count);     // dark ink billowing out
-void Spout(EffectsSystem& fx, Vector2 at, float radius, int count);        // a column of water thrown straight up
 // Inferno Highlands (src/systems/InfernoVfx.cpp). Fire is the energy group (flat flame sprites, a little additive
 // light, no ink); molten rock is the solid group (obsidian chips with ink, glowing on the inside).
 void Flames(EffectsSystem& fx, Vector2 at, float radius, int count, float direction = -1.5707963f, float spread = 1.2f);  // flame tongues

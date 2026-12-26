@@ -141,23 +141,6 @@ void SpikesRise(EffectsSystem& fx, Vector2 at, float radius, bool sound) {  // t
     if (sound) fx.Sound("boss/roots", at, 4, 0.9f, 0.06f);
 }
 
-void Roar(EffectsSystem& fx, Vector2 at, float radius, Color color) {
-    for (int i = 0; i < 3; ++i) {
-        VfxShockwave w;
-        w.position = at;
-        w.radiusStart = radius * (0.5f + 0.25f * static_cast<float>(i));
-        w.radiusEnd = radius * (2.6f + 0.7f * static_cast<float>(i));
-        w.thickness = 18.0f;
-        w.color = color;
-        w.alpha = 0.55f - 0.12f * static_cast<float>(i);
-        w.blend = VfxBlend::Additive;
-        w.layer = VfxLayer::Over;
-        w.life = w.maxLife = 0.7f + 0.15f * static_cast<float>(i);
-        fx.Shockwave(w);
-    }
-    fx.Shake(0.55f);
-}
-
 void Amber(EffectsSystem& fx, Vector2 at, bool broken) {
     VfxSpec s;
     s.sprite = VfxSprite::Droplet;

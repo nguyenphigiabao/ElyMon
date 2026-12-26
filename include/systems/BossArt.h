@@ -37,6 +37,14 @@ void Shadows(EffectsSystem&, const BossStrike&, R ramp);
 void Dunes(EffectsSystem&, const BossStrike&, R ramp);
 void Coast(EffectsSystem&, const BossStrike&, R ramp);
 void Inferno(EffectsSystem&, const BossStrike&, R ramp);
+// The Celestials (phase 6, CelestialArt.cpp): `heavy` = Large and Ancient bodies, `move` = the id of the move the blow belongs to.
+void Celestial(EffectsSystem&, const BossStrike&, R ramp, bool heavy, const std::string& move);
+void CelestialTrail(EffectsSystem&, const BossShot&, R ramp, float dt);
+void CelestialBits(EffectsSystem&, Vector2 at, float r, R ramp, int count);
+void CelestialFlare(EffectsSystem&, Vector2 at, float r, R ramp, int bits);
+void VoidStep(EffectsSystem&, Vector2 at, float r, R ramp);
+void SnowCrystal(EffectsSystem&, Vector2 at, float r, float turn, float life);
+void SunShaft(EffectsSystem&, Vector2 at, float r, float lean, R ramp, float life);
 
 inline bool Chance(EffectsSystem& fx, float perSecond, float dt) { return fx.RandomUnit() < perSecond * dt; }
 // One torn crest running outwards inside the band of a ring strike (or a fan of one): the safe middle stays clear.

@@ -7,6 +7,7 @@
 #include <cmath>
 #include <iterator>
 
+#include "core/GameSession.h"
 #include "core/MathUtils.h"
 #include "entities/Pet.h"
 #include "gfx/Shapes.h"
@@ -98,6 +99,81 @@ void WorldRenderer::DrawMythicAura(const Pet& pet, Vector2 ground, float R, floa
     BeginBlendMode(BLEND_ADDITIVE);
     DrawVfxSprite(VfxSprite::SoftGlow, core, R * 2.7f * (0.95f + 0.05f * std::sin(time * 2.6f)), 0.0f, gfx::WithAlpha(RampTone(ramp, 1), 0.17f * heat));
     EndBlendMode();
+}
+
+// Storm Pegasus, Cyclone Wings: a 2D tornado standing upright on its foot, as the old version was (owner, 2026-12-23, 12-26). Drawn
+// over whoever it caught and under the lightning. The body is one sprite in slices, so it snakes; its bands climb, so it turns.
+void WorldRenderer::DrawCyclones(const GameSession& session, float time) {
+    if (!vfxAtlas_.Ready()) return;
+    for (const GroundZone& z : session.Combat().Zones()) {
+        if (z.element != Element::Thunder || z.style != 1 || z.small) continue;
+        const float in = Clamp(z.age / 0.28f, 0.0f, 1.0f), out = Clamp(z.remaining / 0.35f, 0.0f, 1.0f);
+        const float R = z.radius, tall = R * 2.3f / 340.0f * (0.25f + 0.75f * in), wide = R * 2.3f / 340.0f * (0.45f + 0.55f * in) * (0.4f + 0.6f * out);
+        const float shown = std::min(1.0f, in * 2.0f) * out;
+        if (shown <= 0.0f) continue;
+        const Vector2 foot{z.position.x, z.position.y + R * 0.27f};
+        // `h`: 0 at the foot, 1 at the mouth. The outline is the sprite's (tools/gen_thunder_vfx_svg.py, storm_cyclone).
+        const auto middle = [&](float h) { return Vector2{foot.x + R * 0.1f * h * std::sin(time * 3.6f - h * 3.4f), foot.y - h * 306.0f * tall}; };
+        const auto half = [&](float h) { return (12.0f + 92.0f * std::pow(h, 1.5f)) * wide * (1.0f + 0.04f * std::sin(time * 8.0f - h * 7.0f)); };
+        const auto debris = [&](bool front) {  // dragged round and in along a flat oval
+            for (int i = 0; i < 18; ++i) {
+                const float t = std::fmod(time * 0.5f + Hash(3.0f, 7.0f, i), 1.0f), r = R * (1.0f - 0.75f * t);
+                const float a = Hash(5.0f, 11.0f, i) * kTau + time * (2.6f + 3.4f * t);
+                if ((std::sin(a) > 0.0f) != front) continue;
+                const Vector2 p{foot.x + std::cos(a) * r, foot.y + std::sin(a) * r * 0.36f - 60.0f * t * Hash(2.0f, 9.0f, i)};
+                const VfxSprite bit = i % 3 == 0 ? VfxSprite::Leaf : VfxSprite::Debris;
+                DrawVfxSprite(bit, p, R * 0.1f * (0.7f + 0.6f * Hash(4.0f, 6.0f, i)), a * kRadToDeg * 2.0f, gfx::WithAlpha(WHITE, std::sin(kPi * t) * shown));
+            }
+        };
+        DrawVfxSprite(VfxSprite::SoftGlow, foot, R * 0.9f, 0.0f, gfx::WithAlpha(kShade, 0.5f * shown));
+        debris(false);
+        const Rectangle src = vfxAtlas_.Source(VfxSprite::StormCyclone);
+        constexpr int kSlices = 28;
+        const auto edge = [&](int i) { return foot.y + (static_cast<float>(i) / kSlices * 340.0f - 326.0f) * tall; };
+        for (int i = 0; i < kSlices; ++i) {
+            const float h = Clamp((326.0f - (static_cast<float>(i) + 0.5f) / kSlices * 340.0f) / 306.0f, 0.0f, 1.0f);
+            const float w = 220.0f * half(h) / (12.0f + 92.0f * std::pow(h, 1.5f));
+            const Rectangle cut{src.x, src.y + src.height * static_cast<float>(i) / kSlices, src.width, src.height / kSlices};
+            DrawTexturePro(vfxAtlas_.Texture(), cut, {middle(h).x - w * 0.5f, edge(i), w, edge(i + 1) - edge(i)}, {0.0f, 0.0f}, 0.0f, gfx::WithAlpha(WHITE, 0.94f * shown));
+        }
+        // A stroke of wind, thin at both ends, through `at(0..1)`.
+        const auto stroke = [&](const auto& at, float thick, Color c) {
+            constexpr int kPoints = 13;
+            std::array<Vector2, 2 * kPoints> strip;
+            for (int k = 0; k < kPoints; ++k) {
+                const float t = static_cast<float>(k) / (kPoints - 1);
+                const Vector2 d = Normalize(Sub(at(t + 0.02f), at(t - 0.02f))), n = Scale({-d.y, d.x}, 0.5f * thick * std::sqrt(std::sin(kPi * t)) + 0.2f);
+                strip[static_cast<std::size_t>(2 * k)] = Sub(at(t), n);
+                strip[static_cast<std::size_t>(2 * k + 1)] = Add(at(t), n);
+            }
+            DrawTriangleStrip(strip.data(), static_cast<int>(strip.size()), c);
+        };
+        constexpr Color kWind[3] = {{156, 149, 134, 255}, {204, 200, 190, 255}, {238, 233, 218, 255}};
+        // Round the open mouth: torn, never one clean rim.
+        for (int i = 0; i < 7; ++i) {
+            const float a = time * (4.2f + 0.5f * static_cast<float>(i % 3)) + 2.4f * static_cast<float>(i), wide01 = 0.62f + 0.09f * static_cast<float>(i);
+            stroke([&](float t) {
+                const float u = a + 1.9f * t;
+                return Vector2{middle(1.0f).x + std::cos(u) * half(1.0f) * wide01, middle(1.0f).y + std::sin(u) * half(1.0f) * 0.16f * wide01 - 6.0f * t};
+            }, R * (0.03f + 0.006f * static_cast<float>(i % 3)), gfx::WithAlpha(kWind[i % 3], 0.8f * shown));
+        }
+        // Bands of wind wrapped round the front, climbing, their ends flung off the sides; a bright gust races across each.
+        constexpr int kBands = 11;
+        for (int i = 0; i < kBands; ++i) {
+            const float v = Hash(8.0f, 3.0f, i), h = std::fmod((static_cast<float>(i) + 0.4f * v) / kBands + time * 0.5f, 1.0f);
+            const float a = std::min({1.0f, h * 8.0f, (1.0f - h) * 7.0f}) * shown, thick = std::max(3.0f, half(h) * (0.13f + 0.09f * v));
+            const auto band = [&](float from, float to) {
+                return [&, from, to](float t) {
+                    const float u = Lerp(from, to, t), w = half(h);
+                    return Vector2{middle(h).x + u * w, middle(h).y + w * (0.17f * std::sqrt(std::max(0.0f, 1.45f - u * u)) - 0.14f * u)};
+                };
+            };
+            stroke(band(-1.02f - 0.14f * v, 1.16f - 0.1f * v), thick, gfx::WithAlpha(kWind[i % 2], 0.85f * a));
+            const float u = std::fmod(time * 2.1f + 0.37f * static_cast<float>(i), 1.0f) * 2.8f - 1.4f;
+            if (const float l = std::max(-1.05f, u - 0.45f), r = std::min(1.1f, u + 0.45f); r - l > 0.15f) stroke(band(l, r), thick * 0.55f, gfx::WithAlpha(kWind[2], 0.95f * a));
+        }
+        debris(true);
+    }
 }
 
 void WorldRenderer::DrawMythicZone(const GroundZone& z, float fade, float time) {

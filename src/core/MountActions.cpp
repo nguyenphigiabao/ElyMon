@@ -64,10 +64,9 @@ void GameSession::DevMount() {
 }
 
 void GameSession::DevRideKit() {
-    DevCelestialKit();  // Lv 50, hotbar 1-7 = the seven Shop weapons, 8 = Meat
+    DevCelestialKit();  // Lv 50, hotbar 1-7 = the seven Shop weapons, 8 = Meat, 9 = Starfall Glaive
     DevOwnAllPets();    // P swaps to any form at once
     Inventory& inv = player_.Items();
-    inv.Slot(Inventory::kHotbar - 1) = ItemStack{ItemId::StarfallGlaive, 1};  // key 9 (owner 2026-12-22)
     int slot = Inventory::kHotbar;  // the backpack: the two other weapons, then the four sets not worn
     inv.Slot(slot++) = ItemStack{ItemId::SerpentFang, 1};
     inv.Slot(slot++) = ItemStack{ItemId::ExecutionCleaver, 1};

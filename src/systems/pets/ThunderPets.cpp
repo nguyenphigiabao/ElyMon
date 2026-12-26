@@ -651,40 +651,19 @@ void StormPegasus(EffectsSystem& fx, const Cue& c) {
             }
             break;
         case Act::Zone:  // Cyclone Wings (it keeps blowing in Act::Tick, and lashes out: ThunderCycloneLash)
-            Swirl(fx, c.at, s * 1.05f, ramp, {0.9f, 0.45f, 0.95f, 0.4f, 0.5f, 1}, 0.85f, 5, 0.12f);
-            Swirl(fx, c.at, s * 0.6f, ramp, {0.8f, 0.55f, 0.95f, 0.6f, 0.4f, 2}, 0.95f, 4, 0.1f);
             gust(c.at, 0.0f, kTau, s * 0.9f, 9, 0.34f);
             dust(c.at, s * 0.7f, 6);
             Feathers(fx, c.at, 8, 9.0f, s * 0.8f, 0.0f, kTau);
             Forks(fx, c.at, 6, s * 0.8f, 3.4f, ramp, 0.3f);
-            {  // the old standing funnel (owner, 2026-12-23): overlapping frames, swaying, with lightning running down it
-                const int frames = std::max(8, static_cast<int>(std::min(c.time, 5.0f) / 0.1f));
-                for (int i = 0; i < frames; ++i) {
-                    const float t = 0.1f * static_cast<float>(i), open = Clamp(0.6f + t * 2.4f, 0.0f, 1.0f);
-                    VfxSpec v;
-                    v.sprite = S::StormCyclone;
-                    v.layer = VfxLayer::Under;  // the lightning and whoever is caught in it show in front
-                    v.alpha0 = i == 0 ? 0.8f : 0.0f;
-                    v.alpha1 = 0.88f;
-                    v.sizeMin = v.sizeMax = s * 1.08f * open;
-                    v.sizeEnd = 1.03f;
-                    v.speedMin = v.speedMax = 0.0f;
-                    v.randomAngle = false;
-                    v.angle = 0.055f * std::sin(t * 4.2f);
-                    v.mirror = i % 4 >= 2;
-                    v.lifeMin = v.lifeMax = 0.34f;
-                    v.delay = t;
-                    v.essential = true;
-                    fx.Emit(v, Add(c.at, {9.0f * std::sin(t * 5.0f), s * 0.25f}), 1);
-                    if (i % 3 != 1) continue;
-                    Beat beat(fx, t);
-                    if (i % 6 == 1) SkyBolt(fx, Add(c.at, {Rnd(fx, -s * 0.5f, s * 0.5f), s * Rnd(fx, 0.1f, 0.4f)}), 34.0f, R::ThunderbirdAmber, 1.1f);
-                    const Vector2 top = Add(c.at, {Rnd(fx, -s * 0.42f, s * 0.42f), -s * 1.4f}), foot = Add(c.at, {Rnd(fx, -s * 0.12f, s * 0.12f), s * 0.2f});
-                    Arc(fx, top, foot, 6.5f, R::ThunderbirdAmber, 0.24f, Rnd(fx, -0.1f, 0.1f));
-                    if (i % 2 == 0) Arc(fx, Lerp(top, foot, 0.45f), Add(c.at, {(fx.RandomUnit() < 0.5f ? -1.0f : 1.0f) * s * 0.8f, -s * 0.3f}), 4.2f, R::ThunderbirdAmber, 0.22f, 0.12f);
-                    Forks(fx, foot, 4, s * 0.45f, 3.4f, R::ThunderbirdAmber, 0.24f);
-                    Mark(fx, S::SoftGlow, foot, s * 0.6f, 0.0f, RampTone(R::ThunderbirdAmber, 2), 0.16f, VfxLayer::Under, 1.1f, VfxBlend::Additive, 0.45f);
-                }
+            // The funnel itself stands in front of whoever it catches: WorldRenderer::DrawCyclones. Here, the lightning running down it.
+            for (int i = 0; 0.08f + 0.24f * static_cast<float>(i) < std::min(c.time, 5.0f); ++i) {
+                Beat beat(fx, 0.08f + 0.24f * static_cast<float>(i));
+                if (i % 2 == 0) SkyBolt(fx, Add(c.at, {Rnd(fx, -s * 0.5f, s * 0.5f), s * Rnd(fx, 0.1f, 0.4f)}), 34.0f, R::ThunderbirdAmber, 1.1f);
+                const Vector2 top = Add(c.at, {Rnd(fx, -s * 0.42f, s * 0.42f), -s * 1.5f}), foot = Add(c.at, {Rnd(fx, -s * 0.06f, s * 0.06f), s * 0.24f});
+                Arc(fx, top, foot, 6.5f, R::ThunderbirdAmber, 0.24f, Rnd(fx, -0.08f, 0.08f));
+                if (i % 2 == 1) Arc(fx, Lerp(top, foot, 0.45f), Add(c.at, {(fx.RandomUnit() < 0.5f ? -1.0f : 1.0f) * s * 0.8f, -s * 0.3f}), 4.2f, R::ThunderbirdAmber, 0.22f, 0.12f);
+                Forks(fx, foot, 4, s * 0.45f, 3.4f, R::ThunderbirdAmber, 0.24f);
+                Mark(fx, S::SoftGlow, foot, s * 0.6f, 0.0f, RampTone(R::ThunderbirdAmber, 2), 0.16f, VfxLayer::Under, 1.1f, VfxBlend::Additive, 0.45f);
             }
             fx.SoundLoop("thunder/cyclone_loop", c.at, c.time, 3, 0.65f);
             fx.Sound("thunder/cyclone", c.at, 4, 0.9f, 0.1f);
@@ -698,14 +677,14 @@ void StormPegasus(EffectsSystem& fx, const Cue& c) {
             break;
         case Act::Tick:
             if (c.index == 1) {  // the cyclone
-                if (Chance(fx, c, 5.5f)) Swirl(fx, c.at, s * Rnd(fx, 0.7f, 1.02f), ramp, {0.6f, 0.45f, 0.8f, 0.3f, 0.5f, fx.RandomUnit() < 0.5f ? 1 : 2}, 0.9f, 4, 0.12f);
-                if (Chance(fx, c, 14.0f)) {
-                    const float a = Rnd(fx, 0.0f, kTau);
-                    const Vector2 p = At(c.at, a, s * Rnd(fx, 0.6f, 1.05f));
-                    Streak(fx, p, At(p, a + kPi * 0.62f, s * Rnd(fx, 0.35f, 0.55f)), 7.0f, ramp, {0.3f, 0.45f, 0.8f, 0.2f, 0.4f, 2});
+                // seen from the side like the funnel: the wind runs round its foot along a flat oval (no whirlpool on the ground; owner, 2026-12-26)
+                const auto low = [&](float a, float r) { return Vector2{c.at.x + std::cos(a) * r, c.at.y + s * 0.2f + std::sin(a) * r * 0.36f}; };
+                if (Chance(fx, c, 13.0f)) {
+                    const float a = Rnd(fx, 0.0f, kTau), r = s * Rnd(fx, 0.45f, 0.95f);
+                    Streak(fx, low(a, r), low(a + 0.9f, r * 0.86f), 6.0f, ramp, {0.3f, 0.35f, 0.75f, 0.2f, 0.4f, std::sin(a + 0.45f) < 0.0f ? 1 : 2});
                 }
+                if (Chance(fx, c, 9.0f)) Cloud(fx, low(Rnd(fx, 0.0f, kTau), s * Rnd(fx, 0.1f, 0.4f)), s * Rnd(fx, 0.12f, 0.2f), R::Dust, {0.6f, 0.05f, 0.55f, 0.0f, 0.6f, 2}, {Rnd(fx, -50.0f, 50.0f), -22.0f});
                 if (Chance(fx, c, 7.0f)) Arc(fx, Around(fx, c.at, s * 0.4f), Around(fx, c.at, s * 0.9f), 3.0f, ramp, 0.16f, Rnd(fx, -0.2f, 0.2f));
-                if (Chance(fx, c, 3.0f)) Cloud(fx, Around(fx, c.at, s * 0.8f), s * 0.16f, R::Dust, {0.8f, 0.05f, 0.45f, 0.0f, 0.6f, 2}, {0.0f, -40.0f});
                 if (Chance(fx, c, 4.0f)) fx.Sound("thunder/crack", c.at, 2, 0.45f, 0.15f);
                 break;
             }

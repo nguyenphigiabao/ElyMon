@@ -10,7 +10,8 @@ discs; lightning is always branching and jagged, never a straight zig-zag.
   thunder_burst      The flash of a bolt striking (front): a jagged white-hot star of light with forks.
   thunder_claw       Three claw rakes made of lightning, pointing up-right (Raiju claws, Thunder Talons).
   thunder_quill      A storm feather (pointing +X): navy vane, white shaft, lightning crawling over it.
-  storm_cyclone      A storm cyclone (foot at the bottom): spiralling grey-blue bands, dust skirt, bolts inside.
+  storm_cyclone      The body of a standing storm cyclone (foot at the bottom, its mouth on top), dust skirt. The turning
+                     bands and the lightning are drawn live (WorldRenderer::DrawCyclones).
   thunderbird_spirit The Thunderbird (front view, wings spread): white head, golden beak, navy wings veined with
                      lightning, golden-brown underwings, blazing eyes.
   raiju_spirit       The Raiju's face roaring (front view): storm-blue spiked fur, golden lightning marks on the
@@ -255,35 +256,20 @@ def storm_cyclone():
     rng = random.Random(56)
     out = ""
     cx = W / 2
-    # funnel: wide at the top, narrow at the foot (y = H - 14), leaning and twisting
+    # funnel, upright: wide at the top, narrow at the foot (DrawCyclones uses the same outline)
     def half(y):
         t = (H - 14 - y) / (H - 30)
-        return 12 + 92 * t ** 1.25
-    def lean(y):
-        t = (H - 14 - y) / (H - 30)
-        return 14 * math.sin(t * 2.4)
-    pts_l, pts_r = [], []
-    for k in range(24):
-        y = 16 + k * (H - 30) / 23
-        pts_l.append((cx + lean(y) - half(y), y))
-        pts_r.append((cx + lean(y) + half(y), y))
-    out += path(poly(pts_l + pts_r[::-1]), CLOUD[1], ' opacity="0.92"')
-    inner_l = [(x + (cx + lean(y) - x) * 0.3, y) for x, y in pts_l]
-    inner_r = [(x - (x - cx - lean(y)) * 0.3, y) for x, y in pts_r]
-    out += path(poly(inner_l + inner_r[::-1]), CLOUD[2], ' opacity="0.9"')
-    # spiralling bands wrapping round the funnel
-    for k in range(11):
-        y0 = 26 + k * 27
-        h0 = half(y0)
-        band_pts = []
-        for j in range(12):
-            t = j / 11
-            y = y0 + t * 22
-            band_pts.append((cx + lean(y) - half(y) + 2 * half(y) * t, y - 8 * math.sin(t * math.pi)))
-        col = CLOUD[3] if k % 2 == 0 else CLOUD[4]
-        out += stroke(band_pts, col, max(2.0, h0 * 0.09), ' opacity="0.8"')
-    # a bolt flickering inside
-    out += bolt((cx - 30, 40), (cx + 10, 220), rng, 2.4, 2, rough=0.25)
+        return 12 + 92 * t ** 1.5
+    ys = [20 + k * (H - 34) / 23 for k in range(24)]
+
+    def body(k):
+        return poly([(cx - half(y) * k, y) for y in ys] + [(cx + half(y) * k, y) for y in reversed(ys)])
+
+    def mouth(k):
+        return poly([(cx + math.cos(a) * half(20) * k, 20 + math.sin(a) * 15 * k) for a in (i / 40 * math.tau for i in range(40))])
+    out += path(body(1.0), CLOUD[1], ' opacity="0.95"')
+    out += path(body(0.72), CLOUD[2], ' opacity="0.9"')
+    out += path(mouth(1.0), CLOUD[1]) + path(mouth(0.86), CLOUD[0])
     # dust skirt at the foot
     for _ in range(10):
         x = cx + rng.uniform(-60, 60)

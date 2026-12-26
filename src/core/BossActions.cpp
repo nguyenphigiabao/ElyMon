@@ -220,17 +220,19 @@ void GameSession::DevCelestialKit() {
     player_.SetLevel(50);  // clamped to the level cap
     // Owner 2026-12-15: the hotbar holds the seven Shop weapons (melee then ranged) and Meat only - no tools,
     // no bow, no apples. The armour is put on by the caller (Game::WearTestArmor).
+    // Owner 2026-12-26: the ElemenStaff takes the place of the Arcane Staff it evolved from, and starts in hand; the Starfall Glaive is on key 9.
     Inventory& inv = player_.Items();
     const int gold = inv.gold;
     inv = Inventory{};
     inv.gold = gold;
     const WeaponKind order[] = {WeaponKind::Greatsword, WeaponKind::DualDaggers, WeaponKind::Warhammer, WeaponKind::Spear,
-                                WeaponKind::HeavyCrossbow, WeaponKind::ArcaneStaff, WeaponKind::CrystalLauncher};
+                                WeaponKind::HeavyCrossbow, WeaponKind::ElemenStaff, WeaponKind::CrystalLauncher};
     int slot = 0;
     for (WeaponKind w : order) inv.Slot(slot++) = ItemStack{WeaponItem(w), 1};
-    inv.Slot(slot) = ItemStack{ItemId::Meat, GetItemInfo(ItemId::Meat).stack};
+    inv.Slot(slot++) = ItemStack{ItemId::Meat, GetItemInfo(ItemId::Meat).stack};
+    inv.Slot(slot) = ItemStack{ItemId::StarfallGlaive, 1};
     ResetWeapons();
-    SelectSlot(0);
+    SelectSlot(5);
     RefreshHeld();
     SyncGear();
     player_.Heal(player_.MaxHp());

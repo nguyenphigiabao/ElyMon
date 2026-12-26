@@ -5,8 +5,9 @@ rem   kind  = verdant glacial shadow solar tidal magma
 rem   tier  = small (Lv 15-20)  large (Lv 25-30)  ancient (Elite, Lv 35-40)
 rem   level = optional, 1-99 (empty = rolled in the tier's band; below the band the stats stay at the band's floor)
 rem   pet   = optional pet id (empty = pick one on the Starter Select)
-rem   armor = optional starting armour set: leather knight guardian elemental celestial (needs a pet before it)
-rem You: Lv 50; hotbar 1-7 = the seven Shop weapons (hold LMB to charge), 8 = Meat. Your pet: Lv 40 with every skill. In game, N = summon another crystal of the same kind.
+rem   armor = optional starting armour set: leather knight guardian elemental celestial (needs a pet before it; empty = celestial)
+rem You: Lv 50 in Celestial armour; hotbar 1-7 = the Shop weapons (hold LMB to charge), 8 = Meat, 9 = Starfall Glaive. The ElemenStaff is key 6 and
+rem starts in hand: press 6 again = next element (Nature, Fire, Ice, Water, Earth, Lightning, Poison). Your pet: Lv 40 with every skill. In game, N = summon another crystal of the same kind.
 rem K = next armour set (none, Leather, Knight, Royal Guardian, Elemental, Celestial): all four pieces at once, full HP;
 rem the set is put back on after a respawn.
 rem All 30 Base Pets and all 18 Mythical forms are owned: P opens the Pet Collection, Equip swaps at once (no wait, full HP).
@@ -16,11 +17,11 @@ if "%~2"=="" (
     echo Usage:  "Test Celestials.cmd" kind tier [level] [pet] [armor]
     echo   kind  : verdant glacial shadow solar tidal magma
     echo   tier  : small [Lv 15-20]   large [Lv 25-30]   ancient [Elite, Lv 35-40]
-    echo   armor : leather knight guardian elemental celestial
+    echo   armor : leather knight guardian elemental celestial [empty = celestial]
     echo   e.g.   "Test Celestials.cmd" glacial large 28
     echo          "Test Celestials.cmd" magma ancient 40 red_fox
-    echo          "Test Celestials.cmd" magma ancient 40 red_fox celestial
-    echo   In game: K = next armour set, N = another crystal, P = swap pet
+    echo          "Test Celestials.cmd" magma ancient 40 red_fox knight
+    echo   In game: 6 again = next ElemenStaff element, 9 = Starfall Glaive, K = next armour set, N = another crystal, P = swap pet
     pause
     exit /b 1
 )

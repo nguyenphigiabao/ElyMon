@@ -91,7 +91,7 @@ public:
     // Celestial Test (--celestial-test): a crystal of `biome`/`tier` that always wakes, at `level` (0 = its band),
     // just inside its reach; `prepare` = also the Boss Test kit (player Lv 50 + gear, pet Lv 40 with every skill).
     void DevCelestialTest(Biome biome, int tier, int level, bool prepare, World& world);
-    // Celestial Test: the player back to Lv 50 with the sample gear (after a respawn).
+    // Celestial Test: Lv 50, the Shop weapons with the ElemenStaff in hand, Meat, Starfall Glaive (also after a respawn).
     void DevCelestialKit();
     // Boss Test (owner 2026-12-24): every weapon (DevArsenal), all 48 pets, 10 000 Gold, the materials every armour
     // set costs, Meat, Salves and what the boss `id` asks for. Also after a respawn.

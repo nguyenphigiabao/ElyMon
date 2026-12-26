@@ -2445,15 +2445,17 @@ void TestThunderMechanics(const PetDatabase& db) {
     target->position = target->home = Add(centre, {130.0f, 0.0f});
     target->hp = target->maxHp = 100000.0f;
     skills.Cast(pet, SkillSlot::F, centre, player, units, combat, fx);
-    bool cyclone = false;
+    bool cyclone = false, whirlpool = false;
     for (float t = 0.0f; t < 1.2f; t += 0.05f) {
         combat.Update(0.05f, world, units, &pet, fx);
         units.Update(0.05f, world, collision, player, fx);
         for (const SoundCue& cue : fx.TakeSounds()) cyclone = cyclone || std::string(cue.name).rfind("thunder/cyclone", 0) == 0;
+        for (const VfxField& f : fx.Fields()) whirlpool = whirlpool || f.shape == FieldShape::Swirl;
     }
     const float pulled = Distance(target->position, centre);
     Check(pulled < 115.0f && target->hp < 100000.0f && cyclone,
           "Cyclone Wings drags a target toward its centre and hurts it, with the roar of the cyclone (130 -> " + std::to_string(pulled) + ")");
+    Check(!whirlpool, "Cyclone Wings: a standing funnel, no whirlpool seen from above on the ground (owner 2026-12-26)");
 }
 
 // Mythical Venom (2026-12-13): the toxic storm, the Death Stare, Plague Execution, the barrage of heads, the venom
@@ -9476,6 +9478,108 @@ void TestBossEffects() {
     Check(ok && alive && over(fx), "VFX: the bosses' shots and patches trail effects that end");
 }
 
+// The Celestials (VFX overhaul, phase 6): six kinds, six looks, light and heavy. The owner's rules: only the element, nothing
+// liquid or broken on the ground, and what a blow, a rise or a shield draws ends.
+void TestCelestialEffects() {
+    using L = StrikeLook;
+    static const struct { L look; StrikeShape shape; std::vector<int> parts; } kBlows[] = {
+        {L::CrystalSlash, StrikeShape::Cone, {0, 1, 2, 10, 11}}, {L::CrystalBurst, StrikeShape::Circle, {0, 20, 30}}, {L::CrystalSpire, StrikeShape::Circle, {0, 20, 40, 60}},
+        {L::CrystalLane, StrikeShape::Lane, {0}}, {L::CrystalRing, StrikeShape::Ring, {0, 1}}, {L::CrystalStar, StrikeShape::Circle, {0}},
+    };
+    int blows = 0, seen = 0, sane = 0, ended = 0;
+    std::string silent, ground, unsafe, warned, spikes;
+    std::set<int> ramps;
+    const auto over = [](const EffectsSystem& fx) { return fx.AliveParticles() == 0 && fx.Fields().empty() && fx.Breaks().empty() && fx.Bolts().empty(); };
+    const auto good = [](const EffectsSystem& fx) {
+        bool ok = true;
+        for (const VfxField& f : fx.Fields()) ok = ok && std::isfinite(f.position.x + f.position.y + f.rotation + f.a + f.b) && f.size > 0.0f && f.size < 1500.0f && f.life > 0.0f && f.life < 6.0f && f.alpha > 0.0f;
+        for (const Particle& p : fx.Particles()) ok = ok && (!p.alive || (std::isfinite(p.position.x + p.position.y + p.velocity.x) && p.maxLife > 0.0f));
+        return ok;
+    };
+    for (int b = 0; b < 6; ++b) {
+        const Biome biome = static_cast<Biome>(b);
+        const VfxRamp ramp = celestialvfx::Ramp(biome);
+        ramps.insert(static_cast<int>(ramp));
+        for (const auto& k : kBlows) for (int part : k.parts) for (bool heavy : {false, true}) for (int q : {0, 3}) {
+            BossStrike s;
+            s.look = k.look;
+            s.shape = k.shape;
+            s.part = part;
+            s.position = {500.0f, 400.0f};
+            s.angle = 0.4f;
+            s.radius = 220.0f;
+            s.inner = k.shape == StrikeShape::Ring ? 140.0f : 0.0f;
+            s.length = 420.0f;
+            s.half = 60.0f;
+            s.spread = 1.8f;
+            s.damage = 50.0f;
+            const std::string name = std::to_string(b) + " look " + std::to_string(static_cast<int>(k.look)) + " part " + std::to_string(part);
+            EffectsSystem fx;
+            fx.SetQuality(q);
+            bossvfx::art::Celestial(fx, s, ramp, heavy, part == 20 ? "meteor_fall" : "");
+            ++blows;
+            if (k.shape == StrikeShape::Ring) for (const VfxField& f : fx.Fields()) if (f.shape == FieldShape::Front && f.size > s.radius * 0.8f && f.b * 0.9f * f.size < s.inner) unsafe = name;
+            fx.Update(1.0f / 60.0f);
+            if (!fx.Fields().empty() && fx.AliveParticles() > 0) ++seen; else if (silent.empty()) silent = name;
+            bool ok = good(fx);
+            for (int i = 0; i < 300 && !over(fx); ++i) {
+                if (!fx.Breaks().empty()) ground = name;
+                for (const VfxField& f : fx.Fields()) if (f.layer == static_cast<std::uint8_t>(VfxLayer::Ground) && f.shape != FieldShape::Stain) ground = name;
+                for (const Particle& p : fx.Particles()) if (p.alive && ((p.sprite >= VfxSprite::CelestialShardVerdant && p.sprite <= VfxSprite::CelestialSpireMagma) || p.sprite == VfxSprite::IceShard || p.sprite == VfxSprite::Crystal)) spikes = name;
+                fx.Update(1.0f / 30.0f);
+                ok = ok && good(fx);
+            }
+            sane += ok ? 1 : 0;
+            ended += over(fx) ? 1 : 0;
+            s.damage = 0.0f;  // the line a dash is about to take
+            bossvfx::art::Celestial(fx, s, ramp, heavy, "");
+            if (!over(fx)) warned = name;
+        }
+    }
+    Check(blows == 384 && seen == blows, "VFX: every blow of every Celestial shows something, on Low and on Ultra (" + std::to_string(seen) + "/" + std::to_string(blows) + " " + silent + ")");
+    Check(sane == blows && ended == blows, "VFX: the Celestials' effects hold no bad numbers and all end (" + std::to_string(sane) + "/" + std::to_string(ended) + "/" + std::to_string(blows) + ")");
+    Check(ground.empty() && spikes.empty(), "VFX: a Celestial's blow breaks no ground, leaves no liquid and throws no crystal (" + ground + "; " + spikes + ")");
+    Check(unsafe.empty() && warned.empty(), "VFX: a Celestial's ring keeps its safe middle clear, a mere warning does not go off (" + unsafe + "; " + warned + ")");
+    Check(ramps.size() == 6 && ramps.count(static_cast<int>(VfxRamp::White)) == 0, "VFX: every kind of Celestial has colours of its own");
+
+    bool ok = true, alive = true, done = true;  // everything around the fight: waking, rising, bolts, whirlpool, shield, blessing, death
+    for (int b = 0; b < 6; ++b) for (int q : {0, 3}) {
+        const Biome biome = static_cast<Biome>(b);
+        const Vector2 at{300.0f, 300.0f};
+        EffectsSystem fx;
+        fx.SetQuality(q);
+        celestialvfx::Awaken(fx, at, 60.0f, biome);
+        for (int i = 0; i < 180; ++i) {
+            const float t = i / 60.0f;
+            celestialvfx::Rising(fx, at, 40.0f, biome, t, t + 1.0f / 60.0f, 2.8f);
+            BossShot shot;
+            shot.look = BossShot::Look::Crystal;
+            shot.velocity = {300.0f, 80.0f};
+            shot.position = Scale(shot.velocity, t);
+            shot.age = t;
+            shot.life = 4.0f;
+            celestialvfx::Trail(fx, shot, biome, 1.0f / 60.0f);
+            if (i % 6 == 0) {
+                celestialvfx::Charge(fx, at, 40.0f, biome);
+                celestialvfx::Undertow(fx, at, 260.0f, 0.3f * i, (i % 30) / 30.0f, biome);
+            }
+            if (i == 60) celestialvfx::Ward(fx, at, 90.0f, biome, 80.0f);
+            if (i == 70) celestialvfx::Heal(fx, at, 90.0f, biome);
+            if (i == 80) celestialvfx::Blink(fx, at, 40.0f, biome);
+            if (i == 90) celestialvfx::ShardBreak(fx, at, biome);
+            if (i == 100) celestialvfx::Fizzle(fx, at, 60.0f, biome);
+            if (i == 110) celestialvfx::Dissolve(fx, at, 60.0f, biome);
+            if (i == 120) celestialvfx::Shatter(fx, at, 60.0f, biome, true);
+            fx.Update(1.0f / 60.0f);
+            ok = ok && good(fx);
+            alive = alive && fx.AliveParticles() > 0;
+        }
+        for (int i = 0; i < 300 && !over(fx); ++i) fx.Update(1.0f / 30.0f);
+        done = done && over(fx);
+    }
+    Check(ok && alive && done, "VFX: a Celestial's waking, rise, bolts, shield, blessing and death show and end");
+}
+
 void TestPetEffects(const PetDatabase& db) {
     using namespace vfx;
     const Vector2 P{100.0f, 100.0f}, T{300.0f, 140.0f};
@@ -9855,6 +9959,7 @@ int main() {
         TestVfxFoundation();
         TestPetEffects(db);
         TestBossEffects();
+        TestCelestialEffects();
         std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
         return g_failures == 0 ? 0 : 1;
     }
@@ -9874,6 +9979,7 @@ int main() {
     if (mine()) TestVfxFoundation();
     if (mine()) TestPetEffects(db);
     if (mine()) TestBossEffects();
+    if (mine()) TestCelestialEffects();
     if (mine()) TestStatusEffects();
     if (mine()) TestItemsAndPet(db);
     if (mine()) TestEverySkillCasts(db);

@@ -55,8 +55,10 @@ enum class VfxRamp : std::uint8_t {
     StaffNature, StaffFire, StaffIce, StaffWater, StaffEarth, StaffVolt, StaffPoison, HammerGold,
     // Biome bosses: Sub-Boss and Main Boss of each biome (Verdant, Tundra, Shadow, Dunes, Coast, Inferno)
     BossBriar, BossTreant, BossRime, BossFrostwing, BossDusk, BossSpore, BossSandscar, BossColossus, BossReef, BossKraken, BossCinder, BossDragon,
+    // Celestials, in the order of their biomes
+    CelVerdant, CelGlacial, CelShadow, CelSolar, CelTidal, CelMagma,
     // Shared matter
-    Smoke, Steam, Dust, Snow, Foam, White,
+    Smoke, Steam, Dust, Snow, Foam, White, Sunlight,
     Count
 };
 Color RampTone(VfxRamp ramp, int tone);  // tone 0 (dark rim) .. 3 (core)

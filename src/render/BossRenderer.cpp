@@ -14,6 +14,7 @@
 #include "render/WorldRenderer.h"
 #include "systems/BossArt.h"
 #include "systems/BossSystem.h"
+#include "systems/CelestialVfx.h"
 #include "ui/UI.h"
 #include "world/World.h"
 
@@ -525,7 +526,13 @@ void WorldRenderer::DrawBosses(const GameSession& session, float time) {
         if (d->tier == BossTier::Celestial) {
             if (view_.width > 0.0f && !CheckCollisionCircleRec(u->position, d->artRadius * 3.0f, view_)) continue;
             DrawCelestial(b, *d, *u, time);
-            if (u->alive) DrawStatusVisuals(u->status, u->position, u->radius, time, u->iceChillVisual > 0.0f);
+            if (!u->alive) continue;
+            StatusEffects worn = u->status;
+            if (worn.Has(StatusType::Shield)) {  // round its whole body and in its own colours, not the common ice shell at its feet
+                worn.Remove(StatusType::Shield);
+                DrawShield({u->position.x, u->position.y - d->artRadius * 0.9f}, d->artRadius * 1.25f, celestialvfx::Ramp(d->biome), time);
+            }
+            DrawStatusVisuals(worn, u->position, u->radius, time, u->iceChillVisual > 0.0f);
             continue;
         }
         if (d->biome == Biome::ShadowWoods) DrawShadowExtras(b, *d, session, time);

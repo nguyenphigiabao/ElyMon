@@ -9,8 +9,8 @@ tên chiêu, cơ chế, sát thương, hồi chiêu, hitbox, quỹ đạo, AI, l
 | 2 | 30 Base Pet, mọi chiêu | xong, chủ dự án duyệt, commit `2e5bc33` |
 | 3 | 18 Mythical Pet, mọi chiêu | xong 2026-12-23 (§2d), sửa theo góp ý chủ dự án cùng ngày (§2e); chủ dự án duyệt, commit `df60989` |
 | 4 | Vũ khí (trừ Starfall Glaive) | mới làm ElemenStaff và Warhammer theo yêu cầu chủ dự án (2026-12-23), các món khác chưa làm |
-| 5 | Sub-Boss, Main Boss | xong 2026-12-24 (§2f), chờ chủ dự án xem, chưa commit |
-| 6 | Celestial | chưa làm |
+| 5 | Sub-Boss, Main Boss | xong 2026-12-24 (§2f), chủ dự án duyệt, commit `d20a5ed` |
+| 6 | Celestial | xong 2026-12-25 (§2g), chờ chủ dự án xem, chưa commit |
 | 7 | Tích hợp, chỉnh cuối | chưa làm |
 
 ## 1. Nền tảng (Phase 1)
@@ -102,7 +102,7 @@ chất lỏng, không thật và rối. Đã bỏ hết ở 30 Base Pet, ElemenS
 - Mây giông R Cheetah bỏ hai lớp xoáy, còn chín cụm mây chồng nhau.
 - Giữ nguyên: vết vuốt, dấu chân, sọc cháy, mạng nhện, đất vỡ của pet hệ Earth và Polar Bear.
 - `TestPetEffects` chặn việc thêm lại: trên mặt đất, 30 pet chỉ được để vết `Stain`.
-- Boss đổi ở §2f, pet Mythical ở §2d. Celestial chưa làm lại chiêu (giai đoạn 6).
+- Boss đổi ở §2f, pet Mythical ở §2d, Celestial ở §2g.
 
 ## 2d. 18 Mythical Pet (Phase 3, 2026-12-23)
 
@@ -159,7 +159,7 @@ Tất cả chỉ để nhìn: không thêm sát thương, không chặn đườn
 | Kraken | F: chín xúc tu mọc ở vành, gập vào giữa và siết |
 | Thunderbird | R: mây đen dày, phần lớn nằm dưới nhân vật để vẫn đọc được trận đánh, chớp và mưa trong mây |
 | Raiju | R: mỗi chặng có bóng hồn, nổ sét, vết vuốt phát nổ sau 0,6 s; cú kết hút sét vào, ba vết vuốt khổng lồ, tia cuối + chín tia vây quanh |
-| Storm Pegasus | F: vòi rồng 2D dựng đứng, sét vàng chạy dọc thân |
+| Storm Pegasus | F: vòi rồng 2D dựng đứng, sét vàng chạy dọc thân (2026-12-26 làm lại: bỏ xoáy dẹt trên đất, phễu đứng trước mặt người bị cuốn, `WorldRenderer::DrawCyclones`) |
 | World Turtle | R: ba đợt khối địa tầng trồi lên; khối và tường nhỏ hơn đứng lại tới khi đất liền |
 | Gargoyle | R: mỗi chỗ đánh là một cọc đá nhọn lớn và ba cọc nhỏ; cọc nhỏ đứng lại tới khi đất liền |
 | Manticore | R: kim độc rơi xuống cắm lại ~3 s, rỉ độc, một hàng rào kim quanh cú kết |
@@ -197,12 +197,36 @@ Vùng cảnh báo đỏ, khoảng an toàn, lối thoát giữ nguyên hình và
 - **Đất vỡ thật** chỉ ở Sun Hammer của Thorn Colossus. **Băng đứng** chỉ ở Pillars của Frostwing (dùng sprite cột băng đã duyệt cho Frost Wyrm) và, từ 2026-12-25, ở Glacial Dominion của nó (chủ dự án yêu cầu).
 - **Glacial Dominion (2026-12-25):** một mảng băng nguyên khối thay cho vết một tông: `FieldShape::Ice` trong `FieldRenderer.cpp` (tảng băng ba tông phẳng, cạnh sáng / tối, vết nứt trắng, viền gãy thẳng, tuyết ở rìa, vỡ dần theo từng tảng), dựng bằng `kit::IceSheet`, vẽ ở `WorldRenderer::DrawIceSheets` trước lớp `Under` để tinh thể và bàn thờ đứng trên băng. Chỉ Frostwing dùng.
 - **Đòn vòng tròn:** sóng rách nằm trong dải bị trúng, giữa vòng để trống nên vẫn thấy chỗ an toàn (có test).
-- **Ảnh hưởng tới Celestial** (chưa làm lại, giai đoạn 6): các vết để lại trên đất dùng chung với boss nên cũng đổi sang loại mới; bào tử của Celestial Shadow từ xám xanh thành tím.
+- **Ảnh hưởng tới Celestial** (chiêu của chúng làm lại ở §2g): các vết để lại trên đất dùng chung với boss nên cũng đổi sang loại mới; bào tử của Celestial Shadow từ xám xanh thành tím.
 - File SVG cũ của boss không còn dùng vẫn để lại trong `assets/`.
 
 **Kiểm chứng.** Cho bản cũ và bản mới đánh cùng một trận từng khung 1/60 s (12 boss × 170 s, thêm 6 boss lúc nổi giận × 100 s): vị trí, máu, trạng thái, số đòn, đạn, vũng
 giống hệt; mọi âm giống tên, độ to và khung phát; mọi lần rung giống lực và khung. `quills` và `circle` (chỉ có khi boss nổi giận) có thêm
 hai trận riêng, cũng giống hệt. `TestBossEffects` (8 bài) kiểm hình của mọi đòn ở Low và Ultra.
+
+## 2g. 18 Celestial (Phase 6, 2026-12-25)
+
+Hình của mọi đòn ở `src/systems/bosses/CelestialArt.cpp` (mỗi hệ một hàm, một bảng 4 màu `VfxRamp::Cel*`); thức tỉnh, trồi lên, khiên, hồi máu, dịch chuyển, vỡ
+ở `src/systems/CelestialVfx.cpp`. Small, Large và Ancient cùng hệ dùng chung một ngôn ngữ, bậc càng cao đòn càng to và thêm nhịp.
+
+| Hệ | Ngôn ngữ |
+|---|---|
+| Verdant (chiến binh) | lưỡi lá ngọc bích mảnh và nhanh, dây leo quật, bụi lá bung từ đất |
+| Glacial (tank) | nắm đấm nặng, tuyết và sương, tia lạnh làm tuyết rơi dọc đường, bông tuyết khổng lồ ở Absolute Zero và khi dựng khiên |
+| Shadow (sát thủ) | vết cắt mảnh gần đen viền tím, khói tối, khoảng tối khép lại lúc dịch chuyển |
+| Solar (hỗ trợ) | cánh hoa bằng ánh nắng, cột nắng mềm từ trời, sao lấp lánh |
+| Tidal (pháp sư) | sóng xanh thẫm có bọt, dải nước dọc làn, bong bóng, xoáy nước |
+| Magma (đấu sĩ) | cầu lửa nặng, đá cháy, khói, than; thiên thạch chỉ ở Meteor Fall và Cataclysm; dung nham vỏ đen nứt như boss Inferno |
+
+- **Quy tắc của chủ dự án (2026-12-14, 12-23) giữ nguyên:** không cọc hay mảnh pha lê trong chiêu, không đất vỡ, không mảng lỏng dưới đất, không vòng tròn. Mảnh pha lê chỉ bay khi thân Celestial vỡ; đạn vẫn là mảnh pha lê, có đuôi sáng.
+- **Tidal không để lại vết trên đất:** vết ẩm trên cát sáng trông như muội than.
+- **Trồi lên** giữ nguyên nhịp, vết nứt, đất bắn, hố đất, âm, thời gian; chỉ phần nguyên tố bùng ra là mới. **Vỡ:** nổ từ giữa thân, đúng cỡ thân (trước ở ngang chân).
+- **Khiên và hồi máu** của Celestial ôm trọn thân theo màu của hệ (trước chỉ ở ngang chân).
+- **Ảnh hưởng kèm:** khiên của bộ giáp Celestial của người chơi dùng chung hình khiên nên cũng đổi.
+- Xoá các hàm cũ không còn ai gọi: `bossvfx::Roar(màu)`, `bossvfx::Spout`.
+
+**Kiểm chứng.** Bản cũ và bản mới đánh cùng 18 trận từng khung: vị trí, máu, trạng thái, chiêu, mọi âm, mọi lần rung giống hệt. `TestCelestialEffects` (6 bài): mọi đòn
+của 6 hệ ở Low và Ultra có hình, hết sạch, không số hỏng, không pha lê, không đất vỡ, không mảng lỏng, giữa vòng để trống. FPS: không khoá, Ultra, cắm sạc, đo xen kẽ bản cũ và mới, mỗi lượt 9 s: Ancient Magma ~545 → ~540, Large Tidal ~659 → ~631; khung chậm nhất của bản mới 4,4 ms, không khung nào quá 16,7 ms.
 
 ## 3. Gameplay
 
@@ -214,7 +238,7 @@ thêm: ghi tên pet vào vùng (`GroundZone::signature`, chỉ để vẽ) và g
 - Test: `TestVfxFoundation`, `TestPetEffects` (mọi chiêu của 30 Base Pet và 18 Mythical ở Low và Ultra: có hình, không số hỏng, hết sạch trong 9 s, Mythical 14 s);
   chạy riêng `ELYMON_TEST_ONLY=vfx`.
 - `--lab-sheet <pet,pet|Fire|all> <thư mục>`: một ảnh cho mỗi pet, 5 hàng B Q E F R × 4 thời điểm. Kèm được `--lab-quality 0..3`, `--time night`.
-- `--boss-sheet <boss> <chiêu,chiêu|all> <thư mục>`: một ảnh mỗi boss, mỗi hàng một chiêu × 4 thời điểm (lúc cảnh báo, rồi +4, +16, +40 khung; `--shot-frame a,b,c` đổi ba mốc sau). Ô đen ở cột cảnh báo là lỗi của công cụ chụp, không phải của game.
+- `--boss-sheet <boss> <chiêu,chiêu|all> <thư mục>` (nhận cả Celestial, ví dụ `celestial_magma_large`): một ảnh mỗi boss, mỗi hàng một chiêu × 4 thời điểm (lúc cảnh báo, rồi +4, +16, +40 khung; `--shot-frame a,b,c` đổi ba mốc sau). Ô đen ở cột cảnh báo là lỗi của công cụ chụp, không phải của game.
 - `--shot-frame 205,225,300`: nhiều ảnh trong một lần chạy, mỗi ảnh lưu `<tên>_<khung>.png`.
 - VFX Lab phím V: 12 hình đầu (chưa có Lava), đất vỡ, vật ném cạnh nhau.
 - Đo và ảnh: xem mục đầu của `docs/PROGRESS.md`.

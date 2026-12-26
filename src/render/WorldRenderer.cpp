@@ -415,6 +415,7 @@ void WorldRenderer::Render(const World& world, const CameraController& camera, c
     if (scene.session != nullptr) DrawNpcs(*scene.session, time, true);
     ELYMON_PROF_DRAW(Vfx);
     if (scene.session != nullptr) DrawNovaBlast(*scene.session, false);
+    if (scene.session != nullptr) DrawCyclones(*scene.session, time);
     if (scene.session != nullptr) DrawProjectiles(*scene.session, time);
     if (scene.session != nullptr) DrawBossShots(*scene.session, time);
     if (scene.effects != nullptr) {

@@ -1,13 +1,14 @@
-// Celestial Crystal System (2026-12-13, reworked 2026-12-14): presentation of the crystals and their guardians.
-// Blows show only the biome's elemental power (leaves and vines, snow and frost, gloom, sunlight, water, fire and
-// lava), earth thrown up and torn ground - no crystal spires, never a plain ring or disc. Crystal shards only fly
-// when a Celestial's own body shatters.
+// Celestial Crystal System (2026-12-13, reworked 2026-12-14): presentation of the crystals and their guardians: how one
+// wakes, rises, mends, wards and dies, with every sound and shake. The pictures of its blows are in bosses/CelestialArt.cpp
+// (VFX Overhaul phase 6, 2026-12-25). Only the biome's elemental power, no crystal spires, never a plain ring or disc;
+// crystal shards only fly when a Celestial's own body shatters.
 #include "systems/CelestialVfx.h"
 
 #include <algorithm>
 #include <cmath>
 
 #include "core/MathUtils.h"
+#include "systems/BossArt.h"
 #include "systems/BossSystem.h"
 #include "systems/BossVfx.h"
 #include "systems/EffectsSystem.h"
@@ -15,6 +16,8 @@
 namespace elymon::celestialvfx {
 
 using namespace elymon::math;
+namespace art = bossvfx::art;
+namespace kit = vfx::kit;
 
 namespace {
 int Index(Biome b) { return std::clamp(static_cast<int>(b), 0, 5); }
@@ -44,98 +47,6 @@ void Shards(EffectsSystem& fx, Vector2 at, Biome b, int count, float speed, floa
     fx.Emit(s, at, count);
 }
 
-// Light of the crystal (additive glow + four-point glints).
-void Light(EffectsSystem& fx, Vector2 at, Biome b, float radius, float life, int glints, VfxLayer layer = VfxLayer::Over) {
-    const Tint t = Of(b);
-    VfxSpec g;
-    g.sprite = VfxSprite::SoftGlow;
-    g.blend = VfxBlend::Additive;
-    g.layer = layer;
-    g.color0 = g.color1 = t.glow;
-    g.color2 = t.mid;
-    g.alpha0 = 0.55f;
-    g.alpha1 = 0.3f;
-    g.sizeMin = g.sizeMax = radius;
-    g.sizeEnd = 1.3f;
-    g.speedMin = g.speedMax = 0.0f;
-    g.lifeMin = g.lifeMax = life;
-    g.essential = true;
-    fx.Emit(g, at, 1);
-    if (glints <= 0) return;
-    VfxSpec s;
-    s.sprite = VfxSprite::Star4;
-    s.blend = VfxBlend::Additive;
-    s.layer = layer;
-    s.color0 = WHITE;
-    s.color1 = t.light;
-    s.color2 = t.glow;
-    s.sizeMin = 6.0f;
-    s.sizeMax = 13.0f;
-    s.sizeEnd = 0.3f;
-    s.popIn = 0.2f;
-    s.speedMin = 20.0f;
-    s.speedMax = radius * 1.4f;
-    s.lifeMin = 0.3f;
-    s.lifeMax = 0.6f;
-    s.spawnRadius = radius * 0.4f;
-    s.drag = 3.0f;
-    fx.Emit(s, at, glints);
-}
-
-void Streaks(EffectsSystem& fx, Vector2 at, Biome b, int count, float speed, float direction, float spread, float spawn) {
-    const Tint t = Of(b);
-    VfxSpec s;
-    s.sprite = VfxSprite::Spark;
-    s.blend = VfxBlend::Additive;
-    s.color0 = WHITE;
-    s.color1 = t.light;
-    s.color2 = t.mid;
-    s.sizeMin = 3.0f;
-    s.sizeMax = 6.0f;
-    s.speedMin = speed * 0.5f;
-    s.speedMax = speed;
-    s.direction = direction;
-    s.spread = spread;
-    s.alignToVelocity = true;
-    s.stretch = 0.03f;
-    s.lifeMin = 0.18f;
-    s.lifeMax = 0.34f;
-    s.drag = 4.0f;
-    s.spawnRadius = spawn;
-    s.essential = true;
-    fx.Emit(s, at, count);
-}
-
-// Cracked, glowing ground where a heavy blow landed: jagged cracks running out from it (decals, they fade).
-void Scar(EffectsSystem& fx, Vector2 at, float radius, Biome b, float life = 2.2f) {
-    const Tint t = Of(b);
-    const int n = 3 + static_cast<int>(fx.RandomUnit() * 2.0f);
-    const float turn = fx.RandomUnit() * kTau;
-    for (int i = 0; i < n; ++i) {
-        const float a = turn + kTau * (static_cast<float>(i) + 0.5f * fx.RandomUnit()) / static_cast<float>(n);
-        const float length = radius * (0.8f + 0.5f * fx.RandomUnit());
-        VfxDecal d;
-        d.sprite = VfxSprite::SeismicCrack;
-        d.position = Add(at, Scale(FromAngle(a), length * 0.5f));
-        d.size = length * 0.25f;
-        d.rotation = a;
-        d.color = Color{196, 176, 156, 255};
-        d.alpha = 0.85f;
-        d.life = d.maxLife = life;
-        fx.Decal(d);
-    }
-    VfxDecal g;
-    g.sprite = VfxSprite::SoftGlow;
-    g.blend = VfxBlend::Additive;
-    g.position = at;
-    g.size = radius * 0.7f;
-    g.color = t.glow;
-    g.alpha = 0.32f;
-    g.life = g.maxLife = life * 0.45f;
-    fx.Decal(g);
-}
-
-const char* SlashSound(bool heavy) { return heavy ? "celestial/smash" : "celestial/slash"; }
 }  // namespace
 
 Tint Of(Biome biome) {
@@ -149,6 +60,7 @@ Tint Of(Biome biome) {
     }
 }
 
+VfxRamp Ramp(Biome b) { return static_cast<VfxRamp>(static_cast<int>(VfxRamp::CelVerdant) + Index(b)); }
 
 namespace {
 const Color kSoil{112, 86, 62, 255};
@@ -230,115 +142,13 @@ void SoilFall(EffectsSystem& fx, Vector2 from, float spawn, int count) {
     fx.Emit(s, from, count);
 }
 
-// A rolling cloud of earth dust (rises slowly, hangs, settles).
+// A rolling cloud of earth dust: it is thrown wide, hangs and settles.
 void Plume(EffectsSystem& fx, Vector2 at, float radius, int count) {
-    VfxSpec s;
-    s.sprite = VfxSprite::DustCloud;
-    s.color0 = Color{196, 176, 146, 255};
-    s.color1 = Color{170, 150, 120, 255};
-    s.color2 = Color{140, 124, 100, 255};
-    s.alpha0 = 0.8f;
-    s.alpha1 = 0.55f;
-    s.sizeMin = radius * 0.35f;
-    s.sizeMax = radius * 0.6f;
-    s.sizeEnd = 1.9f;
-    s.popIn = 0.15f;
-    s.speedMin = radius * 0.4f;
-    s.speedMax = radius * 1.4f;
-    s.lifeMin = 1.0f;
-    s.lifeMax = 1.7f;
-    s.drag = 2.6f;
-    s.gravity = -18.0f;
-    s.spawnRadius = radius * 0.4f;
-    s.essential = true;
-    fx.Emit(s, at, count);
-}
-
-// The biome's power breaking out (aimed when `spread` < tau): only the element, never crystal.
-void Power(EffectsSystem& fx, Vector2 at, float r, Biome b, int n, float dir = 0.0f, float spread = kTau) {
-    const Tint t = Of(b);
-    const int m = std::max(2, n / 3);
-    switch (b) {
-        case Biome::FrozenTundra:
-            bossvfx::Snow(fx, at, r, n, dir, spread);
-            bossvfx::IceBurst(fx, at, r * 0.45f, m);
-            bossvfx::FrostMotes(fx, at, r * 0.6f, m);
-            break;
-        case Biome::ShadowWoods:
-            bossvfx::Shadow(fx, at, r, n, dir, spread);
-            bossvfx::Spores(fx, at, r * 0.6f, m, t.glow);
-            break;
-        case Biome::GoldenDunes:
-            bossvfx::Motes(fx, at, r, n, t.glow);
-            bossvfx::SandSpray(fx, at, dir, spread, m, r * 2.2f);
-            bossvfx::HeatHaze(fx, at, r * 0.6f, m);
-            Streaks(fx, at, b, m, r * 3.5f, dir, spread, r * 0.2f);  // sun rays
-            break;
-        case Biome::AzureCoast:
-            bossvfx::Splash(fx, at, r, n, dir, spread);
-            bossvfx::Foam(fx, at, r * 0.7f, m);
-            bossvfx::Bubbles(fx, at, r * 0.5f, m);
-            break;
-        case Biome::InfernoHighlands:
-            bossvfx::Flames(fx, at, r * 0.6f, n / 2 + 1, spread < kTau ? dir : -kPi * 0.5f, std::min(spread, 1.6f));
-            bossvfx::Cinders(fx, at, r, n);
-            bossvfx::MagmaChunks(fx, at, m, r * 2.6f, dir, spread);
-            bossvfx::AshSmoke(fx, at, r * 0.5f, m);
-            break;
-        default:
-            bossvfx::Leaves(fx, at, r, n, dir, spread);
-            bossvfx::Motes(fx, at, r * 0.6f, m, t.glow);
-            bossvfx::Splinters(fx, at, m, r * 2.4f);
-            break;
+    for (int i = 0; i < count; ++i) {
+        const float a = kTau * (static_cast<float>(i) + fx.RandomUnit()) / static_cast<float>(count);
+        kit::Cloud(fx, Add(at, Scale(FromAngle(a), radius * (0.3f + 0.5f * fx.RandomUnit()))), radius * (0.38f + 0.2f * fx.RandomUnit()), VfxRamp::Dust,
+                   {1.0f + 0.7f * fx.RandomUnit(), 0.0f, 0.75f, 0.0f, 0.65f, i % 3 == 0 ? 2 : 1}, {std::cos(a) * radius * 1.3f, std::sin(a) * radius - 24.0f});
     }
-}
-
-// The element bursting up out of the ground at one spot (what used to be a crystal spire).
-void Eruption(EffectsSystem& fx, Vector2 at, float r, Biome b, bool big) {
-    const Tint t = Of(b);
-    const int k = big ? 2 : 1;
-    switch (b) {
-        case Biome::FrozenTundra:
-            bossvfx::Snow(fx, at, r * 0.5f, 10 * k, -kPi * 0.5f, 1.4f);
-            bossvfx::IceBurst(fx, at, r * 0.7f, 8 * k);
-            bossvfx::Frost(fx, at, r * 0.9f);
-            break;
-        case Biome::ShadowWoods:
-            bossvfx::Shadow(fx, at, r * 0.6f, 14 * k, -kPi * 0.5f, 1.0f);
-            bossvfx::Spores(fx, at, r * 0.5f, 6 * k, t.glow);
-            bossvfx::Motes(fx, at, r * 0.5f, 6 * k, t.glow);
-            break;
-        case Biome::GoldenDunes:  // a shaft of sunlight strikes down
-            Streaks(fx, Sub(at, Vector2{0.0f, r * 2.2f}), b, 10 * k, r * 7.0f, kPi * 0.5f, 0.25f, r * 0.25f);
-            Light(fx, at, b, r * 0.8f, 0.35f, 4 * k);
-            bossvfx::Motes(fx, at, r * 0.6f, 8 * k, t.glow);
-            bossvfx::HeatHaze(fx, at, r * 0.6f, 3 * k);
-            break;
-        case Biome::AzureCoast:
-            bossvfx::Spout(fx, at, r * 0.6f, 14 * k);
-            bossvfx::Splash(fx, at, r * 0.6f, 8 * k);
-            bossvfx::Foam(fx, at, r * 0.8f, 5 * k);
-            break;
-        case Biome::InfernoHighlands:
-            bossvfx::LavaBurst(fx, at, r * 0.6f, 10 * k);
-            bossvfx::Flames(fx, at, r * 0.5f, 6 * k);
-            bossvfx::AshSmoke(fx, at, r * 0.5f, 3 * k);
-            bossvfx::Scorched(fx, at, r * 0.8f, 3.0f);
-            break;
-        default:
-            bossvfx::VineBind(fx, at, r * 0.7f);
-            bossvfx::Leaves(fx, at, r * 0.4f, 10 * k, -kPi * 0.5f, 1.6f);
-            bossvfx::Motes(fx, at, r * 0.5f, 5 * k, t.glow);
-            break;
-    }
-}
-
-// Ground hurt by a blow: cracks, plus the element's own mark (rime, scorch, foam).
-void Ground(EffectsSystem& fx, Vector2 at, float r, Biome b, float life = 2.2f) {
-    Scar(fx, at, r, b, life);
-    if (b == Biome::FrozenTundra) bossvfx::Frost(fx, at, r * 0.8f);
-    else if (b == Biome::InfernoHighlands) bossvfx::Scorched(fx, at, r * 0.8f, life);
-    else if (b == Biome::AzureCoast) bossvfx::Foam(fx, at, r * 0.6f, 4);
 }
 
 // A jagged crack running out from `from` along `angle` (the sprite is twice as long as it is tall).
@@ -356,130 +166,61 @@ void Crack(EffectsSystem& fx, Vector2 from, float angle, float length, float lif
 }
 }  // namespace
 
-void Element(EffectsSystem& fx, Vector2 at, float radius, Biome biome, int count) {
-    switch (biome) {
-        case Biome::FrozenTundra:
-            bossvfx::Snow(fx, at, radius, count);
-            bossvfx::IceBurst(fx, at, radius * 0.5f, std::max(2, count / 3));
-            break;
-        case Biome::ShadowWoods: bossvfx::Shadow(fx, at, radius, count); break;
-        case Biome::GoldenDunes:
-            bossvfx::Motes(fx, at, radius, count, Of(biome).glow);
-            bossvfx::SandSpray(fx, at, 0.0f, kTau, std::max(2, count / 2), radius * 2.0f);
-            break;
-        case Biome::AzureCoast:
-            bossvfx::Splash(fx, at, radius, count);
-            bossvfx::Foam(fx, at, radius * 0.7f, std::max(2, count / 3));
-            break;
-        case Biome::InfernoHighlands:
-            bossvfx::Cinders(fx, at, radius, count);
-            bossvfx::Flames(fx, at, radius * 0.6f, std::max(2, count / 3));
-            break;
-        default: bossvfx::Leaves(fx, at, radius, count); break;
-    }
-}
+void Element(EffectsSystem& fx, Vector2 at, float radius, Biome biome, int count) { art::CelestialBits(fx, at, radius, Ramp(biome), count); }
 
-void Impact(EffectsSystem& fx, const BossStrike& k, Biome b, bool heavy) {
-    const float r = k.radius;
+void Trail(EffectsSystem& fx, const BossShot& shot, Biome biome, float dt) { art::CelestialTrail(fx, shot, Ramp(biome), dt); }
+
+void Impact(EffectsSystem& fx, const BossStrike& k, Biome b, bool heavy, const std::string& move) {
+    art::Celestial(fx, k, Ramp(b), heavy, move);
     switch (k.look) {
-        case StrikeLook::CrystalSlash: {
-            // The blow sweeps the cone: the element pours along it, energy streaks fly with it.
-            const Vector2 tip = Add(k.position, Scale(FromAngle(k.angle), r * 0.6f));
-            Power(fx, tip, r * 0.35f, b, heavy ? 16 : 9, k.angle, k.spread);
-            Streaks(fx, tip, b, heavy ? 14 : 8, r * 4.0f, k.angle, k.spread * 0.9f, r * 0.15f);
-            Light(fx, tip, b, r * 0.45f, 0.25f, heavy ? 6 : 3);
-            if (heavy) {
-                Ground(fx, tip, r * 0.5f, b);
-                Earth(fx, tip, r * 0.25f, 6, 380.0f);
-                fx.Shake(0.22f);
-            }
-            fx.Sound(SlashSound(heavy), k.position, 4, 1.0f, 0.05f);
+        case StrikeLook::CrystalSlash:
+            if (heavy) fx.Shake(0.22f);
+            fx.Sound(heavy ? "celestial/smash" : "celestial/slash", k.position, 4, 1.0f, 0.05f);
             break;
-        }
-        case StrikeLook::CrystalBurst: {
-            Light(fx, k.position, b, r * 0.8f, 0.35f, 10, VfxLayer::Top);
-            Power(fx, k.position, r * 0.7f, b, heavy ? 24 : 16);
-            Earth(fx, k.position, r * 0.4f, heavy ? 12 : 8, r * 3.2f);
-            bossvfx::Dust(fx, k.position, r * 0.5f, heavy ? 8 : 5);
-            Ground(fx, k.position, r * 0.8f, b);
+        case StrikeLook::CrystalBurst:
             fx.Shake(heavy ? 0.35f : 0.22f);
             fx.Sound("celestial/burst", k.position, 4, 1.0f, 0.06f);
             break;
-        }
-        case StrikeLook::CrystalSpire: {
-            // The element bursts up out of the ground under the target.
-            Eruption(fx, k.position, r, b, false);
-            Earth(fx, k.position, r * 0.3f, 7, r * 3.4f, 1.6f);
-            Light(fx, Sub(k.position, Vector2{0.0f, r * 0.4f}), b, r * 0.5f, 0.3f, 4);
-            Ground(fx, k.position, r * 0.7f, b, 1.8f);
+        case StrikeLook::CrystalSpire:
             fx.Shake(0.14f);
             fx.Sound("celestial/spire", k.position, 4, 0.9f, 0.07f);
             break;
-        }
-        case StrikeLook::CrystalLane: {
-            const Vector2 f = FromAngle(k.angle);
-            const int n = std::max(3, static_cast<int>(k.length / 70.0f));
-            for (int i = 0; i < n; ++i) {
-                const float t = (static_cast<float>(i) + 0.5f) / static_cast<float>(n);
-                const Vector2 p = Add(k.position, Scale(f, k.length * t));
-                Streaks(fx, p, b, 3, 700.0f, k.angle, 0.35f, k.half * 0.4f);
-                if (i % 2 == 0) Power(fx, p, k.half * 0.6f, b, 4, k.angle, 0.8f);
-            }
-            Light(fx, Add(k.position, Scale(f, k.length)), b, k.half * 2.2f, 0.3f, 5);
-            fx.Sound("celestial/beam", k.position, 4, 1.0f, 0.06f);
-            break;
-        }
-        case StrikeLook::CrystalRing: {
-            // The element breaks out of the ground all along the ring, thrown outwards (the gap inside is safe).
-            const float mid = (k.radius + k.inner) * 0.5f;
-            const int n = std::clamp(static_cast<int>(mid * kTau / 120.0f), 6, 26);
-            for (int i = 0; i < n; ++i) {
-                const float a = kTau * static_cast<float>(i) / static_cast<float>(n) + k.seed;
-                const Vector2 p = Add(k.position, Scale(FromAngle(a), mid));
-                Power(fx, p, (k.radius - k.inner) * 0.3f, b, 4, a, 1.1f);
-                if (i % 3 == 0) Earth(fx, p, 10.0f, 3, 300.0f);
-                if (i % 2 == 0) Crack(fx, p, a, (k.radius - k.inner) * 0.8f, 1.6f);
-            }
+        case StrikeLook::CrystalLane: fx.Sound("celestial/beam", k.position, 4, 1.0f, 0.06f); break;
+        case StrikeLook::CrystalRing:
             fx.Shake(heavy ? 0.3f : 0.2f);
             fx.Sound("celestial/ring", k.position, 5, 1.0f, 0.08f);
             break;
-        }
-        case StrikeLook::CrystalStar: {
-            // Leap landings and the Ancients' signature blows: the element erupts at the centre and breaks out
-            // round it, earth is thrown up, the ground is left torn.
-            Eruption(fx, k.position, r * 0.9f, b, true);
-            const int n = 7;
-            for (int i = 0; i < n; ++i) {
-                const float a = kTau * static_cast<float>(i) / static_cast<float>(n) + k.seed;
-                Power(fx, Add(k.position, Scale(FromAngle(a), r * 0.55f)), r * 0.25f, b, 5, a, 0.9f);
-            }
-            Light(fx, k.position, b, r * 1.1f, 0.4f, 14, VfxLayer::Top);
-            Earth(fx, k.position, r * 0.45f, 18, r * 3.4f);
-            Plume(fx, k.position, r * 0.8f, 6);
-            Ground(fx, k.position, r, b, 3.0f);
+        case StrikeLook::CrystalStar:
             fx.Shake(heavy ? 0.5f : 0.35f);
             fx.Sound("celestial/star", k.position, 5, 1.0f, 0.08f);
             break;
-        }
         default: break;
     }
 }
 
 void ShardBreak(EffectsSystem& fx, Vector2 at, Biome b) {
-    Power(fx, at, 18.0f, b, 6);
-    Light(fx, at, b, 26.0f, 0.18f, 2);
+    art::CelestialFlare(fx, at, 30.0f, Ramp(b), 6);
     fx.Sound("celestial/shard", at, 3, 0.8f, 0.05f);
+}
+
+// The water a whirlpool is pulling in, at one point of it: `along` = 0 (the middle) .. 1 (its edge).
+void Undertow(EffectsSystem& fx, Vector2 at, float radius, float angle, float along, Biome b) {
+    const float far = radius * along;
+    const Vector2 from = Add(at, Scale(FromAngle(angle), far)), to = Add(at, Scale(FromAngle(angle + 0.7f), far * 0.74f));
+    const bool foam = fx.RandomUnit() < 0.35f;
+    kit::Streak(fx, from, to, 6.0f + 6.0f * along, foam ? VfxRamp::Foam : Ramp(b), {0.5f, 0.1f, 0.75f, 0.1f, 0.35f, 1});
+    kit::Drift(fx, foam ? VfxSprite::WaterShield : VfxSprite::Droplet, from, 1, {5.0f, 190.0f, angle + kPi * 0.8f, 0.4f, 0.0f, 0.8f, 0.7f, 12.0f, 0.0f, WHITE, false, 2});
+    if (fx.RandomUnit() < 0.08f) kit::Swirl(fx, at, radius * 0.8f, Ramp(b), {0.9f, 0.1f, 0.6f, 0.2f, 0.6f, 1}, 1.0f, 4, 0.1f);
 }
 
 void Awaken(EffectsSystem& fx, Vector2 at, float radius, Biome b) {
     // The crystal breaks open: its light pours out and up, the element floods out of it, the rock bed under it
     // is thrown apart (what is left is torn ground, drawn by the renderer).
-    Light(fx, Sub(at, Vector2{0.0f, radius * 0.6f}), b, radius * 1.4f, 0.6f, 18, VfxLayer::Top);
-    Streaks(fx, at, b, 18, radius * 8.0f, -kPi * 0.5f, 1.0f, radius * 0.3f);
-    Power(fx, Sub(at, Vector2{0.0f, radius * 0.4f}), radius, b, 22);
+    const VfxRamp ramp = Ramp(b);
+    art::CelestialFlare(fx, Sub(at, Vector2{0.0f, radius * 0.4f}), radius * 1.5f, ramp, 20);
+    kit::Geyser(fx, at, radius * 3.0f, ramp, 7, 1.3f, {0.6f, 0.45f, 0.95f, 0.8f, 0.5f, 2});
     Earth(fx, at, radius * 0.4f, 14, radius * 6.0f);
-    bossvfx::Dust(fx, at, radius, 8);
-    Plume(fx, at, radius, 4);
+    Plume(fx, at, radius, 6);
     fx.Shake(0.3f);
     fx.Sound("celestial/awaken", at, 5, 1.0f);
 }
@@ -500,8 +241,8 @@ void Rising(EffectsSystem& fx, Vector2 at, float radius, Biome b, float before, 
         const Vector2 p = Add(at, Scale(FromAngle(a), reach * 0.7f));
         bossvfx::Dust(fx, p, radius * 0.3f, 3);
         Pebbles(fx, p, radius * 0.6f, 6);
-        Light(fx, p, b, radius * 0.35f, 0.5f, 2, VfxLayer::Under);
-        Element(fx, p, radius * 0.3f, b, 3);
+        kit::Flash(fx, p, radius * 0.4f, Ramp(b), 0.3f);  // its light, down there
+        Element(fx, p, radius * 0.3f, b, 5);
         fx.Shake(0.14f + 0.07f * static_cast<float>(i));
         fx.Sound("quake/crack", p, 4, 0.7f + 0.1f * static_cast<float>(i), 0.08f);
     }
@@ -511,10 +252,9 @@ void Rising(EffectsSystem& fx, Vector2 at, float radius, Biome b, float before, 
     // 2. It breaks the surface: earth and stones thrown up, a cloud of dust, its element bursting out.
     if (crossed(breach)) {
         Earth(fx, at, radius * 0.45f, 26, radius * 7.5f);
-        Plume(fx, at, radius * 1.2f, 8);
-        bossvfx::Dust(fx, at, radius * 0.9f, 12);
-        Power(fx, Sub(at, Vector2{0.0f, radius * 0.3f}), radius * 0.9f, b, 20);
-        Light(fx, Sub(at, Vector2{0.0f, radius * 0.5f}), b, radius * 1.2f, 0.45f, 10, VfxLayer::Top);
+        kit::Front(fx, at, radius * 2.3f, VfxRamp::Dust, {0.7f, 0.0f, 0.85f, 0.0f, 0.7f, 1}, 0.0f, 0.0f, 0.5f);
+        Plume(fx, at, radius * 1.3f, 10);
+        art::CelestialFlare(fx, Sub(at, Vector2{0.0f, radius * 0.3f}), radius * 1.35f, Ramp(b), 20);
         fx.Shake(0.55f);
         fx.Sound("quake/boulder", at, 5, 1.0f);
         fx.Sound("celestial/burst", at, 4, 0.8f, 0.05f);
@@ -544,124 +284,67 @@ void Rising(EffectsSystem& fx, Vector2 at, float radius, Biome b, float before, 
 
 void Fizzle(EffectsSystem& fx, Vector2 at, float radius, Biome b) {
     // Nothing answers: the light sinks back into the crystal, a wisp of its element drifts off.
-    const Tint t = Of(b);
-    VfxSpec s;
-    s.sprite = VfxSprite::Smoke;
-    s.color0 = s.color1 = Color{static_cast<unsigned char>(t.light.r / 2 + 100), static_cast<unsigned char>(t.light.g / 2 + 100),
-                                static_cast<unsigned char>(t.light.b / 2 + 100), 255};
-    s.color2 = t.mid;
-    s.alpha0 = 0.5f;
-    s.alpha1 = 0.3f;
-    s.sizeMin = 10.0f;
-    s.sizeMax = 18.0f;
-    s.sizeEnd = 1.8f;
-    s.speedMin = 10.0f;
-    s.speedMax = 40.0f;
-    s.gravity = -30.0f;
-    s.lifeMin = 0.7f;
-    s.lifeMax = 1.2f;
-    s.spawnRadius = radius * 0.5f;
-    fx.Emit(s, Sub(at, Vector2{0.0f, radius * 0.5f}), 6);
-    Element(fx, Sub(at, Vector2{0.0f, radius * 0.4f}), radius * 0.3f, b, 3);
+    const Vector2 mid = Sub(at, Vector2{0.0f, radius * 0.5f});
+    for (int i = 0; i < 3; ++i) {
+        kit::Cloud(fx, Add(mid, Scale(FromAngle(kTau * fx.RandomUnit()), radius * 0.35f)), radius * 0.45f, Ramp(b), {1.1f, 0.15f, 0.45f, 0.0f, 0.65f, 2},
+                   {(fx.RandomUnit() - 0.5f) * 24.0f, -28.0f});
+    }
+    Element(fx, mid, radius * 0.3f, b, 4);
     fx.Sound("celestial/fizzle", at, 3, 0.9f);
 }
 
 void Charge(EffectsSystem& fx, Vector2 at, float radius, Biome b) {
-    const Tint t = Of(b);
-    VfxSpec s;
-    s.sprite = VfxSprite::Star4;
-    s.blend = VfxBlend::Additive;
-    s.color0 = t.light;
-    s.color1 = WHITE;
-    s.color2 = t.glow;
-    s.alpha0 = 0.0f;
-    s.alpha1 = 1.0f;
-    s.sizeMin = 4.0f;
-    s.sizeMax = 9.0f;
-    s.sizeEnd = 0.4f;
-    s.spawnRadius = radius * 1.4f;
-    s.speedMin = 0.0f;
-    s.speedMax = 10.0f;
-    s.gravity = -40.0f;
-    s.lifeMin = 0.4f;
-    s.lifeMax = 0.7f;
-    s.essential = true;
-    fx.Emit(s, Sub(at, Vector2{0.0f, radius * 0.6f}), 3);
+    const Vector2 mid = Sub(at, Vector2{0.0f, radius * 0.6f});
+    kit::Motes(fx, mid, radius * 1.3f, 2, Ramp(b), 3.6f, 60.0f);
+    kit::Drift(fx, VfxSprite::Star4, mid, 2, {10.0f, 12.0f, 0.0f, kTau, -40.0f, 1.0f, 0.55f, radius * 1.3f, 0.5f, RampTone(Ramp(b), 3), true, 2});
 }
 
 void Dissolve(EffectsSystem& fx, Vector2 at, float radius, Biome b) {
-    const Tint t = Of(b);
-    VfxSpec s;
-    s.sprite = VfxSprite::Star4;
-    s.blend = VfxBlend::Additive;
-    s.color0 = WHITE;
-    s.color1 = t.light;
-    s.color2 = t.glow;
-    s.sizeMin = 5.0f;
-    s.sizeMax = 11.0f;
-    s.sizeEnd = 0.2f;
-    s.speedMin = 10.0f;
-    s.speedMax = 60.0f;
-    s.gravity = -120.0f;
-    s.lifeMin = 0.8f;
-    s.lifeMax = 1.5f;
-    s.spawnRadius = radius;
-    s.essential = true;
-    fx.Emit(s, Sub(at, Vector2{0.0f, radius * 0.8f}), 30);
-    Light(fx, Sub(at, Vector2{0.0f, radius * 0.8f}), b, radius * 1.3f, 0.7f, 0, VfxLayer::Top);
+    const Vector2 mid = Sub(at, Vector2{0.0f, radius * 0.8f});
+    kit::Flash(fx, mid, radius * 1.3f, Ramp(b), 0.6f);
+    kit::Motes(fx, mid, radius, 26, Ramp(b), 4.4f, 150.0f);
+    kit::Drift(fx, VfxSprite::Star4, mid, 12, {13.0f, 50.0f, 0.0f, kTau, -120.0f, 1.0f, 1.2f, radius, 0.6f, RampTone(Ramp(b), 3), true, 2});
+    Element(fx, mid, radius * 0.7f, b, 8);
     fx.Sound("celestial/dissolve", at, 4, 1.0f);
 }
 
 void Shatter(EffectsSystem& fx, Vector2 at, float radius, Biome b, bool big) {
-    // The crystal body bursts (its own shards fly and fade), its element floods out.
-    Shards(fx, Sub(at, Vector2{0.0f, radius * 0.6f}), b, big ? 40 : 22, radius * 5.0f, 0.0f, kTau, big ? 12.0f : 9.0f, radius * 0.6f);
-    Light(fx, Sub(at, Vector2{0.0f, radius * 0.6f}), b, radius * 1.4f, 0.5f, big ? 20 : 10, VfxLayer::Top);
-    Power(fx, Sub(at, Vector2{0.0f, radius * 0.4f}), radius, b, big ? 30 : 16);
-    Ground(fx, at, radius * 1.1f, b, 3.5f);
+    // The crystal body bursts from its chest (its own shards fly and fade), its element floods out.
+    const Vector2 mid = Sub(at, Vector2{0.0f, radius * 1.2f});
+    art::CelestialFlare(fx, mid, radius * (big ? 2.0f : 1.7f), Ramp(b), big ? 34 : 20);
+    Shards(fx, mid, b, big ? 40 : 22, radius * 6.0f, 0.0f, kTau, big ? 20.0f : 13.0f, radius);
+    if (b != Biome::AzureCoast) kit::Trace(fx, at, radius * 1.1f, Ramp(b), 3.2f);
     if (big) Earth(fx, at, radius * 0.5f, 12, radius * 4.0f);
     fx.Shake(big ? 0.5f : 0.3f);
     fx.Sound(big ? "celestial/shatter_big" : "celestial/shatter", at, 5, 1.0f);
 }
 
 void Heal(EffectsSystem& fx, Vector2 at, float radius, Biome b) {
-    const Tint t = Of(b);
-    VfxSpec s;
-    s.sprite = VfxSprite::Star4;
-    s.blend = VfxBlend::Additive;
-    s.color0 = WHITE;
-    s.color1 = t.glow;
-    s.color2 = t.light;
-    s.sizeMin = 6.0f;
-    s.sizeMax = 12.0f;
-    s.sizeEnd = 0.3f;
-    s.speedMin = 20.0f;
-    s.speedMax = 70.0f;
-    s.gravity = -160.0f;
-    s.lifeMin = 0.6f;
-    s.lifeMax = 1.0f;
-    s.spawnRadius = radius * 0.7f;
-    s.essential = true;
-    fx.Emit(s, at, 18);
-    Light(fx, Sub(at, Vector2{0.0f, radius * 0.6f}), b, radius * 1.1f, 0.6f, 0);
-    if (b == Biome::GoldenDunes) bossvfx::Motes(fx, at, radius, 12, t.glow);
+    // The Solar Celestial's blessing: sunlight falls on the one it mends, whose own element answers.
+    const Vector2 mid = Sub(at, Vector2{0.0f, radius * 0.5f});
+    art::SunShaft(fx, at, radius * 1.5f, 0.0f, VfxRamp::CelSolar, 0.7f);
+    kit::Motes(fx, mid, radius, 18, VfxRamp::CelSolar, 4.2f, 150.0f);
+    kit::Drift(fx, VfxSprite::Star4, mid, 10, {15.0f, 60.0f, 0.0f, kTau, -90.0f, 1.4f, 0.9f, radius * 0.8f, 0.6f, RampTone(VfxRamp::CelSolar, 3), true, 2});
+    if (b != Biome::GoldenDunes) Element(fx, mid, radius * 0.8f, b, 10);
 }
 
-void Ward(EffectsSystem& fx, Vector2 at, float radius, Biome b) {
-    // Its element closes round the body as a shield, swirling in from every side.
-    const int n = 8;
-    for (int i = 0; i < n; ++i) {
-        const float a = kTau * static_cast<float>(i) / static_cast<float>(n);
-        Power(fx, Add(at, Scale(FromAngle(a), radius * 1.1f)), radius * 0.2f, b, 3, a + kPi * 0.6f, 0.7f);
+void Ward(EffectsSystem& fx, Vector2 at, float radius, Biome b, float lift) {
+    // Its element closes round the body from every side and sets into a shield.
+    const VfxRamp ramp = Ramp(b);
+    const Vector2 mid = Sub(at, Vector2{0.0f, lift});
+    kit::Swirl(fx, mid, radius * 1.7f, b == Biome::FrozenTundra ? VfxRamp::Snow : ramp, {0.6f, 0.15f, 0.95f, 0.4f, 0.6f, 1}, 0.8f, 5, 0.35f);
+    Element(fx, mid, radius * 1.1f, b, 14);
+    kit::Drift(fx, VfxSprite::Star4, mid, 10, {14.0f, 70.0f, 0.0f, kTau, -30.0f, 2.0f, 0.8f, radius, 0.6f, RampTone(ramp, 3), true, 2});
+    {
+        kit::Beat beat(fx, 0.14f);
+        kit::Dome(fx, mid, radius * 1.4f, ramp, {0.7f, 0.5f, 0.8f, 0.7f, 0.4f, 2});
+        if (b == Biome::FrozenTundra) art::SnowCrystal(fx, mid, radius * 1.35f, -kPi * 0.5f, 0.6f);
     }
-    Light(fx, Sub(at, Vector2{0.0f, radius * 0.5f}), b, radius * 1.2f, 0.5f, 10);
-    Element(fx, at, radius, b, 10);
     fx.Sound("celestial/ward", at, 4, 1.0f);
 }
 
 void Blink(EffectsSystem& fx, Vector2 at, float radius, Biome b) {
-    Power(fx, Sub(at, Vector2{0.0f, radius * 0.6f}), radius * 0.6f, b, 12);
-    Element(fx, at, radius * 0.8f, b, 12);
-    Light(fx, Sub(at, Vector2{0.0f, radius * 0.6f}), b, radius, 0.25f, 6);
+    art::VoidStep(fx, Sub(at, Vector2{0.0f, radius * 0.6f}), radius * 1.3f, Ramp(b));
     fx.Sound("celestial/blink", at, 4, 0.9f, 0.05f);
 }
 

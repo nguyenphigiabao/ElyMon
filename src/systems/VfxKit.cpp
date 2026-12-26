@@ -116,7 +116,7 @@ void Dome(EffectsSystem& fx, Vector2 at, float radius, VfxRamp ramp, const Look&
 }
 
 namespace {
-enum class Kin { Fire, Ice, Water, Ink, Earth, Volt, Poison, Leaf };
+enum class Kin { Fire, Ice, Water, Ink, Earth, Volt, Poison, Leaf, Sun };
 Kin KinOf(VfxRamp r) {
     using R = VfxRamp;
     if (r >= R::PhoenixGold && r <= R::ManticorePlague) {
@@ -128,6 +128,10 @@ Kin KinOf(VfxRamp r) {
         if (r == R::BossDusk) return Kin::Ink;
         constexpr Kin kBiome[] = {Kin::Leaf, Kin::Ice, Kin::Poison, Kin::Earth, Kin::Water, Kin::Fire};
         return kBiome[(static_cast<int>(r) - static_cast<int>(R::BossBriar)) / 2];
+    }
+    if (r >= R::CelVerdant && r <= R::CelMagma) {
+        constexpr Kin kCelestial[] = {Kin::Leaf, Kin::Ice, Kin::Ink, Kin::Sun, Kin::Water, Kin::Fire};
+        return kCelestial[static_cast<int>(r) - static_cast<int>(R::CelVerdant)];
     }
     if (r <= R::MoltenSkin || r == R::StaffFire) return Kin::Fire;
     if (r <= R::Aurora || r == R::StaffIce || r == R::Snow) return Kin::Ice;
@@ -150,6 +154,7 @@ VfxField Stain(VfxRamp ramp, Vector2 at, float radius) {
         {0.08f, 0.50f, 0.36f},  // Lightning: singed
         {0.26f, 0.35f, 0.52f},  // Poison: grass gone bad
         {0.30f, 0.40f, 0.34f},  // Nature: moss
+        {0.62f, 0.45f, 0.44f},  // Sunlight: warm, pale
     };
     Mark m = kMarks[static_cast<int>(KinOf(ramp))];
     if (ramp == VfxRamp::LeviathanDeep) ramp = VfxRamp::HippoSurf;  // wet ground, not soot: the deep navy is for the water itself
@@ -210,6 +215,10 @@ void Trace(EffectsSystem& fx, Vector2 at, float radius, VfxRamp ramp, float life
                 break;
             }
             case Kin::Leaf: Drift(fx, VfxSprite::Leaf, p, 1, {7.0f, 14.0f, -kPi * 0.5f, 2.4f, -16.0f, 1.0f, 1.0f, 4.0f, 3.0f}); break;
+            case Kin::Sun:
+                Motes(fx, p, 5.0f, 2, ramp, 3.4f, 80.0f);
+                Drift(fx, VfxSprite::Star4, p, 1, {10.0f, 4.0f, 0.0f, kTau, -20.0f, 1.0f, 0.6f, 0.0f, 0.4f, RampTone(ramp, 3), true, 1});
+                break;
         }
     }
 }

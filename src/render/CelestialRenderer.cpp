@@ -305,13 +305,10 @@ void WorldRenderer::DrawCelestial(const Boss& b, const BossDef& d, const Unit& u
 void WorldRenderer::DrawCelestialShot(const BossShot& s, Biome biome, float time) {
     const float a = std::atan2(s.velocity.y, s.velocity.x);
     const float out = Clamp((s.life - s.age) / 0.2f, 0.0f, 1.0f) * Clamp(s.age / 0.06f, 0.0f, 1.0f);
-    const celestialvfx::Tint col = celestialvfx::Of(biome);
     DrawShadow({s.position.x + 4.0f, s.position.y + 14.0f}, s.radius * 0.9f, 0.2f * out);
-    BeginBlendMode(BLEND_ADDITIVE);
-    const Vector2 f = FromAngle(a);
-    DrawLineEx(Sub(s.position, Scale(f, s.radius * 3.5f)), s.position, s.radius * 0.6f, Dim(col.glow, 0.3f * out));
-    DrawSprite(assets_->Get(softGlow_), s.position, s.radius * 2.4f, 0.0f, Dim(col.glow, 0.35f * out));
-    EndBlendMode();
+    if (out > 0.3f) {
+        DrawComet(s.position, a, s.radius * 1.25f * out, celestialvfx::Ramp(biome), time, 2.8f, biome == Biome::ShadowWoods ? 0.05f : 0.45f, s.spin);
+    }
     // The shard flies point first (the art points up), with a slow spin round its long axis.
     const float squash = 0.75f + 0.25f * std::sin(time * 18.0f + s.spin);
     DrawSpriteEx(assets_->Get(crystalShard_[static_cast<std::size_t>(BiomeIndex(biome))]), s.position, s.radius * 0.9f,

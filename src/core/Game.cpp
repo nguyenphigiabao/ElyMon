@@ -212,7 +212,7 @@ Game::Game(GameConfig config, LaunchOptions options)
                                              : std::string(kKind[s.biome]) + " " + kTier[s.tier] +
                                                    (s.level > 0 ? " Lv " + std::to_string(s.level) : "");
         starterSelect_.SetHeading("Celestial Test: " + what,
-                                  "Pick a pet: you at Level 50 with sample gear, your pet at Level 40 with every skill. N = another crystal.");
+                                  "Pick a pet: you at Level 50 in Celestial armour with the ElemenStaff, your pet at Level 40 with every skill. N = another crystal.");
     } else if (BossTestPicksPet()) {
         const int def = bossDb_.IndexOf(options_.spawnBoss);
         const std::string name = def >= 0 ? bossDb_.Bosses()[static_cast<std::size_t>(def)].name : options_.spawnBoss;
@@ -664,10 +664,19 @@ void Game::CaptureLabSheet() {
     quit_ = true;
 }
 
+namespace {
+const Boss* SheetBoss(const BossSystem& s, const std::string& id) {  // an ordinary Celestial is never the "active" boss
+    for (const Boss& b : s.Bosses()) {
+        if (const BossDef* d = s.DefOf(b); d != nullptr && d->id == id && d->tier == BossTier::Celestial && b.state != BossState::Emerge) return &b;
+    }
+    return s.ActiveBoss();
+}
+}  // namespace
+
 // --boss-sheet: one row per move, the warning and then three moments counted from its first blow or shot.
 void Game::UpdateBossSheet() {
     if (options_.bossSheet.empty() || states_.Current() != GameState::Playing) return;
-    const Boss* b = session_.Bosses().ActiveBoss();
+    const Boss* b = SheetBoss(session_.Bosses(), options_.bossSheet);
     const Unit* u = b != nullptr ? session_.Units().Get(b->unit) : nullptr;
     if (u == nullptr) return;
     const BossDef& d = *session_.Bosses().DefOf(*b);
@@ -719,7 +728,7 @@ void Game::UpdateBossSheet() {
 
 void Game::CaptureBossSheet() {
     if (options_.bossSheet.empty() || sheetPets_.empty()) return;
-    const Boss* b = session_.Bosses().ActiveBoss();
+    const Boss* b = SheetBoss(session_.Bosses(), options_.bossSheet);
     static const std::vector<int> kMoments{4, 16, 40};
     const std::vector<int>& moments = options_.screenshotFrames.size() == 3 ? options_.screenshotFrames : kMoments;
     int column = sheetFrame_ == -3 && !sheetWarned_ && b != nullptr && (b->state != BossState::Windup || b->stateTime > b->stateLength * 0.8f) ? 0 : -1;
@@ -2042,9 +2051,9 @@ void Game::SetUpBossTest() {
             return;
         }
         session_.DevCelestialTest(static_cast<Biome>(s.biome), s.tier, s.level, true, world_);
-        testArmor_ = std::clamp(options_.armorSet, 0, kArmorSetCount);
+        testArmor_ = options_.armorSet > 0 ? options_.armorSet : static_cast<int>(ArmorSet::Celestial);  // owner 2026-12-26: armoured from the start
         WearTestArmor(false);
-        session_.Notifications().Push("Keys 1-7: weapons (hold LMB to charge), 8: Meat.  K: next armour set", Color{150, 220, 255, 255}, 8.0f);
+        session_.Notifications().Push("1-7: weapons, 8: Meat, 9: Starfall Glaive.  6 again: next element.  K: next armour set", Color{150, 220, 255, 255}, 8.0f);
         camera_.SnapTo(session_.GetPlayer().Position(), world_.Bounds(), GetScreenWidth(), GetScreenHeight());
         return;
     }

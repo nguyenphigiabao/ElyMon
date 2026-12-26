@@ -16,8 +16,8 @@
 #include "core/MathUtils.h"
 #include "entities/Pet.h"
 #include "entities/Player.h"
+#include "systems/BossArt.h"
 #include "systems/BossBrain.h"
-#include "systems/BossVfx.h"
 #include "systems/CelestialVfx.h"
 #include "systems/EffectsSystem.h"
 #include "world/World.h"
@@ -121,7 +121,7 @@ void BossBrain::Celestial(BossSystem& s, Boss& b, int slot, float dt, const Ctx&
         b.move = "roar";
         s.CancelStrikes(slot);
         celestialvfx::Element(*ctx.effects, u.position, u.radius * 1.5f, d.biome, 24);
-        bossvfx::Roar(*ctx.effects, u.position, u.radius, celestialvfx::Of(d.biome).glow);
+        bossvfx::Roar(*ctx.effects, u.position, u.radius, celestialvfx::Ramp(d.biome));
         ctx.effects->Sound(d.roarSound.c_str(), u.position, 5, 1.0f);
         report.events.push_back({BossSystem::Event::Kind::Phase, b.def, 2});
         s.SetState(b, BossState::Recover, 1.0f);
@@ -471,14 +471,14 @@ void BossBrain::CelestialRelease(BossSystem& s, Boss& b, int slot, const Ctx& ct
             ou->hp = std::min(ou->maxHp, ou->hp + amount);
             ou->status.Apply(StatusType::Shield, 5.0f, amount * 0.5f);
             o.heal = 1.2f;
-            celestialvfx::Heal(fx, ou->position, ou->radius, od->biome);
+            celestialvfx::Heal(fx, ou->position, od->artRadius, od->biome);
             fx.Text({ou->position.x, ou->position.y - ou->radius - 50.0f}, "+" + std::to_string(static_cast<int>(amount)), Color{170, 255, 150, 255}, 24.0f, 1.2f);
         }
         fx.Sound("celestial/heal", u->position, 4, 1.0f);
     } else if (m->kind == "shield") {
         u->status.Apply(StatusType::Shield, 6.0f, u->maxHp * m->duration);
         b.heal = 1.0f;
-        celestialvfx::Ward(fx, u->position, u->radius, d.biome);
+        celestialvfx::Ward(fx, u->position, d.artRadius, d.biome, d.artRadius * 0.9f);
         fx.Text({u->position.x, u->position.y - u->radius - 50.0f}, "CRYSTAL WARD", celestialvfx::Of(d.biome).light, 26.0f, 1.3f);
     }
 }
@@ -526,7 +526,7 @@ void BossBrain::CelestialAct(BossSystem& s, Boss& b, int slot, float dt, const C
             Pull(s, b.orbit, radius, kind == "pull" ? m->speed : 240.0f, dt, ctx);
             if (s.Rand(0.0f, 1.0f) < 0.6f) {
                 const float a = s.Rand(0.0f, kTau);
-                bossvfx::Splash(*ctx.effects, Add(b.orbit, Scale(FromAngle(a), radius * s.Rand(0.3f, 0.9f))), 20.0f, 2, a + kPi * 0.6f, 0.6f);
+                celestialvfx::Undertow(*ctx.effects, b.orbit, radius, a, s.Rand(0.3f, 0.9f), d.biome);
             }
         }
     }

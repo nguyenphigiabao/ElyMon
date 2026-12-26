@@ -1,11 +1,15 @@
 #pragma once
 
+#include <string>
+
 #include "raylib.h"
+#include "systems/VfxField.h"
 #include "world/Biome.h"
 
 namespace elymon {
 
 class EffectsSystem;
+struct BossShot;
 struct BossStrike;
 
 // Celestial Crystal System (2026-12-13): presentation of the crystals and their guardians, tinted by the biome.
@@ -18,13 +22,16 @@ struct Tint {
     Color dark, mid, light, glow;
 };
 Tint Of(Biome biome);
+VfxRamp Ramp(Biome biome);  // the four tones of its effects
 
 // Seconds a Celestial takes to rise out of the ground (Small, Large, Ancient), and the fraction of that spent
 // rumbling underground before it breaks the surface. Shared by BossSystem (Emerge), the brain and the renderer.
 constexpr float kRiseSeconds[3] = {1.8f, 2.3f, 2.8f};
 constexpr float kBreachAt = 0.35f;
 
-void Impact(EffectsSystem& fx, const BossStrike& strike, Biome biome, bool heavy);  // a Celestial blow lands
+void Impact(EffectsSystem& fx, const BossStrike& strike, Biome biome, bool heavy, const std::string& move);  // a Celestial blow lands
+void Trail(EffectsSystem& fx, const BossShot& shot, Biome biome, float dt);          // every frame of a thrown bolt
+void Undertow(EffectsSystem& fx, Vector2 at, float radius, float angle, float along, Biome biome);  // a whirlpool pulling (call every few frames)
 void ShardBreak(EffectsSystem& fx, Vector2 at, Biome biome);                         // a thrown bolt bursts
 void Element(EffectsSystem& fx, Vector2 at, float radius, Biome biome, int count);   // leaves, snow, gloom, sun motes...
 void Charge(EffectsSystem& fx, Vector2 at, float radius, Biome biome);              // a crystal gathering light (call ~10/s)
@@ -35,7 +42,7 @@ void Fizzle(EffectsSystem& fx, Vector2 at, float radius, Biome biome);          
 void Dissolve(EffectsSystem& fx, Vector2 at, float radius, Biome biome);            // gone with its biome, no reward
 void Shatter(EffectsSystem& fx, Vector2 at, float radius, Biome biome, bool big);  // defeated
 void Heal(EffectsSystem& fx, Vector2 at, float radius, Biome biome);                // a blessing lands on a Celestial
-void Ward(EffectsSystem& fx, Vector2 at, float radius, Biome biome);                // its element closes round it as a shield
+void Ward(EffectsSystem& fx, Vector2 at, float radius, Biome biome, float lift = 0.0f);  // its element closes round it as a shield, `lift` above `at`
 void Blink(EffectsSystem& fx, Vector2 at, float radius, Biome biome);               // vanishes / reappears
 
 }  // namespace celestialvfx
