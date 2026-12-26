@@ -127,6 +127,8 @@ Game::Game(GameConfig config, LaunchOptions options)
     RegisterWeaponArt(assets_, Paths::Assets());  // Weapon Expansion: 7 weapons, held sprites, projectiles
     RegisterSvgSprite(assets_, Paths::Assets("svg/ui/cursor.svg"), ui::kCursorSprite, 6.0f, 16.0f);
     RegisterSvgSprite(assets_, Paths::Assets("svg/ui/cursor_hover.svg"), ui::kCursorHoverSprite, 6.0f, 16.0f);
+    RegisterSvgSprite(assets_, Paths::Assets("svg/ui/attack_bar.svg"), ui::kAttackBarSprite, 6.0f, 16.0f);
+    RegisterSvgSprite(assets_, Paths::Assets("svg/ui/attack_bar_fill.svg"), ui::kAttackBarFillSprite, 6.0f, 16.0f);
     RegisterNpcArt(assets_, Paths::Assets());  // NPCs & Quests: 12 quest givers, four layers each
     phase("register sprites");
     assets_.LoadFonts();
@@ -1847,6 +1849,8 @@ void Game::Render(float dt) {
 
     ui::DrawTooltip(ctx);
     if (fade_ > 0.0f) ui::DimScreen(ctx, fade_);
+    const bool fighting = states_.Current() == GameState::Playing && !inventoryOpen_ && !shopOpen_;
+    if (fighting) cursor_.DrawAttackBar(ctx, options_.uiMouseX >= 0.0f, session_.AttackReady());
     cursor_.Draw(ctx, options_.uiMouseX >= 0.0f);
     CaptureScreenshotIfRequested();
     ELYMON_PROF_DRAWN();

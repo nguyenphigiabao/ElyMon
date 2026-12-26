@@ -3785,6 +3785,11 @@ void TestWildlife(PetDatabase& db) {
         elitesTough = elitesTough && e != nullptr && e->hp > 3.0f * wdb.Find("wolf")->hp && e->exp > 3 * wdb.Find("wolf")->exp;
     }
     Check(elitesRare, "Bear, Tiger and Lion are rarer than Wild Boar and Wolf");
+    bool elitesFound = true;  // owner 2026-12-26: less searching for the hostile elites
+    for (const WildSpecies& e : wdb.Species()) {
+        if (e.elite && e.behavior == WildBehavior::Aggressive) elitesFound = elitesFound && e.perRegion >= 2 && e.respawn <= 180.0f;
+    }
+    Check(elitesFound, "every hostile elite has at least two nests per reference region and is back within 3 minutes");
     Check(elitesTough, "...and much tougher, with bigger rewards");
     Check(wdb.Find("tiger")->attack == WildAttack::Pounce, "the Tiger pounces");
     Check(artFiles, "every spawning species has its own SVG rig");
@@ -3830,7 +3835,8 @@ void TestWildlife(PetDatabase& db) {
     // Phase 4H: four times the land, the same density (about 2 000 animals, most of them asleep far away).
     // 2026-12-13: the map is 1.5 times as wide and tall (2.25 times the land), the same density: about 6 000 animals.
     // 2026-12-25: plus the life of the open sea.
-    Check(alive >= 3400 && alive <= 7600, "a new run fills the nests of all six biomes (" + std::to_string(alive) + " animals)");
+    // 2026-12-26 (owner): the animals the NPC quests ask for are easier to find, about 7 900 in all.
+    Check(alive >= 3400 && alive <= 9000, "a new run fills the nests of all six biomes (" + std::to_string(alive) + " animals)");
     bool inBiome = true, campClear = true, wolvesFar = true, dry = true, sea = true;
     int nearShore = 0, farOut = 0, byBoss[2] = {0, 0};
     std::vector<int> seaKinds;
@@ -3868,14 +3874,16 @@ void TestWildlife(PetDatabase& db) {
     }
     Check(campClear, "no nest inside the camp safe zone");
     Check(wolvesFar, "aggressive nests keep the larger distance from the camp, big beasts even more");
-    int wolfNests = 0, beastNests = 0;
+    int wolfNests = 0, bearNests = 0, tigerNests = 0;
     for (const WildlifeSystem::Nest& n : wl.Nests()) {
         const std::string& id = wl.Species(n.species)->id;
         wolfNests += id == "wolf" ? 1 : 0;
-        beastNests += (id == "bear" || id == "tiger") ? 1 : 0;
+        bearNests += id == "bear" ? 1 : 0;
+        tigerNests += id == "tiger" ? 1 : 0;
     }
-    Check(beastNests >= 1 && beastNests < wolfNests, "big beasts have fewer nests than wolves (" + std::to_string(beastNests) + " vs " +
-                                                        std::to_string(wolfNests) + ")");
+    Check(bearNests >= 1 && tigerNests >= 1 && std::max(bearNests, tigerNests) < wolfNests,
+          "each big beast has fewer nests than wolves (" + std::to_string(bearNests) + ", " + std::to_string(tigerNests) + " vs " +
+              std::to_string(wolfNests) + ")");
     Check(dry, "no land nest in water, lava or past the world border");
     Check(sea && seaKinds.size() == 5 && nearShore >= 20 && farOut >= 20,
           "five kinds of sea life swim in the open sea, by the shore (" + std::to_string(nearShore) + ") and far out (" + std::to_string(farOut) + ")");
@@ -3893,7 +3901,7 @@ void TestWildlife(PetDatabase& db) {
         std::vector<Vector2> last;
         for (const Unit& u : swim.Units().Units()) {
             if (u.kind != UnitKind::Wild || !u.alive || u.nest < 0 || !swim.Wildlife().Nests()[static_cast<std::size_t>(u.nest)].sea) continue;
-            if (Distance(u.position, swim.GetPlayer().Position()) > 1500.0f) continue;
+            if (Distance(u.position, swim.GetPlayer().Position()) > 2000.0f) continue;
             path.push_back({u.id, 0.0f});
             last.push_back(u.position);
         }
@@ -7676,6 +7684,57 @@ void TestWeapons(const PetDatabase& db) {
         charged(s, {P.x + 400.0f, P.y}, 0.8f);
         Check(s.Weapon().charged, "Greatsword: release at full charge = Sword Wave");
     }
+    {  // Attack indicator: empty right after the blow, full exactly when the next one is possible.
+        auto recovers = [&](GameSession& s, const char* what, float expected) {
+            const float start = s.AttackReady();
+            GameSession::FrameInput idle;
+            idle.aimWorld = {s.GetPlayer().Position().x + 300.0f, s.GetPlayer().Position().y};
+            float last = start, t = 0.0f;
+            bool rising = true;
+            while (s.AttackReady() < 1.0f && t < 5.0f) {
+                s.Update(kStep, idle, world);
+                t += kStep;
+                rising = rising && s.AttackReady() >= last;
+                last = s.AttackReady();
+            }
+            Check(start < 0.15f && rising && std::fabs(t - expected) < 0.06f,
+                  std::string("attack indicator: ") + what + " fills in " + std::to_string(t) + " s (expected " + std::to_string(expected) + ")");
+        };
+        auto tap = [&](GameSession& s, bool held) {
+            GameSession::FrameInput in;
+            in.aimWorld = {s.GetPlayer().Position().x + 300.0f, s.GetPlayer().Position().y};
+            in.usePressed = in.useHeld = true;
+            s.Update(kStep, in, world);
+            in.usePressed = false;
+            if (held) Run(s, world, in, 0.7f);  // the bow: draw, then let go
+            in.useHeld = false;
+            if (held) s.Update(kStep, in, world);
+        };
+        for (WeaponKind w : {WeaponKind::Greatsword, WeaponKind::DualDaggers, WeaponKind::HeavyCrossbow, WeaponKind::ArcaneStaff}) {
+            GameSession s;
+            fresh(s, w);
+            Check(s.AttackReady() >= 1.0f, "attack indicator: a rested weapon is ready");
+            const float wait = GetWeaponDef(w).interval / s.GetPlayer().AttackSpeed();
+            tap(s, false);
+            recovers(s, GetWeaponDef(w).name, wait);
+            const int combo = s.Weapon().combo;
+            tap(s, false);
+            Check(s.Weapon().combo == combo + 1, "...and full means the next attack goes off");
+        }
+        GameSession s;
+        fresh(s, WeaponKind::DualDaggers);
+        charged(s, {s.GetPlayer().Position().x + 400.0f, s.GetPlayer().Position().y}, 0.0f);
+        recovers(s, "a charged Shadow Dash", 1.25f / s.GetPlayer().AttackSpeed());
+        s.DevArsenal();
+        s.DevSwapHotbar();  // Serpent Fang, Cleaver, Sword, Bow, Apple Crossbow ...
+        s.SelectSlot(0);
+        const float swing = 1.0f / (s.SelectedToolStats().swingsPerSecond * s.GetPlayer().AttackSpeed());
+        tap(s, false);
+        recovers(s, "Serpent Fang", swing);
+        s.SelectSlot(3);
+        tap(s, true);
+        recovers(s, "Bow", cfg.items.bowCooldown);
+    }
     {  // Spear: a long line, pierces.
         GameSession s;
         fresh(s, WeaponKind::Spear);
@@ -8937,6 +8996,28 @@ void TestNpcQuests(const PetDatabase& db) {
     }
     Check(pairs, "two NPCs in every biome");
     Check(distinct, "the two NPCs of a biome never give the same kind of quest");
+
+    {   // Owner 2026-12-26: no quest sends the player after an animal that is hard to find.
+        GameSession s;
+        make(s);
+        s.StartNewRun(world, "red_fox");
+        const BiomeAssignment& shown = world.GetTerrain().Assignment();
+        for (const NpcDef& npc : NpcTable()) {
+            for (const QuestDef& q : npc.quests) {
+                int nests = 0;
+                bool wild = false, quick = true;
+                for (const std::string& id : q.targets) {
+                    const WildSpecies* w = wdb.Find(id);
+                    if (w == nullptr) continue;  // a boss
+                    wild = true;
+                    quick = quick && w->respawn <= (w->elite ? 180.0f : 90.0f);
+                    for (const WildlifeSystem::Nest& n : s.Wildlife().Nests())
+                        nests += !n.sea && s.Wildlife().Species(n.species) == w && shown[static_cast<std::size_t>(n.region)] == npc.biome ? 1 : 0;
+                }
+                if (wild) Check(nests >= 60 && quick, "quest " + q.id + ": plenty of its animals in the biome (" + std::to_string(nests) + " nests), back soon");
+            }
+        }
+    }
 
     // Every NPC on a valid spot: its biome, dry walkable land, far from Sub-Boss lairs / arenas, apart from the others.
     auto spotsValid = [&](const GameSession& s, std::string& why) {

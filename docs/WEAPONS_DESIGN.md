@@ -141,3 +141,13 @@ Không đổi sát thương, bán kính, trạng thái, nhịp đánh, lúc trú
 Từ lượt 3 cùng ngày, vết trên đất của gậy và búa chỉ còn một tông mềm, không còn mảng lỏng (`docs/VFX_OVERHAUL.md` §2c). Đạn bay là sao chổi của nguyên tố, mang theo lá, băng hoặc đá. Code `systems/ElemenStaffVfx.cpp`, `WorldRenderer::DrawElemenOrb / DrawElemenField`.
 
 **Warhammer:** đầu búa giờ chạm đất đúng lúc trúng đòn (trước đó hình búa chậm hơn sát thương 0,07 s ở đòn thường, 0,11 s ở Earthshatter). Đòn thường: chớp vàng, lửa vàng toé dọc đất, đá vụn, bụi, vết cháy. Earthshatter: 15 luồng lực vàng toả ra, đá tảng và bụi, đất vỡ có chiều sâu quanh người, nhịp dư chấn thứ hai, ánh vàng tắt dần dưới khe. Tụ lực: sỏi nảy khỏi mặt đất. Code `weaponvfx::Slam`.
+
+## Thanh hồi đòn dưới con trỏ (2026-12-26)
+
+Theo yêu cầu chủ dự án (ảnh thanh kiếm pixel chỉ là tham khảo). Vừa dùng món đang cầm thì một lưỡi pha lê nhỏ hiện dưới con trỏ và đầy dần; đầy = dùng lại được: thanh loé sáng 0,22 s rồi biến mất. Sát mép dưới màn hình thì thanh nằm phía trên con trỏ.
+
+- **Áp dụng:** 9 vũ khí Shop, kiếm, Serpent Fang, Execution Cleaver, rìu, cuốc, tay không (theo nhịp vung), Bow, Apple Crossbow, táo / Meat / Healing Salve. Hồi chiêu 12 s của Starfall Nova chỉ hiện ở hotbar.
+- **Số liệu thật:** `GameSession::AttackReady()` (0 vừa đánh .. 1 đánh được) đọc chính bộ đếm hồi của game; `WeaponAnim::cooldownTotal` giữ tổng thời gian hồi của đòn vừa đánh (gồm Attack Speed, đòn tụ lực, nhịp nhanh của Lightning). Lớp phủ hồi ở ô hotbar giờ dùng cùng con số (trước tính sai sau đòn tụ lực).
+- **Chỉ hiện khi đang chơi:** ẩn khi mở túi đồ, Shop, bản đồ, menu.
+- **Hình:** `tools/gen_cursor_svg.py` → `assets/svg/ui/attack_bar.svg` (chuôi vàng + lưỡi rỗng) và `attack_bar_fill.svg` (lưỡi sáng), vẽ ở `ui::Cursor::DrawAttackBar`, cỡ theo Interface Scale.
+- Chụp ảnh: `--weapon greatsword --ui-mouse 1150 420 --hold-use 300 302 --fixed-step --shot-frame 325`.

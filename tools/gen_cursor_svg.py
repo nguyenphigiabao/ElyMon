@@ -2,6 +2,7 @@
 
 Writes assets/svg/ui/cursor.svg (default) and cursor_hover.svg (same outline, brighter: cross-faded over a control).
 data-pivot = the outer edge of the point = the hotspot; both share one viewBox, so the states never shift.
+attack_bar.svg / attack_bar_fill.svg: the attack indicator, a crystal blade that fills under the cursor.
 Drawn by src/ui/Cursor.cpp.
 SvgLite rules: paths only, no arcs, no gradients. Ink #2B1D1A.
 Run: python tools/gen_cursor_svg.py </dev/null
@@ -60,4 +61,27 @@ BRIGHT = dict(gold="#FFC654", gold_dark="#E09A34", gold_light="#FFF0B4", ivory="
 
 save("cursor", arrow(NORMAL))
 save("cursor_hover", arrow(BRIGHT))
+
+# Attack indicator (2026-12-26): one frame 248 x 64 for both layers. The blade runs from x = -80 to 116
+# (kBladeFrom / kBladeTo in Cursor.cpp).
+BAR = "M-80,-14 L78,-14 L98,-9 L116,2 L88,14 L-80,14 Z"
+CREST = "M-74,-25 C-92,-24 -114,-14 -114,0 C-114,14 -92,24 -74,25 C-80,10 -80,-10 -74,-25 Z"
+BAR_GEM = "M-95,-12 L-84,0 L-95,12 L-106,0 Z"
+
+
+def save_bar(name, body):
+    with open(os.path.join(ROOT, name + ".svg"), "w", encoding="utf-8", newline="\n") as f:
+        f.write('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-124 -32 248 64" data-units="4" data-pivot="0 0">\n' + body + "</svg>\n")
+
+
+save_bar("attack_bar",
+         p(BAR, INK, INK, 12) + p(CREST, INK, INK, 11) + p(BAR, "#39445C") + p("M-80,1 L114,2 L88,14 L-80,14 Z", "#28314A")
+         + p(CREST, NORMAL["gold"]) + p("M-114,1 C-113,14 -92,24 -74,25 C-78,16 -79,8 -79,1 Z", NORMAL["gold_dark"])
+         + p("M-79,-21 C-93,-20 -107,-13 -110,-4", stroke=NORMAL["gold_light"], w=4)
+         + p(BAR_GEM, INK, INK, 4) + p(BAR_GEM, NORMAL["gem"]) + p("M-95,-12 L-106,0 L-95,0 Z", NORMAL["gem_light"])
+         + p("M-95,12 L-84,0 L-95,0 Z", NORMAL["gem_dark"]))
+save_bar("attack_bar_fill",
+         p(BAR, "#5CDCFF") + p("M-80,-14 L78,-14 L98,-9 L-80,-6 Z", "#D8FBFF") + p("M-80,3 L114,3 L88,14 L-80,14 Z", "#2C9FE0")
+         + p("M-34,-14 L-20,-14 L-36,14 L-50,14 Z", "#A8F1FF") + p("M34,-14 L42,-14 L26,14 L18,14 Z", "#A8F1FF")
+         + p("M78,-14 L98,-9 L116,2 L92,2 Z", "#F2FEFF"))
 print("cursor SVGs written")

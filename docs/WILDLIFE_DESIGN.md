@@ -91,9 +91,9 @@ thể** giết người chơi. Sát thương lên pet qua `Pet::TakeDamage` (có
 | Wild Fox ★ | Passive (cắn khi bị dồn) | 90 | 4 | Bite | 8 | 30 | 2 | — | 5 × 1 | 90 s |
 | Wild Boar | Neutral | 220 | 6 | Charge | 14 | 60 | 4 | — | 9 × 1–2 | 75 s |
 | Wolf | Aggressive (bầy) | 260 | 5 | Bite | 16 | 90 | 5 | 8% | 3 × 2–3 | 120 s |
-| Bear (elite) | Aggressive | 1100 | 14 | Swipe | 30 | 400 | 18 | 35% | 1 × 1 | 300 s |
-| Tiger (elite) | Aggressive | 850 | 9 | Pounce | 26 | 360 | 16 | 30% | 1 × 1 | 300 s |
-| Lion (elite, Dunes) | Aggressive | 950 | 11 | Bite | 28 | 420 | 20 | 35% | 1 × 1–2 | 300 s |
+| Bear (elite) | Aggressive | 1100 | 14 | Swipe | 30 | 400 | 18 | 35% | 2 × 1 | 180 s |
+| Tiger (elite) | Aggressive | 850 | 9 | Pounce | 26 | 360 | 16 | 30% | 2 × 1 | 180 s |
+| Lion (elite, Dunes) | Aggressive | 950 | 11 | Bite | 28 | 420 | 20 | 35% | 2 × 1–2 | 180 s |
 
 ★ = thuần hoá được ở 4E (Wild Fox → Red Fox). Bảng đủ 24 loài nằm trong `data/wildlife.json`.
 
@@ -224,3 +224,44 @@ Chủ dự án yêu cầu: Electric Eel, Crab, Blue Crab, Sea Turtle, Octopus b�
 - Mỗi boss biển có thêm một vòng tối đa 16 nhóm ở cách tâm 780–1300. Lõi bãi đấu (640) không có tổ và không là đích bơi, nên thú ở quanh trận chứ không tụ giữa trận.
 - Bơi gần như không nghỉ, tầm lang thang rộng gấp 1,6 lần `territory`, đích luôn ở mặt nước hở (`Nest::sea`, `WildlifeSystem::BuildSeaNests`). Biển và Azure Coast không đổi chỗ khi xoay biome nên tổ biển chỉ dựng một lần mỗi thế giới.
 - Tính cách, máu, phần thưởng, thuần hoá, hồi sinh như con trên bờ: chỉ đánh lại khi bị đánh. Loài sống dưới nước (`swims`) khi bơi không còn lớp nước phủ và vòng bọt tròn: thay bằng quầng nước sáng dưới thân và vệt rẽ nước hình chữ V, để nhìn rõ trên nền biển sâu.
+
+## 15. Thú elite hung dữ dễ gặp hơn (2026-12-26)
+
+Chủ dự án yêu cầu, để đỡ đi tìm lâu. Chỉ dữ liệu `data/wildlife.json`: biome có nhiều loài elite hung dữ thì `perRegion` 1 → 2 (Bear, Tiger, Jaguar, Lion, Rhinoceros), biome chỉ có một loài thì 1 → 3 (Polar Bear, Crocodile, Magma Beetle); `respawn` 300 → 180 s. Số thử. Các ghi "1 tổ / 300 s" ở §5 và §10 trước đó là lịch sử.
+
+Đo trên bản đồ thật (khoảng cách trung bình từ một điểm bất kỳ trong biome tới tổ elite hung dữ gần nhất):
+
+| Biome | Số tổ | Khoảng cách |
+|---|---|---|
+| Verdant (Bear, Tiger, Jaguar) | 66 → 129 | 1664 → 1220 |
+| Dunes (Lion, Rhinoceros) | 30 → 60 | 2146 → 1713 |
+| Tundra (Polar Bear) | 21 → 62 | 2948 → 2017 |
+| Coast (Crocodile) | 15 → 43 | 1822 → 1118 |
+| Inferno (Magma Beetle) | 17 → 50 | 2996 → 1693 |
+
+Giữ nguyên: máu, sát thương, phần thưởng, tỉ lệ thuần, khoảng cách trại 3000, Elephant (tự vệ). Shadow Woods vẫn không có elite hung dữ. Save cũ có hiệu lực khi Continue (tổ không nằm trong save).
+
+## 16. Thú trong quest NPC dễ tìm hơn (2026-12-26)
+
+Chủ dự án chơi thử: vẫn khó tìm Snow Leopard; yêu cầu tăng mọi loài mà quest NPC cần. Mục tiêu bên triển khai chọn: từ một điểm bất kỳ trong biome, tổ gần nhất của loài cần săn cách trung bình không quá ~1200. Chỉ dữ liệu `data/wildlife.json` (số thử; thay các số của §15 ở những loài trùng).
+
+| Quest cần | `perRegion` | Khoảng cách trung bình |
+|---|---|---|
+| Snow Leopard | 2 → 8 | 2226 → 1055 |
+| Polar Bear E | 3 → 6 | 1925 → 1193 |
+| Snow Wolf | 4 → 7 | 1380 → 1154 |
+| Wolf | 3 → 6 | 1626 → 1177 |
+| Bear, Tiger, Jaguar E | 2 → 3 | 1221 → 993 |
+| Bat | 4 → 8 | 1523 → 1127 |
+| Spider / Tarantula | 6 → 8 / 3 → 5 | 1034 → 801 |
+| Hyena | 3 → 7 | 1766 → 1116 |
+| Lion, Rhinoceros / Elephant E | 2 → 3 / 1 → 2 | 1307 → 1061 |
+| Crab / Blue Crab | 10 → 12 / 4 → 6 | 465 → 413 |
+| Electric Eel | 3 → 6 | 1070 → 790 |
+| Cinder Toad | 6 → 9 | 1259 → 959 |
+| Salamander | 8 → 10 | 1032 → 882 |
+| Magma Beetle E | 3 → 6 | 1863 → 1192 |
+
+- **Hồi sinh:** loài thường trong quest tối đa 90 s (Wolf, Snow Wolf, Hyena 120; Snow Leopard 150; Cinder Toad 110; Tarantula 110; Spider, Electric Eel 100 trước đó); Elephant 300 → 180 s.
+- Toàn bản đồ 6591 → 7875 con. Chỉ số, phần thưởng, tính cách, tỉ lệ thuần, vùng an toàn quanh trại giữ nguyên.
+- Test `TestNpcQuests`: mỗi quest săn thú phải có ít nhất 60 tổ của loài cần trong biome của NPC và hồi sinh nhanh, nên thêm quest mới với loài hiếm sẽ báo lỗi.

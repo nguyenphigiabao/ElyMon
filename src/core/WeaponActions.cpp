@@ -182,6 +182,17 @@ bool GameSession::WeaponHit(int unit, const WeaponDef& w, float damage, Vector2 
     return true;
 }
 
+float GameSession::AttackReady() const {
+    auto ready = [](float left, float total) { return total > 0.0f ? Clamp(1.0f - left / total, 0.0f, 1.0f) : 1.0f; };
+    const HeldItem item = equipment_.SelectedItem();
+    if (IsTool(item)) return player_.IsSwinging() ? player_.SwingProgress() : 1.0f;
+    if (item == HeldItem::Weapon) return ready(weaponAnim_.cooldown, weaponAnim_.cooldownTotal);
+    if (item == HeldItem::Bow) return ready(bowCooldown_, config_.items.bowCooldown);
+    if (item == HeldItem::Feeder) return ready(feederCooldown_, config_.items.feederCooldown);
+    if (item == HeldItem::Apple || item == HeldItem::Food) return ready(appleCooldown_, config_.items.appleCooldown);
+    return 1.0f;
+}
+
 void GameSession::UpdateWeapon(float dt, const FrameInput& input, World& world) {
     WeaponAnim& a = weaponAnim_;
     a.time += dt;
@@ -326,6 +337,7 @@ void GameSession::WeaponAttack(const WeaponDef& w, bool charged, Vector2 aim, Wo
     const float speed = std::max(0.3f, player_.AttackSpeed());
     a.cooldown = (charged ? std::max(1.0f, w.interval) * 1.25f : w.interval) / speed;
     if (w.kind == WeaponKind::ElemenStaff && staffElement_ == static_cast<int>(elymon::StaffElement::Lightning)) a.cooldown *= kLightningPace;
+    a.cooldownTotal = a.cooldown;
     const Vector2 pos = player_.Position();
     const float R = player_.Radius();
     const float angle = std::atan2(aim.y, aim.x);

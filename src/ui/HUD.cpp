@@ -598,7 +598,7 @@ void HUD::DrawHotbar(ui::Context& ctx, const GameSession& session) {
             cdTotal = items.bowCooldown;
         } else if (IsNewWeapon(shown) && selected) {  // Weapon Expansion: reload / recovery
             cd = session.Weapon().cooldown;
-            cdTotal = session.Weapon().interval * (session.Weapon().charged ? 1.3f : 1.0f);
+            cdTotal = session.Weapon().cooldownTotal;
         }
         if (shown == ItemId::StarfallGlaive && session.NovaCooldown() > cd) {  // Starfall Nova recharging
             cd = session.NovaCooldown();

@@ -266,6 +266,7 @@ public:
         float charge = 0.0f;     // 0..1 while LMB is held after an attack
         bool charging = false;
         float cooldown = 0.0f;   // seconds until the next attack
+        float cooldownTotal = 1.0f;  // what `cooldown` started from
         float interval = 1.0f;
         float dash = 0.0f;       // > 0 during Shadow Dash / Lunge
         Vector2 aim{1.0f, 0.0f}; // direction of the last attack
@@ -451,6 +452,8 @@ public:
     ToolStats SelectedToolStats() const;
     float AppleCooldown() const { return appleCooldown_; }
     float FeederCooldown() const { return feederCooldown_; }
+    // Attack indicator under the cursor: 0 right after using the held item .. 1 = it can be used again.
+    float AttackReady() const;
     float EatAnim() const { return eatAnim_; }
     float FeederAnim() const { return feederAnim_; }
 
