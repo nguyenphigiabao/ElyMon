@@ -1713,6 +1713,7 @@ void Game::Render(float dt) {
             ELYMON_PROF_CPU(Hud);
             hud_.Draw(ctx, session_, info);
         }
+        if (!labActive_ && states_.Current() == GameState::Playing) DrawWaypointGuide(ctx);  // under the panels
         if (inventoryOpen_ && states_.Current() == GameState::Playing) {
             const InventoryScreen::Request r = inventoryScreen_.Draw(ctx, input_, session_);
             ctx.sound = ui::Sound::None;  // the inventory has no UI sounds, its Sort button included
@@ -1739,7 +1740,6 @@ void Game::Render(float dt) {
             }
             if (states_.Current() == GameState::Playing) {
                 DrawShopButton(ctx);
-                DrawWaypointGuide(ctx);
                 const Rectangle mm = MinimapRect(ctx);
                 ELYMON_PROF_CPU(QuestTracker);
                 DrawQuestTracker(ctx, session_, {static_cast<float>(ctx.screenWidth) - ctx.S(18.0f), mm.y + mm.height + ctx.S(34.0f)});
