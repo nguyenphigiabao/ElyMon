@@ -276,7 +276,7 @@ chuyển Pangolin sang Inferno — **câu hỏi Q5**.
 | Spike Block | 20 Wood + 10 Stone | 300 | Mob chạm vùng gai nhận 20 damage, mỗi mob tối đa 1 lần/0,8 s; đẩy lùi nhẹ; không hại player/pet | 30 |
 | Wooden Wall | 15 Wood | 400 | Chặn đường | 80 |
 | Windmill | 60 Wood + 40 Stone + 20 Gold | 250 | Cánh quay; +6 Gold mỗi 60 s game time (không offline, không theo frame) | 4 |
-| Storage Chest | 40 Wood + 10 Stone | 200 | 16 ô, ID riêng | 10 |
+| Storage Chest | 40 Wood + 10 Stone | 200 | 48 ô (16 trước 2026-12-26), ID riêng | 10 |
 
 - Chest bị phá: vật phẩm rơi thành túi đồ trên đất tại chỗ (không biến mất) — cùng cơ chế §6.2.
 - Windmill 4 cái × 6 Gold/phút = 24 Gold/phút tối đa. So sánh: chặt hết một cây (10 nhát) = 4 Gold.

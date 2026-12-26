@@ -124,6 +124,12 @@ Trong túi đồ (Tab), kéo một ô ra ngoài bảng và thả: cả chồng r
 
 - `Inventory::kSlots` 33 → **81**: hotbar 9 ô như cũ, ba lô 24 → 72 ô (9 cột × 8 hàng). Xếp chồng, số tối đa mỗi chồng, Sort, chia đôi, vứt đồ, luật mất đồ khi chết không đổi.
 - Tab Items hiện 4 hàng, lăn chuột để cuộn, kể cả khi đang kéo đồ. Hàng khuất không vẽ và không nhận chuột (`InventoryScreen::SlotView`). Hotbar luôn hiện, không cuộn. Mở lại túi thì về đầu.
-- Tab Player / Pet Equipments: túi nhỏ bên phải hiện hotbar + 5 hàng, cuộn như trên. Storage Chest: khung rộng 900 → 1040, túi bên trái 9 cột, 5 hàng, có cuộn; rương vẫn 16 ô.
+- Tab Player / Pet Equipments: túi nhỏ bên phải hiện hotbar + 5 hàng, cuộn như trên. Storage Chest: khung rộng 900 → 1040, túi bên trái 9 cột, 5 hàng, có cuộn; rương vẫn 16 ô (lượt 14 cùng ngày: xem §13).
 - Cuộn dùng chung `ui::Scroll`, `ui::UpdateScroll`, `ui::DrawScrollbar` (`ui/UI.h`), Shop cũng dùng. Thanh cuộn chỉ để xem, chưa kéo được bằng chuột.
 - Save vẫn v5 vì mỗi món được ghi kèm số ô: save cũ mở ra giữ đúng chỗ, 48 ô mới trống. Bản game cũ (v0.4.0-alpha) không mở được save có đồ ở ô 33 trở lên.
+
+## 13. Storage Chest 48 ô (2026-12-26)
+
+- 16 → **48 ô** (`kMaxChestSlots`, `storageSlots` trong `data/buildings.json`). Rương đã đặt cũng có 48 ô; save cũ giữ đúng từng ô vì mỗi món ghi kèm số ô.
+- Bảng rộng 1155 đơn vị: túi 9 cột, rương 6 cột, mỗi bên hiện 5 hàng và cuộn riêng theo chỗ con trỏ. Hàng khuất không nhận chuột.
+- Bản game cũ không mở được save có đồ ở ô 16 trở lên của rương.

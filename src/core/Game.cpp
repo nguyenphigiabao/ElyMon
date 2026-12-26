@@ -1476,7 +1476,12 @@ void Game::UpdateGameplay(float dt) {
             }
         }
     }
+    if (options_.logSfx) session_.DevTapSfx(&sfxLog_);
     session_.Update(dt, frame, world_);
+    for (const std::string& name : sfxLog_) {
+        TraceLog(LOG_INFO, "SFX: frame %lld %s%s", frameIndex_, name.c_str(), audio_.Has(name) ? "" : " (no such sound)");
+    }
+    sfxLog_.clear();
     if (options_.noCooldown) session_.DevClearCooldowns();  // --no-cooldown (skill testing)
     if (buildMode_ == BuildMode::Chest && session_.NearbyChest(world_) != chestId_) buildMode_ = BuildMode::Closed;
     // --rotate-at-frame N: start a biome shift at that frame (screenshots of the transition).

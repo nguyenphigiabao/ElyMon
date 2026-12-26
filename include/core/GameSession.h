@@ -475,6 +475,8 @@ public:
     void DevAttack(int unitId) { petController_.CommandAttack(pet_, unitId); }
     // Tests: copies every sound cue the session sends to the mixer (one vector per frame).
     void DevTapSounds(std::vector<std::vector<SoundCue>>* tap) { soundTap_ = tap; }
+    // Tests and --log-sfx: the name of every one-shot and loop asked of the mixer, in order.
+    void DevTapSfx(std::vector<std::string>* tap) { sfxTap_ = tap; }
     // VFX Lab: petrify a unit directly (preview of the Petrify status look and sounds).
     void DevPetrify(int unitId, float seconds);
     void DevFreeze(int unitId, float seconds);
@@ -640,6 +642,7 @@ private:
     };
     std::vector<SoundLoop> soundLoops_;
     std::vector<std::vector<SoundCue>>* soundTap_ = nullptr;  // tests only
+    std::vector<std::string>* sfxTap_ = nullptr;
 
     GameConfig config_;
     const PetDatabase* petDb_ = nullptr;

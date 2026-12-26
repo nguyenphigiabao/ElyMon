@@ -1321,6 +1321,7 @@ std::vector<SkillSoundRecipe> BossSoundRecipes() {
     for (auto& r : InfernoBossRecipes()) list.push_back(std::move(r));
     for (auto& r : CelestialRecipes()) list.push_back(std::move(r));
     for (auto& r : WeaponRecipes()) list.push_back(std::move(r));
+    for (auto& r : ElemenStaffRecipes()) list.push_back(std::move(r));
     return list;
 }
 

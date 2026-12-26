@@ -1,12 +1,12 @@
 #include "systems/SkillAudio.h"
 #include "systems/AudioSystem.h"
-#include "systems/SfxSynth.h"
+#include "systems/SfxFracture.h"
 #include <algorithm>
 #include <cmath>
 
 namespace elymon {
 using namespace sfx;
-namespace {
+namespace sfx {
 // Short, damped noise transients: no oscillator, harmonic ladder or ringing filter.
 // Each fragment has its own mass, brightness and impact time. The one-pole filters
 // are stable across the whole spectrum, including the very short bright splinters.

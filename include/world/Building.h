@@ -10,7 +10,7 @@ namespace elymon {
 
 enum class BuildingKind { Spike = 0, Wall, Windmill, Chest, Count };
 inline constexpr int kBuildingKindCount = static_cast<int>(BuildingKind::Count);
-inline constexpr int kMaxChestSlots = 16;
+inline constexpr int kMaxChestSlots = 48;
 
 struct BuildingSelectionBox {
     float offsetX = 0.0f;
@@ -78,7 +78,7 @@ struct BuildingsConfig {
             60, 40, 20, 250, 4, 36.0f, true, {0.0f, -31.0f, 76.0f, 92.0f},
             0.0f, 0.8f, 0.0f, 0.0f, 60.0f, 6, 0};
         c.specs[static_cast<int>(BuildingKind::Chest)] = {
-            "storage_chest", "Storage Chest", "Stores 16 stacks",
+            "storage_chest", "Storage Chest", "Stores 48 stacks",
             40, 10, 0, 200, 10, 26.0f, true, {0.0f, -7.0f, 56.0f, 44.0f},
             0.0f, 0.8f, 0.0f, 0.0f, 60.0f, 0, kMaxChestSlots};
         return c;

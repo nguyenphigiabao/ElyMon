@@ -148,6 +148,7 @@ void GameSession::Play(SoundId sound, float volume) {
 
 void GameSession::PlaySfx(const std::string& name, Vector2 where, SoundPriority priority, float volume, float minInterval,
                           float pitch) {
+    if (sfxTap_ != nullptr) sfxTap_->push_back(name);
     if (audio_ == nullptr) return;
     SoundParams p;
     p.pitch = pitch;
@@ -987,6 +988,7 @@ void GameSession::Update(float dt, const FrameInput& rawInput, World& world) {
     if (soundTap_ != nullptr) soundTap_->push_back(cues);
     for (const SoundCue& cue : cues) {
         if (cue.loopSeconds > 0.0f) {
+            if (sfxTap_ != nullptr) sfxTap_->push_back(cue.name);
             if (audio_ == nullptr) continue;
             SoundParams p;
             p.volume = cue.volume;

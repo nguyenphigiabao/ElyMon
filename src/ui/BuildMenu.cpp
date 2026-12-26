@@ -84,7 +84,7 @@ void Game::DrawBuildingUI(ui::Context& ctx) {
     }
 
     const bool chest = buildMode_ == BuildMode::Chest;
-    const float w = ctx.S(1040), h = ctx.S(chest ? 585 : 365);
+    const float w = ctx.S(chest ? 1155 : 1040), h = ctx.S(chest ? 585 : 365);
     const Rectangle panel{cx-w/2, cy-h/2, w, h};
     ui::DimScreen(ctx, 0.38f);
     ui::DrawPanel(panel,ctx.S(20),ctx.S(2.5f),kPanelSolid);
@@ -136,17 +136,17 @@ void Game::DrawBuildingUI(ui::Context& ctx) {
     if (!b) { buildMode_ = BuildMode::Closed; return; }
     label("Click a stack to transfer it", cx, panel.y+ctx.S(80), 20, kTextMuted);
     const float pitch = ctx.S(67), size = ctx.S(60);
-    constexpr int kBagCols = 9;
-    constexpr float kBagContent = 67.0f * ((Inventory::kSlots + kBagCols - 1) / kBagCols);
-    // The bag shows five rows and scrolls; the chest always fits.
-    const Rectangle view{panel.x+ctx.S(41),panel.y+ctx.S(162),ctx.S(67*kBagCols),ctx.S(67*5)};
-    const bool overView = ui::UpdateScroll(ctx,view,chestScroll_,kBagContent,67);
-    auto grid = [&](bool deposit,int count,int cols,float x,float y) {
+    // Bag and chest each show five rows; the wheel scrolls the one under the mouse.
+    auto grid = [&](bool deposit,int count,int cols,float x,ui::Scroll& scroll) {
+        const Rectangle view{x-ctx.S(3),panel.y+ctx.S(162),ctx.S(67*cols),ctx.S(67*5)};
+        const float content = 67.0f*((count+cols-1)/cols);
+        const bool overView = ui::UpdateScroll(ctx,view,scroll,content,67);
+        BeginScissorMode(static_cast<int>(view.x),static_cast<int>(view.y),static_cast<int>(view.width),static_cast<int>(view.height));
         for (int i=0;i<count;++i) {
             const auto& stack = deposit ? session_.GetPlayer().Items().Slot(i) : b->contents[i];
-            Rectangle r{x+(i%cols)*pitch,y+(i/cols)*pitch,size,size};
-            if (deposit && !CheckCollisionRecs(r,view)) continue;
-            const bool hover = CheckCollisionPointRec(ctx.mouse,r) && (!deposit || overView);
+            Rectangle r{x+(i%cols)*pitch,panel.y+ctx.S(164-scroll.pos)+(i/cols)*pitch,size,size};
+            if (!CheckCollisionRecs(r,view)) continue;
+            const bool hover = overView && CheckCollisionPointRec(ctx.mouse,r);
             ui::DrawPanel(r,ctx.S(8),ctx.S(1.5f),hover?kPanelHover:kPanel,hover?kGold:kBorder);
             if (stack.Empty()) continue;
             DrawItemIcon(assets_,stack.id,session_.CurrentTier(),{r.x+size/2,r.y+size/2},size,WHITE);
@@ -157,14 +157,13 @@ void Game::DrawBuildingUI(ui::Context& ctx) {
                 if (ctx.mousePressed) session_.TransferChest(world_,chestId_,deposit,i);
             }
         }
+        EndScissorMode();
+        ui::DrawScrollbar({view.x+view.width+ctx.S(8),view.y,ctx.S(6),view.height},scroll,content,view.height/ctx.scale);
     };
-    const float left = panel.x+ctx.S(44), right = panel.x+ctx.S(734);
+    const float left = panel.x+ctx.S(44), right = panel.x+ctx.S(704);
     label("Inventory",left+4.5f*pitch,panel.y+ctx.S(130),25,kGold);
-    label("Chest",right+2*pitch,panel.y+ctx.S(130),25,kGold);
-    BeginScissorMode(static_cast<int>(view.x),static_cast<int>(view.y),static_cast<int>(view.width),static_cast<int>(view.height));
-    grid(true,Inventory::kSlots,kBagCols,left,panel.y+ctx.S(164-chestScroll_.pos));
-    EndScissorMode();
-    ui::DrawScrollbar({view.x+view.width+ctx.S(8),view.y,ctx.S(6),view.height},chestScroll_,kBagContent,view.height/ctx.scale);
-    grid(false,world_.BuildingSpecOf(b->kind).storageSlots,4,right,panel.y+ctx.S(164));
+    label("Chest",right+3*pitch,panel.y+ctx.S(130),25,kGold);
+    grid(true,Inventory::kSlots,9,left,chestScroll_[0]);
+    grid(false,world_.BuildingSpecOf(b->kind).storageSlots,6,right,chestScroll_[1]);
 }
 }  // namespace elymon

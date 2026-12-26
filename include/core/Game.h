@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <future>
 #include <string>
 #include <utility>
@@ -127,6 +128,7 @@ struct LaunchOptions {
     int glaiveEnergy = 0;          // --glaive-energy N: Starfall Glaive energy at the start
     int tapEvery = 0;              // --tap-every N: with --hold-use FROM TO, tap LMB every N frames instead of holding
     int staffStacks = -1;          // --staff-stacks N: Arcane Staff evolution stacks
+    bool logSfx = false;           // --log-sfx: log the name of every world sound as it is played
     bool shopSample = false;       // --shop-sample: Lv 30, Gold and materials, part of the Knight set worn
     float minimapZoom = 0.0f;      // --minimap-zoom Z: start the minimap at that zoom (screenshots)
     bool hasWaypoint = false;      // --waypoint X,Y: a waypoint at that world point (screenshots)
@@ -304,7 +306,7 @@ private:
     BuildMode buildMode_ = BuildMode::Closed;
     BuildingKind buildKind_ = BuildingKind::Spike;
     int chestId_ = -1;
-    ui::Scroll chestScroll_;  // the bag beside the open chest
+    std::array<ui::Scroll, 2> chestScroll_;  // open chest: the bag beside it, the chest itself
     void DrawBuildingUI(ui::Context& ctx);
     Vector2 BuildPoint() const;
     bool inventoryOpen_ = false;  // Phase 4C-1: an overlay that does not pause the world
@@ -333,6 +335,7 @@ private:
     HUD hud_;
     GalleryScene gallery_;
     bool galleryActive_ = false;
+    std::vector<std::string> sfxLog_;  // --log-sfx
     long long frameIndex_ = 0;
 
     Command pending_ = Command::None;

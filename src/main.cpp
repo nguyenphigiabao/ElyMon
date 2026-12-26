@@ -44,6 +44,7 @@ namespace {
 //   --bench-frames <n>        quit after n frames and print the profile (works outside the Lab too)
 //   --bench-seconds <s>       quit after s seconds of measuring (after the 120-frame warm-up)
 //   --lab-period <s>          repeat the --lab-cast keys every s seconds (same load capped or not)
+//   --log-sfx                 log the name of every world sound as it is played
 //   --save-dir <dir>          Demo Save System: use this save folder (dev runs only save with it)
 //   --continue                start by loading the save (Main Menu > Continue)
 //   --save-at-frame <n>       save the run at frame n;  --autosave-seconds <s> auto-save period
@@ -276,6 +277,8 @@ elymon::LaunchOptions ParseArgs(int argc, char** argv) {
             options.glaiveEnergy = std::atoi(argv[++i]);
         } else if (arg == "--tap-every" && hasValue) {
             options.tapEvery = std::max(1, std::atoi(argv[++i]));
+        } else if (arg == "--log-sfx") {
+            options.logSfx = true;
         } else if (arg == "--weapon" && hasValue) {
             options.weapon = argv[++i];
         } else if (arg == "--staff-element" && hasValue) {

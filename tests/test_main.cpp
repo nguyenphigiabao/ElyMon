@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <map>
 #include <cmath>
+#include <complex>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -12,6 +13,7 @@
 #include <random>
 #include <set>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "core/Config.h"
@@ -4575,6 +4577,22 @@ void TestBuildings(PetDatabase& db) {
     Check(inv.Slot(14).Empty() && world.FindBuilding(chest)->contents[0].count==12,"deposit into chest");
     session.TransferChest(world,chest,false,0);
     Check(inv.Count(ItemId::Feather)==12 && world.FindBuilding(chest)->contents[0].Empty(),"withdraw the same stack");
+    {   // 48 stacks: every slot takes one, the 49th stays in the bag; the last slot gives its stack back.
+        const int feathers = GetItemInfo(ItemId::Feather).stack;
+        int stored = 0;
+        for (int i = 0; i < 49; ++i) {
+            inv.Slot(14) = {ItemId::Feather,feathers};
+            session.TransferChest(world,chest,true,14);
+            stored += inv.Slot(14).Empty() ? 1 : 0;
+        }
+        Check(stored==48 && inv.Slot(14).count==feathers && world.BuildingSpecOf(BuildingKind::Chest).storageSlots==48 &&
+              world.FindBuilding(chest)->contents[47].count==feathers, "the chest holds 48 stacks");
+        inv.Slot(14) = {};
+        const int before = inv.Count(ItemId::Feather);
+        session.TransferChest(world,chest,false,47);
+        Check(inv.Count(ItemId::Feather)==before+feathers && world.FindBuilding(chest)->contents[47].Empty(), "the last slot gives its stack back");
+        inv.Remove(ItemId::Feather,inv.Count(ItemId::Feather));
+    }
     for (auto& stack : world.Buildings()[0].contents) stack = {ItemId::Feather,GetItemInfo(ItemId::Feather).stack};
     inv.Slot(14) = {ItemId::Stone,8};
     session.TransferChest(world,chest,true,14);
@@ -4764,7 +4782,7 @@ void TestSaveSystem(PetDatabase& db) {
     Check(session.PlaceBuilding(world, BuildingKind::Windmill, Add(home, {0, -150})), "save test: place a windmill");
     Check(session.PlaceBuilding(world, BuildingKind::Wall, Add(home, {-200, 230})), "save test: place a wall");
     for (Building& b : world.Buildings()) {
-        if (b.kind == BuildingKind::Chest) b.contents[3] = {ItemId::Hide, 9};
+        if (b.kind == BuildingKind::Chest) b.contents[3] = {ItemId::Hide, 9}, b.contents[47] = {ItemId::Feather, 5};
         if (b.kind == BuildingKind::Windmill) b.millSeconds = 31.5f;
         if (b.kind == BuildingKind::Wall) b.hp = 123.0f;
     }
@@ -9128,8 +9146,67 @@ void TestBasePets(const PetDatabase& db) {
     }
 }
 
-// Dev: ELYMON_DUMP_SOUNDS=<dir> writes every Mythical synth recipe (variation 0) as a 16-bit mono WAV, so the
-// sounds can be measured and played outside the game (`<dir>/thunder__clap.wav`), then quits.
+// How long (ms) a sound rings on one high note: the "ting" of a bell or chime. Short frames are compared: the note is
+// there while a single narrow peak above 700 Hz carries most of that band, stays within 3 % of its pitch and is not far
+// below the loudest moment. Noise, cracks and bubbles (whose pitch keeps moving) score almost nothing.
+float RingingMs(const sfx::Buffer& b) {
+    constexpr int N = 2048, kHop = 512;
+    const auto spectrum = [](std::vector<std::complex<float>>& a) {  // radix-2 FFT
+        for (std::size_t i = 1, j = 0; i < a.size(); ++i) {
+            std::size_t bit = a.size() >> 1;
+            for (; j & bit; bit >>= 1) j ^= bit;
+            j ^= bit;
+            if (i < j) std::swap(a[i], a[j]);
+        }
+        for (std::size_t len = 2; len <= a.size(); len <<= 1) {
+            const std::complex<float> w = std::polar(1.0f, -6.2831853f / static_cast<float>(len));
+            for (std::size_t i = 0; i < a.size(); i += len) {
+                std::complex<float> k(1.0f, 0.0f);
+                for (std::size_t j = 0; j < len / 2; ++j, k *= w) {
+                    const std::complex<float> u = a[i + j], v = a[i + j + len / 2] * k;
+                    a[i + j] = u + v;
+                    a[i + j + len / 2] = u - v;
+                }
+            }
+        }
+    };
+    struct Frame { int bin = 0; float peak = 0.0f, band = 0.0f, all = 0.0f; };
+    std::vector<Frame> frames;
+    const float hz = static_cast<float>(sfx::kRate) / N;
+    float loudest = 0.0f;
+    for (std::size_t at = 0; at == 0 || at + N <= b.size(); at += kHop) {
+        std::vector<std::complex<float>> a(N);
+        for (int i = 0; i < N; ++i) {
+            const float s = at + i < b.size() ? b[at + static_cast<std::size_t>(i)] : 0.0f;
+            a[static_cast<std::size_t>(i)] = s * (0.5f - 0.5f * std::cos(6.2831853f * static_cast<float>(i) / N));
+        }
+        spectrum(a);
+        Frame f;
+        const auto power = [&](int k) { return std::norm(a[static_cast<std::size_t>(k)]); };
+        for (int k = 2; k < N / 2 - 2; ++k) {
+            f.all += power(k);
+            if (static_cast<float>(k) * hz < 700.0f) continue;
+            f.band += power(k);
+            const float p = power(k - 1) + power(k) + power(k + 1);
+            const bool top = power(k) >= power(k - 1) && power(k) >= power(k + 1);  // not the slope of a lower sound
+            if (top && p > f.peak) { f.peak = p; f.bin = k; }
+        }
+        loudest = std::max(loudest, f.all);
+        frames.push_back(f);
+    }
+    int run = 0, best = 0;
+    for (std::size_t i = 0; i < frames.size(); ++i) {
+        const Frame& f = frames[i];
+        const bool note = f.peak > 0.4f * f.band && f.peak > 0.003f * loudest;
+        const bool same = i > 0 && std::abs(f.bin - frames[i - 1].bin) <= std::max(1, static_cast<int>(0.03f * static_cast<float>(f.bin)));
+        run = !note ? 0 : (run > 0 && same ? run + 1 : 1);
+        best = std::max(best, run);
+    }
+    return static_cast<float>(best * kHop) * 1000.0f / static_cast<float>(sfx::kRate);
+}
+
+// Dev: ELYMON_DUMP_SOUNDS=<dir> writes every Mythical, boss and weapon synth recipe (variation 0) as a 16-bit mono WAV,
+// so the sounds can be measured and played outside the game (`<dir>/thunder__clap.wav`), then quits.
 int DumpMythicSounds(const std::string& dir) {
     std::vector<SkillSoundRecipe> recipes = MythicSoundRecipes();
     for (auto& r : GlacialSoundRecipes()) recipes.push_back(r);
@@ -9137,6 +9214,8 @@ int DumpMythicSounds(const std::string& dir) {
     for (auto& r : ThunderSoundRecipes()) recipes.push_back(r);
     for (auto& r : QuakeSoundRecipes()) recipes.push_back(r);
     for (auto& r : VenomSoundRecipes()) recipes.push_back(r);
+    for (auto& r : BossSoundRecipes()) recipes.push_back(r);
+    for (auto& r : IceSoundRecipes()) recipes.push_back(r);
     int written = 0;
     for (const auto& r : recipes) {
         std::string name = r.name;
@@ -9146,6 +9225,7 @@ int DumpMythicSounds(const std::string& dir) {
         const sfx::Buffer b = r.render(rng, 0);
         std::FILE* f = std::fopen(path.c_str(), "wb");
         if (f == nullptr) continue;
+        if (name.rfind("weapon_", 0) == 0 || name.rfind("elemen_", 0) == 0) std::printf("%-26s rings %4.0f ms\n", r.name, RingingMs(b));
         const std::uint32_t rate = static_cast<std::uint32_t>(sfx::kRate), bytes = static_cast<std::uint32_t>(b.size() * 2);
         auto u32 = [&](std::uint32_t v) { std::fwrite(&v, 4, 1, f); };
         auto u16 = [&](std::uint16_t v) { std::fwrite(&v, 2, 1, f); };
@@ -9161,6 +9241,104 @@ int DumpMythicSounds(const std::string& dir) {
     }
     std::printf("%d sounds written to %s\n", written, dir.c_str());
     return 0;
+}
+
+// The ElemenStaff speaks only its element's language (owner 2026-12-26: no more Arcane Staff "ting ting").
+void TestElemenStaffSounds(const PetDatabase& db) {
+    std::printf("[ElemenStaff: its own sounds per element, no chimes]\n");
+    std::unordered_map<std::string, SkillSoundRecipe> bank;
+    for (auto list : {BossSoundRecipes(), GlacialSoundRecipes(), TidalSoundRecipes(), ThunderSoundRecipes(), QuakeSoundRecipes(),
+                      VenomSoundRecipes(), IceSoundRecipes(), RemainingSoundRecipes()}) {
+        for (auto& r : list) bank.emplace(r.name, r);
+    }
+    const auto longestRing = [&](const std::string& name) {
+        const SkillSoundRecipe& r = bank.at(name);
+        float ms = 0.0f;
+        for (int v = 0; v < std::max(1, r.variations); ++v) {
+            sfx::Rng rng(1234u + 77u * static_cast<std::uint32_t>(v));
+            ms = std::max(ms, RingingMs(r.render(rng, v)));
+        }
+        return ms;
+    };
+    constexpr float kTing = 60.0f;  // ms on one high note
+    bool heard = true;
+    for (const char* name : {"weapon/staff_shot", "weapon/staff_hit", "weapon/staff_boom", "weapon/staff_boom_big", "weapon/charge_ready"}) {
+        heard = heard && longestRing(name) > kTing;
+    }
+    Check(heard, "the measure hears the Arcane Staff's chimes (shot, hit, booms, charge ready)");
+
+    WildlifeDatabase wdb;
+    wdb.Load(Paths::Data("wildlife.json"));
+    GameConfig cfg;
+    LoadGameConfig(Paths::Data("balance.json"), cfg);
+    World world;
+    world.Generate(cfg.world);
+    const Vector2 spot = WildTestSpot(world);
+    const auto play = [&](WeaponKind kind, int element) {  // three shots, a full charge, its blast and the ground it leaves
+        GameSession s;
+        s.SetWildlife(&wdb);
+        s.Init(cfg, EquipmentConfig::Defaults(), &db, world, nullptr);
+        s.StartNewRun(world, "red_fox");
+        s.DevClearWildlife();
+        s.DevTeleport(spot, world);
+        s.DevGiveWeapon(kind, true);
+        std::vector<std::string> names;
+        s.DevTapSfx(&names);
+        for (int i = 0; i < element; ++i) s.CycleStaffElement();
+        if (element > 0) names.erase(names.begin(), names.end() - 1);  // only the switch to this element
+        const Vector2 P = s.GetPlayer().Position(), at{P.x + 420.0f, P.y};
+        s.DevSpawnWild("elephant", at);
+        s.DevSpawnWild("elephant", {at.x + 60.0f, at.y + 60.0f});
+        GameSession::FrameInput in;
+        in.aimWorld = at;
+        for (int shot = 0; shot < 3; ++shot) {
+            in.usePressed = in.useHeld = true;
+            s.Update(kStep, in, world);
+            in.usePressed = false;
+            if (shot == 2) Run(s, world, in, 2.0f);  // held until charged
+            in.useHeld = false;
+            Run(s, world, in, 1.4f);
+        }
+        Run(s, world, in, 2.0f);
+        return names;
+    };
+    const auto count = [](const std::vector<std::string>& names, const std::string& start) {
+        return std::count_if(names.begin(), names.end(), [&](const std::string& n) { return n.rfind(start, 0) == 0; });
+    };
+    static const char* kOwn[kStaffElements] = {"boss/", "elemen/fire_", "elemen/ice_", "elemen/water_", "quake/", "thunder/", "venom/"};
+    for (int e = 0; e < kStaffElements; ++e) {
+        const std::vector<std::string> names = play(WeaponKind::ElemenStaff, e);
+        std::string bad, missing;
+        for (const std::string& n : names) {
+            if (n.rfind("weapon/", 0) == 0) bad += " " + n;
+            const bool staff = count({n}, kOwn[e]) > 0;
+            if (staff && bank.count(n) == 0) missing += " " + n;
+            else if (staff && longestRing(n) > kTing) bad += " " + n + "(rings)";
+        }
+        Check(bad.empty() && missing.empty(), std::string("ElemenStaff ") + StaffElementName(e) + ": no Arcane Staff sound, nothing that chimes" +
+                                                  bad + missing);
+        // 3 shots + 3 bursts + charge + ready + release + blast, + the switch (not for Nature, the first one) and the field.
+        const int expected = 10 + (e > 0 ? 1 : 0) + (e == 4 || e == 5 ? 0 : 1);
+        Check(count(names, kOwn[e]) == expected, std::string("ElemenStaff ") + StaffElementName(e) + ": its own sound at every step (" +
+                                                     std::to_string(count(names, kOwn[e])) + "/" + std::to_string(expected) + ")");
+    }
+    const std::vector<std::string> arcane = play(WeaponKind::ArcaneStaff, 0);
+    Check(count(arcane, "weapon/staff_shot") == 3 && count(arcane, "weapon/staff_boom") >= 3 && count(arcane, "weapon/charge_ready") == 1 &&
+              count(arcane, "elemen/") == 0, "the Arcane Staff keeps its own sounds");
+    int broken = 0;
+    for (const auto& r : ElemenStaffRecipes()) {
+        for (int v = 0; v < r.variations; ++v) {
+            sfx::Rng rng(1234u + static_cast<std::uint32_t>(v));
+            float peak = 0.0f;
+            bool finite = true;
+            for (float x : r.render(rng, v)) {
+                finite = finite && std::isfinite(x);
+                peak = std::max(peak, std::fabs(x));
+            }
+            broken += finite && peak > 0.3f && peak <= 1.0f ? 0 : 1;
+        }
+    }
+    Check(ElemenStaffRecipes().size() == 21 && broken == 0, "Fire, Ice, Water: 7 sounds each, all finite and unclipped");
 }
 
 // NPCs & Quests (2026-12-16): Biome Shift freeze / resume, several quests, no double reward, valid NPC spots
@@ -10283,6 +10461,7 @@ int main() {
     // ELYMON_TEST_ONLY=weapons: only the Shop weapon / ElemenStaff / key binding checks.
     if (const char* only = std::getenv("ELYMON_TEST_ONLY"); only != nullptr && std::string(only) == "weapons") {
         TestWeapons(db);
+        TestElemenStaffSounds(db);
         TestBreakableProps(db);
         std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
         return g_failures == 0 ? 0 : 1;
@@ -10362,6 +10541,7 @@ int main() {
     if (mine()) TestBossBuffs(db);
     if (mine()) TestPlayerArmor(db);
     if (mine()) TestWeapons(db);
+    if (mine()) TestElemenStaffSounds(db);
     if (mine()) TestBreakableProps(db);
     if (mine()) TestNpcQuests(db);
     if (mine()) TestMusicAndDeathSounds(db);

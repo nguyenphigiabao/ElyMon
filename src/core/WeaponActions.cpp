@@ -54,7 +54,6 @@ const char* SoundKey(WeaponKind w) {
         case WeaponKind::DualDaggers: return "dagger";
         case WeaponKind::Warhammer: return "hammer";
         case WeaponKind::Spear: return "spear";
-        case WeaponKind::ElemenStaff: return "staff";
         case WeaponKind::StarfallGlaive: return "glaive";
         default: return "greatsword";
     }
@@ -62,15 +61,28 @@ const char* SoundKey(WeaponKind w) {
 
 std::string Sfx(WeaponKind w, const char* what) { return std::string("weapon/") + SoundKey(w) + "_" + what; }
 
-// ElemenStaff: the element's own hit and blast sounds, laid over the staff's (all existing recipes).
-const char* ElemenHitSound(int e) {
-    static const char* k[kStaffElements] = {"boss/roots", "boss/burn_hit", "glacial/shard_hit", "tidal/splash", "quake/impact",
-                                            "thunder/bolt_hit", "venom/splat"};
-    return k[std::clamp(e, 0, kStaffElements - 1)];
-}
-const char* ElemenBlastSound(int e) {
-    static const char* k[kStaffElements] = {"boss/sprout", "mythic/explosion_big", "glacial/shatter", "boss/whirlpool", "quake/slam",
-                                            "thunder/clap_huge", "venom/burst_big"};
+// ElemenStaff: only the sounds of the element in hand, never a "weapon/*" one (owner 2026-12-26: the Arcane Staff's
+// chimes must all go). Fire, Ice and Water have their own set (systems/ElemenStaffAudio.cpp), the others reuse theirs.
+// `field` loops while the ground left by the charged orb lasts (nullptr: that element leaves none). `level` evens out
+// the borrowed sounds, which used to have the staff's own layer over them; the blasts are loud enough as they are.
+struct ElemenSounds {
+    const char *shot, *burst, *charge, *ready, *release, *blast, *field;
+    float level;
+};
+const ElemenSounds& ElemenSfx(int e) {
+    static const ElemenSounds k[kStaffElements] = {
+        {"boss/roots", "boss/roots", "boss/creak", "boss/roots", "boss/roots", "boss/sprout", "boss/creak", 1.15f},
+        {"elemen/fire_shot", "elemen/fire_burst", "elemen/fire_charge", "elemen/fire_ready", "elemen/fire_release", "elemen/fire_blast",
+         "elemen/fire_field", 1.0f},
+        {"elemen/ice_shot", "elemen/ice_burst", "elemen/ice_charge", "elemen/ice_ready", "elemen/ice_release", "elemen/ice_blast",
+         "elemen/ice_field", 1.0f},
+        {"elemen/water_shot", "elemen/water_burst", "elemen/water_charge", "elemen/water_ready", "elemen/water_release",
+         "elemen/water_blast", "elemen/water_field", 1.0f},
+        {"quake/impact", "quake/impact", "quake/grind", "quake/impact", "quake/impact", "quake/slam", nullptr, 1.2f},
+        {"thunder/bolt_hit", "thunder/bolt_hit", "thunder/static_build", "thunder/bolt_hit", "thunder/bolt_hit", "thunder/clap_huge",
+         nullptr, 1.0f},
+        {"venom/splat", "venom/splat", "venom/bubble", "venom/splat", "venom/splat", "venom/burst_big", "venom/sizzle_loop", 1.4f},
+    };
     return k[std::clamp(e, 0, kStaffElements - 1)];
 }
 
@@ -178,7 +190,8 @@ bool GameSession::WeaponHit(int unit, const WeaponDef& w, float damage, Vector2 
         }
     }
     weaponvfx::Hit(effects_, w.kind, Add(u->position, Scale(dir, -u->radius * 0.5f)), dir, crit, w.shake >= 0.2f, staffElement_);
-    PlaySfx(Sfx(w.kind, "hit"), u->position, SoundPriority::Impact, crit ? 0.95f : 0.8f, 0.045f);
+    // The ElemenStaff's hits are heard through its burst and the ground it leaves, not once per enemy per tick.
+    if (w.kind != WeaponKind::ElemenStaff) PlaySfx(Sfx(w.kind, "hit"), u->position, SoundPriority::Impact, crit ? 0.95f : 0.8f, 0.045f);
     return true;
 }
 
@@ -305,10 +318,13 @@ void GameSession::UpdateWeapon(float dt, const FrameInput& input, World& world) 
         const float before = a.charge;
         a.charging = weaponHold_ > kChargeDelay;
         a.charge = a.charging ? std::min(1.0f, (weaponHold_ - kChargeDelay) / std::max(0.1f, w.chargeTime)) : 0.0f;
-        if (a.charging && before <= 0.0f) PlaySfx("weapon/charge", player_.Position(), SoundPriority::Basic, 0.55f);
+        const ElemenSounds* elemen = wk == WeaponKind::ElemenStaff ? &ElemenSfx(staffElement_) : nullptr;
+        if (a.charging && before <= 0.0f) {
+            PlaySfx(elemen ? elemen->charge : "weapon/charge", player_.Position(), SoundPriority::Basic, elemen ? 0.7f * elemen->level : 0.55f);
+        }
         if (a.charge >= 1.0f && before < 1.0f) {
             weaponvfx::ChargeReady(effects_, wk, player_.Position(), staffElement_);
-            PlaySfx("weapon/charge_ready", player_.Position(), SoundPriority::Skill, 0.8f);
+            PlaySfx(elemen ? elemen->ready : "weapon/charge_ready", player_.Position(), SoundPriority::Skill, 0.8f * (elemen ? elemen->level : 1.0f));
         }
         if (a.charging) weaponvfx::Charge(effects_, wk, player_.Position(), a.charge, dt, chargeAcc_, staffElement_);
     } else if (weaponHeld_) {  // released
@@ -415,9 +431,13 @@ void GameSession::WeaponAttack(const WeaponDef& w, bool charged, Vector2 aim, Wo
     }
     weaponShots_.push_back(s);
     weaponvfx::Muzzle(effects_, w.kind, muzzle, aim, charged, staffElement_);
-    if (w.kind == WeaponKind::ElemenStaff) PlaySfx(ElemenHitSound(staffElement_), pos, SoundPriority::Basic, 0.45f, 0.05f);
     effects_.Shake(charged ? w.chargedShake * 0.4f : w.shake * 0.3f);
-    PlaySfx(Sfx(w.kind, charged ? "charged" : "shot"), pos, SoundPriority::Skill, 0.85f, 0.03f);
+    if (w.kind == WeaponKind::ElemenStaff) {
+        const ElemenSounds& sfx = ElemenSfx(staffElement_);
+        PlaySfx(charged ? sfx.release : sfx.shot, pos, SoundPriority::Skill, (charged ? 0.85f : 0.7f) * sfx.level, 0.03f);
+    } else {
+        PlaySfx(Sfx(w.kind, charged ? "charged" : "shot"), pos, SoundPriority::Skill, 0.85f, 0.03f);
+    }
     if (w.kind == WeaponKind::HeavyCrossbow) effects_.SoundLater("weapon/crossbow_reload", pos, 0.35f, 2, 0.6f);
     (void)angle;
 }
@@ -513,8 +533,8 @@ void GameSession::WeaponExplode(const WeaponShot& s, Vector2 at) {
             if (const Unit* u = units_.Get(id); u != nullptr && WeaponHit(id, w, dmg, at, u->position, 0.0f)) ElemenEffect(id, s.element, at, dmg);
         }
         weaponvfx::ElemenBurst(effects_, s.element, at, w.aoe, false);
-        PlaySfx(Sfx(s.weapon, "boom"), at, SoundPriority::Impact, 0.85f);
-        PlaySfx(ElemenHitSound(s.element), at, SoundPriority::Impact, 0.8f, 0.04f);
+        const ElemenSounds& sfx = ElemenSfx(s.element);
+        PlaySfx(sfx.burst, at, SoundPriority::Impact, 0.9f * sfx.level, 0.04f);
         effects_.Shake(w.shake);
         return;
     }
@@ -745,8 +765,8 @@ void GameSession::CycleStaffElement() {
     weaponvfx::ElemenSwitch(effects_, staffElement_, p);
     const weaponvfx::Palette pal = weaponvfx::Of(WeaponKind::ElemenStaff, staffElement_);
     effects_.Text({p.x, p.y - 70.0f}, std::string(StaffElementName(staffElement_)), pal.light, 24.0f, 1.0f);
-    PlaySfx("weapon/charge_ready", p, SoundPriority::Ui, 0.7f);
-    PlaySfx(ElemenHitSound(staffElement_), p, SoundPriority::Ui, 0.6f);
+    const ElemenSounds& sfx = ElemenSfx(staffElement_);
+    PlaySfx(sfx.ready, p, SoundPriority::Ui, 0.7f * sfx.level);
 }
 
 TradeResult GameSession::CheckShopBuy(const ShopOffer& offer) const {
@@ -787,7 +807,7 @@ void GameSession::ElemenEffect(int unit, int element, Vector2 from, float damage
                 else u->status.Apply(StatusType::Chill, 2.0f, 0.6f, 0.0f, 1, true);
                 effects_.Text({p.x, p.y - u->radius - 52.0f}, animal ? "FROZEN!" : "CHILLED!", Color{190, 235, 255, 255}, 20.0f, 0.9f);
                 bossvfx::FreezeBurst(effects_, p, u->radius + 12.0f);
-                PlaySfx("glacial/freeze_on", p, SoundPriority::Impact, 0.8f, 0.1f);
+                PlaySfx("ice/freeze", p, SoundPriority::Impact, 0.8f, 0.1f);
                 iceMarks_.erase(m);
             }
             break;
@@ -871,8 +891,7 @@ void GameSession::ElemenCharged(const WeaponShot& s, Vector2 at) {
         }
     }
     weaponvfx::ElemenBurst(effects_, s.element, at, radius, true);
-    PlaySfx(Sfx(WeaponKind::ElemenStaff, "boom_big"), at, SoundPriority::Impact, 0.9f);
-    PlaySfx(ElemenBlastSound(s.element), at, SoundPriority::Impact, 1.0f);
+    PlaySfx(ElemenSfx(s.element).blast, at, SoundPriority::Impact, 1.0f);
     effects_.Shake(w.chargedShake);
     // Lingering ground: vines that keep rooting, a fire that keeps burning, frozen ground, the whirlpool, the poison zone.
     if (e == elymon::StaffElement::Earth || e == elymon::StaffElement::Lightning) return;
@@ -887,7 +906,7 @@ void GameSession::ElemenCharged(const WeaponShot& s, Vector2 at) {
     f.life = e == elymon::StaffElement::Poison ? 4.0f : w.fieldSeconds;
     f.tick = 0.4f;
     weaponShots_.push_back(f);
-    if (e == elymon::StaffElement::Water) PlaySfx("tidal/whirl", at, SoundPriority::Skill, 0.8f);
+    if (const ElemenSounds& sfx = ElemenSfx(s.element); sfx.field != nullptr) effects_.SoundLoop(sfx.field, at, f.life, 2, 0.5f * sfx.level);
 }
 
 void GameSession::ElemenField(WeaponShot& s, float dt) {

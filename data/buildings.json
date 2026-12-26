@@ -48,14 +48,14 @@
     },
     "storage_chest": {
       "name": "Storage Chest",
-      "description": "Stores 16 stacks",
+      "description": "Stores 48 stacks",
       "cost": { "wood": 40, "stone": 10, "gold": 0 },
       "maxHp": 200,
       "limit": 10,
       "radius": 26,
       "solid": true,
       "selectionBox": { "offsetX": 0, "offsetY": -7, "width": 56, "height": 44 },
-      "storageSlots": 16
+      "storageSlots": 48
     }
   }
 }

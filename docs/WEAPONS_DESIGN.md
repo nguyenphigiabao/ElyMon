@@ -75,9 +75,23 @@ Theo yêu cầu chủ dự án (kèm ảnh mẫu cây trượng).
 | Lightning | vàng kim | nhảy sang 2 địch gần (50 %), đánh nhanh hơn | sét đánh từng địch, choáng 1,2 s diện rộng |
 | Poison | xanh đậm | Độc 4 s (9/s mỗi tầng, tối đa 4) | vùng độc 4 s: làm chậm + độc ai bước vào |
 
-Khống chế cứng (trói, đóng băng, choáng, đẩy, hút) chỉ áp lên thú; boss và Celestial nhận phần nhẹ (làm chậm, bỏng, độc), như mọi vũ khí khác. **Hình:** theo ảnh mẫu (`tools/gen_weapon_svg.py` → `assets/svg/items/elemenstaff_<nguyên tố>[_held].svg`, 16 file): cán quấn màu nguyên tố, khâu vàng, cánh vàng, ngọc giữa, mũi vàng; ba viên kim cương nổi xoay quanh đầu trượng khi cầm (vẽ trong `render/WeaponRenderer.cpp`); icon túi đồ / hotbar / Shop đổi màu theo nguyên tố. Aura mỗi nguyên tố quanh người chơi khi cầm (`weaponvfx::ElemenAura`), hiệu ứng đổi nguyên tố (`ElemenSwitch`). Âm: dùng lại âm có sẵn của từng hệ (`boss/roots`, `boss/burn_hit`, `glacial/shard_hit`, `tidal/splash`, `quake/impact`, `thunder/bolt_hit`, `venom/splat` và bản lớn khi tụ lực) chồng lên âm trượng.
+Khống chế cứng (trói, đóng băng, choáng, đẩy, hút) chỉ áp lên thú; boss và Celestial nhận phần nhẹ (làm chậm, bỏng, độc), như mọi vũ khí khác. **Hình:** theo ảnh mẫu (`tools/gen_weapon_svg.py` → `assets/svg/items/elemenstaff_<nguyên tố>[_held].svg`, 16 file): cán quấn màu nguyên tố, khâu vàng, cánh vàng, ngọc giữa, mũi vàng; ba viên kim cương nổi xoay quanh đầu trượng khi cầm (vẽ trong `render/WeaponRenderer.cpp`); icon túi đồ / hotbar / Shop đổi màu theo nguyên tố. Aura mỗi nguyên tố quanh người chơi khi cầm (`weaponvfx::ElemenAura`), hiệu ứng đổi nguyên tố (`ElemenSwitch`). Âm: mỗi nguyên tố một bộ riêng, không có tiếng nào của Arcane Staff (xem "Âm theo nguyên tố" bên dưới).
 
 **Tốc độ đạn Crystal Launcher (2026-12-21, theo chủ dự án):** đạn thường 560 → **1000**, đạn tụ lực 480 → **860** (`core/Weapons.cpp`, `WeaponAttack`); tầm, sát thương, nhịp bắn không đổi.
+
+**Âm theo nguyên tố (2026-12-26, theo yêu cầu chủ dự án: bỏ hết tiếng "ting ting" của Arcane Staff).** Trước đây ElemenStaff dùng chung khoá âm `staff` với Arcane Staff, nên bắn, nổ, trúng địch, mỗi nhịp 0,4 s của vùng đất, tụ lực đầy và đổi nguyên tố đều có chuông ngân. Giờ bảng `ElemenSfx` trong `src/core/WeaponActions.cpp` cho mỗi nguyên tố bảy âm: bắn, nổ, tụ lực, tụ lực đầy (cũng là âm đổi nguyên tố), thả đòn tụ lực, nổ lớn, vòng lặp của vùng đất còn lại.
+
+| Nguyên tố | Âm |
+|---|---|
+| Fire | `elemen/fire_*` mới: lửa bùng, nổ trầm, lửa gầm, xèo bỏng, than lách tách |
+| Ice | `elemen/ice_*` mới: băng dày nứt và vỡ vụn (dùng chung cách tạo tiếng nứt của Snowy Owl, `systems/SfxFracture.h`), gió buốt; đóng băng ở đòn thứ 3 là `ice/freeze` |
+| Water | `elemen/water_*` mới: "ọc ọc", bong bóng, nước đổ, xoáy nước |
+| Nature | `boss/roots`, `boss/creak`, `boss/sprout` (có sẵn) |
+| Earth | `quake/impact`, `quake/grind`, `quake/slam` (có sẵn) |
+| Lightning | `thunder/bolt_hit`, `thunder/static_build`, `thunder/clap_huge` (có sẵn), cộng âm sét của hiệu ứng như trước |
+| Poison | `venom/splat`, `venom/bubble`, `venom/burst_big`, `venom/sizzle_loop` (có sẵn) |
+
+Đòn trúng của ElemenStaff không có âm riêng nữa: tiếng nổ và tiếng nền của vùng đất đã thể hiện. `level` trong bảng nâng âm mượn của Nature, Earth, Poison cho cân với các hệ khác. Test `TestElemenStaffSounds` chặn âm `weapon/*` quay lại và đo mọi âm của trượng không được ngân một nốt cao quá 60 ms (các âm chuông của Arcane Staff vượt ngưỡng này, dài nhất 476 ms). Âm của Arcane Staff và vũ khí khác giữ nguyên.
 
 **Cờ dev:** `--weapon elemenstaff`, `--staff-element N` (0 Nature … 6 Poison), `--staff-stacks N`.
 

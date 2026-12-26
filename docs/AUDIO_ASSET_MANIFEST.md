@@ -263,3 +263,7 @@ Năm âm gốc tổng hợp mới trong `src/systems/AmbientAudio.cpp`: `weather
 ## Starfall Glaive (2026-12-22)
 
 Sáu âm tổng hợp nguyên bản trong `systems/WeaponAudio.cpp`, không có file ngoài: `weapon/glaive_swing` ×3, `weapon/glaive_hit` ×3, `weapon/glaive_resonance`, `weapon/glaive_wave`, `weapon/glaive_charged`, `weapon/glaive_nova`. Theo SFX Volume và Master Volume. Chưa ai nghe.
+
+## ElemenStaff: Fire, Ice, Water (2026-12-26)
+
+21 âm tổng hợp nguyên bản trong `src/systems/ElemenStaffAudio.cpp` (`ElemenStaffRecipes()`, nối vào `BossSoundRecipes()`), không có file ngoài: `elemen/{fire,ice,water}_{shot,burst,charge,ready,release,blast,field}` (`field` là vòng lặp). Không dùng nốt cao ngân vang; test đo điều này. Đặt file `assets/audio/sfx/elemen/<tên>.wav` để thay. ElemenStaff không còn phát âm `weapon/*` nào. Xuất WAV để nghe: `ELYMON_DUMP_SOUNDS=<thư mục>` (giờ gồm cả âm boss, vũ khí, băng). Bên triển khai không nghe được.
