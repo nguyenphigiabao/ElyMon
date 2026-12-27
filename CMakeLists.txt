@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(ELYMON
-    VERSION 0.4.0
+    VERSION 1.0.0
     DESCRIPTION "ELYMON - 2D top-down open-world survival RPG"
     LANGUAGES C CXX)
 
@@ -19,7 +19,7 @@ option(ELYMON_BUILD_TESTS  "Build the unit test executable" ON)
 option(ELYMON_HIDE_CONSOLE "Hide the console window for Release builds on Windows" OFF)
 option(ELYMON_DEV_TOOLS    "Enable testing shortcuts (F6 resources, F7/F8 levels)" OFF)
 option(ELYMON_PROFILER     "Time every subsystem, GPU pass and draw call during --bench-* runs" OFF)
-set(ELYMON_VERSION_SUFFIX "alpha" CACHE STRING "Release label shown after the version (empty for a final release)")
+set(ELYMON_VERSION_SUFFIX "" CACHE STRING "Release label shown after the version (empty for a final release)")
 
 if(POLICY CMP0135)
     cmake_policy(SET CMP0135 NEW)

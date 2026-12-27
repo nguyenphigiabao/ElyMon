@@ -3,16 +3,16 @@
 ## Lệnh
 
 ```
-bash tools/package_release.sh                 # build + đóng gói, hậu tố "alpha"
+bash tools/package_release.sh                 # build + đóng gói bản chính thức
 bash tools/package_release.sh --skip-build    # chỉ đóng gói lại từ build/package
-bash tools/package_release.sh --suffix beta   # hậu tố khác ("" = bản chính thức)
+bash tools/package_release.sh --suffix beta   # thêm hậu tố, ví dụ bản thử
 ```
 
 Chạy từ shell có toolchain MSYS2 UCRT64 trên PATH (gcc, cmake, ninja, objdump) — như build thường.
-Phiên bản lấy từ `project(ELYMON VERSION x.y.z)` trong `CMakeLists.txt` + `ELYMON_VERSION_SUFFIX` (mặc định `alpha`);
-chuỗi này hiện ở góc Main Menu ("Version 0.4.0-alpha - Playable Demo"). Bản sau: tăng VERSION rồi chạy lại script.
+Phiên bản lấy từ `project(ELYMON VERSION x.y.z)` trong `CMakeLists.txt` + `ELYMON_VERSION_SUFFIX` (mặc định trống);
+chuỗi này hiện ở góc Main Menu ("Version 1.0.0 - Fully Developed", từ 2026-12-27). Bản sau: tăng VERSION rồi chạy lại script.
 
-Kết quả: `dist/ELYMON-v<VERSION>-<suffix>-Windows-x64/` và `.zip` cùng tên (`dist/` bị git bỏ qua).
+Kết quả: `dist/ELYMON-v<VERSION>[-<suffix>]-Windows-x64/` và `.zip` cùng tên (`dist/` bị git bỏ qua).
 
 ## Script làm gì
 

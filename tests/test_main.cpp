@@ -7684,7 +7684,11 @@ void TestPlayerArmor(const PetDatabase& db) {
         s.Update(0.016f, {}, world);
         Check(p.Status().ShieldAmount() <= 0.0f, "Celestial Ward: no shield at full HP");
         while (p.Hp() >= p.MaxHp() * 0.3f) p.TakeDamage(p.MaxHp() * 0.2f, false);
+        std::vector<std::string> sounds;
+        s.DevTapSfx(&sounds);
         s.Update(0.016f, {}, world);
+        s.DevTapSfx(nullptr);
+        Check(std::count(sounds.begin(), sounds.end(), celestialvfx::Sfx(Biome::FrozenTundra).ward) == 1, "Celestial Ward: it closes with the sound of ice, once");
         const float shield = p.Status().ShieldAmount();
         Check(shield > p.MaxHp() * 0.2f && s.CelestialWardCooldown() > 59.0f, "below 30 % HP a crystal ward appears, then 60 s cooldown");
         p.Status().Clear();
@@ -10583,7 +10587,7 @@ void TestVfxFoundation() {
     }
 }
 
-// Owner, 2026-12-27: nothing a Celestial does may sound like breaking crystal, only its element; and the ground it climbs out of
+// Owner, 2026-12-27: no crystal sound anywhere in the Celestials (moves, death, a crystal going out), only their element; and the ground it climbs out of
 // really breaks: it heaves, its middle goes up and lands on the rim, a pit stays open.
 void TestCelestialSounds() {
     std::printf("[Celestials: the sound of their element, the ground they break]\n");
@@ -10594,7 +10598,7 @@ void TestCelestialSounds() {
     BossDatabase defs;
     defs.Append(Paths::Data("celestials.json"));
     std::string missing, rings;
-    std::set<std::string> known, blasts;
+    std::set<std::string> known, blasts, fades;
     const auto hear = [&](const std::string& name) {
         if (!known.insert(name).second) return;
         const auto it = bank.find(name);
@@ -10608,8 +10612,7 @@ void TestCelestialSounds() {
             if (ms > 60.0f) rings += " " + name + "(" + std::to_string(static_cast<int>(ms)) + ")";
         }
     };
-    Check(bank.count("celestial/fizzle") == 1 && [&] { sfx::Rng rng(1234u); return RingingMs(bank.at("celestial/fizzle").render(rng, 0)) > 60.0f; }(), "the measure hears a crystal's chime");
-    for (const BossDef& d : defs.Bosses()) if (d.tier == BossTier::Celestial) hear(d.roarSound);
+    for (const BossDef& d : defs.Bosses()) if (d.tier == BossTier::Celestial) for (const std::string& n : {d.roarSound, d.dieSound, d.hurtSound}) hear(n);
     const std::size_t voices = known.size();
     for (int b = 0; b < 6; ++b) {
         const Biome biome = static_cast<Biome>(b);
@@ -10630,7 +10633,12 @@ void TestCelestialSounds() {
         celestialvfx::Ward(fx, at, 60.0f, biome);
         celestialvfx::Blink(fx, at, 60.0f, biome);
         celestialvfx::ShardBreak(fx, at, biome);
+        celestialvfx::Shatter(fx, at, 60.0f, biome, false);
+        celestialvfx::Shatter(fx, at, 60.0f, biome, true);
         drain();
+        celestialvfx::Fizzle(fx, at, 60.0f, biome);
+        celestialvfx::Dissolve(fx, at, 60.0f, biome);
+        for (const SoundCue& c : fx.TakeSounds()) fades.insert(c.name), hear(c.name);
         std::set<std::string> rise;
         for (int i = 0; i < 180; ++i) {
             celestialvfx::Rising(fx, at, 60.0f, biome, i / 60.0f, (i + 1) / 60.0f, 2.8f);
@@ -10641,8 +10649,8 @@ void TestCelestialSounds() {
         blasts.insert(own.breach);
         for (const char* n : {own.bolt, own.charge, own.heal, own.elite}) hear(n);
     }
-    Check(missing.empty() && voices == 6 && blasts.size() == 6, "every sound of the Celestials exists, each element has its own voice and its own breaking out (" + std::to_string(known.size()) + " sounds" + missing + ")");
-    Check(rings.empty(), "no sound of a Celestial's rise or moves rings like crystal" + rings);
+    Check(missing.empty() && voices == 12 && blasts.size() == 6 && fades.size() == 6, "every sound of the Celestials exists, each element has its own voice, dying voice, breaking out and fading away (" + std::to_string(known.size()) + " sounds" + missing + ")");
+    Check(rings.empty(), "no sound of a Celestial or its crystal rings like crystal" + rings);
 
     NovaScar scar;
     ScarShape shape;

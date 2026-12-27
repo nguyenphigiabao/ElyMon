@@ -183,7 +183,7 @@ def build():
                 "radius": rad, "artRadius": art, "detect": 640 if t < 2 else 760, "leash": 1500 if t < 2 else 1700,
                 "enrageAt": 0.5 if t == 2 else 0.35,
                 "exp": exp[0], "expMin": exp[0], "expMax": exp[1], "petExp": exp[0], "gold": gold, "shards": 0,
-                "roarSound": f"celestial/roar_{key}", "hurtSound": "celestial/hurt", "dieSound": "celestial/crack",
+                "roarSound": f"celestial/roar_{key}", "hurtSound": f"celestial/roar_{key}", "dieSound": f"celestial/die_{key}",
                 "openText": "CRACKED!",
                 "moves": ms,
             })

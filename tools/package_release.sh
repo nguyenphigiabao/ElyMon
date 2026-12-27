@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# Builds and packages the portable Windows x64 demo of ELYMON.
+# Builds and packages the portable Windows x64 version of ELYMON.
 #
-#   bash tools/package_release.sh [--suffix alpha] [--skip-build]
+#   bash tools/package_release.sh [--suffix beta] [--skip-build]
 #
 # Output:  dist/ELYMON-v<VERSION>[-<suffix>]-Windows-x64/   and   the same name .zip
-# VERSION comes from project(... VERSION x.y.z) in CMakeLists.txt; the suffix defaults to "alpha"
-# (pass --suffix "" for a final release).
+# VERSION comes from project(... VERSION x.y.z) in CMakeLists.txt; no suffix means a final release.
 #
 # Needs the MSYS2 UCRT64 toolchain on PATH (gcc, g++, cmake, ninja, objdump), like the normal build.
 # The package itself needs none of it: the GCC runtime is linked statically and the remaining
@@ -16,7 +15,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-SUFFIX="alpha"
+SUFFIX=""
 SKIP_BUILD=0
 while [ $# -gt 0 ]; do
     case "$1" in

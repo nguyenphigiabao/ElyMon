@@ -67,17 +67,17 @@ VfxRamp Ramp(Biome b) { return static_cast<VfxRamp>(static_cast<int>(VfxRamp::Ce
 const Sounds& Sfx(Biome biome) {
     static const Sounds k[6] = {
         {"boss/lash", "boss/log", "boss/sprout", "boss/roots", "boss/thorn_snap", "boss/ring_grow", "boss/slam",
-         "boss/quills", "boss/thorn_snap", "boss/creak", "boss/roots", "boss/sprout", "boss/lash", "boss/sprout", "boss/creak", "boss/sprout", 0.8f},
+         "boss/quills", "boss/thorn_snap", "boss/creak", "boss/roots", "boss/sprout", "boss/lash", "boss/sprout", "boss/creak", "boss/sprout", "celestial/fade_verdant", 0.8f},
         {"elemen/ice_shot", "glacial/avalanche_hit", "elemen/ice_burst", "glacial/ground_crack", "elemen/ice_release", "glacial/gust", "elemen/ice_blast",
-         "boss/snow_throw", "boss/snow_thud", "elemen/ice_charge", "glacial/freeze_wave", "glacial/gust", "glacial/dash", "glacial/blizzard_big", "glacial/blizzard", "glacial/avalanche", 0.85f},
+         "boss/snow_throw", "boss/snow_thud", "elemen/ice_charge", "glacial/freeze_wave", "glacial/gust", "glacial/dash", "glacial/blizzard_big", "glacial/blizzard", "glacial/avalanche", "celestial/fade_glacial", 0.85f},
         {"celestial/shadow_cut", "celestial/shadow_burst", "celestial/shadow_burst", "celestial/shadow_grasp", "celestial/shadow_cut", "boss/shade_split", "celestial/shadow_blast",
-         "beast/whoosh", "boss/shade_pop", "celestial/shadow_charge", "celestial/shadow_grasp", "celestial/shadow_grasp", "boss/shadow_sink", "boss/shade_split", "celestial/shadow_charge", "celestial/shadow_blast", 0.9f},
+         "beast/whoosh", "boss/shade_pop", "celestial/shadow_charge", "celestial/shadow_grasp", "celestial/shadow_grasp", "boss/shadow_sink", "boss/shade_split", "celestial/shadow_charge", "celestial/shadow_blast", "celestial/fade_shadow", 0.9f},
         {"celestial/solar_flare", "boss/solar_impact", "boss/heat_wave", "celestial/solar_flare", "celestial/solar_ray", "boss/dune_gust", "celestial/solar_blast",
-         "celestial/solar_ray", "elemen/fire_ready", "boss/solar_charge", "celestial/solar_ray", "celestial/solar_bless", "boss/dune_gust", "boss/solar_horn", "boss/solar_charge", "celestial/solar_blast", 0.75f},
+         "celestial/solar_ray", "elemen/fire_ready", "boss/solar_charge", "celestial/solar_ray", "celestial/solar_bless", "boss/dune_gust", "boss/solar_horn", "boss/solar_charge", "celestial/solar_blast", "celestial/fade_solar", 0.75f},
         {"elemen/water_shot", "tidal/kick", "elemen/water_burst", "tidal/geyser", "elemen/water_release", "tidal/wave", "elemen/water_blast",
-         "elemen/water_shot", "tidal/splash", "elemen/water_charge", "tidal/whirl", "tidal/wave", "tidal/splash", "tidal/wave_big", "elemen/water_charge", "tidal/breaker_wall", 0.9f},
+         "elemen/water_shot", "tidal/splash", "elemen/water_charge", "tidal/whirl", "tidal/wave", "tidal/splash", "tidal/wave_big", "elemen/water_charge", "tidal/breaker_wall", "celestial/fade_tidal", 0.9f},
         {"elemen/fire_shot", "mythic/slam", "elemen/fire_burst", "mythic/eruption", "elemen/fire_release", "mythic/fire_wave", "elemen/fire_blast",
-         "mythic/orb_cast", "mythic/orb_burst", "elemen/fire_charge", "mythic/fire_wave", "elemen/fire_ready", "elemen/fire_release", "mythic/eruption_big", "mythic/lava_boil", "mythic/explosion_big", 0.75f},
+         "mythic/orb_cast", "mythic/orb_burst", "elemen/fire_charge", "mythic/fire_wave", "elemen/fire_ready", "elemen/fire_release", "mythic/eruption_big", "mythic/lava_boil", "mythic/explosion_big", "celestial/fade_magma", 0.75f},
     };
     return k[Index(biome)];
 }
@@ -308,7 +308,7 @@ void Fizzle(EffectsSystem& fx, Vector2 at, float radius, Biome b) {
                    {(fx.RandomUnit() - 0.5f) * 24.0f, -28.0f});
     }
     Element(fx, mid, radius * 0.3f, b, 4);
-    fx.Sound("celestial/fizzle", at, 3, 0.9f);
+    fx.Sound(Sfx(b).fade, at, 3, 0.9f);
 }
 
 void Charge(EffectsSystem& fx, Vector2 at, float radius, Biome b) {
@@ -323,7 +323,7 @@ void Dissolve(EffectsSystem& fx, Vector2 at, float radius, Biome b) {
     kit::Motes(fx, mid, radius, 26, Ramp(b), 4.4f, 150.0f);
     kit::Drift(fx, VfxSprite::Star4, mid, 12, {13.0f, 50.0f, 0.0f, kTau, -120.0f, 1.0f, 1.2f, radius, 0.6f, RampTone(Ramp(b), 3), true, 2});
     Element(fx, mid, radius * 0.7f, b, 8);
-    fx.Sound("celestial/dissolve", at, 4, 1.0f);
+    fx.Sound(Sfx(b).fade, at, 4, 1.0f);
 }
 
 void Shatter(EffectsSystem& fx, Vector2 at, float radius, Biome b, bool big) {
@@ -334,7 +334,8 @@ void Shatter(EffectsSystem& fx, Vector2 at, float radius, Biome b, bool big) {
     if (b != Biome::AzureCoast) kit::Trace(fx, at, radius * 1.1f, Ramp(b), 3.2f);
     if (big) Earth(fx, at, radius * 0.5f, 12, radius * 4.0f);
     fx.Shake(big ? 0.5f : 0.3f);
-    fx.Sound(big ? "celestial/shatter_big" : "celestial/shatter", at, 5, 1.0f);
+    fx.Sound(big ? Sfx(b).breach : Sfx(b).burst, at, 5, Sfx(b).level);
+    if (big) fx.Sound(Sfx(b).smash, at, 5, 0.9f * Sfx(b).level);  // the weight of the body coming down
 }
 
 void Heal(EffectsSystem& fx, Vector2 at, float radius, Biome b) {
@@ -346,7 +347,7 @@ void Heal(EffectsSystem& fx, Vector2 at, float radius, Biome b) {
     if (b != Biome::GoldenDunes) Element(fx, mid, radius * 0.8f, b, 10);
 }
 
-void Ward(EffectsSystem& fx, Vector2 at, float radius, Biome b, float lift, const char* sound) {
+void Ward(EffectsSystem& fx, Vector2 at, float radius, Biome b, float lift) {
     // Its element closes round the body from every side and sets into a shield.
     const VfxRamp ramp = Ramp(b);
     const Vector2 mid = Sub(at, Vector2{0.0f, lift});
@@ -358,7 +359,7 @@ void Ward(EffectsSystem& fx, Vector2 at, float radius, Biome b, float lift, cons
         kit::Dome(fx, mid, radius * 1.4f, ramp, {0.7f, 0.5f, 0.8f, 0.7f, 0.4f, 2});
         if (b == Biome::FrozenTundra) art::SnowCrystal(fx, mid, radius * 1.35f, -kPi * 0.5f, 0.6f);
     }
-    fx.Sound(sound != nullptr ? sound : Sfx(b).ward, at, 4, sound != nullptr ? 1.0f : 0.9f * Sfx(b).level);
+    fx.Sound(Sfx(b).ward, at, 4, 0.9f * Sfx(b).level);
 }
 
 void Blink(EffectsSystem& fx, Vector2 at, float radius, Biome b) {

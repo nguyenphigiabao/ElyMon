@@ -33,11 +33,12 @@ constexpr float kBreachAt = 0.35f;
 constexpr float kCraterRadius[3] = {66.0f, 92.0f, 132.0f};
 constexpr float kRiseRadius[3] = {98.0f, 148.0f, 192.0f};
 
-// What each element sounds like (owner, 2026-12-27: no breaking crystal in anything a Celestial does, only its element).
+// What each element sounds like (owner, 2026-12-27: no crystal sound anywhere in the Celestials, only their element).
 struct Sounds {
     const char *slash, *smash, *burst, *spire, *beam, *ring, *star;  // the blows, by StrikeLook (smash = a heavy body's slash)
     const char *bolt, *boltHit, *charge, *ward, *heal, *blink, *elite;
-    const char *stir, *breach;  // under the ground, breaking out of it (its voice: roarSound in celestials.json)
+    const char *stir, *breach;  // under the ground, breaking out of it (its voices: roarSound, dieSound in celestials.json)
+    const char* fade;           // a crystal nothing woke in, or gone with its biome
     float level = 1.0f;                // these come from sound sets of different loudness
 };
 const Sounds& Sfx(Biome biome);
@@ -55,7 +56,7 @@ void Fizzle(EffectsSystem& fx, Vector2 at, float radius, Biome biome);          
 void Dissolve(EffectsSystem& fx, Vector2 at, float radius, Biome biome);            // gone with its biome, no reward
 void Shatter(EffectsSystem& fx, Vector2 at, float radius, Biome biome, bool big);  // defeated
 void Heal(EffectsSystem& fx, Vector2 at, float radius, Biome biome);                // a blessing lands on a Celestial
-void Ward(EffectsSystem& fx, Vector2 at, float radius, Biome biome, float lift = 0.0f, const char* sound = nullptr);  // its element closes round it as a shield, `lift` above `at`; nullptr = its element's sound
+void Ward(EffectsSystem& fx, Vector2 at, float radius, Biome biome, float lift = 0.0f);  // its element closes round it as a shield, `lift` above `at`
 void Blink(EffectsSystem& fx, Vector2 at, float radius, Biome biome);               // vanishes / reappears
 
 }  // namespace celestialvfx

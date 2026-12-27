@@ -1,8 +1,7 @@
-// Celestial Crystal System (2026-12-13): original synthesized sounds of the crystals and their guardians. What is left of
-// glass here belongs to the crystal itself (its light going out, a Celestial's own body breaking when it dies) and to the
-// player's Celestial armour. Everything a Celestial does sounds like its element since 2026-12-27 (owner: no breaking
-// crystal in its moves): celestialvfx::Sfx, mostly sets already in the game, plus the Shadow and Solar sounds and the six
-// voices below - no oscillator above ~400 Hz, nothing that rings (TestCelestialSounds). A CC0 file at
+// Celestial Crystal System (2026-12-13): original synthesized sounds of the Celestials. Nothing here is glass (owner,
+// 2026-12-27: only the element): waking, moves, death, a crystal going out or fading away. celestialvfx::Sfx mostly uses
+// sets already in the game; here are the Shadow and Solar sounds they lacked and, per element, a voice, a dying voice and a
+// last breath - no oscillator above ~400 Hz, nothing that rings (TestCelestialSounds). A CC0 file at
 // assets/audio/sfx/celestial/<name> replaces any of them. Not checked by ear.
 #include <utility>
 
@@ -16,100 +15,9 @@ using namespace sfx;
 
 namespace {
 
-// A struck crystal: a few inharmonic partials ringing out (bell-like), a glassy tick on top.
-void Chime(Buffer& b, Rng& rng, float start, float f0, float volume, float ring) {
-    static constexpr float kRatio[5] = {1.0f, 2.32f, 3.17f, 4.41f, 5.93f};
-    for (int i = 0; i < 5; ++i) {
-        const float f = f0 * kRatio[i] * rng.Range(0.995f, 1.005f);
-        Tone(b, start, ring * (1.0f - 0.12f * static_cast<float>(i)), f, f, volume / (1.0f + 0.7f * static_cast<float>(i)),
-             {0.002f, 0.0f, ring * (0.45f - 0.06f * static_cast<float>(i))}, Wave::Sine);
-    }
-    Noise(b, rng, start, 0.03f, volume * 0.4f, {0.001f, 0.0f, 0.01f}, Filter::HighPass, 5000.0f, 5000.0f, 0.8f);
-}
-
-// Crystal breaking: a hard snap, glass splinters tinkling down.
-void Crack(Buffer& b, Rng& rng, float start, float volume, float length) {
-    Noise(b, rng, start, 0.05f, volume, {0.001f, 0.005f, 0.02f}, Filter::HighPass, 2200.0f, 1400.0f, 1.0f);
-    Tone(b, start, 0.2f, 240.0f, 120.0f, volume * 0.5f, {0.002f, 0.0f, 0.06f}, Wave::Sine);
-    Crackle(b, rng, start + 0.02f, length, 70.0f, volume * 0.35f, 0.008f, 4200.0f, 0.5f);
-    for (int i = 0; i < 6; ++i) Chime(b, rng, start + rng.Range(0.03f, length * 0.8f), rng.Range(900.0f, 2400.0f), volume * 0.12f, 0.35f);
-}
-
-Buffer Finish(Buffer b, float peak, float fade = 0.15f) {
-    LowPass(b, 5200.0f);  // the state-variable filter goes unstable much higher
-    FadeOut(b, fade);
-    Normalize(b, peak);
-    return b;
-}
-
-// The guardian's voice: a deep resonant hum sliding, glassy overtones, a rumble under it.
-Buffer Voice(Rng& rng, float length, float f0, float f1, float glass, float weight) {
-    Buffer b = Make(length + 0.5f);
-    Tone(b, 0.0f, length, f0, f1, 0.55f, {length * 0.15f, length * 0.4f, length * 0.3f}, Wave::Triangle, 4.0f, 0.02f);
-    Tone(b, 0.0f, length, f0 * 1.5f, f1 * 1.5f, 0.25f, {length * 0.2f, length * 0.35f, length * 0.3f}, Wave::Saw, 6.0f, 0.03f);
-    Tone(b, 0.0f, length, f0 * 2.32f, f1 * 2.32f, 0.18f * glass, {length * 0.2f, length * 0.3f, length * 0.3f}, Wave::Sine, 5.0f, 0.01f);
-    Noise(b, rng, 0.0f, length, 0.25f, {length * 0.1f, length * 0.4f, length * 0.3f}, Filter::BandPass, 600.0f, 300.0f, 1.2f);
-    if (weight > 0.0f) heavy::Rumble(b, rng, 0.0f, length, 0.35f * weight, 70.0f, 320.0f, 0.4f, false);
-    for (int i = 0; i < 3; ++i) Chime(b, rng, rng.Range(0.0f, length * 0.6f), rng.Range(700.0f, 1400.0f), 0.1f * glass, 0.6f);
-    Echo(b, 0.13f, 0.3f, 0.25f);
-    return Finish(b, 0.78f, 0.35f);
-}
-
-Buffer Fizzle(Rng& rng) {
-    Buffer b = Make(1.4f);
-    Tone(b, 0.0f, 1.0f, 700.0f, 260.0f, 0.3f, {0.05f, 0.2f, 0.4f}, Wave::Sine, 5.0f, 0.03f);
-    Noise(b, rng, 0.0f, 0.9f, 0.18f, {0.05f, 0.2f, 0.3f}, Filter::BandPass, 2000.0f, 600.0f, 1.0f);
-    Chime(b, rng, 0.25f, 520.0f, 0.15f, 0.8f);
-    return Finish(b, 0.48f, 0.3f);
-}
-
-Buffer Dissolve(Rng& rng) {
-    Buffer b = Make(1.8f);
-    for (int i = 0; i < 9; ++i) Chime(b, rng, 0.1f * static_cast<float>(i), 900.0f + 120.0f * static_cast<float>(i), 0.14f, 0.7f);
-    Noise(b, rng, 0.0f, 1.3f, 0.2f, {0.2f, 0.3f, 0.4f}, Filter::BandPass, 1800.0f, 5000.0f, 1.0f);
-    Echo(b, 0.15f, 0.35f, 0.3f);
-    return Finish(b, 0.5f, 0.4f);
-}
-
-Buffer Shatter(Rng& rng, bool big) {
-    Buffer b = Make(big ? 2.4f : 1.4f);
-    if (big) heavy::Boom(b, rng, 0.0f, 1.0f, 1.0f, 0.95f, 0.4f);
-    else heavy::Boom(b, rng, 0.0f, 0.7f, 0.5f, 1.2f, 0.3f);
-    Crack(b, rng, 0.0f, 0.8f, big ? 1.4f : 0.8f);
-    heavy::Rocks(b, rng, 0.08f, big ? 1.6f : 0.9f, 26.0f, 0.3f);
-    for (int i = 0; i < (big ? 10 : 5); ++i) Chime(b, rng, rng.Range(0.05f, big ? 1.6f : 0.9f), rng.Range(800.0f, 2600.0f), 0.13f, 0.5f);
-    Echo(b, 0.14f, 0.3f, 0.2f);
-    return Finish(b, 0.82f, 0.35f);
-}
-
-Buffer DeathCrack(Rng& rng) {
-    Buffer b = Make(1.4f);
-    Crack(b, rng, 0.0f, 0.6f, 0.9f);
-    Tone(b, 0.0f, 1.0f, 180.0f, 70.0f, 0.4f, {0.02f, 0.3f, 0.4f}, Wave::Triangle, 5.0f, 0.04f);
-    return Finish(b, 0.7f, 0.3f);
-}
-
-Buffer Ward(Rng& rng) {
-    Buffer b = Make(1.2f);
-    for (int i = 0; i < 6; ++i) Chime(b, rng, 0.05f * static_cast<float>(i), rng.Range(500.0f, 900.0f), 0.18f, 0.6f);
-    heavy::Thump(b, 0.3f, 0.5f, 160.0f, 110.0f, 0.2f);
-    Tone(b, 0.3f, 0.6f, 330.0f, 330.0f, 0.2f, {0.02f, 0.2f, 0.3f}, Wave::Triangle);
-    return Finish(b, 0.6f, 0.3f);
-}
-
 // ---- Voices (2026-12-27): something huge and hollow roaring, and its element in its throat ----
 enum class Throat { Wood, Snow, Dark, Sun, Water, Fire };
-Buffer Roar(Rng& rng, Throat kind) {
-    constexpr float kLong = 1.7f;
-    const bool deep = kind == Throat::Dark || kind == Throat::Fire || kind == Throat::Wood;
-    const float f0 = deep ? 78.0f : 98.0f, f1 = f0 * 0.7f;
-    Buffer b = Make(kLong + 0.5f);
-    Tone(b, 0.0f, kLong, f0, f1, 0.55f, {0.16f, 0.6f, 0.4f}, Wave::Saw, 5.0f, 0.05f);
-    Tone(b, 0.0f, kLong, f0 * 1.51f, f1 * 1.47f, 0.34f, {0.2f, 0.5f, 0.4f}, Wave::Saw, 7.0f, 0.06f);
-    LowPass(b, 620.0f);
-    heavy::Roar(b, rng, 0.0f, kLong, 0.75f, 110.0f, 620.0f, 0.14f);
-    Tremolo(b, 0.0f, kLong, 23.0f, 0.4f);  // the rasp
-    heavy::Rumble(b, rng, 0.0f, kLong + 0.3f, 0.35f, 70.0f, 300.0f, 0.4f, false);
+void Breath(Buffer& b, Rng& rng, Throat kind) {  // the element itself, about two seconds of it
     switch (kind) {
         case Throat::Wood:  // trunks bending, leaves shaken
             Crackle(b, rng, 0.05f, 1.3f, 26.0f, 0.5f, 0.03f, 420.0f, 0.5f);
@@ -135,7 +43,25 @@ Buffer Roar(Rng& rng, Throat kind) {
             Crackle(b, rng, 0.2f, 1.5f, 40.0f, 0.3f, 0.014f, 1400.0f, 0.5f);
             break;
     }
+}
+Buffer Roar(Rng& rng, Throat kind, bool dying = false) {
+    constexpr float kLong = 1.7f;
+    const bool deep = kind == Throat::Dark || kind == Throat::Fire || kind == Throat::Wood;
+    const float f0 = deep ? 78.0f : 98.0f, f1 = f0 * (dying ? 0.4f : 0.7f);  // dying: the voice sinks away under it
+    Buffer b = Make(kLong + 0.5f);
+    Tone(b, 0.0f, kLong, f0, f1, 0.55f, {0.16f, 0.6f, 0.4f}, Wave::Saw, 5.0f, 0.05f);
+    Tone(b, 0.0f, kLong, f0 * 1.51f, f1 * 1.47f, 0.34f, {0.2f, 0.5f, 0.4f}, Wave::Saw, 7.0f, 0.06f);
+    LowPass(b, 620.0f);
+    heavy::Roar(b, rng, 0.0f, kLong, 0.75f, 110.0f, 620.0f, 0.14f);
+    Tremolo(b, 0.0f, kLong, dying ? 12.0f : 23.0f, dying ? 0.6f : 0.4f);  // the rasp
+    heavy::Rumble(b, rng, 0.0f, kLong + 0.3f, 0.35f, 70.0f, 300.0f, 0.4f, false);
+    Breath(b, rng, kind);
     return heavy::Finish(std::move(b), 0.82f, 0.4f, 1.7f);
+}
+Buffer Fade(Rng& rng, Throat kind) {  // a crystal going out: its element breathes once and is gone
+    Buffer b = Make(2.0f);
+    Breath(b, rng, kind);
+    return heavy::Finish(std::move(b), 0.5f, 1.4f, 1.2f);
 }
 
 // ---- Shadow: air torn, air sucked in, a dull weight, whispering ----
@@ -234,6 +160,18 @@ std::vector<SkillSoundRecipe> CelestialRecipes() {
         {"celestial/roar_solar", [](Rng& r, int) { return Roar(r, Throat::Sun); }, 2},
         {"celestial/roar_tidal", [](Rng& r, int) { return Roar(r, Throat::Water); }, 2},
         {"celestial/roar_magma", [](Rng& r, int) { return Roar(r, Throat::Fire); }, 2},
+        {"celestial/die_verdant", [](Rng& r, int) { return Roar(r, Throat::Wood, true); }, 1},
+        {"celestial/die_glacial", [](Rng& r, int) { return Roar(r, Throat::Snow, true); }, 1},
+        {"celestial/die_shadow", [](Rng& r, int) { return Roar(r, Throat::Dark, true); }, 1},
+        {"celestial/die_solar", [](Rng& r, int) { return Roar(r, Throat::Sun, true); }, 1},
+        {"celestial/die_tidal", [](Rng& r, int) { return Roar(r, Throat::Water, true); }, 1},
+        {"celestial/die_magma", [](Rng& r, int) { return Roar(r, Throat::Fire, true); }, 1},
+        {"celestial/fade_verdant", [](Rng& r, int) { return Fade(r, Throat::Wood); }, 2},
+        {"celestial/fade_glacial", [](Rng& r, int) { return Fade(r, Throat::Snow); }, 2},
+        {"celestial/fade_shadow", [](Rng& r, int) { return Fade(r, Throat::Dark); }, 2},
+        {"celestial/fade_solar", [](Rng& r, int) { return Fade(r, Throat::Sun); }, 2},
+        {"celestial/fade_tidal", [](Rng& r, int) { return Fade(r, Throat::Water); }, 2},
+        {"celestial/fade_magma", [](Rng& r, int) { return Fade(r, Throat::Fire); }, 2},
         {"celestial/shadow_cut", [](Rng& r, int) { return ShadowCut(r); }, 3},
         {"celestial/shadow_burst", [](Rng& r, int) { return ShadowBurst(r); }, 2},
         {"celestial/shadow_grasp", [](Rng& r, int) { return ShadowGrasp(r); }, 3},
@@ -243,13 +181,6 @@ std::vector<SkillSoundRecipe> CelestialRecipes() {
         {"celestial/solar_ray", [](Rng& r, int) { return SolarRay(r); }, 2},
         {"celestial/solar_bless", [](Rng& r, int) { return SolarBless(r); }, 1},
         {"celestial/solar_blast", [](Rng& r, int) { return SolarBlast(r); }, 2},
-        {"celestial/hurt", [](Rng& r, int) { return Voice(r, 0.4f, 180.0f, 130.0f, 0.8f, 0.0f); }, 3},
-        {"celestial/crack", [](Rng& r, int) { return DeathCrack(r); }, 2},
-        {"celestial/shatter", [](Rng& r, int) { return Shatter(r, false); }, 2},
-        {"celestial/shatter_big", [](Rng& r, int) { return Shatter(r, true); }, 1},
-        {"celestial/fizzle", [](Rng& r, int) { return Fizzle(r); }, 1},
-        {"celestial/dissolve", [](Rng& r, int) { return Dissolve(r); }, 1},
-        {"celestial/ward", [](Rng& r, int) { return Ward(r); }, 1},
     };
 }
 

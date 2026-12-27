@@ -1,11 +1,9 @@
-ELYMON @VERSION@ - Playable Demo (Windows x64)
-==================================================
+ELYMON @VERSION@ (Windows x64)
+============================
 
 ELYMON is a 2D top-down open-world survival RPG. Explore six biomes that shift
 over time, gather resources, craft tools, build a camp, hunt wildlife and level
 up your elemental pet companion.
-
-This is an early alpha demo. Expect rough edges, unbalanced numbers and bugs.
 
 
 HOW TO START
@@ -19,7 +17,7 @@ Nothing needs to be installed. Keep ELYMON.exe next to the "data" and "assets"
 folders and the .dll files; the game will not start without them.
 
 If Windows SmartScreen says "Windows protected your PC", click "More info" and
-then "Run anyway". The demo is not code-signed.
+then "Run anyway". The game is not code-signed.
 
 
 SYSTEM REQUIREMENTS

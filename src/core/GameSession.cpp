@@ -1924,9 +1924,8 @@ void GameSession::UpdateCelestialWard(float dt) {
     player_.Status().Apply(StatusType::Shield, kCelestialWardSeconds, amount);
     wardCooldown_ = kCelestialWardCooldown;
     const Vector2 p = player_.Position();
-    celestialvfx::Ward(effects_, p, player_.Radius() * 1.6f, Biome::FrozenTundra, 0.0f, "celestial/ward");
+    celestialvfx::Ward(effects_, p, player_.Radius() * 1.6f, Biome::FrozenTundra);
     effects_.Text({p.x, p.y - 64.0f}, "Celestial Ward +" + std::to_string(static_cast<int>(amount)), Color{200, 236, 255, 255}, 24.0f, 1.4f);
-    PlaySfx("celestial/ward", p, SoundPriority::Impact, 0.9f);
 }
 
 void GameSession::DevShopSample() {
