@@ -1248,8 +1248,13 @@ void Game::Update(float dt) {
             } else if (!labActive_ && !inventoryOpen_ && !shopOpen_ && buildMode_ == BuildMode::Closed && input_.IsPressed(Action::Journal)) {
                 session_.CancelAim();
                 journal_.Reset();
-                journalOpenedThisFrame_ = true;
+                panelOpenedThisFrame_ = true;
                 states_.Push(GameState::Journal);
+                uiCue_ = ui::Sound::Click;
+                break;
+            } else if (!labActive_ && !inventoryOpen_ && !shopOpen_ && buildMode_ == BuildMode::Closed && input_.IsPressed(Action::Bestiary)) {
+                OpenBestiary();
+                panelOpenedThisFrame_ = true;
                 uiCue_ = ui::Sound::Click;
                 break;
             } else if (!labActive_ && !inventoryOpen_ && input_.IsPressed(Action::Interact)) {
@@ -1355,7 +1360,8 @@ void Game::Update(float dt) {
         }
         case GameState::Dialogue:
         case GameState::Journal:
-            break;  // their panels read the keys (Esc closes; J closes the Journal)
+        case GameState::Bestiary:
+            break;  // their panels read the keys (Esc closes; J closes the Journal, L the Bestiary)
         case GameState::Dead:
             break;  // only the Death Screen's buttons
         case GameState::MainMenu:
@@ -1384,7 +1390,7 @@ void Game::UpdateGameplay(float dt) {
     if (!labActive_ && !onMap) UpdateMinimapInput(ctx, mouse, dt);
     // The open Shop takes every click (it is a modal panel over a running world); the HUD Shop button and the minimap too.
     const bool overHud = HUD::IsOverHud(ctx, mouse, session_.HasPet()) || shopOpen_ ||
-                         (!labActive_ && (CheckCollisionPointRec(mouse, ShopButtonRect(ctx)) || OverMinimap(ctx, mouse))) ||
+                         (!labActive_ && (CheckCollisionPointRec(mouse, ShopButtonRect(ctx)) || CheckCollisionPointRec(mouse, BestiaryButtonRect(ctx)) || OverMinimap(ctx, mouse))) ||
                          (inventoryOpen_ && (!InventoryScreen::OutsidePanel(ctx) || inventoryScreen_.Dragging()));
     const bool underShop = OverShop(ctx, mouse);
     const int hoveredSlot = underShop ? -1 : HUD::HotbarSlotAt(ctx, mouse);
@@ -1494,6 +1500,10 @@ void Game::UpdateGameplay(float dt) {
     if (frameIndex_ == 90 && states_.Current() == GameState::Playing) {  // NPC screenshots: once the camera is there
         if (options_.npcDialogue >= 0 && session_.NearbyNpc() >= 0) OpenDialogue(session_.NearbyNpc(), options_.npcDialogue);
         else if (options_.openJournal) states_.Push(GameState::Journal);
+        else if (options_.openBestiary >= 0) {
+            OpenBestiary(options_.openBestiary);
+            bestiary_.Search(options_.bestiarySearch);
+        }
     }
     if (options_.feedMeatAt >= 0 && session_.HasPet()) {  // dev: --feed-meat-at N
         Pet& pet = session_.ActivePet();
@@ -1744,7 +1754,7 @@ void Game::Render(float dt) {
                 ctx.tooltip = "Scroll: zoom   Left click: set a waypoint   Right click: clear it";
             }
             if (states_.Current() == GameState::Playing) {
-                DrawShopButton(ctx);
+                DrawHudButtons(ctx);
                 const Rectangle mm = MinimapRect(ctx);
                 ELYMON_PROF_CPU(QuestTracker);
                 DrawQuestTracker(ctx, session_, {static_cast<float>(ctx.screenWidth) - ctx.S(18.0f), mm.y + mm.height + ctx.S(34.0f)});
@@ -1850,6 +1860,17 @@ void Game::Render(float dt) {
         case GameState::Journal:
             DrawQuestUI(ctx);
             break;
+        case GameState::Bestiary: {
+            ctx.tooltip.clear();  // as over the World Map
+            const bool typing = bestiary_.Typing();  // L is a letter then
+            const bool close = bestiary_.Draw(ctx, input_, session_, assets_, worldRenderer_);
+            if (close || (input_.IsPressed(Action::Bestiary) && !typing && !panelOpenedThisFrame_)) {
+                states_.Pop();
+                ctx.sound = ui::Sound::Back;
+            }
+            panelOpenedThisFrame_ = false;
+            break;
+        }
         case GameState::Dead: {
             const DeathScreen::Action action = deathScreen_.Draw(ctx, input_, session_, SavingAllowed());
             if (action == DeathScreen::Action::Respawn) pending_ = Command::Respawn;
@@ -2208,22 +2229,48 @@ Rectangle Game::ShopButtonRect(const ui::Context& ctx) const {
     return {m.x - s - ctx.S(12.0f), m.y, s, s};
 }
 
-void Game::DrawShopButton(ui::Context& ctx) {
-    const Rectangle r = ShopButtonRect(ctx);
-    const bool hovered = CheckCollisionPointRec(ctx.mouse, r);
-    ui::ButtonAnim& a = shopButton_;
-    a.hover += ((hovered || shopOpen_ ? 1.0f : 0.0f) - a.hover) * std::min(1.0f, ctx.dt * 10.0f);
-    a.press = std::max(0.0f, a.press - ctx.dt * 5.0f);
-    if (hovered) {
-        ctx.wantsHandCursor = true;
-        ctx.tooltip = "Shop: armour, weapons, pets (click)";
-    }
-    if (hovered && ctx.mousePressed) {
-        a.press = 1.0f;
+Rectangle Game::BestiaryButtonRect(const ui::Context& ctx) const {
+    Rectangle r = ShopButtonRect(ctx);
+    r.y += r.height + ctx.S(12.0f);
+    return r;
+}
+
+void Game::OpenBestiary(int group) {
+    shopOpen_ = false;
+    inventoryOpen_ = false;
+    buildMode_ = BuildMode::Closed;
+    session_.CancelAim();
+    bestiary_.Open(static_cast<BestiaryGroup>(std::clamp(group, 0, BestiaryScreen::kGroups - 1)));
+    states_.Push(GameState::Bestiary);
+}
+
+void Game::DrawHudButtons(ui::Context& ctx) {
+    if (HudButton(ctx, ShopButtonRect(ctx), shopButton_, shopOpen_, sprites::kShopButton, "Shop", "Shop: armour, weapons, pets (click)")) {
         ctx.sound = shopOpen_ ? ui::Sound::Back : ui::Sound::Click;
         if (shopOpen_) shopOpen_ = false;
         else OpenShopOverlay();
-        ctx.mousePressed = false;  // the Shop opens under the cursor in this very frame: the click must not buy
+    }
+    const auto& keys = input_.Bindings(Action::Bestiary);
+    const std::string tip = (keys.empty() ? "Bestiary" : "Bestiary (" + InputManager::BindingName(keys.front()) + ")") + ": every creature you have met";
+    if (HudButton(ctx, BestiaryButtonRect(ctx), bestiaryButton_, false, sprites::kBestiaryButton, "Bestiary", tip.c_str())) {
+        ctx.sound = ui::Sound::Click;
+        OpenBestiary();
+    }
+}
+
+// Returns true on click.
+bool Game::HudButton(ui::Context& ctx, Rectangle r, ui::ButtonAnim& a, bool active, const char* sprite, const char* label, const char* tooltip) {
+    const bool hovered = CheckCollisionPointRec(ctx.mouse, r);
+    const bool clicked = hovered && ctx.mousePressed;
+    a.hover += ((hovered || active ? 1.0f : 0.0f) - a.hover) * std::min(1.0f, ctx.dt * 10.0f);
+    a.press = std::max(0.0f, a.press - ctx.dt * 5.0f);
+    if (hovered) {
+        ctx.wantsHandCursor = true;
+        ctx.tooltip = tooltip;
+    }
+    if (clicked) {
+        a.press = 1.0f;
+        ctx.mousePressed = false;  // the panel opens under the cursor in this very frame: the click must not reach it
     }
     const float grow = 1.0f + 0.07f * a.hover - 0.08f * a.press;
     const Vector2 c{r.x + r.width * 0.5f, r.y + r.height * 0.5f};
@@ -2232,10 +2279,11 @@ void Game::DrawShopButton(ui::Context& ctx) {
     DrawRectangleRounded({body.x, body.y + ctx.S(4.0f), body.width, body.height}, 0.3f, 12, Color{0, 0, 0, 90});
     DrawRectangleRounded(body, 0.3f, 12, gfx::Mix(ui::theme::kPanel, ui::theme::kPanelHover, a.hover));
     ui::DrawRoundedBorder(body, ctx.S(14.0f), ctx.S(2.0f + a.hover), gfx::Mix(ui::theme::kBorder, ui::theme::kGold, a.hover));
-    const SpriteHandle sh = assets_.Find(sprites::kShopButton);
+    const SpriteHandle sh = assets_.Find(sprite);
     if (sh != kInvalidSprite) DrawSprite(assets_.Get(sh), {c.x, c.y - ctx.S(5.0f)}, h * 0.72f, 0.0f, WHITE);
-    ui::DrawTextCentered(*ctx.font, "Shop", {c.x, body.y + body.height - ctx.S(11.0f)}, ctx.S(17.0f) * grow,
+    ui::DrawTextCentered(*ctx.font, label, {c.x, body.y + body.height - ctx.S(11.0f)}, ctx.S(17.0f) * grow,
                          gfx::Mix(ui::theme::kText, ui::theme::kGoldLight, a.hover), ui::theme::kOutline, ctx.S(1.6f));
+    return clicked;
 }
 
 void Game::StartNewGame(const std::string& petId, const std::string& playerName) {
@@ -2246,6 +2294,7 @@ void Game::StartNewGame(const std::string& petId, const std::string& playerName)
     // Crossbow and the chosen starter pet at Level 1 (Phase 3).
     session_.SetEvolutionEnabled(true);
     session_.StartNewRun(world_, petId, playerName);
+    bestiary_.StartRun(session_);
     environment_.Reset(static_cast<std::uint32_t>(std::random_device{}()));
     ApplyEnvironmentFlags();
     camera_.SnapTo(session_.GetPlayer().Position(), world_.Bounds(), GetScreenWidth(), GetScreenHeight());
@@ -2352,6 +2401,7 @@ void Game::EnterLoadedRun() {
     buildMode_ = BuildMode::Closed;
     autosaveTimer_ = 0.0f;
     hintTimer_ = 0.0f;
+    bestiary_.StartRun(session_);
     environment_.Reset(static_cast<std::uint32_t>(std::random_device{}()));  // the day is not part of the save
     ApplyEnvironmentFlags();
     camera_.SnapTo(session_.GetPlayer().Position(), world_.Bounds(), GetScreenWidth(), GetScreenHeight());
@@ -2453,11 +2503,11 @@ void Game::DrawQuestUI(ui::Context& ctx) {
     if (states_.Current() == GameState::Journal) {
         const JournalScreen::Result r = journal_.Draw(ctx, input_, session_);
         if (r.kind == JournalScreen::Result::Kind::Abandon) session_.AbandonQuest(r.npc);
-        if (r.kind == JournalScreen::Result::Kind::Close || (input_.IsPressed(Action::Journal) && !journalOpenedThisFrame_)) {
+        if (r.kind == JournalScreen::Result::Kind::Close || (input_.IsPressed(Action::Journal) && !panelOpenedThisFrame_)) {
             states_.Pop();
             ctx.sound = ui::Sound::Back;
         }
-        journalOpenedThisFrame_ = false;
+        panelOpenedThisFrame_ = false;
         return;
     }
     const int npc = dialogue_.Npc();

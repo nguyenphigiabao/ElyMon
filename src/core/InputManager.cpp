@@ -43,6 +43,7 @@ void InputManager::ResetDefaults() {
     SetBindings(Action::Interact, {Key(KEY_G)});
     SetBindings(Action::Build, {Key(KEY_B)});
     SetBindings(Action::Journal, {Key(KEY_J)});
+    SetBindings(Action::Bestiary, {Key(KEY_L)});
     SetBindings(Action::Mount, {Key(KEY_LEFT_CONTROL)});
     SetBindings(Action::Pause, {Key(KEY_ESCAPE)});
     SetBindings(Action::ToggleFullscreen, {Key(KEY_F11)});
@@ -136,6 +137,7 @@ const char* InputManager::ActionLabel(Action a) {
         case Action::Interact: return "Interact / Feed";
         case Action::Build: return "Build";
         case Action::Journal: return "Quest Journal";
+        case Action::Bestiary: return "Bestiary";
         case Action::Mount: return "Ride Pet";
         case Action::ToggleFullscreen: return "Fullscreen";
         case Action::ToggleDebug: return "Debug Overlay";
@@ -147,8 +149,8 @@ const char* InputManager::ActionKey(Action a) {
     static const char* kKeys[] = {"moveUp", "moveLeft", "moveDown", "moveRight", "useTool", "commandPet", "petSkill1", "petSkill2",
                                   "petSkill3", "petUltimate", "recallPet", "sprint", "hotbar1", "hotbar2", "hotbar3", "hotbar4",
                                   "hotbar5", "hotbar6", "hotbar7", "hotbar8", "hotbar9", "inventory", "petCollection", "crafting",
-                                  "worldMap", "interact", "build", "journal", "mount", "pause", "fullscreen", "debug", "menuUp",
-                                  "menuDown", "menuLeft", "menuRight", "menuConfirm", "menuBack"};
+                                  "worldMap", "interact", "build", "journal", "bestiary", "mount", "pause", "fullscreen", "debug",
+                                  "menuUp", "menuDown", "menuLeft", "menuRight", "menuConfirm", "menuBack"};
     static_assert(sizeof(kKeys) / sizeof(kKeys[0]) == static_cast<std::size_t>(Action::Count), "one key per action");
     return kKeys[static_cast<std::size_t>(a)];
 }
@@ -254,6 +256,7 @@ std::vector<std::pair<std::string, std::vector<int>>> InputManager::ExportOverri
 
 void InputManager::ApplyOverrides(const std::vector<std::pair<std::string, std::vector<int>>>& overrides) {
     ResetDefaults();
+    std::array<bool, static_cast<std::size_t>(Action::Count)> chosen{};
     for (const auto& [key, codes] : overrides) {
         for (int i = 0; i < static_cast<int>(Action::Count); ++i) {
             const Action a = static_cast<Action>(i);
@@ -263,7 +266,20 @@ void InputManager::ApplyOverrides(const std::vector<std::pair<std::string, std::
                 if (ValidBinding(Decode(v))) list.push_back(Decode(v));
             }
             SetBindings(a, std::move(list));
+            chosen[Index(a)] = true;
         }
+    }
+    for (int i = 0; i < static_cast<int>(Action::Count); ++i) {
+        const Action a = static_cast<Action>(i);
+        if (!Rebindable(a) || chosen[Index(a)]) continue;
+        std::vector<InputBinding>& mine = bindings_[Index(a)];
+        mine.erase(std::remove_if(mine.begin(), mine.end(), [&](const InputBinding& b) {
+            for (int k = 0; k < static_cast<int>(Action::Count); ++k) {
+                const auto& theirs = bindings_[static_cast<std::size_t>(k)];
+                if (chosen[static_cast<std::size_t>(k)] && std::any_of(theirs.begin(), theirs.end(), [&](const InputBinding& t) { return Same(t, b); })) return true;
+            }
+            return false;
+        }), mine.end());
     }
 }
 

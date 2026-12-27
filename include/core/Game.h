@@ -25,6 +25,7 @@
 #include "systems/AmbientAudio.h"
 #include "systems/EnvironmentSystem.h"
 #include "systems/AudioSystem.h"
+#include "ui/BestiaryScreen.h"
 #include "ui/QuestScreens.h"
 #include "ui/CraftingMenu.h"
 #include "ui/Cursor.h"
@@ -172,6 +173,8 @@ struct LaunchOptions {
     std::string meetNpc;
     int npcDialogue = -1;
     bool openJournal = false;
+    int openBestiary = -1;        // --open-bestiary [0-4]: at frame 90 on that group; --bestiary-search TEXT
+    std::string bestiarySearch;
     bool questDemo = false;
     std::string viewSpot;         // --view NAME: with --quickstart, start at a terrain showcase spot
                                   // (spawn, lake, ford, river, grove, edge) or "X,Y"
@@ -298,6 +301,7 @@ private:
     PetCollectionScreen petCollection_;
     DialogueScreen dialogue_;  // NPCs & Quests (2026-12-16)
     JournalScreen journal_;
+    BestiaryScreen bestiary_;
     std::vector<ShopOffer> shopOffers_;
     int pendingOffer_ = -1;
     DeathScreen deathScreen_;
@@ -315,15 +319,18 @@ private:
     // Celestial Test (2026-12-15): K cycles the player's armour (none, Leather ... Celestial), kept over respawns.
     int testArmor_ = 0;
     void WearTestArmor(bool announce);
-    ui::ButtonAnim shopButton_;
+    ui::ButtonAnim shopButton_, bestiaryButton_;
     void OpenShopOverlay();
+    void OpenBestiary(int group = 0);
     bool OverShop(const ui::Context& ctx, Vector2 mouse) const;  // on the open Shop: the HUD under it takes nothing
     void OpenDialogue(int npc, int page = 0);
     void CloseDialogue();
     void DrawQuestUI(ui::Context& ctx);
     Rectangle MinimapRect(const ui::Context& ctx) const;
     Rectangle ShopButtonRect(const ui::Context& ctx) const;
-    void DrawShopButton(ui::Context& ctx);
+    Rectangle BestiaryButtonRect(const ui::Context& ctx) const;  // right under it
+    void DrawHudButtons(ui::Context& ctx);
+    bool HudButton(ui::Context& ctx, Rectangle r, ui::ButtonAnim& anim, bool active, const char* sprite, const char* label, const char* tooltip);
     // Minimap (2026-12-14): wheel zoom, click = waypoint (world point), right click clears it.
     static constexpr float kMinimapSpan = 3200.0f;   // world units across the minimap at zoom 1
     static constexpr float kWaypointReach = 180.0f;  // "Waypoint reached" within this distance
@@ -344,7 +351,7 @@ private:
     float time_ = 0.0f;
     float feedPromptSince_ = -1.0f;  // when the "G Feed Meat" banner became due; it shows for kFeedPromptSeconds
     bool mountTapArmed_ = false;  // Left Ctrl pressed with no other key since: its release gets on / off the mount
-    bool journalOpenedThisFrame_ = false;  // the J that opened the Journal must not close it in the same frame
+    bool panelOpenedThisFrame_ = false;  // the J / L that opened the Journal / Bestiary must not close it in the same frame
     static constexpr float kFeedPromptSeconds = 5.0f;
     float fade_ = 1.0f;
     float hintTimer_ = 0.0f;

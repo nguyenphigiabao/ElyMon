@@ -538,20 +538,43 @@ void WorldRenderer::DrawBosses(const GameSession& session, float time) {
         if (d->biome == Biome::ShadowWoods) DrawShadowExtras(b, *d, session, time);
         if (d->biome == Biome::AzureCoast) DrawCoastExtras(b, *d, session, time);
         if (view_.width > 0.0f && !CheckCollisionCircleRec(u->position, d->artRadius * 3.0f, view_)) continue;
-        if (d->id == "ancient_treant") DrawTreant(b, *d, *u, session, time);
-        else if (d->id == "duskweaver") DrawDuskweaver(b, *d, *u, session, time);
-        else if (d->id == "mycelium_king") DrawMyceliumKing(b, *d, *u, session, time);
-        else if (d->id == "rimefang") DrawRimefang(b, *d, *u, time);
-        else if (d->id == "frostwing_dragon") DrawFrostwing(b, *d, *u, time);
-        else if (d->id == "sandscar_scorpion") DrawSandscar(b, *d, *u, time);
-        else if (d->id == "thorn_colossus") DrawColossus(b, *d, *u, time);
-        else if (d->id == "reefbreaker") DrawReefbreaker(b, *d, *u, time);
-        else if (d->id == "abyssal_kraken") DrawKraken(b, *d, *u, time);
-        else if (d->id == "cindermaw") DrawCindermaw(b, *d, *u, time);
-        else if (d->id == "infernal_dragon") DrawInfernalDragon(b, *d, *u, time);
-        else DrawBrambleback(b, *d, *u, time);
+        DrawBossBody(b, *d, *u, session, time);
         if (u->alive) DrawStatusVisuals(u->status, u->position, u->radius, time, u->iceChillVisual > 0.0f);
     }
+}
+
+void WorldRenderer::DrawBossBody(const Boss& b, const BossDef& d, const Unit& u, const GameSession& session, float time) {
+    if (d.id == "ancient_treant") DrawTreant(b, d, u, session, time);
+    else if (d.id == "duskweaver") DrawDuskweaver(b, d, u, session, time);
+    else if (d.id == "mycelium_king") DrawMyceliumKing(b, d, u, session, time);
+    else if (d.id == "rimefang") DrawRimefang(b, d, u, time);
+    else if (d.id == "frostwing_dragon") DrawFrostwing(b, d, u, time);
+    else if (d.id == "sandscar_scorpion") DrawSandscar(b, d, u, time);
+    else if (d.id == "thorn_colossus") DrawColossus(b, d, u, time);
+    else if (d.id == "reefbreaker") DrawReefbreaker(b, d, u, time);
+    else if (d.id == "abyssal_kraken") DrawKraken(b, d, u, time);
+    else if (d.id == "cindermaw") DrawCindermaw(b, d, u, time);
+    else if (d.id == "infernal_dragon") DrawInfernalDragon(b, d, u, time);
+    else DrawBrambleback(b, d, u, time);
+}
+
+void WorldRenderer::PreviewBoss(const BossDef& def, const GameSession& session, float time) {
+    if (def.tier == BossTier::Celestial) {
+        PreviewCelestial(def.biome, def.build == 'h', {0.0f, 0.0f}, def.artRadius, time, 0.0f);
+        return;
+    }
+    Boss b;
+    b.pose.core = 0.5f;
+    b.pose.wingSpread = 0.6f;
+    Unit u;
+    u.kind = UnitKind::Boss;
+    u.radius = def.radius;
+    u.facing = kPi * 0.5f;
+    b.pose.facing = u.facing;
+    const Rectangle view = view_;
+    view_ = {0.0f, 0.0f, 0.0f, 0.0f};  // nothing is off screen here
+    DrawBossBody(b, def, u, session, time);
+    view_ = view;
 }
 
 // ---------------------------------------------------------------------------------------------

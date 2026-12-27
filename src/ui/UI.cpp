@@ -46,6 +46,29 @@ Vector2 MeasureText(const Font& font, const std::string& text, float size) {
     return MeasureTextEx(font, text.c_str(), size, Spacing(size));
 }
 
+std::vector<std::string> WrapText(const Font& font, const std::string& text, float size, float width) {
+    std::vector<std::string> lines;
+    std::string line, word;
+    const auto flush = [&]() {
+        if (word.empty()) return;
+        const std::string candidate = line.empty() ? word : line + " " + word;
+        if (!line.empty() && MeasureText(font, candidate, size).x > width) {
+            lines.push_back(line);
+            line = word;
+        } else {
+            line = candidate;
+        }
+        word.clear();
+    };
+    for (char c : text) {
+        if (c == ' ') flush();
+        else word.push_back(c);
+    }
+    flush();
+    if (!line.empty()) lines.push_back(line);
+    return lines;
+}
+
 void DrawTextOutlined(const Font& font, const std::string& text, Vector2 position, float size, Color fill,
                       Color outline, float thickness) {
     position = {std::round(position.x), std::round(position.y)};

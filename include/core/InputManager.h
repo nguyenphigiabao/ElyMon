@@ -40,6 +40,7 @@ enum class Action {
     Interact,         // G opens nearby chests, offers at shrines, feeds Meat to the pet
     Build,            // B build menu
     Journal,          // J Quest Journal
+    Bestiary,         // L Bestiary
     Mount,            // Left Ctrl tapped alone: ride / leave the Mythical pet (Saddle)
     Pause,            // ESC
     ToggleFullscreen, // F11 or Alt+Enter
@@ -89,7 +90,8 @@ public:
     bool Rebind(Action action, InputBinding binding);
     // Rebindable actions that differ from the defaults, codes encoded (keyboard >= 0, mouse button b = -(b + 1)).
     std::vector<std::pair<std::string, std::vector<int>>> ExportOverrides() const;
-    // Defaults, then the saved overrides; unknown actions and invalid codes are skipped.
+    // Defaults, then the saved overrides; unknown actions and invalid codes are skipped. An action newer than the saved
+    // file loses its default key when the player had already given that key to something else.
     void ApplyOverrides(const std::vector<std::pair<std::string, std::vector<int>>>& overrides);
 
     // Pure helper (unit tested): converts four direction flags into a unit vector.

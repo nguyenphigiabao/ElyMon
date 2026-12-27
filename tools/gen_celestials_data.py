@@ -45,6 +45,29 @@ TIERS = [
 ]
 
 
+# Bestiary texts (2026-12-27): Small, Large, Ancient.
+DESCRIPTIONS = {
+    "verdant": ("A slender guardian grown from a green crystal. It moves like wind through leaves: quick cuts, lashing vines, sudden leaps.",
+                "A titan with the weight of an old tree. Thorns march across the ground wherever it points.",
+                "The memory of the forest, given a body. When it calls, the undergrowth rises against you and your pet at once."),
+    "glacial": ("A frost guardian behind a shield of ice. Slow to anger, slower to fall, and every punch leaves frost.",
+                "A titan of packed snow and blue ice. Each of its blows shakes loose another winter.",
+                "The cold at the heart of the tundra. It never hurries: in the end, everything near it stops moving."),
+    "shadow": ("A thin guardian that is never where you last saw it. It steps through the dark and strikes from behind.",
+               "A titan of black crystal that tears rifts in the ground and drowns the field in gloom.",
+               "Two shadows with one will. It hunts you and your pet together, and neither can watch its back for long."),
+    "solar": ("A guardian of warm light. It throws bolts of sun, blinds with its flares and mends its own cracks.",
+              "It carries noon on its shoulders. The hammer falls, the rays follow, and its cracks close again.",
+              "A crown of sunlight on a body of golden crystal. Under its judgement there is no shade left to stand in."),
+    "tidal": ("A guardian that fights like the tide: it pulls you in, holds you in a bubble and breaks over you.",
+              "A titan with the sea in its arms. Its waves roll in lanes and its whirlpools do not let go easily.",
+              "The deep itself, standing upright. Its maelstrom drags in everything that swims, walks or flies."),
+    "magma": ("A guardian of fire and black rock that settles everything with its fists.",
+              "A titan with a furnace for a chest. The ground cracks where it lands and glows where it has been.",
+              "The last guardian of the deep fires. It brings the volcano along: meteors above, lava below."),
+}
+
+
 def mv(id_, kind, damage, windup, recover, cooldown, rng, **kw):
     m = {"id": id_, "kind": kind, "damage": damage, "windup": windup, "recover": recover, "cooldown": cooldown, "range": rng}
     m.update(kw)
@@ -153,6 +176,7 @@ def build():
             name = f"{disp} {suffix}" if t < 2 else f"Ancient {disp} Celestial"
             bosses.append({
                 "id": f"celestial_{key}_{crystal}", "name": name, "title": f"{role} - woken from a {disp} Crystal",
+                "description": DESCRIPTIONS[key][t],
                 "biome": biome, "tier": "celestial", "crystal": crystal, "build": bld,
                 "level": lmin, "levelMin": lmin, "levelMax": lmax,
                 "hp": round(hp * hpx), "defense": df + defp + (6 if t == 2 else 0), "speed": round(spd * spdx),

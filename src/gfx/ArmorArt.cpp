@@ -721,6 +721,20 @@ void ShopStall(const F& f) {
     Plate(f, Ellipse(-0.26f, 0.42f, 0.2f, 0.16f), Color{150, 214, 100, 255}, 0, 0.3f);
 }
 
+// The Bestiary: a closed leather book with a paw print on its cover.
+void Book(const F& f) {
+    Plate(f, {{-0.62f, -0.74f}, {0.7f, -0.74f}, {0.7f, 0.8f}, {-0.62f, 0.8f}}, Color{244, 232, 204, 255}, 0, 0.0f);  // pages
+    Plate(f, {{-0.7f, -0.82f}, {0.58f, -0.82f}, {0.58f, 0.68f}, {-0.7f, 0.68f}}, Color{122, 78, 176, 255}, 0, 0.0f);  // cover
+    Flat(f, {{-0.7f, -0.82f}, {-0.46f, -0.82f}, {-0.46f, 0.68f}, {-0.7f, 0.68f}}, Color{82, 48, 128, 255});          // spine
+    for (float y : {-0.52f, 0.36f}) Flat(f, {{-0.7f, y}, {-0.46f, y}, {-0.46f, y + 0.12f}, {-0.7f, y + 0.12f}}, Color{250, 204, 76, 255});
+    const Color gold{255, 214, 96, 255};
+    Flat(f, Ellipse(0.06f, 0.1f, 0.24f, 0.2f), gold);
+    for (int i = 0; i < 4; ++i) {
+        const float a = -kPi * 0.5f + (static_cast<float>(i) - 1.5f) * 0.55f;
+        Spot(f, 0.06f + std::cos(a) * 0.42f, 0.1f + std::sin(a) * 0.4f, 0.1f, gold);
+    }
+}
+
 SpriteDefinition Def(const std::string& id, float radius, float margin, float supersample, std::function<void(const BakeCanvas&)> painter) {
     SpriteDefinition d;
     d.id = id;
@@ -760,6 +774,7 @@ void RegisterArmorArt(AssetManager& assets) {
     assets.Register(Def(ItemSpriteId(ItemId::GuardianEmblem), IR, 6.0f, 5.0f,
                         [IR](const BakeCanvas& c) { GuardianEmblem(F{c, IR, 1.6f, {-1.0f, -1.2f}}); }));
     assets.Register(Def(sprites::kShopButton, IR, 4.0f, 6.0f, [IR](const BakeCanvas& c) { ShopStall(F{c, IR, 1.6f, {-1.0f, -1.2f}}); }));
+    assets.Register(Def(sprites::kBestiaryButton, IR, 4.0f, 6.0f, [IR](const BakeCanvas& c) { Book(F{c, IR, 1.6f, {-1.0f, -1.2f}}); }));
 }
 
 }  // namespace elymon

@@ -59,6 +59,7 @@
 #include "systems/BossArt.h"
 #include "systems/BossAudio.h"
 #include "systems/WildlifeAudio.h"
+#include "ui/BestiaryScreen.h"
 #include "ui/HUD.h"
 #include "ui/InventoryScreen.h"
 #include "ui/ShopMenu.h"
@@ -8337,6 +8338,14 @@ void TestWeapons(const PetDatabase& db) {
         std::remove(path.c_str());
         back.ResetDefaults();
         Check(back.ExportOverrides().empty() && back.Bindings(Action::Mount).front().code == KEY_LEFT_CONTROL, "keys: Reset Defaults");
+        // Bestiary (L) came after players had already chosen their keys.
+        Check(back.Bindings(Action::Bestiary).size() == 1 && back.Bindings(Action::Bestiary).front().code == KEY_L, "keys: L opens the Bestiary");
+        back.ApplyOverrides({{"crafting", {KEY_L}}, {"journal", {KEY_C}}});
+        Check(back.Bindings(Action::Crafting).front().code == KEY_L && back.Bindings(Action::Bestiary).empty() && back.Bindings(Action::Journal).size() == 1,
+              "keys: a key the player gave to something else stays there, a newer action does not share it");
+        Check(back.Rebind(Action::Bestiary, {InputBinding::Device::Keyboard, KEY_O}) && back.Bindings(Action::Bestiary).front().code == KEY_O &&
+                  back.Bindings(Action::Crafting).front().code == KEY_L,
+              "keys: and it can be given another key");
     }
     {  // Waypoint: kept in the save.
         GameSession s;
@@ -9522,6 +9531,313 @@ static std::string WriteTemp(const std::vector<unsigned char>& bytes) {
     return path;
 }
 
+// Bestiary (2026-12-27): what counts as meeting an animal, a boss or a Celestial, and what is saved.
+void TestBestiary(const PetDatabase& db) {
+    std::printf("[Bestiary]\n");
+    BossDatabase defs;
+    defs.Load(Paths::Data("bosses.json"));
+    defs.Append(Paths::Data("celestials.json"));
+    WildlifeDatabase wdb;
+    wdb.Load(Paths::Data("wildlife.json"));
+    GameConfig cfg;
+    LoadGameConfig(Paths::Data("balance.json"), cfg);
+    World world;
+    world.Generate(cfg.world);
+    auto make = [&](GameSession& s) {
+        s.SetWildlife(&wdb);
+        s.SetBosses(&defs);
+        s.LoadCelestials(Paths::Data("celestials.json"));
+        s.Init(cfg, EquipmentConfig::Defaults(), &db, world, nullptr);
+    };
+    auto run = [&](GameSession& s, float seconds) {
+        for (float t = 0.0f; t < seconds; t += kStep) s.Update(kStep, {}, world);
+    };
+    auto entry = [](const GameSession& s, BestiaryGroup group, const std::string& id) {
+        for (const BestiaryEntry& e : s.BestiaryEntries()) {
+            if (e.group == group && e.Id() == id) return e;
+        }
+        Check(false, "no Bestiary entry " + id);
+        return BestiaryEntry{};
+    };
+    auto found = [](const GameSession& s, BestiaryGroup group) {
+        int n = 0;
+        for (const BestiaryEntry& e : s.BestiaryEntries()) n += e.group == group && e.Found() ? 1 : 0;
+        return n;
+    };
+    // Bestiary messages on screen that name `name` ("" = all of them).
+    auto toasts = [](GameSession& s, const std::string& name) {
+        int n = 0;
+        for (const Notification& i : s.Notifications().Items())
+            n += i.text.find("Bestiary") != std::string::npos && i.text.find(name) != std::string::npos ? 1 : 0;
+        return n;
+    };
+    using G = BestiaryGroup;
+    using S = BestiaryState;
+    // One line of the detail pane; "" when it is not shown.
+    auto fact = [&](const GameSession& from, G group, const std::string& id, const std::string& label) {
+        for (const auto& [name, text] : from.BestiaryFacts(entry(from, group, id))) {
+            if (name == label) return text;
+        }
+        return std::string();
+    };
+    auto has = [](const std::string& text, const std::string& part) { return text.find(part) != std::string::npos; };
+
+    GameSession s;
+    make(s);
+    s.StartNewRun(world, "red_fox");
+    s.DevClearWildlife();  // only the animals a check puts down
+
+    // The list: every creature of the data files in exactly one group, each with a description the font can draw.
+    std::map<G, int> size;
+    std::set<std::pair<G, std::string>> ids;
+    std::string bad;
+    for (const BestiaryEntry& e : s.BestiaryEntries()) {
+        ++size[e.group];
+        ids.insert({e.group, e.Id()});
+        const std::string& text = e.Description();
+        const bool ascii = std::all_of(text.begin(), text.end(), [](char c) { return c >= 32 && c < 127; });
+        if (text.size() < 30 || text.size() > 200 || !ascii) bad += " " + e.Id();
+    }
+    int forms = 0, celestials = 0;
+    for (const PetData& p : db.Pets()) forms += p.IsMythicalForm() ? 1 : 0;
+    for (const BossDef& d : defs.Bosses()) celestials += d.tier == BossTier::Celestial ? 1 : 0;
+    Check(size[G::BasePets] == static_cast<int>(db.Pets().size()) - forms && size[G::MythicalPets] == forms &&
+              size[G::Wild] == static_cast<int>(wdb.Species().size()) && size[G::Celestials] == celestials &&
+              size[G::Bosses] == static_cast<int>(defs.Bosses().size()) - celestials,
+          "the entries are exactly the creatures of the data files");
+    Check(size[G::BasePets] == 30 && size[G::MythicalPets] == 18 && size[G::Wild] == 42 && size[G::Bosses] == 12 && size[G::Celestials] == 18,
+          "30 Base Pets, 18 Mythical, 42 wild, 12 bosses, 18 Celestials");
+    Check(ids.size() == s.BestiaryEntries().size(), "no creature is listed twice in a group");
+    Check(bad.empty(), "every entry has a short plain description:" + bad);
+    std::string bare;  // bosses and Celestials are drawn by WorldRenderer::PreviewBoss
+    for (const BestiaryEntry& e : s.BestiaryEntries()) {
+        if (e.boss == nullptr && !std::filesystem::is_directory(Paths::Assets("svg/pets/" + (e.pet != nullptr ? e.pet->id : e.wild->art)))) bare += " " + e.Id();
+    }
+    Check(bare.empty(), "every pet and animal has a picture:" + bare);
+
+    // A new run knows its starter and nothing else; looking at the list or waiting changes nothing.
+    run(s, 0.6f);
+    const auto blank = s.CaptureSave(world)["bestiary"];
+    for (int i = 0; i < 5; ++i) s.BestiaryEntries();
+    Check(found(s, G::BasePets) == 1 && entry(s, G::BasePets, "red_fox").state == S::Mastered && found(s, G::MythicalPets) == 0 &&
+              found(s, G::Wild) == 0 && found(s, G::Bosses) == 0 && found(s, G::Celestials) == 0,
+          "new run: only the starter is known");
+    Check(s.CaptureSave(world)["bestiary"] == blank && blank["wild"].empty() && blank["met"].empty(), "opening the list unlocks nothing");
+    Check(entry(s, G::Wild, "wild_fox").state == S::Unknown, "owning a starter is not meeting its wild form");
+    Check(entry(s, G::MythicalPets, "phoenix").state == S::Hinted && entry(s, G::MythicalPets, "yeti").state == S::Unknown,
+          "a Mythical is hinted at only while its Base Pet is owned");
+    Check(entry(s, G::MythicalPets, "phoenix").Name() == "???" && entry(s, G::Wild, "wolf").Name() == "???" &&
+              entry(s, G::BasePets, "red_fox").Name() == "Red Fox",
+          "an unknown entry never gives its name away");
+    std::string leaks;
+    for (const BestiaryEntry& e : s.BestiaryEntries()) {
+        if (e.Found()) continue;
+        const std::string& real = e.pet != nullptr ? e.pet->name : e.wild != nullptr ? e.wild->name : e.boss->name;
+        bool leak = e.Matches(real) || e.Matches("?") || e.Matches("");
+        for (const auto& [label, text] : s.BestiaryFacts(e)) leak = leak || has(text, real);
+        if (leak) leaks += " " + e.Id();
+    }
+    Check(leaks.empty(), "neither the search nor the facts give an unknown creature away:" + leaks);
+    Check(entry(s, G::BasePets, "red_fox").Matches("RED f") && !entry(s, G::BasePets, "red_fox").Matches("owl"), "the search ignores capitals");
+    Check(fact(s, G::MythicalPets, "phoenix", "Evolves from") == "Red Fox at Lv 40" && s.BestiaryFacts(entry(s, G::MythicalPets, "yeti")).size() == 1 &&
+              fact(s, G::BasePets, "red_fox", "Status") == "Starter, Lv 1",
+          "a hinted Mythical tells how it evolves, an unknown one nothing");
+    BestiaryScreen screen;
+    screen.StartRun(s);
+    auto fresh = [&] {
+        int n = 0;
+        for (const BestiaryEntry& e : s.BestiaryEntries()) n += screen.IsNew(e) ? 1 : 0;
+        return n;
+    };
+    Check(fresh() == 0, "what was known when the run began is not marked new");
+
+    // Sight: on screen counts; off screen or on its way out does not. One message for all, once.
+    std::vector<std::string> sounds;
+    s.DevTapSfx(&sounds);
+    const Vector2 at = s.GetPlayer().Position();
+    s.DevSpawnWild("wolf", {at.x + 1100.0f, at.y});
+    s.DevSpawnWild("deer", {at.x, at.y + 600.0f});
+    const int leaving = s.DevSpawnWild("bat", {at.x + 300.0f, at.y});
+    const_cast<Unit*>(s.Units().Get(leaving))->wildState = WildState::Leaving;
+    run(s, 0.3f);
+    Check(found(s, G::Wild) == 0, "animals off screen or leaving are not discovered");
+    s.DevClearWildlife();
+    s.DevSpawnWild("rabbit", {at.x + 500.0f, at.y});
+    s.DevSpawnWild("wild_otter", {at.x - 500.0f, at.y + 200.0f});
+    run(s, 0.3f);
+    Check(entry(s, G::Wild, "rabbit").state == S::Discovered && entry(s, G::Wild, "wild_otter").state == S::Discovered && found(s, G::Wild) == 2,
+          "animals on screen are discovered");
+    Check(entry(s, G::BasePets, "otter").state == S::Discovered && found(s, G::BasePets) == 2, "a wild form opens its Base Pet too");
+    Check(toasts(s, "Rabbit") == 1 && toasts(s, "Wild Otter") == 1 && toasts(s, "") == 1, "two animals at once share one message");
+    Check(fresh() == 3 && screen.IsNew(entry(s, G::BasePets, "otter")), "new finds are marked, the Base Pet too");
+    Check(fact(s, G::Wild, "rabbit", "Status") == "Discovered" && fact(s, G::Wild, "rabbit", "Biome") == "Verdant Forest" &&
+              fact(s, G::Wild, "rabbit", "Drops").empty() && fact(s, G::Wild, "wild_otter", "Tamed with").empty(),
+          "an animal only seen keeps its drops and its favourite food to itself");
+    s.Notifications().Clear();
+    run(s, 1.0f);
+    Check(toasts(s, "") == 0 && std::count(sounds.begin(), sounds.end(), "ui/discover") == 1, "no second message or sound for the same animals");
+
+    // Kills count (also out of sight); the first completes the entry.
+    s.DevClearWildlife();
+    sounds.clear();  // the feed merges equal messages, the sound does not
+    for (int i = 0; i < 2; ++i) {
+        s.DevDamageWild(s.DevSpawnWild("wolf", {at.x + 1100.0f, at.y}), 1.0e6f, true);
+        run(s, 0.05f);
+    }
+    Check(entry(s, G::Wild, "wolf").state == S::Mastered && entry(s, G::Wild, "wolf").defeats == 2, "defeated animals are counted");
+    Check(fact(s, G::Wild, "wolf", "Status") == "Defeated 2 times" && has(fact(s, G::Wild, "wolf", "Drops"), GetItemInfo(ItemId::Hide).name),
+          "a defeated animal shows the count and its drops");
+    Check(toasts(s, "Wolf") == 1 && std::count(sounds.begin(), sounds.end(), "ui/discover") == 1, "a kill announces the animal once");
+
+    // Taming completes both the animal and the pet.
+    s.DevClearWildlife();
+    const int tame = s.DevSpawnWild("wild_otter", {at.x + 70.0f, at.y});
+    const_cast<Unit*>(s.Units().Get(tame))->bondGoal = 1;
+    const_cast<Unit*>(s.Units().Get(tame))->bondSuccess = true;
+    s.GetPlayer().Items().Add(ItemId::Fish, 3);
+    for (int i = 0; i < Inventory::kSlots; ++i) {
+        if (s.GetPlayer().Items().Slot(i).id != ItemId::Fish) continue;
+        if (i >= Inventory::kHotbar) s.GetPlayer().Items().Move(i, 7);
+        s.SelectSlot(i < Inventory::kHotbar ? i : 7);
+        break;
+    }
+    GameSession::FrameInput feed;
+    feed.usePressed = true;
+    feed.aimWorld = s.Units().Get(tame)->position;
+    s.Update(0.016f, feed, world);
+    run(s, 0.6f);
+    Check(s.OwnsPetSpecies("otter") && entry(s, G::BasePets, "otter").state == S::Mastered && entry(s, G::Wild, "wild_otter").state == S::Mastered &&
+              entry(s, G::MythicalPets, "hippocampus").state == S::Hinted,
+          "taming completes the wild animal and its Base Pet, and hints at the Mythical");
+    Check(has(fact(s, G::BasePets, "otter", "Status"), "Tamed, Lv ") && fact(s, G::Wild, "wild_otter", "Status") == "Tamed" &&
+              has(fact(s, G::Wild, "wild_otter", "Tamed with"), GetItemInfo(ItemId::Fish).name),
+          "a tamed animal shows what won it over");
+
+    // Evolution.
+    s.Notifications().Clear();
+    s.DevSetPetLevel(40);
+    run(s, 0.1f);
+    Check(entry(s, G::MythicalPets, "phoenix").state == S::Mastered && entry(s, G::MythicalPets, "phoenix").Name() == "Phoenix" &&
+              found(s, G::MythicalPets) == 1 && toasts(s, "Phoenix") == 1,
+          "evolving opens the Mythical entry");
+    Check(fact(s, G::MythicalPets, "phoenix", "Status") == "Evolved, Lv 40" && fact(s, G::MythicalPets, "phoenix", "Evolved from") == "Red Fox",
+          "an evolved Mythical shows its origin");
+
+    // Crystals: a failed roll shows nobody; an awakened Celestial is met, a shattered one is complete.
+    s.DevClearWildlife();
+    const Vector2 camp = world.SpawnPoint();
+    s.MutableCelestials().DevForceRoll(0);
+    s.DevTeleport({camp.x + 600.0f, camp.y}, world);
+    s.DevPlaceCrystal({s.GetPlayer().Position().x + 110.0f, s.GetPlayer().Position().y}, Biome::FrozenTundra, 0);
+    run(s, 1.2f);
+    Check(found(s, G::Celestials) == 0, "a crystal that stays asleep reveals nothing");
+    s.MutableCelestials().DevForceRoll(1);
+    s.DevTeleport({camp.x + 600.0f, camp.y + 900.0f}, world);
+    const int crystal = s.DevPlaceCrystal({s.GetPlayer().Position().x + 110.0f, s.GetPlayer().Position().y}, Biome::InfernoHighlands, 0);
+    run(s, 1.0f);
+    Check(entry(s, G::Celestials, "celestial_magma_small").state == S::Discovered && found(s, G::Celestials) == 1, "an awakened Celestial is discovered");
+    run(s, celestialvfx::kRiseSeconds[0] + 0.2f);
+    s.GetPlayer().Heal(1.0e6f);
+    s.DevDamageWild(s.Celestials().Crystals()[static_cast<std::size_t>(crystal)].bossUnit, 1.0e7f, true);
+    Check(entry(s, G::Celestials, "celestial_magma_small").state == S::Mastered && entry(s, G::Celestials, "celestial_magma_small").defeats == 1,
+          "a shattered Celestial is complete");
+    Check(fact(s, G::Celestials, "celestial_magma_small", "Status") == "Defeated once" && fact(s, G::Celestials, "celestial_magma_small", "Level") == "15 - 20" &&
+              has(fact(s, G::Celestials, "celestial_magma_small", "Drops"), GetItemInfo(ItemId::CelestialShard).name),
+          "a shattered Celestial shows its levels and drops");
+
+    // Bosses: noticed = met, beaten = complete. A Sub Boss asleep in its lair, then a Main Boss called at its shrine.
+    GameSession b;
+    make(b);
+    b.StartNewRun(world, "red_fox");
+    b.DevClearWildlife();
+    b.DevSpawnBoss("sandscar_scorpion", world);
+    const Vector2 lair = b.GetPlayer().Position();
+    b.DevTeleport({lair.x - 900.0f, lair.y}, world);
+    run(b, 0.3f);
+    Check(found(b, G::Bosses) == 0, "a boss that has not noticed the player is unknown");
+    b.DevTeleport(lair, world);
+    run(b, 0.1f);
+    Check(entry(b, G::Bosses, "sandscar_scorpion").state == S::Discovered && found(b, G::Bosses) == 1 && toasts(b, "Sandscar Scorpion") == 1,
+          "a boss fight opens its entry");
+    Check(fact(b, G::Bosses, "sandscar_scorpion", "Rank") == "Sub-Boss" && fact(b, G::Bosses, "sandscar_scorpion", "Drops").empty(),
+          "a boss only met keeps its drops to itself");
+    run(b, 2.0f);
+    b.GetPlayer().Heal(1.0e6f);
+    b.DevDamageBoss("sandscar_scorpion", 1.0e7f, false);
+    Check(entry(b, G::Bosses, "sandscar_scorpion").state == S::Mastered && entry(b, G::Bosses, "sandscar_scorpion").defeats == 1,
+          "a defeated boss is complete");
+    Check(has(fact(b, G::Bosses, "sandscar_scorpion", "Drops"), GetItemInfo(ItemId::SunscarRelic).name) &&
+              has(fact(b, G::Bosses, "sandscar_scorpion", "Drops"), GetItemInfo(ItemId::GuardianEmblem).name),
+          "a defeated boss shows its drops, the Guardian Emblem of every Sub-Boss too");
+    b.DevSpawnBoss("ancient_treant", world);
+    run(b, 0.1f);
+    Check(entry(b, G::Bosses, "ancient_treant").state == S::Discovered && found(b, G::Bosses) == 2, "calling a Main Boss opens its entry");
+
+    // Save / load.
+    auto states = [](const GameSession& g) {
+        std::vector<std::pair<int, int>> v;
+        for (const BestiaryEntry& e : g.BestiaryEntries()) v.push_back({static_cast<int>(e.state), e.defeats});
+        return v;
+    };
+    const nlohmann::json save = s.CaptureSave(world);
+    std::string error;
+    GameSession o;
+    make(o);
+    Check(o.RestoreSave(save, world, &error) && states(o) == states(s) && toasts(o, "") == 0, "save / load keeps every entry, silently: " + error);
+    Check(o.CaptureSave(world)["bestiary"] == save["bestiary"], "saving again writes the same Bestiary");
+
+    // A creature of a later version is kept but not counted.
+    nlohmann::json later = save;
+    later["bestiary"]["wild"]["moon_moth"] = 3;
+    later["bestiary"]["met"].push_back("moon_king");
+    Check(o.RestoreSave(later, world, &error) && states(o) == states(s) && o.CaptureSave(world)["bestiary"] == later["bestiary"],
+          "unknown ids survive a round trip without counting: " + error);
+
+    // A save from before the Bestiary: owned pets, evolutions and beaten bosses are real deeds; wild animals start
+    // empty except the tamed ones.
+    nlohmann::json old = save;
+    old.erase("bestiary");
+    nlohmann::json lion;
+    for (const nlohmann::json& pet : save["collection"]) {
+        if (pet["id"] == "otter") lion = pet;
+    }
+    lion["id"] = "lion";
+    lion["origin"] = "purchased";
+    old["collection"].push_back(lion);
+    old["bosses"]["duskweaver"]["defeats"] = 2;
+    Check(o.RestoreSave(old, world, &error) && entry(o, G::BasePets, "otter").state == S::Mastered && entry(o, G::BasePets, "lion").state == S::Mastered &&
+              entry(o, G::MythicalPets, "phoenix").state == S::Mastered && entry(o, G::Bosses, "duskweaver").defeats == 2 &&
+              entry(o, G::Celestials, "celestial_magma_small").state == S::Mastered,
+          "an old save keeps its pets, evolutions and victories: " + error);
+    Check(found(o, G::Wild) == 1 && entry(o, G::Wild, "wild_otter").state == S::Mastered && entry(o, G::Wild, "lion").state == S::Unknown,
+          "an old save starts with the animals it tamed, not those it bought");
+    o.DevClearWildlife();
+    o.Notifications().Clear();
+    o.DevSpawnWild("wild_otter", {o.GetPlayer().Position().x + 200.0f, o.GetPlayer().Position().y});
+    run(o, 0.3f);
+    Check(toasts(o, "") == 0, "an animal already known through taming is not announced again");
+
+    // Damaged data is refused as a whole.
+    const auto before = states(o);
+    int refused = 0;
+    const std::vector<std::string> broken{"[]", R"({"wild": {}})", R"({"wild": {"wolf": -1}, "met": []})", R"({"wild": {"wolf": "two"}, "met": []})",
+                                          R"({"wild": {}, "met": [1, 2]})"};
+    for (const std::string& text : broken) {
+        nlohmann::json d = save;
+        d["bestiary"] = nlohmann::json::parse(text);
+        refused += !o.RestoreSave(d, world, &error) && states(o) == before ? 1 : 0;
+    }
+    Check(refused == static_cast<int>(broken.size()), "a damaged Bestiary refuses the save and changes nothing");
+
+    // Death keeps the Bestiary, a new game starts a blank one.
+    const auto alive = states(s);
+    s.DevKillPlayer();
+    Check(s.PlayerDead() && states(s) == alive, "death keeps the Bestiary");
+    s.StartNewRun(world, "cobra");
+    Check(found(s, G::Wild) == 0 && found(s, G::Celestials) == 0 && found(s, G::BasePets) == 1 && entry(s, G::BasePets, "cobra").state == S::Mastered,
+          "a new game starts a blank Bestiary");
+}
+
 // Music & death sounds (2026-12-17): the track follows the fight, fades out then in; the two death stings.
 // Owner round 2026-12-19: hotbar stacks used first, water for wild swimmers / fliers and Mythical auras, Saddle.
 void TestRound1219(const PetDatabase& db) {
@@ -10209,7 +10525,7 @@ void TestUiLayout() {
     const auto inside = [](Rectangle a, Rectangle b) {
         return a.x >= b.x - 0.1f && a.y >= b.y - 0.1f && a.x + a.width <= b.x + b.width + 0.1f && a.y + a.height <= b.y + b.height + 0.1f;
     };
-    bool slots = true, bag = true, scrolled = true, shop = true, proportional = true, clear = true;
+    bool slots = true, bag = true, scrolled = true, shop = true, proportional = true, clear = true, book = true;
     const int sizes[][2] = {{1920, 1080}, {1920, 1200}, {1766, 993}, {1024, 576}, {2560, 1080}};
     for (const auto& size : sizes) {
         ui::Context ctx;
@@ -10238,6 +10554,18 @@ void TestUiLayout() {
             const Rectangle s = ShopMenu::PanelRect(ctx);
             shop = shop && inside(s, screen);
             proportional = proportional && std::fabs(s.width - ctx.S(1000.0f)) < 0.1f && std::fabs(s.height - ctx.S(660.0f)) < 0.1f;
+            const Rectangle page = BestiaryScreen::PanelRect(ctx), cards = BestiaryScreen::GridView(ctx);
+            std::vector<Rectangle> parts{cards, BestiaryScreen::SearchRect(ctx), BestiaryScreen::DetailRect(ctx), BestiaryScreen::CloseRect(ctx)};
+            for (int i = 0; i < BestiaryScreen::kGroups; ++i) parts.push_back(BestiaryScreen::GroupRect(ctx, i));
+            book = book && inside(page, screen);
+            for (std::size_t i = 0; i < parts.size(); ++i) {
+                book = book && inside(parts[i], page);
+                for (std::size_t k = i + 1; k < parts.size(); ++k) book = book && !CheckCollisionRecs(parts[i], parts[k]);
+            }
+            const Rectangle last = BestiaryScreen::CardRect(ctx, 41, 0.0f);  // 42 animals: the longest group
+            const float cardEnd = last.y + last.height - (cards.y + cards.height);
+            book = book && cardEnd > 0.0f && inside(BestiaryScreen::CardRect(ctx, 0, 0.0f), cards) &&
+                   inside(BestiaryScreen::CardRect(ctx, 41, cardEnd / ctx.scale), cards);
         }
     }
     Check(slots, "Inventory: panel on screen, the grid view inside it and clear of the hotbar row, 80-130 %");
@@ -10245,6 +10573,7 @@ void TestUiLayout() {
     Check(scrolled, "the last backpack slot scrolls fully into view");
     Check(clear, "the Inventory stays above the level bar at every scale");
     Check(shop && proportional, "Shop: 1000 x 660 times the Interface Scale (applied once), always on screen");
+    Check(book, "Bestiary: on screen at 80-130 %, no part over another, the last card scrolls fully into view");
 }
 
 void TestUiSounds() {
@@ -10475,6 +10804,11 @@ int main() {
         std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
         return g_failures == 0 ? 0 : 1;
     }
+    if (const char* only = std::getenv("ELYMON_TEST_ONLY"); only != nullptr && std::string(only) == "bestiary") {
+        TestBestiary(db);
+        std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
+        return g_failures == 0 ? 0 : 1;
+    }
     // ELYMON_TEST_ONLY=shift: only the biome rotation.
     if (const char* only = std::getenv("ELYMON_TEST_ONLY"); only != nullptr && std::string(only) == "shift") {
         TestShiftMatchesPlain();
@@ -10550,6 +10884,7 @@ int main() {
     if (mine()) TestRound1219(db);
     if (mine()) TestLavaCrossing(db);
     if (mine()) TestUiLayout();
+    if (mine()) TestBestiary(db);
     std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

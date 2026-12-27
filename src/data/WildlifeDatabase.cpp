@@ -83,6 +83,7 @@ bool WildlifeDatabase::Load(const std::string& path) {
         s.id = Str(n, "id");
         if (s.id.empty()) continue;
         s.name = Str(n, "name", s.id);
+        s.description = Str(n, "description");
         s.biomes.clear();
         if (n.contains("biomes") && n.at("biomes").is_array()) {
             for (const json& b : n.at("biomes")) {

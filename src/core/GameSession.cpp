@@ -114,6 +114,8 @@ void GameSession::StartNewRun(World& world, const std::string& starterPetId, con
     bosses_.Reset(nullptr);          // Phase 4G: the unit list above is already new
     celestials_.Init(&bosses_);
     celestials_.Generate(world, rotationIndex_);  // Celestial crystals of the first cycle
+    bestiary_ = {};
+    bestiaryScan_ = 0.0f;
     quests_.Reset();
     npcSeen_ = {};
     talkingNpc_ = -1;
@@ -904,6 +906,7 @@ void GameSession::Update(float dt, const FrameInput& rawInput, World& world) {
         if (petUp && pet_.IsKnockedOut()) {
             notifications_.Push(pet_.Data()->name + " was knocked out!", kWarnText, 3.0f);
         }
+        ScanWildlife(dt);
     }
     {
         ELYMON_PROF_CPU(Bosses);
@@ -1527,6 +1530,7 @@ void GameSession::RewardKill(const UnitSystem::Death& death) {
     const WildSpecies* s = wildlife_.Species(death.species);
     if (s == nullptr) return;
     QuestKill(s->id);
+    NoteKill(*s);
     const Vector2 p = death.position;
     Inventory& items = player_.Items();
     PlaySfx("wild/die", p, SoundPriority::Impact, 0.8f, 0.0f, s->pitch);

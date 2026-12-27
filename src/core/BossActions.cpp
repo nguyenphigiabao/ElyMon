@@ -43,6 +43,7 @@ void GameSession::UpdateBosses(float dt, World& world) {
         if (d == nullptr) continue;
         switch (e.kind) {
             case BossSystem::Event::Kind::Engaged:
+                NoteBoss(e.def);
                 if (d->tier == BossTier::Celestial) break;  // the crystal's own message says it woke
                 notifications_.Push(d->tier == BossTier::Main ? "The " + d->name + " awakens!" : d->name + " has noticed you!",
                                     kBossWarn, 4.0f);
@@ -71,6 +72,7 @@ void GameSession::UpdateBosses(float dt, World& world) {
             if (e.kind == CelestialSystem::Event::Kind::Awakened && d != nullptr) {
                 notifications_.Push(d->name + " (Lv " + std::to_string(e.level) + ") awakens from the crystal!",
                                     d->Elite() ? kBossWarn : Color{200, 230, 255, 255}, 4.0f);
+                NoteBoss(e.def);
             } else if (e.kind == CelestialSystem::Event::Kind::Fizzled) {
                 notifications_.Push("The crystal's light fades. Nothing stirs.", Color{200, 206, 220, 255}, 2.5f);
             }

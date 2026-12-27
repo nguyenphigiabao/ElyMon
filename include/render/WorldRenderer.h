@@ -94,6 +94,8 @@ public:
     // Celestial Crystal System gallery: a crystal (state 0 dormant, 1 glowing, 2 broken, 3 spent) and a Celestial body.
     void PreviewCrystal(Biome biome, int tier, Vector2 at, int state, float time);
     void PreviewCelestial(Biome biome, bool heavy, Vector2 at, float radius, float time, float walk);
+    // Bestiary: the body of any boss or Celestial standing still at the origin, in world units.
+    void PreviewBoss(const BossDef& def, const GameSession& session, float time);
     void PreviewShadow(Vector2 position, float radius, float alpha) { DrawShadow(position, radius, alpha); }
 
     // Phase 4A: ground shader for the generated terrain (call once after World::Generate).
@@ -201,6 +203,7 @@ private:
     void DrawRootSpike(Vector2 at, float size, float k, float seed, float alpha);
     void DrawRootWhip(Vector2 foot, Vector2 tip, float height, float width, float k, float seed, bool briar, float time);  // a living root or thorny runner
     void DrawBosses(const GameSession& session, float time);
+    void DrawBossBody(const Boss& boss, const BossDef& def, const Unit& unit, const GameSession& session, float time);  // by id
     void DrawBrambleback(const Boss& boss, const BossDef& def, const Unit& unit, float time);
     void DrawTreant(const Boss& boss, const BossDef& def, const Unit& unit, const GameSession& session, float time);
     void DrawRimefang(const Boss& boss, const BossDef& def, const Unit& unit, float time);

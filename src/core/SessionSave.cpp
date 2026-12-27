@@ -302,6 +302,7 @@ json GameSession::CaptureSave(const World& world) const {
     if (hasWaypoint_) d["waypoint"] = {{"x", waypoint_.x}, {"y", waypoint_.y}};  // minimap waypoint (optional)
     d["staff"] = {{"stacks", staffStacks_}, {"element", staffElement_}};  // Arcane Staff evolution / ElemenStaff (2026-12-21)
     d["glaive"] = {{"energy", glaiveEnergy_}, {"nova", novaCooldown_}};  // Starfall Glaive (2026-12-22, optional key)
+    d["bestiary"] = bestiary_.Save();  // animals seen / defeated, bosses met (2026-12-27, optional key)
     d["quests"] = quests_.Save();  // NPCs & Quests (2026-12-16, optional key; the shift hold follows from active quests)
 
     json& p = d["player"];
@@ -399,6 +400,7 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
     std::vector<SavedBoss> savedBosses;
     std::vector<CelestialSystem::Saved> savedCrystals;
     int crystalCycle = -1;
+    Bestiary savedBestiary;  // stays empty for a save from before it
     QuestBook savedQuests;
     bool hasQuests = false;
     std::uint32_t petShop = 0;
@@ -555,6 +557,11 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
             }
         }
 
+        if (const auto be = data.find("bestiary"); be != data.end()) {
+            std::string why;
+            Require(savedBestiary.Load(*be, &why), why);
+        }
+
         if (const auto qs = data.find("quests"); qs != data.end()) {  // NPCs & Quests (2026-12-16)
             std::string why;
             Require(savedQuests.Load(*qs, &why), why);
@@ -702,6 +709,8 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
     // a save without them, or from another cycle, gets this cycle's fresh scatter.
     if (crystalCycle == rotation) celestials_.Restore(rotation, savedCrystals, BossContext(&world));
     else celestials_.Generate(world, rotation);
+
+    bestiary_ = std::move(savedBestiary);
 
     // NPCs & Quests: progress as saved. NPCs keep their spot; one without a quest whose spot is no longer valid
     // (another map size, a building, a Sub-Boss lair) gets a new one, and so does one without a spot at all.

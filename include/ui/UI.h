@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 #include "raylib.h"
 
@@ -64,6 +65,7 @@ void DrawPanel(Rectangle r, float radiusPx, float borderPx, Color fill = theme::
                Color border = theme::kBorder);
 
 Vector2 MeasureText(const Font& font, const std::string& text, float size);
+std::vector<std::string> WrapText(const Font& font, const std::string& text, float size, float width);  // by words
 void DrawTextOutlined(const Font& font, const std::string& text, Vector2 position, float size, Color fill,
                       Color outline, float thickness);
 // Draws text centred on `center`.

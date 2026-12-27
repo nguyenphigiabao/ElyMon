@@ -16,6 +16,7 @@ const char* GameStateName(GameState state) {
         case GameState::WorldMap: return "WorldMap";
         case GameState::Dialogue: return "Dialogue";
         case GameState::Journal: return "Journal";
+        case GameState::Bestiary: return "Bestiary";
         case GameState::Dead: return "Dead";
     }
     return "Unknown";

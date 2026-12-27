@@ -9,6 +9,7 @@
 #include <nlohmann/json_fwd.hpp>
 
 #include "core/Armor.h"
+#include "core/Bestiary.h"
 #include "core/Weapons.h"
 #include "core/Config.h"
 #include "core/Economy.h"
@@ -101,6 +102,12 @@ public:
     // Celestial Test: swap to any owned form at once (Base or Mythical, even the active species' other form):
     // no swap cooldown, the new pet at full HP. The world (and the Celestials) stays as it is.
     void DevSwapPet(const std::string& petId, World& world);
+
+    // --- Bestiary (2026-12-27, src/core/Bestiary.cpp, docs/BESTIARY_WORLD_EVENTS_PLAN.md) ---
+    // Every creature of the data files with what the player knows of it. Reading it never unlocks anything.
+    std::vector<BestiaryEntry> BestiaryEntries() const;
+    // The lines of its page (label, text): only what the state of the entry allows to tell.
+    std::vector<std::pair<std::string, std::string>> BestiaryFacts(const BestiaryEntry& entry) const;
 
     // --- NPCs & Quests (2026-12-16, src/core/NpcActions.cpp, docs/NPC_QUEST_DESIGN.md) ---
     static constexpr float kNpcTalkRange = 175.0f;   // player edge to the NPC: "E - Talk"
@@ -798,6 +805,14 @@ private:
     float frozenShift_ = -1.0f;
     int rotationIndex_ = 0;
     bool rotationPaused_ = false;
+    // Bestiary
+    Bestiary bestiary_;
+    float bestiaryScan_ = 0.0f;
+    bool Tamed(const WildSpecies& species) const;
+    void ScanWildlife(float dt);  // animals on screen become known
+    void NoteKill(const WildSpecies& species);
+    void NoteBoss(int def);       // a boss noticed the player, a Celestial woke
+    void AnnounceEntries(const std::vector<std::string>& names);
     // NPCs & Quests
     QuestBook quests_;
     std::array<NpcVisual, kNpcCount> npcLook_{};

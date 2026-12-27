@@ -29,6 +29,7 @@ struct WildDrop {
 struct WildSpecies {
     std::string id;
     std::string name;
+    std::string description;    // Bestiary
     Biome biome = Biome::VerdantForest; // home biome (the first of `biomes`)
     // Every biome it lives in (owner 2026-12-09: some species live in two, e.g. the African Wild Dog in the
     // Golden Dunes and the Verdant Forest). JSON: "biomes": [...] or the single "biome".

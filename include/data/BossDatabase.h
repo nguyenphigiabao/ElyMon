@@ -45,6 +45,7 @@ struct BossDef {
     std::string id;
     std::string name;
     std::string title;
+    std::string description;  // Bestiary
     Biome biome = Biome::VerdantForest;
     BossTier tier = BossTier::Sub;
     int level = 20;          // recommended level, shown to the player (never a gate)

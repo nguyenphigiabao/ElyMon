@@ -75,6 +75,7 @@ bool BossDatabase::Append(const std::string& path) {
             }
             d.name = Str(n, "name", d.id);
             d.title = Str(n, "title");
+            d.description = Str(n, "description");
             d.biome = ParseBiome(Str(n, "biome"));
             const std::string tier = Str(n, "tier");
             d.tier = tier == "main" ? BossTier::Main : tier == "celestial" ? BossTier::Celestial : BossTier::Sub;

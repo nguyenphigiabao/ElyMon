@@ -36,29 +36,6 @@ constexpr Color kPetHp{110, 220, 100, 255};
 
 std::string Seconds(float s) { return std::to_string(static_cast<int>(std::ceil(std::max(0.0f, s)))) + " s"; }
 
-std::vector<std::string> Wrap(const Font& font, const std::string& text, float size, float width) {
-    std::vector<std::string> lines;
-    std::string line, word;
-    const auto flush = [&]() {
-        if (word.empty()) return;
-        const std::string candidate = line.empty() ? word : line + " " + word;
-        if (!line.empty() && ui::MeasureText(font, candidate, size).x > width) {
-            lines.push_back(line);
-            line = word;
-        } else {
-            line = candidate;
-        }
-        word.clear();
-    };
-    for (char c : text) {
-        if (c == ' ') flush();
-        else word.push_back(c);
-    }
-    flush();
-    if (!line.empty()) lines.push_back(line);
-    return lines;
-}
-
 void Pill(ui::Context& ctx, const std::string& text, Vector2 center, float size, Color fill) {
     const Vector2 m = ui::MeasureText(*ctx.font, text, ctx.S(size));
     const Rectangle r{center.x - m.x * 0.5f - ctx.S(11.0f), center.y - ctx.S(size * 0.72f), m.x + ctx.S(22.0f), ctx.S(size * 1.44f)};
@@ -316,7 +293,7 @@ void PetCollectionScreen::DrawSkills(ui::Context& ctx, const GameSession& sessio
         DrawRectangleRounded(tag, 1.0f, 8, Color{50, 54, 64, 255});
         ui::DrawTextCentered(*ctx.font, slotNames[i], {tag.x + tag.width * 0.5f, tag.y + tag.height * 0.5f}, ctx.S(15.0f), theme::kText, theme::kOutline, 0.0f);
         ui::DrawTextOutlined(*ctx.font, skill->name, {tag.x + tag.width + ctx.S(10.0f), y}, ctx.S(20.0f), rank > 0 ? theme::kText : theme::kTextMuted, theme::kOutline, ctx.S(1.0f));
-        const auto lines = Wrap(*ctx.font, skill->description, ctx.S(15.0f), r.width - ctx.S(90.0f + 190.0f));
+        const auto lines = ui::WrapText(*ctx.font, skill->description, ctx.S(15.0f), r.width - ctx.S(90.0f + 190.0f));
         if (!lines.empty()) {
             ui::DrawTextOutlined(*ctx.font, lines.size() > 1 ? lines[0] + " ..." : lines[0], {x, y + ctx.S(26.0f)}, ctx.S(15.0f), theme::kTextMuted, theme::kOutline, 0.0f);
         }

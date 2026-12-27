@@ -11,6 +11,7 @@
   "bosses": [
     {
       "id": "brambleback", "name": "Brambleback", "title": "Thorn-Backed Boar", "biome": "VerdantForest", "tier": "sub", "level": 30,
+      "description": "An old boar that the forest has grown over. Thorns cover its back, and it throws them as readily as it charges.",
       "hp": 7800, "defense": 20, "speed": 175, "radius": 92, "artRadius": 108,
       "detect": 560, "leash": 1500, "enrageAt": 0.4,
       "openText": "DAZED!", "exposedMessage": "",
@@ -27,6 +28,7 @@
     },
     {
       "id": "ancient_treant", "name": "Ancient Treant", "title": "Guardian of the Verdant Forest", "biome": "VerdantForest", "tier": "main", "level": 45,
+      "description": "The oldest tree of the Verdant Forest, awake again. Knots of amber in its bark keep its heart shut away.",
       "hp": 26400, "defense": 35, "speed": 58, "radius": 138, "artRadius": 156,
       "detect": 1200, "leash": 780, "enrageAt": 0.33,
       "summon": "heartseed", "shrine": "shrine",
@@ -48,6 +50,7 @@
     },
     {
       "id": "rimefang", "name": "Rimefang", "title": "Frost Wolf of the Tundra", "biome": "FrozenTundra", "tier": "sub", "level": 30,
+      "description": "A frost wolf that hunts beneath the snow. Watch the ground: the drift that moves is the wolf.",
       "hp": 8300, "defense": 20, "speed": 215, "radius": 82, "artRadius": 104,
       "detect": 600, "leash": 1500, "enrageAt": 0.4,
       "openText": "STUCK!", "exposedMessage": "", "airborneTaken": 0.2,
@@ -64,6 +67,7 @@
     },
     {
       "id": "frostwing_dragon", "name": "Frostwing Dragon", "title": "Crystal Wings of the Tundra", "biome": "FrozenTundra", "tier": "main", "level": 45,
+      "description": "A dragon with wings of crystal that sleeps until a Rime Crystal calls it. Its breath freezes whatever it touches.",
       "hp": 28600, "defense": 35, "speed": 95, "radius": 132, "artRadius": 160,
       "detect": 1200, "leash": 780, "enrageAt": 0.33,
       "summon": "rime_crystal", "shrine": "Frost Altar",
@@ -87,6 +91,7 @@
     },
     {
       "id": "duskweaver", "name": "Duskweaver", "title": "Shade Wolf of the Shadow Woods", "biome": "ShadowWoods", "tier": "sub", "level": 30,
+      "description": "A wolf made of dusk and thread. It sinks into the shadows, splits into copies of itself and lets you guess.",
       "hp": 8100, "defense": 18, "speed": 205, "radius": 84, "artRadius": 106,
       "detect": 600, "leash": 1500, "enrageAt": 0.4,
       "openText": "REVEALED!", "exposedMessage": "You found the real Duskweaver! Strike now!", "airborneTaken": 0.2,
@@ -105,6 +110,7 @@
     },
     {
       "id": "mycelium_king", "name": "Mycelium King", "title": "Sovereign of the Fungal Woods", "biome": "ShadowWoods", "tier": "main", "level": 45,
+      "description": "The fungal woods wear a crown. While its nests of spores stand, the King hardly feels your blows.",
       "hp": 27500, "defense": 32, "speed": 70, "radius": 140, "artRadius": 165,
       "detect": 1200, "leash": 780, "enrageAt": 0.33,
       "summon": "dusk_spore", "shrine": "Fungal Ring",
@@ -127,6 +133,7 @@
     },
     {
       "id": "sandscar_scorpion", "name": "Sandscar Scorpion", "title": "Amber Stinger of the Dunes", "biome": "GoldenDunes", "tier": "sub", "level": 30,
+      "description": "A giant amber scorpion buried in the dunes. First the sand trembles, then the stinger falls.",
       "hp": 8800, "defense": 22, "speed": 172, "radius": 94, "artRadius": 116, "detect": 600, "leash": 1500, "enrageAt": 0.4,
       "roarSound": "boss/sand_rattle", "hurtSound": "boss/plate_chip", "dieSound": "boss/shell_collapse",
       "exp": 920, "petExp": 920, "gold": 175, "shards": 3, "airborneTaken": 0.25,
@@ -141,6 +148,7 @@
     },
     {
       "id": "thorn_colossus", "name": "Thorn Colossus", "title": "Warden of the Buried Sun", "biome": "GoldenDunes", "tier": "main", "level": 45,
+      "description": "A walking fortress of thorns that guards a buried sun. The amber core in its chest opens only for a moment.",
       "hp": 29700, "defense": 36, "speed": 95, "enrageShield": 0.12, "radius": 157, "artRadius": 202, "detect": 1200, "leash": 780, "enrageAt": 0.33,
       "summon": "sunscar_relic", "shrine": "Ancient Altar", "summonLevel": 40,
       "openText": "VENTING!", "exposedLabel": "SOLAR CORE EXPOSED", "exposedMessage": "The solar core is venting. Strike now!",
@@ -160,6 +168,7 @@
     },
     {
       "id": "reefbreaker", "name": "Reefbreaker", "title": "Tide Ray of the Azure Coast", "biome": "AzureCoast", "tier": "sub", "level": 30,
+      "description": "A great ray that rides the waves of the Azure Coast. It leaps from the sea and lands like a wall of water.",
       "aquatic": true, "regen": 0.006,
       "hp": 8600, "defense": 20, "speed": 190, "radius": 96, "artRadius": 128, "detect": 600, "leash": 1500, "enrageAt": 0.4,
       "openText": "DAZED!", "exposedMessage": "", "airborneTaken": 0.2,
@@ -176,6 +185,7 @@
     },
     {
       "id": "abyssal_kraken", "name": "Abyssal Kraken", "title": "Terror of the Deep Tide", "biome": "AzureCoast", "tier": "main", "level": 45,
+      "description": "It waits below the open sea. The tentacles come first, the head only when enough of them are cut.",
       "aquatic": true, "regen": 0.0035,
       "hp": 30800, "defense": 34, "speed": 0, "radius": 150, "artRadius": 210, "detect": 1200, "leash": 780, "enrageAt": 0.33,
       "summon": "abyssal_conch", "shrine": "Tidal Altar", "summonLevel": 40,
@@ -197,6 +207,7 @@
     },
     {
       "id": "cindermaw", "name": "Cindermaw", "title": "Magma Salamander of the Highlands", "biome": "InfernoHighlands", "tier": "sub", "level": 30,
+      "description": "A magma salamander that naps in its own lava. Its charge burns the ground, and leaves the beast itself overheated.",
       "hp": 9100, "defense": 22, "speed": 185, "radius": 98, "artRadius": 134, "detect": 600, "leash": 1500, "enrageAt": 0.4,
       "openText": "OVERHEATED!", "exposedMessage": "", "airborneTaken": 0.2,
       "roarSound": "boss/cinder_roar", "hurtSound": "boss/cinder_hurt", "dieSound": "boss/cinder_die",
@@ -213,6 +224,7 @@
     },
     {
       "id": "infernal_dragon", "name": "Infernal Dragon", "title": "Ancient Tyrant of the Inferno", "biome": "InfernoHighlands", "tier": "main", "level": 45,
+      "description": "The tyrant of the highlands, armored in obsidian. When its great fires burn low, the molten core shows.",
       "hp": 33000, "defense": 36, "speed": 80, "radius": 165, "artRadius": 220, "detect": 1200, "leash": 780, "enrageAt": 0.33,
       "summon": "inferno_heart", "shrine": "Inferno Altar", "summonLevel": 40,
       "openText": "CORE EXPOSED!", "exposedLabel": "MAGMA CORE EXPOSED", "exposedMessage": "The magma core is exposed! Strike now!",
