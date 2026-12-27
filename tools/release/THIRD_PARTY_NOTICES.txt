@@ -1,7 +1,7 @@
 ELYMON - Third-party software notices
 =====================================
 
-The ELYMON demo includes or is built with the following open-source software.
+ELYMON includes or is built with the following open-source software.
 The full license texts are in this folder.
 
 raylib (libraylib.dll)
