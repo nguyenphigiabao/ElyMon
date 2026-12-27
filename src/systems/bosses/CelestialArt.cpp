@@ -797,6 +797,78 @@ void CelestialFlare(EffectsSystem& fx, Vector2 at, float r, VfxRamp ramp, int bi
     if (ramp == R::CelMagma) Smoke(fx, at, r, bits / 5);
 }
 
+// The ground heaves: through one of its seams the element spits out, low and short.
+void CelestialSeep(EffectsSystem& fx, Vector2 at, float reach, float r, VfxRamp ramp) {
+    const Vector2 p = Around(fx, at, reach);
+    const float tall = r * Rnd(fx, 0.5f, 0.95f), lean = kUp + Rnd(fx, -0.5f, 0.5f);
+    const bool soft = ramp == R::CelShadow || ramp == R::CelGlacial;
+    Jet(fx, p, lean, tall, tall * (soft ? 0.5f : 0.3f), ramp == R::CelGlacial ? R::Snow : ramp, {Rnd(fx, 0.3f, 0.45f), soft ? 0.05f : 0.5f, 0.95f, 0.4f, 0.65f, 2}, 0.35f);
+    CelestialBits(fx, p, r * 0.25f, ramp, 5);
+}
+
+// Out of the pit, all of its element at once, each in its own way.
+void CelestialBirth(EffectsSystem& fx, Vector2 at, float r, VfxRamp ramp) {
+    CelestialFlare(fx, {at.x, at.y - r * 0.3f}, r * 1.5f, ramp, 20);
+    switch (ramp) {
+        case R::CelGlacial:  // an avalanche the wrong way up: powder, lumps, the cold rolling off
+            Geyser(fx, at, r * 3.2f, R::Snow, 7, 1.5f, {0.65f, 0.15f, 1.0f, 0.4f, 0.7f, 2});
+            Lumps(fx, at, 16, r * 0.17f, r * 4.2f, r * 6.4f);
+            Powder(fx, at, r * 1.9f, 12, 0.8f, 0.0f, kTau, 170.0f);
+            {
+                Beat beat(fx, 0.10f);
+                SnowCrystal(fx, {at.x, at.y - r * 1.1f}, r * 1.7f, -kPi * 0.5f, 0.6f);
+            }
+            break;
+        case R::CelShadow:  // the dark stands up, cut open by light, and shuts again behind it
+            Geyser(fx, at, r * 3.0f, ramp, 6, 1.2f, {0.7f, 0.0f, 1.0f, 0.2f, 0.7f, 2});
+            Gloom(fx, at, r * 1.9f, 12, ramp);
+            for (int i = 0; i < 4; ++i) {
+                const float a = kUp + 0.42f * (static_cast<float>(i) - 1.5f);
+                Beat beat(fx, 0.05f * static_cast<float>(i));
+                Cut(fx, At(at, a, r * 0.2f), At(at, a, r * Rnd(fx, 2.6f, 3.4f)), r * 0.24f, ramp, 0.42f);
+            }
+            {
+                Beat beat(fx, 0.32f);
+                Close(fx, at, r * 2.4f, 13, ramp);
+            }
+            break;
+        case R::CelSolar:  // the light falls in as it comes up: a sun opening where the ground was
+            SunShaft(fx, at, r * 1.9f, 0.0f, ramp, 0.9f);
+            Petals(fx, at, r * 2.9f, 14, ramp, 0.2f);
+            Geyser(fx, at, r * 2.6f, ramp, 7, 1.4f, {0.6f, 0.5f, 1.0f, 0.7f, 0.5f, 2});
+            Motes(fx, at, r * 1.4f, 26, ramp, 4.4f, 190.0f);
+            Stars(fx, at, r * 0.9f, 10, ramp, 17.0f);
+            break;
+        case R::CelTidal:  // a spring bursts: water flung high, two waves rolling away
+            Geyser(fx, at, r * 3.6f, ramp, 8, 1.3f, {0.7f, 0.15f, 1.0f, 0.4f, 0.6f, 2});
+            Geyser(fx, at, r * 2.4f, R::Foam, 5, 1.6f, {0.55f, 0.0f, 0.9f, 0.1f, 0.75f, 2});
+            Drops(fx, at, 34, ramp, r * 4.4f, r * 6.6f, 0.0f, kTau, r * 0.5f);
+            Bubbles(fx, at, r * 1.4f, 14, 11.0f);
+            for (int i = 0; i < 2; ++i) {
+                Beat beat(fx, 0.08f + 0.06f * static_cast<float>(i));
+                Curl(fx, At(at, i == 0 ? 0.25f : kPi - 0.25f, r * 1.3f), i == 0 ? 0.25f : kPi - 0.25f, r * 1.5f, ramp, i == 1);
+            }
+            break;
+        case R::CelMagma:  // an eruption: fire, burning rock, black smoke, the rim still alight afterwards
+            Geyser(fx, at, r * 3.4f, ramp, 8, 1.3f, {0.7f, 0.5f, 1.0f, 0.8f, 0.6f, 2});
+            Rocks(fx, at, 14, r * 0.20f, r * 4.4f, r * 7.0f);
+            Embers(fx, at, 44, ramp, r * 4.0f, r * 6.0f, 0.0f, kTau, r * 0.5f);
+            Smoke(fx, at, r * 1.9f, 9);
+            Burning(fx, at, r * 1.9f, 16, ramp, 1.3f);
+            break;
+        default:  // the wood wakes: vines crack out of the hole to every side, leaves turn round it
+            for (int i = 0; i < 7; ++i) {
+                const float a = kTau * (static_cast<float>(i) + Rnd(fx, -0.25f, 0.25f)) / 7.0f;
+                Beat beat(fx, 0.03f * static_cast<float>(i));
+                Vine(fx, At(at, a, r * 0.3f), At(at, a, r * Rnd(fx, 2.2f, 2.9f)), r * 0.36f, i % 2 == 0 ? ramp : R::BossBriar, static_cast<float>(i) * 1.9f);
+            }
+            Geyser(fx, at, r * 2.6f, ramp, 6, 1.4f, {0.6f, 0.25f, 1.0f, 0.4f, 0.6f, 2});
+            Swirl(fx, at, r * 2.2f, ramp, {0.8f, 0.15f, 0.7f, 0.3f, 0.6f, 2}, 0.6f, 5, 0.35f);
+            Leaves(fx, at, r * 1.5f, 46);
+            break;
+    }
+}
+
 // Every frame of a thrown bolt.
 void CelestialTrail(EffectsSystem& fx, const BossShot& s, VfxRamp ramp, float dt) {
     const float back = std::atan2(-s.velocity.y, -s.velocity.x);

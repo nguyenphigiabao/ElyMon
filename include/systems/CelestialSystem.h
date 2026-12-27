@@ -62,6 +62,7 @@ struct Crystal {
     int level = 0;               // its Celestial's rolled level (kept by the save)
     float seed = 0.0f;           // art variation
     Vector2 rise{0.0f, 0.0f};    // drawing: where its Celestial climbed out of the ground (not saved; zero = none)
+    bool fresh = false;          // grew out of the ground during this run (Ancient Crystal Surge): timer < 0 = not up yet
 };
 
 class CelestialSystem {
@@ -110,6 +111,13 @@ public:
     void DevForceLevel(int level) { forceLevel_ = level; }
     // Dev / screenshots: put a crystal at `at` (it joins this cycle); returns its index.
     int DevPlace(Vector2 at, Biome biome, int tier, int cluster = -1);
+
+    // World Events (Ancient Crystal Surge, 2026-12-27): spots for `count` crystals round `at` by the rules of the scatter
+    // (fewer than 3 = no room), then the cluster itself: ordinary crystals of this cycle, coming up one after another.
+    static constexpr float kGrowSeconds = 0.8f;
+    std::vector<Vector2> ClusterSpots(const World& world, Vector2 at, Biome biome, int count);
+    int AddCluster(const std::vector<Vector2>& spots, Biome biome, int region, bool large);  // the cluster's id
+    void SpendCluster(int cluster);  // the crystals nobody touched go dark; an awake Celestial stays
 
     // Level of a Celestial rolled in its band; EXP interpolated in the band (owner's brief: Small 300-500...).
     static int ExpFor(const BossDef& def, int level);

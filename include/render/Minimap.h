@@ -20,6 +20,8 @@ struct Context;
 // small texture (meadow, groves, trees, trails, water, the dense forest past the edge) plus
 // markers for the camp, the Training Ground, the pet and the player. The full World Map (M)
 // arrives in Phase 4A-2.
+void DrawEventIcon(Vector2 center, float size, Color color, float time);  // the burst that marks a world event
+
 class Minimap {
 public:
     Minimap() = default;
@@ -76,6 +78,15 @@ public:
             std::string name;
         };
         std::vector<NpcMark> npcs;
+        // World Events: where it is (a storm covers its biome: no area), and the cores / motes lying about.
+        struct EventMark {
+            bool on = false;
+            Vector2 position{0.0f, 0.0f};
+            float radius = 0.0f;
+            Color color{255, 255, 255, 255};
+            std::string name;
+            std::vector<Vector2> pieces;
+        } event;
         std::vector<Vector2> chests;  // placed Storage Chests (owner 2026-12-19)
         bool hasWaypoint = false;
         Vector2 waypoint{0.0f, 0.0f};

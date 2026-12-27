@@ -281,12 +281,17 @@ void EnvironmentSystem::Update(float dt, const std::array<float, kBiomes>& biome
         Sky& sky = skies_[static_cast<std::size_t>(b)];
         if (forced_ != Weather::Count) {
             sky.now = sky.goal = forced_;
+        } else if (held_ != Weather::Count && b == heldBiome_) {
+            sky.now = sky.goal = held_;
+            sky.left = 5.0f;  // then it dies down
         } else if ((sky.left -= dt) <= 0.0f) {
             Advance(b);
         }
         const WeatherLook goal = LookOf(sky.now);
         for (auto part : kParts) sky.look.*part = settle_ ? goal.*part : Approach(sky.look.*part, goal.*part, dt / cfg_.ramp);
     }
+
+    held_ = Weather::Count;
 
     // The air here: every biome's weather, by how much of that biome is here.
     WeatherLook here;

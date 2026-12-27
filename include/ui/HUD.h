@@ -54,6 +54,7 @@ public:
 
 private:
     void DrawBossBar(ui::Context& ctx, const GameSession& session, float topY);
+    void DrawEventBar(ui::Context& ctx, const GameSession& session, float topY);  // World Events, in its place
     void DrawPlayerPanel(ui::Context& ctx, const GameSession& session);
     void DrawResources(ui::Context& ctx, const GameSession& session, const HudInfo& info);
     void DrawExperienceBar(ui::Context& ctx, const GameSession& session);

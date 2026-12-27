@@ -42,6 +42,8 @@ void Celestial(EffectsSystem&, const BossStrike&, R ramp, bool heavy, const std:
 void CelestialTrail(EffectsSystem&, const BossShot&, R ramp, float dt);
 void CelestialBits(EffectsSystem&, Vector2 at, float r, R ramp, int count);
 void CelestialFlare(EffectsSystem&, Vector2 at, float r, R ramp, int bits);
+void CelestialSeep(EffectsSystem&, Vector2 at, float reach, float r, R ramp);  // its element forced out through heaving ground, one spot
+void CelestialBirth(EffectsSystem&, Vector2 at, float r, R ramp);              // it tears its way out of the ground
 void VoidStep(EffectsSystem&, Vector2 at, float r, R ramp);
 void SnowCrystal(EffectsSystem&, Vector2 at, float r, float turn, float life);
 void SunShaft(EffectsSystem&, Vector2 at, float r, float lean, R ramp, float life);

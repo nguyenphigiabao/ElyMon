@@ -8,6 +8,7 @@
 #include "entities/Player.h"
 #include "gfx/Shapes.h"
 #include "render/WorldRenderer.h"
+#include "systems/EventVfx.h"
 #include "systems/WeaponVfx.h"
 #include "world/CameraController.h"
 
@@ -157,6 +158,19 @@ PostFrame WorldRenderer::MakePostFrame(const World& world, const CameraControlle
             if (p.look == BossPatch::Look::Lava) AddLight(p.position, p.radius * 2.0f, Color{255, 108, 36, 255}, 0.55f * fade, 0.14f, time, p.rotation);
             if (p.look == BossPatch::Look::Ice) AddLight(p.position, p.Reach() * 1.25f, Color{120, 200, 255, 255}, 0.34f * fade, 0.03f, time, p.rotation);
             if (p.look == BossPatch::Look::Spores || p.look == BossPatch::Look::Gloom) AddLight(p.position, p.radius * 1.6f, Color{160, 96, 240, 255}, 0.30f * fade, 0.08f, time, p.rotation);
+        }
+        if (const WorldEvent& e = s.Events().Now(); e.On()) {  // World Events
+            const float fade = e.phase == EventPhase::Ending ? Clamp(e.left / 2.0f, 0.0f, 1.0f) : 1.0f;
+            if (e.kind == WorldEventKind::CrystalSurge && e.phase != EventPhase::Warning) AddLight(e.at, 620.0f, MagicOf(e.biome), 0.72f * fade, 0.05f, time, 0.0f);
+            for (const EventPiece& p : e.pieces) {
+                if (e.kind == WorldEventKind::MeteorShower && p.state == EventPiece::State::Coming) {
+                    AddLight(p.at, 260.0f, Color{255, 132, 56, 255}, 0.5f * Clamp(p.timer, 0.0f, 1.0f), 0.1f, time, p.seed);
+                    if (p.timer > eventvfx::kGlowSeconds) AddLight(eventvfx::MeteorAt(p), 420.0f, Color{255, 146, 64, 255}, 0.9f, 0.1f, time, p.seed);
+                }
+                if (p.state != EventPiece::State::Here) continue;
+                if (e.kind == WorldEventKind::MeteorShower) AddLight(p.at, 190.0f, Color{255, 146, 64, 255}, 0.6f * fade, 0.12f, time, p.seed);
+                if (e.kind == WorldEventKind::ElementalStorm) AddLight(p.Drift(), 210.0f, MagicOf(e.biome), 0.7f * fade, 0.12f, time, p.seed);
+            }
         }
         for (int i = 0; i < kNpcCount; ++i) {
             const NpcRecord& n = s.Quests().Npc(i);

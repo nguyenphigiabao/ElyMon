@@ -430,7 +430,8 @@ void WorldRenderer::DrawWildUnit(const Unit& u, const WildSpecies& s, const Worl
     w.anim.forceExpression = u.wildState == WildState::Rest ? PetExpression::Closed : PetExpression::Auto;
 
     const float fade = Clamp(u.fade, 0.0f, 1.0f);
-    const float grow = 0.75f + 0.25f * fade;
+    const float grow = (0.75f + 0.25f * fade) * (u.herdLeader ? 1.25f : 1.0f);
+    if (u.herdLeader) DrawSprite(assets_->Get(softGlow_), u.position, u.radius * 3.4f * grow, 0.0f, gfx::WithAlpha(Color{255, 206, 92, 255}, (0.42f + 0.1f * std::sin(time * 3.0f)) * fade));
     if (u.swimming && s.swims) {
         // At home in the water: pale water round it (a dark eel stays readable over the deep sea) and the V of its wake.
         const Vector2 back = FromAngle(u.facing + kPi), side{-back.y, back.x};
@@ -447,7 +448,8 @@ void WorldRenderer::DrawWildUnit(const Unit& u, const WildSpecies& s, const Worl
     const bool stone = u.status.Has(StatusType::Petrify);
     const bool frozen = u.status.Has(StatusType::Freeze);
     Color tint = stone ? Color{150, 146, 140, 255} : frozen ? Color{190, 230, 255, 255}
-                 : (u.status.Has(StatusType::Chill) ? Color{205, 232, 255, 255} : WHITE);
+                 : u.status.Has(StatusType::Chill)  ? Color{205, 232, 255, 255}
+                 : u.herdLeader                     ? Color{255, 220, 118, 255} : WHITE;
     tint.a = static_cast<unsigned char>(255.0f * fade);
     rigTint_ = tint;
     if (const PetRig* rig = FindPetRig(s.art, PetVariant(s.art))) {

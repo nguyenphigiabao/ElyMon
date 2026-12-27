@@ -303,6 +303,7 @@ json GameSession::CaptureSave(const World& world) const {
     d["staff"] = {{"stacks", staffStacks_}, {"element", staffElement_}};  // Arcane Staff evolution / ElemenStaff (2026-12-21)
     d["glaive"] = {{"energy", glaiveEnergy_}, {"nova", novaCooldown_}};  // Starfall Glaive (2026-12-22, optional key)
     d["bestiary"] = bestiary_.Save();  // animals seen / defeated, bosses met (2026-12-27, optional key)
+    d["events"] = events_.Save();  // Dynamic World Events (2026-12-27, optional key); also while switched off, so the record is not lost
     d["quests"] = quests_.Save();  // NPCs & Quests (2026-12-16, optional key; the shift hold follows from active quests)
 
     json& p = d["player"];
@@ -711,6 +712,12 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
     else celestials_.Generate(world, rotation);
 
     bestiary_ = std::move(savedBestiary);
+
+    // World events are a bonus: a damaged entry only starts their clock over, it never costs the player the save.
+    if (const auto ev = data.find("events"); ev != data.end()) {
+        if (events_.Load(*ev, moved)) RestoreEvent(world);
+        else TraceLog(LOG_WARNING, "SAVE: the world events entry is damaged, their clock starts over");
+    }
 
     // NPCs & Quests: progress as saved. NPCs keep their spot; one without a quest whose spot is no longer valid
     // (another map size, a building, a Sub-Boss lair) gets a new one, and so does one without a spot at all.

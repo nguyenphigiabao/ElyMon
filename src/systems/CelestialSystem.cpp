@@ -48,6 +48,18 @@ bool Usable(const World& world, const std::vector<ClearCircle>& keepOut, Vector2
     }
     return true;
 }
+
+std::vector<ClearCircle> KeepOut(const World& world, const CrystalRules& rules) {
+    const Terrain& terrain = world.GetTerrain();
+    std::vector<ClearCircle> keepOut = world.ProtectedAreas();
+    keepOut.push_back({world.SpawnPoint(), rules.campDistance});
+    for (auto& k : keepOut) k.radius += rules.fightRoom;
+    for (int r = 0; r < static_cast<int>(Biome::Count); ++r) {
+        if (terrain.HasBossSite(r)) keepOut.push_back({terrain.BossSite(r), Terrain::kBossArenaClear + 500.0f});
+    }
+    if (terrain.HasSeaLair()) keepOut.push_back({terrain.SeaLair(), Terrain::kBossArenaClear + 500.0f});
+    return keepOut;
+}
 }  // namespace
 
 bool CelestialSystem::Load(const std::string& path) {
@@ -121,13 +133,7 @@ void CelestialSystem::Generate(const World& world, int cycle) {
     const std::uint32_t seed = terrain.Seed() ^ (0x9E3779B1u * static_cast<std::uint32_t>(cycle + 1)) ^ 0xC3E57A11u;
     std::mt19937 rng(seed);
     auto roll = [&](float lo, float hi) { return std::uniform_real_distribution<float>(lo, hi)(rng); };
-    std::vector<ClearCircle> keepOut = world.ProtectedAreas();
-    keepOut.push_back({world.SpawnPoint(), rules_.campDistance});
-    for (auto& k : keepOut) k.radius += rules_.fightRoom;
-    for (int r = 0; r < static_cast<int>(Biome::Count); ++r) {
-        if (terrain.HasBossSite(r)) keepOut.push_back({terrain.BossSite(r), Terrain::kBossArenaClear + 500.0f});
-    }
-    if (terrain.HasSeaLair()) keepOut.push_back({terrain.SeaLair(), Terrain::kBossArenaClear + 500.0f});
+    const std::vector<ClearCircle> keepOut = KeepOut(world, rules_);
     int clusterId = 0;
     for (int region = 0; region < static_cast<int>(Biome::Count); ++region) {
         const Biome biome = layout[static_cast<std::size_t>(region)];
@@ -255,7 +261,6 @@ void CelestialSystem::Wake(Crystal& c, int index, const BossSystem::Context& ctx
     c.boss = slot;
     c.bossUnit = bosses_->Bosses()[static_cast<std::size_t>(slot)].unit;
     celestialvfx::Awaken(*ctx.effects, c.position, 40.0f + 25.0f * static_cast<float>(c.tier), c.biome);
-    celestialvfx::Awaken(*ctx.effects, at, d->radius, c.biome);
     events.push_back({Event::Kind::Awakened, index, def, level});
 }
 
@@ -269,7 +274,7 @@ std::vector<CelestialSystem::Event> CelestialSystem::Update(float dt, const Boss
         c.glint += dt;
         switch (c.state) {
             case Crystal::State::Dormant: {
-                if (ctx.playerProtected || ctx.player->IsDead()) break;
+                if (ctx.playerProtected || ctx.player->IsDead() || (c.fresh && c.timer < kGrowSeconds)) break;
                 if (Distance(player, c.position) > rules_.activateRange[static_cast<std::size_t>(c.tier)]) break;
                 // Caps: a cluster or the world already full of awake Celestials keeps this one asleep for now.
                 if (bosses_->CelestialCount() >= rules_.globalCap || Awake() >= rules_.globalCap) break;
@@ -277,7 +282,7 @@ std::vector<CelestialSystem::Event> CelestialSystem::Update(float dt, const Boss
                 c.summon = forceRoll_ >= 0 ? forceRoll_ == 1 : std::uniform_real_distribution<float>(0.0f, 1.0f)(rng_) < rules_.summonChance;
                 c.state = Crystal::State::Charging;
                 c.timer = 0.0f;
-                ctx.effects->Sound("celestial/charge", c.position, 4, 1.0f);
+                ctx.effects->Sound(celestialvfx::Sfx(c.biome).charge, c.position, 4, 0.9f * celestialvfx::Sfx(c.biome).level);
                 ctx.effects->Shake(0.05f + 0.05f * static_cast<float>(c.tier));
                 break;
             }
@@ -351,6 +356,47 @@ int CelestialSystem::DevPlace(Vector2 at, Biome biome, int tier, int cluster) {
     return static_cast<int>(crystals_.size()) - 1;
 }
 
+std::vector<Vector2> CelestialSystem::ClusterSpots(const World& world, Vector2 at, Biome biome, int count) {
+    std::vector<Vector2> spots;
+    const BiomeAssignment& layout = world.GetTerrain().Assignment();
+    const auto shows = std::find(layout.begin(), layout.end(), biome);
+    if (!enabled_ || shows == layout.end()) return spots;
+    const int region = static_cast<int>(shows - layout.begin());
+    const std::vector<ClearCircle> keepOut = KeepOut(world, rules_);
+    if (!Usable(world, keepOut, at, region, rules_.fightRoom)) return spots;
+    for (const Crystal& c : crystals_) {
+        if (Distance(c.position, at) < rules_.spacing * 0.6f) return spots;  // a cluster of its own
+    }
+    auto roll = [&](float lo, float hi) { return std::uniform_real_distribution<float>(lo, hi)(rng_); };
+    spots.push_back(at);
+    for (int attempt = 0; attempt < 60 && static_cast<int>(spots.size()) < count; ++attempt) {
+        const Vector2 p = Add(at, Scale(FromAngle(roll(0.0f, kTau)), roll(rules_.clusterSpread * 0.45f, rules_.clusterSpread)));
+        if (std::any_of(spots.begin(), spots.end(), [&](Vector2 q) { return Distance(p, q) < 150.0f; })) continue;
+        if (Usable(world, keepOut, p, region, 80.0f)) spots.push_back(p);
+    }
+    return spots;
+}
+
+int CelestialSystem::AddCluster(const std::vector<Vector2>& spots, Biome biome, int region, bool large) {
+    int id = 0;
+    for (const Crystal& c : crystals_) id = std::max(id, c.cluster + 1);
+    for (std::size_t i = 0; i < spots.size(); ++i) {
+        Crystal& c = crystals_[static_cast<std::size_t>(DevPlace(spots[i], biome, large && i == 0 ? 1 : 0, id))];
+        c.region = region;
+        c.fresh = true;
+        c.timer = -0.35f * static_cast<float>(i);
+    }
+    return id;
+}
+
+void CelestialSystem::SpendCluster(int cluster) {
+    for (Crystal& c : crystals_) {
+        if (cluster < 0 || c.cluster != cluster || c.state != Crystal::State::Dormant) continue;
+        c.state = Crystal::State::Spent;
+        c.timer = 0.0f;
+    }
+}
+
 std::vector<CelestialSystem::Saved> CelestialSystem::Save() const {
     std::vector<Saved> out;
     out.reserve(crystals_.size());
@@ -409,6 +455,7 @@ void CelestialSystem::Restore(int cycle, const std::vector<Saved>& saved, const 
         }
         c.boss = slot;
         c.bossUnit = bosses_->Bosses()[static_cast<std::size_t>(slot)].unit;
+        c.timer = 99.0f;  // it broke long ago: no burst on loading
     }
 }
 

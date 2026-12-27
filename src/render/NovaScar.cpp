@@ -194,7 +194,52 @@ float NovaScarOpen(float age, float life) {
     return 1.0f - Smooth((age - (life - close)) / (close / 1.2f));
 }
 
+namespace {
+NovaPlatePose PoseHeavedPlate(const NovaScar::Plate& plate, float age, const ScarForce& how) {
+    NovaPlatePose out;
+    if (age <= 0.0f) return out;
+    const auto& r = plate.r;
+    const float u = plate.u, broken = 211.2f * how.scale;
+    const Vector2 own = FromAngle(r[1] * 2.0f * kPi), away = u > 0.02f ? plate.away : own;
+    // Heaving: a dome of loose plates, from the middle outwards, trembling harder and harder.
+    const float k = Clamp(age / how.swell, 0.0f, 1.0f), felt = Smooth(k * 1.7f - u * 0.7f);
+    const float burst = age - how.swell - 0.10f * u;
+    const float held = 1.0f - Smooth(burst / 0.14f);
+    const float dome = 0.20f * broken * how.force * felt * (1.0f - u * u);
+    const float shiver = felt * (0.4f + k) * 2.4f * std::sin(age * (34.0f + 9.0f * r[0]) + r[1] * 40.0f);
+    if (burst <= 0.0f) {
+        out.height = dome + shiver;
+        out.tilt = Add(Scale(away, -0.34f * u * felt), Scale(own, 0.07f * felt * std::sin(age * 27.0f + r[2] * 30.0f)));
+        out.turn = 0.10f * (r[0] - 0.5f) * felt;
+        out.size = 1.0f - (0.05f + 0.06f * r[2]) * felt;
+        out.broken = 0.75f * felt;
+        return out;
+    }
+    // Bursting: the middle goes up highest and comes down on the rim, the rim is shouldered aside.
+    const float high = std::min(150.0f, broken * how.force * (0.50f + 0.65f * r[0]) * (1.0f - 0.72f * u));
+    const float flight = 0.36f + high * 0.0048f, s = Clamp(burst / flight, 0.0f, 1.0f);
+    const float open = NovaScarOpen(age, how.life);
+    float air = high * 4.0f * s * (1.0f - s);
+    if (burst > flight) {  // one small hop on landing
+        const float h = Clamp((burst - flight) / 0.2f, 0.0f, 1.0f);
+        air = high * 0.08f * 4.0f * h * (1.0f - h);
+    }
+    const bool core = u < 0.58f;
+    const float go = core ? (0.70f + 0.40f * r[2] - u) * broken : (0.04f + 0.06f * r[2]) * broken;
+    const float rest = core ? 7.0f + 9.0f * r[0] : Lerp(15.0f, 2.0f, (u - 0.58f) / 0.42f) * std::min(1.0f, how.scale * 1.6f);
+    out.height = air + (rest * s + (dome + shiver) * held) * open;
+    out.shift = Scale(away, go * s * open);
+    const float side = r[3] < 0.5f ? -1.0f : 1.0f;
+    out.turn = side * (core ? 0.5f + 1.3f * r[0] : 0.12f * r[1]) * s * open;
+    out.tilt = Add(Scale(away, (core ? 0.10f - 0.30f * r[2] : -(0.14f + 0.22f * r[2])) * s * open), Scale(own, std::sin(kPi * s) * (core ? 0.75f : 0.25f)));
+    out.size = 1.0f - (core ? 0.16f + 0.12f * r[0] : 0.05f) * open;
+    out.broken = open;
+    return out;
+}
+}  // namespace
+
 NovaPlatePose PoseNovaPlate(const NovaScar::Plate& plate, float age, const ScarForce& how) {
+    if (how.swell > 0.0f) return PoseHeavedPlate(plate, age, how);
     NovaPlatePose out;
     const float t = age - plate.start;
     if (t <= 0.0f) return out;

@@ -179,6 +179,13 @@ void Minimap::AddBosses(Markers& m, const World& world, const GameSession& sessi
     }
     for (const Building& b : world.Buildings())
         if (b.kind == BuildingKind::Chest) m.chests.push_back(b.position);
+    if (const WorldEvent& e = session.Events().Now(); e.On() && e.phase != EventPhase::Ending) {
+        const WorldEventDef& def = session.Events().NowDef();
+        m.event = {true, e.at, def.radius, def.color, def.name, {}};
+        for (const EventPiece& p : e.pieces) {
+            if (p.state == EventPiece::State::Here && e.kind != WorldEventKind::CrystalSurge) m.event.pieces.push_back(p.at);
+        }
+    }
     if (!session.Bosses().Enabled()) return;
     std::array<bool, 6> mainUp{};
     for (const Boss& b : session.Bosses().Bosses()) {
@@ -271,6 +278,25 @@ void DrawAltar(Vector2 p, float a, Color biome) {
 
 // The waypoint pin (head + point), bobbing gently.
 // A placed Storage Chest: a little wooden chest with a gold band and lock.
+}  // namespace
+
+// A burst with four long and four short rays.
+void DrawEventIcon(Vector2 c, float s, Color color, float time) {
+    for (int pass = 0; pass < 2; ++pass) {
+        const float r = pass == 0 ? s * 1.42f : s;
+        const Color ink = pass == 0 ? ui::theme::kOutline : color;
+        for (int i = 0; i < 8; ++i) {
+            const float a = kPi * 0.25f * static_cast<float>(i) + 0.12f * std::sin(time * 2.0f);
+            const float len = i % 2 == 0 ? r * 1.25f : r * 0.8f;
+            const Vector2 side = Scale(FromAngle(a + kPi * 0.5f), r * 0.34f);
+            gfx::FillTriangle(Add(c, Scale(FromAngle(a), len)), Add(c, side), Sub(c, side), ink);
+        }
+        DrawCircleV(c, r * 0.5f, ink);
+    }
+    DrawCircleV(c, s * 0.3f, WHITE);
+}
+
+namespace {
 void DrawChestIcon(Vector2 c, float s) {
     const Color ink = ui::theme::kOutline;
     gfx::FillRounded({c.x - s - 1.5f, c.y - s * 0.8f - 1.5f, s * 2.0f + 3.0f, s * 1.6f + 3.0f}, 0.3f, 4, ink);
@@ -410,6 +436,20 @@ void Minimap::Draw(const ui::Context& ctx, Rectangle area, const Markers& m, flo
         } else {
             DrawSkull(p, ctx.S(6.5f), Color{226, 70, 64, 255}, ui::theme::kOutline, false);
         }
+    }
+    if (m.event.on) {  // a world event: its icon rides the rim while it is out of the picture
+        const Vector2 at = toScreen(m.event.position);
+        const float reach = m.event.radius * zoom_ * area.width / span;
+        if (inside(at, 0.0f) && reach > ctx.S(9.0f)) DrawCircleV(at, std::min(reach, r - Length(Sub(at, mc))), gfx::WithAlpha(m.event.color, 0.16f));
+        for (const Vector2& piece : m.event.pieces) {
+            const Vector2 p = toScreen(piece);
+            if (!inside(p, ctx.S(4.0f))) continue;
+            DrawCircleV(p, ctx.S(4.2f), ui::theme::kOutline);
+            DrawCircleV(p, ctx.S(2.8f), m.event.color);
+        }
+        const Vector2 d = Sub(at, mc);
+        const bool in = inside(at, ctx.S(10.0f));
+        if (m.event.radius > 0.0f) DrawEventIcon(in ? at : Add(mc, Scale(d, (r - ctx.S(10.0f)) / std::max(1.0f, Length(d)))), ctx.S(7.0f), m.event.color, ctx.time);
     }
     for (const auto& n : m.npcs) {  // NPCs & Quests: "!" / diamond / "?" like over their heads
         const Vector2 p = toScreen(n.position);
@@ -612,6 +652,14 @@ bool Minimap::DrawWorldMap(ui::Context& ctx, const World& world, const GameSessi
             ui::DrawTextCentered(*ctx.font, b.name, {p.x, p.y + ctx.S(24.0f)}, ctx.S(17.0f), label, ui::theme::kOutline, ctx.S(1.8f));
         }
     }
+    if (m.event.on) {
+        const Vector2 p = toScreen(m.event.position);
+        const float reach = m.event.radius / bounds.width / v.width * area.width;
+        if (reach > ctx.S(10.0f)) DrawCircleV(p, reach, gfx::WithAlpha(m.event.color, 0.16f));
+        DrawCircleV(p, ctx.S(15.0f + 4.0f * std::sin(ctx.time * 4.0f)), gfx::WithAlpha(m.event.color, 0.28f));
+        DrawEventIcon(p, ctx.S(9.0f), m.event.color, ctx.time);
+        ui::DrawTextCentered(*ctx.font, m.event.name, {p.x, p.y + ctx.S(24.0f)}, ctx.S(16.0f), gfx::Mix(m.event.color, WHITE, 0.35f), ui::theme::kOutline, ctx.S(1.8f));
+    }
     // Camp, pet.
     const Vector2 camp = toScreen(m.camp);
     const float s = ctx.S(9.0f);
@@ -674,8 +722,8 @@ bool Minimap::DrawWorldMap(ui::Context& ctx, const World& world, const GameSessi
     DrawRectangleLinesEx(area, ctx.S(2.0f), ui::theme::kOutline);
     // Legend: its own panel left of the map, level with the map's bottom (2026-12-22: it used to cover the map).
     {
-        const float lx = area.x - ctx.S(14.0f) - ctx.S(18.0f) - ctx.S(150.0f), ly = area.y + area.height - ctx.S(182.0f);
-        ui::DrawPanel({lx, ly, ctx.S(150.0f), ctx.S(182.0f)}, ctx.S(14.0f), ctx.S(2.0f));
+        const float lx = area.x - ctx.S(14.0f) - ctx.S(18.0f) - ctx.S(150.0f), ly = area.y + area.height - ctx.S(204.0f);
+        ui::DrawPanel({lx, ly, ctx.S(150.0f), ctx.S(204.0f)}, ctx.S(14.0f), ctx.S(2.0f));
         const float row = ctx.S(22.0f);
         auto text = [&](int i, const char* what) {
             ui::DrawTextOutlined(*ctx.font, what, {lx + ctx.S(38.0f), ly + ctx.S(8.0f) + row * static_cast<float>(i)}, ctx.S(15.0f),
@@ -699,6 +747,8 @@ bool Minimap::DrawWorldMap(ui::Context& ctx, const World& world, const GameSessi
         text(6, "Quest NPC");
         DrawChestIcon(at(7), ctx.S(6.0f));
         text(7, "Chest");
+        DrawEventIcon(at(8), ctx.S(5.5f), Color{255, 158, 74, 255}, 0.0f);
+        text(8, "World Event");
     }
     // Footer.
     const std::string here = std::string("You are in: ") + BiomeDisplayName(world.BiomeAt(m.player));

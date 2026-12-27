@@ -211,6 +211,9 @@ void HUD::Draw(ui::Context& ctx, const GameSession& session, const HudInfo& info
     if (session.Bosses().ActiveBoss() != nullptr) {  // Phase 4G
         DrawBossBar(ctx, session, notifyTop);
         notifyTop += ctx.S(112.0f);
+    } else if (session.Events().Now().On()) {
+        DrawEventBar(ctx, session, notifyTop);
+        notifyTop += ctx.S(76.0f);
     }
     DrawNotifications(ctx, session, notifyTop);
     if (info.debug) DrawDebug(ctx, session, info);
@@ -229,6 +232,34 @@ void HUD::DrawToolIcon(ToolKind kind, int tier, Vector2 center, float size, Colo
     const Sprite& sprite = assets_->Get(tools_[static_cast<std::size_t>(ToolIndex(kind))]
                                               [static_cast<std::size_t>(std::clamp(tier, 0, kTierCount - 1))]);
     DrawSpriteCentered(sprite, center, size * 0.36f, -45.0f, tint);
+}
+
+void HUD::DrawEventBar(ui::Context& ctx, const GameSession& session, float topY) {
+    const WorldEvent& e = session.Events().Now();
+    const WorldEventDef& d = session.Events().NowDef();
+    const bool ending = e.phase == EventPhase::Ending;
+    const float alpha = ending ? Clamp(e.left, 0.0f, 1.0f) : e.phase == EventPhase::Warning ? Clamp(e.time / 0.5f, 0.0f, 1.0f) : 1.0f;
+    const float cx = static_cast<float>(ctx.screenWidth) * 0.5f, w = ctx.S(360.0f), h = ctx.S(10.0f);
+    auto text = [&](const std::string& s, float y, float size, Color color) {
+        ui::DrawTextCentered(*ctx.font, s, {cx, topY + ctx.S(y)}, ctx.S(size), gfx::WithAlpha(color, alpha), gfx::WithAlpha(theme::kOutline, alpha), ctx.S(2.0f));
+    };
+    text(d.name, 12.0f, 24.0f, gfx::Mix(d.color, WHITE, 0.25f));
+    const int left = static_cast<int>(std::ceil(e.left)), metres = static_cast<int>(std::lround(Distance(session.GetPlayer().Position(), e.at) / 50.0f));
+    // Where to go while it is still far, else what to do.
+    const bool far = d.radius > 0.0f && metres * 50 > static_cast<int>(d.radius);
+    std::string line;
+    if (e.done) line = "Complete!";
+    else if (ending) line = "Over";
+    else if (e.phase == EventPhase::Warning) line = TextFormat("begins in 0:%02d", std::min(59, left));
+    else line = TextFormat("%d / %d %s    %d:%02d", static_cast<int>(e.progress), static_cast<int>(d.goal), d.goalText.c_str(), left / 60, left % 60);
+    if (far && !ending && !e.done) line += "    " + std::to_string(metres) + " m away";
+    text(line, 36.0f, 17.0f, e.done ? Color{190, 255, 150, 255} : theme::kText);
+    if (e.phase != EventPhase::Active && !e.done) return;
+    const Rectangle bar{cx - w * 0.5f, topY + ctx.S(52.0f), w, h};
+    gfx::FillRounded({bar.x - ctx.S(3.0f), bar.y - ctx.S(3.0f), bar.width + ctx.S(6.0f), bar.height + ctx.S(6.0f)}, 1.0f, 12, gfx::WithAlpha(theme::kOutline, 0.95f * alpha));
+    gfx::FillRounded(bar, 1.0f, 12, gfx::WithAlpha(Color{38, 28, 34, 255}, alpha));
+    const float ratio = Clamp(e.progress / d.goal, 0.0f, 1.0f);
+    if (ratio > 0.002f) gfx::FillRounded({bar.x, bar.y, std::max(h, w * ratio), h}, 1.0f, 12, gfx::WithAlpha(d.color, alpha));
 }
 
 void HUD::DrawBossBar(ui::Context& ctx, const GameSession& session, float topY) {

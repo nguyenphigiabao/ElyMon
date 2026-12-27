@@ -173,6 +173,8 @@ struct LaunchOptions {
     std::string meetNpc;
     int npcDialogue = -1;
     bool openJournal = false;
+    std::string event;            // --event <kind>[:warn]: that world event at frame 30 (:warn = with its warning first)
+    float eventNear = 0.0f;       // --event-near D: it happens D units away (0 = the usual distance)
     int openBestiary = -1;        // --open-bestiary [0-4]: at frame 90 on that group; --bestiary-search TEXT
     std::string bestiarySearch;
     bool questDemo = false;

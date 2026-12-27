@@ -63,6 +63,9 @@ struct ScarForce {
     float scale = 1.0f;  // size of the broken ground next to the Nova's
     float force = 1.0f;  // height of the throw, depth of the hole
     float life = 9.0f;
+    // > 0: broken from below by something climbing out (a Celestial, 2026-12-27). The ground heaves up for this long,
+    // then its middle is flung out on to the rim and a pit stays open.
+    float swell = 0.0f;
 };
 NovaPlatePose PoseNovaPlate(const NovaScar::Plate& plate, float age, const ScarForce& how = {});
 

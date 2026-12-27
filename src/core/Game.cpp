@@ -162,6 +162,8 @@ Game::Game(GameConfig config, LaunchOptions options)
     session_.SetWildlife(&wildlifeDb_);
     session_.SetBosses(&bossDb_);
     session_.LoadCelestials(Paths::Data("celestials.json"));
+    session_.LoadEvents(Paths::Data("world_events.json"));
+    if (!SavingAllowed()) session_.MutableEvents().SetEnabled(false);  // test fights and screenshots: only with --event
     session_.Init(config_, equipmentConfig_, &pets_, world_, &audio_);
     phase("session");
     DrawLoadingFrame(0.9f);
@@ -331,9 +333,11 @@ Game::Game(GameConfig config, LaunchOptions options)
         SetUpBossTest();
         if (options_.staffTest) {
             session_.DevStaffKit();
-            session_.DevStaffTargets();
-            session_.Notifications().Push("Staff Test: 1 ElemenStaff (press 1 again = next element, hold LMB = Elemental Orb), "
-                                          "2 Starfall Glaive, 3 Crystal Launcher. N = more animals.", Color{200, 150, 255, 255}, 12.0f);
+            if (options_.event.empty()) {  // Test Events.cmd borrows the kit without the animals
+                session_.DevStaffTargets();
+                session_.Notifications().Push("Staff Test: 1 ElemenStaff (press 1 again = next element, hold LMB = Elemental Orb), "
+                                              "2 Starfall Glaive, 3 Crystal Launcher. N = more animals.", Color{200, 150, 255, 255}, 12.0f);
+            }
         }
         if (options_.rideTest) {
             session_.DevRideKit();
@@ -1022,6 +1026,7 @@ int Game::Run() {
             std::array<float, kBiomes> weights{};
             for (int b = 0; b < kBiomes; ++b) weights[static_cast<std::size_t>(b)] = world_.GetTerrain().BiomeWeight(here, static_cast<Biome>(b));
             ELYMON_PROF_CPU(Environment);
+            if (const Weather sky = session_.EventSky(); sky != Weather::Count) environment_.Hold(session_.Events().Now().biome, sky);
             environment_.Update(dt, weights, gfx.dayNight, gfx.weather);
             ambient_.Update(dt, audio_, world_, here, environment_.State(), environment_.TakeThunder());
         }
@@ -1497,6 +1502,13 @@ void Game::UpdateGameplay(float dt) {
         session_.DevDamageBoss(options_.spawnBoss, nodes ? 1.0e5f : options_.bossHitDamage, nodes);
     }
     if (options_.dieAtFrame >= 0 && frameIndex_ == options_.dieAtFrame) session_.DevKillPlayer(true);
+    if (!options_.event.empty() && frameIndex_ == 30) {
+        const std::string kind = options_.event.substr(0, options_.event.find(':'));
+        for (int i = 0; i < kWorldEventCount; ++i) {
+            const auto k = static_cast<WorldEventKind>(i);
+            if (session_.Events().Def(k).id == kind) session_.DevStartEvent(k, options_.event != kind, options_.eventNear, world_);
+        }
+    }
     if (frameIndex_ == 90 && states_.Current() == GameState::Playing) {  // NPC screenshots: once the camera is there
         if (options_.npcDialogue >= 0 && session_.NearbyNpc() >= 0) OpenDialogue(session_.NearbyNpc(), options_.npcDialogue);
         else if (options_.openJournal) states_.Push(GameState::Journal);
@@ -2241,6 +2253,7 @@ void Game::OpenBestiary(int group) {
     buildMode_ = BuildMode::Closed;
     session_.CancelAim();
     bestiary_.Open(static_cast<BestiaryGroup>(std::clamp(group, 0, BestiaryScreen::kGroups - 1)));
+    if (group == BestiaryScreen::kGroups) bestiary_.OpenEvents();
     states_.Push(GameState::Bestiary);
 }
 

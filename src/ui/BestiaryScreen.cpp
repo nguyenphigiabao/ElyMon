@@ -9,6 +9,7 @@
 #include "gfx/NpcArt.h"
 #include "gfx/PetRig.h"
 #include "gfx/Shapes.h"
+#include "render/Minimap.h"
 #include "render/PetPortrait.h"
 #include "render/WorldRenderer.h"
 
@@ -133,6 +134,7 @@ void BestiaryScreen::StartRun(const GameSession& session) {
 
 void BestiaryScreen::Open(BestiaryGroup group) {
     group_ = group;
+    events_ = false;
     query_.clear();
     typing_ = false;
     list_.clear();
@@ -178,7 +180,26 @@ void BestiaryScreen::DrawFigure(const AssetManager& assets, const BestiaryEntry&
     }
 }
 
-void BestiaryScreen::DrawGroups(ui::Context& ctx, const std::vector<BestiaryEntry>& all) {
+bool BestiaryScreen::GroupButton(ui::Context& ctx, int index, const char* name, int found, int total, bool current) {
+    const Rectangle r = GroupRect(ctx, index);
+    const bool hovered = CheckCollisionPointRec(ctx.mouse, r);
+    float& a = groupAnim_[static_cast<std::size_t>(index)];
+    a += ((hovered || current ? 1.0f : 0.0f) - a) * std::min(1.0f, ctx.dt * 12.0f);
+    if (hovered) ctx.wantsHandCursor = true;
+    ui::DrawPanel(r, ctx.S(14.0f), ctx.S(current ? 2.5f : 1.5f), gfx::Mix(theme::kPanel, theme::kPanelHover, a),
+                  current ? theme::kGold : gfx::Mix(gfx::WithAlpha(theme::kBorder, 0.45f), theme::kBorder, a));
+    ui::DrawTextOutlined(*ctx.font, name, {r.x + ctx.S(16.0f), r.y + ctx.S(14.0f)}, ctx.S(24.0f), current ? theme::kGold : theme::kText, theme::kOutline, ctx.S(1.8f));
+    ui::DrawBar(ctx, {r.x + ctx.S(16.0f), r.y + ctx.S(54.0f), r.width - ctx.S(32.0f), ctx.S(22.0f)},
+                total > 0 ? static_cast<float>(found) / static_cast<float>(total) : 0.0f, theme::kBorder, theme::kBarBack,
+                std::to_string(found) + " / " + std::to_string(total), 16.0f);
+    if (!hovered || !ctx.mousePressed) return false;
+    query_.clear();
+    typing_ = false;
+    ctx.sound = ui::Sound::Click;
+    return true;
+}
+
+void BestiaryScreen::DrawGroups(ui::Context& ctx, const std::vector<BestiaryEntry>& all, const GameSession& session) {
     for (int i = 0; i < kGroups; ++i) {
         int found = 0, total = 0;
         bool fresh = false;
@@ -188,24 +209,48 @@ void BestiaryScreen::DrawGroups(ui::Context& ctx, const std::vector<BestiaryEntr
             found += e.Found() ? 1 : 0;
             fresh = fresh || IsNew(e);
         }
-        const Rectangle r = GroupRect(ctx, i);
-        const bool hovered = CheckCollisionPointRec(ctx.mouse, r), current = query_.empty() && static_cast<int>(group_) == i;
-        float& a = groupAnim_[static_cast<std::size_t>(i)];
-        a += ((hovered || current ? 1.0f : 0.0f) - a) * std::min(1.0f, ctx.dt * 12.0f);
-        if (hovered) ctx.wantsHandCursor = true;
-        if (hovered && ctx.mousePressed) {
+        if (GroupButton(ctx, i, kGroupNames[i], found, total, !events_ && query_.empty() && static_cast<int>(group_) == i)) {
             group_ = static_cast<BestiaryGroup>(i);
-            query_.clear();
-            ctx.sound = ui::Sound::Click;
+            events_ = false;
         }
-        ui::DrawPanel(r, ctx.S(14.0f), ctx.S(current ? 2.5f : 1.5f), gfx::Mix(theme::kPanel, theme::kPanelHover, a),
-                      current ? theme::kGold : gfx::Mix(gfx::WithAlpha(theme::kBorder, 0.45f), theme::kBorder, a));
-        ui::DrawTextOutlined(*ctx.font, kGroupNames[i], {r.x + ctx.S(16.0f), r.y + ctx.S(14.0f)}, ctx.S(24.0f), current ? theme::kGold : theme::kText,
-                             theme::kOutline, ctx.S(1.8f));
-        ui::DrawBar(ctx, {r.x + ctx.S(16.0f), r.y + ctx.S(54.0f), r.width - ctx.S(32.0f), ctx.S(22.0f)},
-                    total > 0 ? static_cast<float>(found) / static_cast<float>(total) : 0.0f, theme::kBorder, theme::kBarBack,
-                    std::to_string(found) + " / " + std::to_string(total), 16.0f);
+        const Rectangle r = GroupRect(ctx, i);
         if (fresh) DrawCircleV({r.x + r.width - ctx.S(18.0f), r.y + ctx.S(20.0f)}, ctx.S(6.0f), theme::kGold);
+    }
+    const WorldEventSystem& events = session.Events();
+    if (!events.Enabled()) return;
+    int seen = 0;
+    for (int i = 0; i < kWorldEventCount; ++i) seen += events.Seen(static_cast<WorldEventKind>(i)) ? 1 : 0;
+    if (GroupButton(ctx, kGroups, "World Events", seen, kWorldEventCount, events_)) events_ = true;
+}
+
+// Four broad cards instead of the grid. They do not count towards the creatures.
+void BestiaryScreen::DrawEvents(ui::Context& ctx, const GameSession& session) const {
+    const WorldEventSystem& events = session.Events();
+    constexpr float kGap = 12.0f, kH = (kBodyBottom - kBodyTop - kGap * (kWorldEventCount - 1)) / kWorldEventCount;
+    for (int i = 0; i < kWorldEventCount; ++i) {
+        const WorldEventKind kind = static_cast<WorldEventKind>(i);
+        const WorldEventDef& d = events.Def(kind);
+        const bool seen = events.Seen(kind), on = events.Now().On() && events.Now().kind == kind;
+        const Rectangle r = At(ctx, kGridX, kBodyTop + static_cast<float>(i) * (kH + kGap), kPanelW - kGridX - 28.0f, kH);
+        ui::DrawPanel(r, ctx.S(16.0f), ctx.S(on ? 2.5f : 1.5f), seen ? Color{36, 40, 48, 255} : Color{24, 26, 31, 255},
+                      on ? theme::kGold : seen ? Color{104, 92, 66, 255} : Color{52, 54, 60, 255});
+        const Vector2 c{r.x + ctx.S(78.0f), r.y + r.height * 0.5f};
+        DrawCircleV(c, ctx.S(50.0f), gfx::WithAlpha(seen ? d.color : kHidden, seen ? 0.26f : 0.7f));
+        DrawEventIcon(c, ctx.S(25.0f), seen ? d.color : BLACK, seen ? ctx.time : 0.0f);
+        const float x = r.x + ctx.S(156.0f);
+        ui::DrawTextOutlined(*ctx.titleFont, seen ? d.name : "???", {x, r.y + ctx.S(18.0f)}, ctx.S(30.0f), seen ? theme::kGold : theme::kTextMuted, theme::kOutline, ctx.S(2.0f));
+        if (!seen) {
+            ui::DrawTextOutlined(*ctx.font, "Something you have not lived through yet.", {x, r.y + ctx.S(62.0f)}, ctx.S(19.0f), theme::kTextDisabled, theme::kOutline, ctx.S(1.2f));
+            continue;
+        }
+        const std::string state = on ? "Happening now" : "Completed  " + std::to_string(events.Done(kind));
+        const float w = ui::MeasureText(*ctx.font, state, ctx.S(20.0f)).x;
+        ui::DrawTextOutlined(*ctx.font, state, {r.x + r.width - ctx.S(24.0f) - w, r.y + ctx.S(26.0f)}, ctx.S(20.0f), on ? Color{190, 255, 150, 255} : theme::kGoldLight, theme::kOutline, ctx.S(1.4f));
+        float y = r.y + ctx.S(62.0f);
+        for (const std::string& line : ui::WrapText(*ctx.font, d.description, ctx.S(19.0f), r.x + r.width - ctx.S(28.0f) - x)) {
+            ui::DrawTextOutlined(*ctx.font, line, {x, y}, ctx.S(19.0f), theme::kText, theme::kOutline, ctx.S(1.2f));
+            y += ctx.S(25.0f);
+        }
     }
 }
 
@@ -284,7 +329,9 @@ bool BestiaryScreen::Draw(ui::Context& ctx, const InputManager& input, const Gam
         else query_.clear();
     } else {
         if (IsKeyPressed(KEY_TAB)) {
-            group_ = static_cast<BestiaryGroup>((static_cast<int>(group_) + 1) % kGroups);
+            const int next = events_ ? 0 : static_cast<int>(group_) + 1;
+            events_ = next == kGroups && session.Events().Enabled();
+            group_ = static_cast<BestiaryGroup>(next % kGroups);
             query_.clear();
             ctx.sound = ui::Sound::Click;
         }
@@ -300,7 +347,15 @@ bool BestiaryScreen::Draw(ui::Context& ctx, const InputManager& input, const Gam
     ui::DrawBar(ctx, At(ctx, kGridX, 38.0f, kGridW, 30.0f), all.empty() ? 0.0f : static_cast<float>(found) / static_cast<float>(all.size()), theme::kBorder,
                 theme::kBarBack, "Overall  " + std::to_string(found) + " / " + std::to_string(all.size()), 19.0f);
     if (ui::Button(ctx, CloseRect(ctx), "Close", close_, false, true, nullptr, 22.0f)) close = true;
-    DrawGroups(ctx, all);
+    DrawGroups(ctx, all, session);
+    const auto& keys = input.Bindings(Action::Bestiary);
+    const std::string key = keys.empty() ? "" : InputManager::BindingName(keys.front()) + " / ";
+    ui::DrawTextCentered(*ctx.font, "Tab: next group     Arrows: choose     Wheel: scroll     " + key + "Esc: close",
+                         {panel.x + panel.width * 0.5f, panel.y + panel.height - ctx.S(22.0f)}, ctx.S(17.0f), theme::kTextMuted, theme::kOutline, ctx.S(1.3f));
+    if (events_) {
+        DrawEvents(ctx, session);
+        return close;
+    }
 
     // Search box.
     const Rectangle box = SearchRect(ctx);
@@ -376,11 +431,6 @@ bool BestiaryScreen::Draw(ui::Context& ctx, const InputManager& input, const Gam
     EndScissorMode();
     ui::DrawScrollbar({view.x + view.width - ctx.S(8.0f), view.y, ctx.S(8.0f), view.height}, scroll_, content, view.height / ctx.scale);
     DrawDetail(ctx, assets, session, page);
-
-    const auto& keys = input.Bindings(Action::Bestiary);
-    const std::string key = keys.empty() ? "" : InputManager::BindingName(keys.front()) + " / ";
-    ui::DrawTextCentered(*ctx.font, "Tab: next group     Arrows: choose     Wheel: scroll     " + key + "Esc: close",
-                         {panel.x + panel.width * 0.5f, panel.y + panel.height - ctx.S(22.0f)}, ctx.S(17.0f), theme::kTextMuted, theme::kOutline, ctx.S(1.3f));
     return close;
 }
 

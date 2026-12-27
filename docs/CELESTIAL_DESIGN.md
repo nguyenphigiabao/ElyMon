@@ -122,3 +122,11 @@ Chủ dự án vẫn thấy phải chơi lâu mới gặp một Celestial. Mỗi
 
 ## 14. Hiệu ứng làm lại (2026-12-25, VFX Overhaul giai đoạn 6)
 Mọi chiêu của 18 Celestial, cảnh thức tỉnh, khiên, hồi máu, dịch chuyển và vỡ được vẽ lại; mỗi hệ một ngôn ngữ hình và một bảng 4 màu. Chỉ hình: số liệu, chiêu, cảnh báo, hitbox, AI, âm, rung không đổi (18 trận đối chiếu từng khung giống hệt). Các hàm `Power`, `Eruption` nói ở §11 không còn; code giờ ở `src/systems/bosses/CelestialArt.cpp`. Quy tắc §11 (chỉ nguyên tố, không cọc hay mảnh pha lê trong chiêu, cảnh trồi lên, đất bị hư hại) giữ nguyên. Bảng mô tả và kiểm chứng: `docs/VFX_OVERHAUL.md` §2g.
+
+## 15. Trồi lên qua đất vỡ thật và âm nguyên tố (2026-12-27, theo chủ dự án)
+Chủ dự án muốn mặt đất vỡ ra khi Celestial trồi lên, kèm tiếng nguyên tố của nó, và chiêu không còn tiếng tinh thể vỡ (như ElemenStaff).
+- **Đất:** nền thật của biome (cỏ, tuyết, cát, bazan...) vỡ thành mảng bằng kỹ thuật của Starfall Nova (`render/NovaScar`). Các mảng phồng lên cùng tiếng rung, bị hất tung lúc thân phá đất, rơi thành vành quanh hố. Hố, vành và khe nứt ở lại tới hết chu kỳ biome (`WorldRenderer::DrawCrystalScars`, `src/render/ScarRenderer.cpp`). Bán kính theo bậc: `celestialvfx::kRiseRadius`.
+- **Thân:** nhô lên qua đống đất không đều, đất rơi khỏi thân. Nguyên tố rỉ qua khe trước (`CelestialSeep`), rồi bùng ra lúc phá đất (`CelestialBirth`). Thời gian trồi lên (1,8 / 2,3 / 2,8 s) và bất tử trong lúc đó không đổi.
+- **Âm:** mỗi hệ một bảng 16 âm `celestialvfx::Sfx(Biome)`: rung, phá đất, bốn kiểu đòn nhẹ và nặng, đạn, tụ lực, khiên, hồi máu, dịch chuyển, chiêu Elite, tiếng gầm (`roarSound` trong `data/celestials.json`). Âm mới của Shadow và Solar: `celestial/shadow_*`, `celestial/solar_*`; các hệ khác dùng lại âm có sẵn của đúng nguyên tố đó.
+- **Vẫn còn tiếng pha lê** (bên triển khai giữ, chủ dự án chưa xác nhận): Celestial chết, pha lê không thức, pha lê tan khi đổi biome, khiên của bộ giáp Celestial người chơi.
+- **Test** `TestCelestialSounds`: mọi âm tồn tại, không âm nào của cảnh trồi lên và chiêu ngân quá 60 ms, sáu tiếng phá đất khác nhau, đất phồng rồi vỡ, hố không bị lấp. Âm chưa nghe.

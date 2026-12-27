@@ -1,7 +1,12 @@
 # Kế hoạch: Bestiary & Discovery Journal và Dynamic World Events
 
-**Ngày:** 2026-12-27. **Trạng thái:** chủ dự án đã duyệt cả 12 đề xuất ở mục 11 (2026-12-27). Phase 1 và 2 đã làm, đã duyệt.
-Chủ dự án yêu cầu làm tiếp các phase còn lại (2026-12-27).
+**Ngày:** 2026-12-27. **Trạng thái:** chủ dự án đã duyệt cả 12 đề xuất ở mục 11 (2026-12-27). Phase 1 và 2 đã làm, đã duyệt,
+commit `33d7833`. Phase 3, 4 (A–D) và 5 đã làm ngày 2026-12-27 theo yêu cầu chủ dự án, chờ xem và chơi thử; đã commit theo yêu cầu chủ dự án (2026-12-27).
+Không làm vì chưa được yêu cầu: thưởng mốc Bestiary (điểm 12) và mọi mục **[TC]**.
+
+**Khác kế hoạch khi làm:** không cần sprite SVG mới (thiên thạch và lõi vẽ bằng hình có sẵn); `CelestialSystem::ClusterSpots` chọn chỗ mọc
+pha lê ngay lúc báo trước; sự kiện tắt trong các lượt test và chụp ảnh, trừ khi gọi bằng `--event`; hồ sơ sự kiện vẫn được giữ trong save
+khi hệ thống bị tắt hoặc file dữ liệu hỏng.
 
 **Độ phức tạp:** Bestiary trung bình. World Events cao (chủ yếu vì đụng thú hoang, save và nhiều hiệu ứng).
 

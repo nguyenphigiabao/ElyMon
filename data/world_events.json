@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "_comment": "Dynamic World Events (2026-12-27, docs/BESTIARY_WORLD_EVENTS_PLAN.md). Trial numbers. All times in seconds of play. enabled: false turns the whole system off. No event ever hurts the player.",
+  "enabled": true,
+  "minLevel": 5,
+  "first": 360,
+  "restMin": 480,
+  "restMax": 840,
+  "kindRest": 1500,
+  "retry": 60,
+  "warning": 30,
+  "ending": 4,
+  "nearest": 900,
+  "farthest": 1800,
+  "events": {
+    "meteor_shower": {
+      "name": "Meteor Shower", "seconds": 150, "radius": 700, "goal": 5, "goalText": "cores", "color": [255, 158, 74],
+      "description": "Burning stones fall one after another and break the ground open. Each leaves a warm core behind; the last one is a Star Core. Gather five before they grow cold."
+    },
+    "crystal_surge": {
+      "name": "Ancient Crystal Surge", "seconds": 180, "radius": 420, "goal": 1, "goalText": "Celestial", "color": [150, 232, 255],
+      "description": "Old power rises and a cluster of crystals grows out of the ground under a pillar of light. Wake one and defeat its Celestial before the light goes out."
+    },
+    "beast_migration": {
+      "name": "Wild Beast Migration", "seconds": 180, "radius": 700, "goal": 15, "goalText": "s beside the herd", "color": [240, 206, 130],
+      "description": "A herd crosses the land. Walk with it for a while; nobody has to be hurt. Some herds follow a leader with a golden coat."
+    },
+    "elemental_storm": {
+      "name": "Elemental Storm", "seconds": 180, "radius": 0, "goal": 8, "goalText": "motes", "color": [190, 150, 255],
+      "description": "The element of the land breaks loose and covers its whole biome. It does no harm. Storm Motes drift through it: catch all eight."
+    }
+  },
+  "meteor": {"count": 8, "gapMin": 3, "gapMax": 6, "clear": 260, "stone": 4, "shardChance": 0.2, "starShards": 1, "starGold": 25},
+  "surge": {"count": 4, "largeLevel": 25},
+  "migration": {
+    "pace": 45, "leaderChance": 0.25, "gold": 40, "exp": 0.05,
+    "herds": {
+      "verdant": [["deer", 6, 8], ["reindeer", 6, 8]],
+      "tundra": [["reindeer", 6, 8]],
+      "shadow": [["dart_frog", 6, 8]],
+      "dunes": [["elephant", 3, 3]],
+      "coast": [["sea_turtle", 6, 8], ["crab", 6, 8]],
+      "inferno": [["salamander", 6, 8]]
+    }
+  },
+  "storm": {"count": 8, "shards": 2, "gold": 25}
+}

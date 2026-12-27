@@ -116,6 +116,8 @@ void GameSession::StartNewRun(World& world, const std::string& starterPetId, con
     celestials_.Generate(world, rotationIndex_);  // Celestial crystals of the first cycle
     bestiary_ = {};
     bestiaryScan_ = 0.0f;
+    events_.Reset(std::random_device{}());
+    eventSearch_ = 0;
     quests_.Reset();
     npcSeen_ = {};
     talkingNpc_ = -1;
@@ -486,6 +488,7 @@ void GameSession::UpdateRotation(float dt, World& world) {
     if (!rc.enabled || rotationPaused_) return;
     if (bosses_.Engaged()) return;  // Phase 4G: the land holds still while a boss fight lasts
     if (quests_.HoldsShift()) return;  // NPC quests: the timer stops (not reset) until every quest is rewarded
+    if (events_.Now().On() && shiftTimer_ - dt <= rc.warningSeconds) return;  // a world event ends before the land moves
     shiftTimer_ -= dt;
     if (shiftPhase_ == ShiftPhase::Calm && shiftTimer_ <= rc.warningSeconds) {
         shiftPhase_ = ShiftPhase::Warning;
@@ -911,6 +914,7 @@ void GameSession::Update(float dt, const FrameInput& rawInput, World& world) {
     {
         ELYMON_PROF_CPU(Bosses);
         UpdateBosses(dt, world);
+        UpdateEvents(dt, world);
     }
     UpdateBuildings(dt, world);
     {
@@ -1513,8 +1517,17 @@ void GameSession::HandleWildDeaths() {
             if (staffKill && def != nullptr) AddStaffStacks(StaffStacksFor(d, nullptr, def), d.position);
             if (def != nullptr && def->tier == BossTier::Celestial) {
                 // Once per Celestial: OnDeath answers only for a body not already dying, the crystal is spent.
+                const WorldEvent& event = events_.Now();
+                const bool surge = event.Is(WorldEventKind::CrystalSurge, EventPhase::Active) &&
+                                   std::any_of(celestials_.Crystals().begin(), celestials_.Crystals().end(),
+                                               [&](const Crystal& c) { return c.bossUnit == d.id && c.cluster == event.cluster; });
                 const int level = celestials_.OnBossDeath(d.id);
                 RewardCelestial(d, *def, level > 0 ? level : def->levelMin);
+                if (surge) {  // the Celestial's own reward is the reward
+                    events_.Now().progress = 1.0f;
+                    CompleteEvent("");
+                    events_.Finish();
+                }
             } else if (def != nullptr) {
                 RewardBoss(d, *def);
             }
@@ -1911,7 +1924,7 @@ void GameSession::UpdateCelestialWard(float dt) {
     player_.Status().Apply(StatusType::Shield, kCelestialWardSeconds, amount);
     wardCooldown_ = kCelestialWardCooldown;
     const Vector2 p = player_.Position();
-    celestialvfx::Ward(effects_, p, player_.Radius() * 1.6f, Biome::FrozenTundra);
+    celestialvfx::Ward(effects_, p, player_.Radius() * 1.6f, Biome::FrozenTundra, 0.0f, "celestial/ward");
     effects_.Text({p.x, p.y - 64.0f}, "Celestial Ward +" + std::to_string(static_cast<int>(amount)), Color{200, 236, 255, 255}, 24.0f, 1.4f);
     PlaySfx("celestial/ward", p, SoundPriority::Impact, 0.9f);
 }

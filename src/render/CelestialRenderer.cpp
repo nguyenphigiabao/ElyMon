@@ -8,6 +8,7 @@
 #include "core/GameSession.h"
 #include "core/MathUtils.h"
 #include "gfx/Palette.h"
+#include "rlgl.h"
 #include "gfx/Shapes.h"
 #include "render/SpriteDraw.h"
 #include "render/WorldRenderer.h"
@@ -27,9 +28,6 @@ constexpr const char* kTierKey[3] = {"small", "large", "ancient"};
 constexpr float kCrystalRadius[3] = {36.0f, 30.0f, 32.0f};  // Small about the player, Large twice that, Ancient a landmark
 constexpr float kCrystalHeart[3] = {70.0f, 150.0f, 230.0f};
 constexpr float kCrystalGlow[3] = {44.0f, 62.0f, 118.0f};
-// Torn ground left behind (2026-12-14): where the crystal stood, and where its Celestial climbed out.
-constexpr float kCraterSize[3] = {58.0f, 82.0f, 120.0f};
-constexpr float kRiseSize[3] = {62.0f, 92.0f, 120.0f};
 
 float Hash(float n) {
     const float s = std::sin(n * 127.1f) * 43758.5453f;
@@ -69,8 +67,8 @@ void WorldRenderer::DrawCrystal(Biome biome, int tier, Vector2 at, int state, fl
     const float r = kCrystalRadius[tier];
     const float unit = r / 30.0f / 4.0f;  // world units per SVG unit
     const Vector2 heart{at.x, at.y - kCrystalHeart[tier] * unit};
-    if (state == 2) {  // broken open: no crystal is left, only the torn ground (settled)
-        DrawTornGround(at, kCraterSize[tier], biome, 99.0f, seed, 0.0f, true);
+    if (state == 2) {  // broken open (Gallery): no crystal is left, only the stones it threw up
+        DrawLooseStones(at, celestialvfx::kCraterRadius[tier], seed, 1.0f);
         return;
     }
     DrawShadow({at.x + 6.0f, at.y + 4.0f}, art.worldWidth * (r / 30.0f) * 0.42f, 0.28f);
@@ -116,81 +114,57 @@ void WorldRenderer::DrawCrystals(const GameSession& session, float time) {
                 k = Clamp(1.0f - c.timer / charge, 0.0f, 1.0f);
                 break;
             case Crystal::State::Awakened:
-            case Crystal::State::Defeated: continue;  // torn ground, drawn under the bodies (DrawCrystalGround)
+            case Crystal::State::Defeated: continue;  // broken ground, drawn under the bodies (DrawCrystalScars)
             case Crystal::State::Spent: state = 3; break;
         }
-        DrawCrystal(c.biome, c.tier, c.position, state, k, c.seed, time);
+        // Ancient Crystal Surge: grown out of the broken ground a moment ago.
+        const float grown = c.fresh ? Clamp(c.timer / CelestialSystem::kGrowSeconds, 0.0f, 1.0f) : 1.0f;
+        if (state != 0 || grown >= 1.0f) {
+            DrawCrystal(c.biome, c.tier, c.position, state, k, c.seed, time);
+        } else if (grown > 0.0f) {
+            const float size = 1.0f - std::pow(1.0f - grown, 3.0f) * std::cos(grown * 4.0f);
+            rlPushMatrix();
+            rlTranslatef(c.position.x, c.position.y, 0.0f);
+            rlScalef(0.6f + 0.4f * size, size, 1.0f);
+            rlTranslatef(-c.position.x, -c.position.y, 0.0f);
+            DrawCrystal(c.biome, c.tier, c.position, state, k, c.seed, time);
+            rlPopMatrix();
+        }
     }
 }
 
+// Over the broken ground (ScarRenderer, DrawCrystalScars): stones and clods lying where they fell.
 void WorldRenderer::DrawCrystalGround(const GameSession& session, float time) {
     (void)time;
     for (const Crystal& c : session.Celestials().Crystals()) {
         if (c.state != Crystal::State::Awakened && c.state != Crystal::State::Defeated) continue;
-        if (!CheckCollisionCircleRec(c.position, 520.0f, view_)) continue;
+        if (!CheckCollisionCircleRec(c.position, 620.0f, view_)) continue;
         const int tier = std::clamp(c.tier, 0, 2);
         const float age = c.state == Crystal::State::Awakened ? c.timer : 99.0f;  // the timer restarts on defeat
-        DrawTornGround(c.position, kCraterSize[tier], c.biome, age, c.seed, 0.0f, true);
+        DrawLooseStones(c.position, celestialvfx::kCraterRadius[tier], c.seed, Clamp((age - 0.7f) / 0.3f, 0.0f, 1.0f));
         if (c.rise.x != 0.0f || c.rise.y != 0.0f) {
-            DrawTornGround(c.rise, kRiseSize[tier], c.biome, age, c.seed + 7.3f,
-                           celestialvfx::kRiseSeconds[tier] * celestialvfx::kBreachAt, false);
+            const float landed = celestialvfx::kRiseSeconds[tier] * celestialvfx::kBreachAt + 0.8f;
+            DrawLooseStones(c.rise, celestialvfx::kRiseRadius[tier], c.seed + 7.3f, Clamp((age - landed) / 0.3f, 0.0f, 1.0f));
         }
     }
 }
 
-void WorldRenderer::DrawTornGround(Vector2 at, float size, Biome biome, float age, float seed, float breach, bool crater) {
-    const float grow = breach > 0.0f ? Clamp(age / breach, 0.0f, 1.0f) : 1.0f;
-    const float open = Clamp((age - breach) / 0.12f, 0.0f, 1.0f);
-    const celestialvfx::Tint col = celestialvfx::Of(biome);
-    const Vector2 mid{0.5f, 0.5f};
-    auto spot = [&](float i, float spread) {
-        const float a = kTau * Hash(seed + i * 1.7f);
-        const float d = size * spread * std::sqrt(Hash(seed + i * 2.9f));
-        return Vector2{at.x + std::cos(a) * d, at.y + std::sin(a) * d * 0.8f};
-    };
-    // 1. Churned soil, uneven at the edges.
-    for (int i = 0; i < 5; ++i) {
-        const float fi = static_cast<float>(i);
-        DrawVfxSprite(VfxSprite::Dust, spot(fi, 0.4f), size * (0.8f + 0.35f * Hash(seed + fi * 3.1f)) * open,
-                      360.0f * Hash(seed + fi * 4.3f), Color{128, 100, 72, static_cast<unsigned char>(170.0f * open)}, mid);
-    }
-    // 2. Jagged cracks running out from the middle (they spread while it is still underground).
-    for (int i = 0; i < 5; ++i) {
-        const float fi = static_cast<float>(i) + 10.0f;
-        const float k = Clamp(grow * 1.4f - 0.1f * static_cast<float>(i), 0.0f, 1.0f);
-        if (k <= 0.0f) continue;
-        const float a = kTau * (static_cast<float>(i) + 0.7f * Hash(seed + fi)) / 5.0f;
-        const float length = size * (1.1f + 0.6f * Hash(seed + fi * 5.1f)) * k;
-        DrawVfxSprite(VfxSprite::SeismicCrack, at, length * 0.5f, a * kRadToDeg, Color{196, 176, 156, static_cast<unsigned char>(235.0f * k)},
-                      {0.03f, 0.5f});
-    }
-    if (open <= 0.0f) return;
-    // 3. The hole it broke out of: dark, uneven, no clean edge.
-    for (int i = 0; i < 3; ++i) {
-        const float fi = static_cast<float>(i) + 30.0f;
-        DrawVfxSprite(VfxSprite::Dust, spot(fi, 0.12f), size * (crater ? 0.6f : 0.7f) * (0.8f + 0.4f * Hash(seed + fi)) * open,
-                      360.0f * Hash(seed + fi * 2.7f), Color{44, 32, 24, static_cast<unsigned char>(210.0f * open)}, mid);
-    }
-    // 4. Earth and stone heaped unevenly round the rim, stones and clods scattered further out.
-    for (int i = 0; i < 6; ++i) {
+void WorldRenderer::DrawLooseStones(Vector2 at, float size, float seed, float shown) {
+    if (shown <= 0.0f) return;
+    const auto alpha = static_cast<unsigned char>(255.0f * shown);
+    for (int i = 0; i < 4; ++i) {  // heaps, unevenly round the rim
         const float fi = static_cast<float>(i) + 20.0f;
-        const float a = kTau * (static_cast<float>(i) + 0.6f * Hash(seed + fi)) / 6.0f;
-        const float d = size * (0.5f + 0.2f * Hash(seed + fi * 3.9f));
-        const Vector2 q{at.x + std::cos(a) * d, at.y + std::sin(a) * d * 0.85f};
-        DrawVfxSprite(VfxSprite::Rubble, q, size * (0.7f + 0.35f * Hash(seed + fi * 1.3f)), 360.0f * Hash(seed + fi * 2.2f),
-                      Color{214, 204, 192, static_cast<unsigned char>(255.0f * open)}, mid);
+        const float a = kTau * (static_cast<float>(i) + 0.8f * Hash(seed + fi)) / 4.0f;
+        const float d = size * (0.78f + 0.2f * Hash(seed + fi * 3.9f));
+        DrawVfxSprite(VfxSprite::Rubble, {at.x + std::cos(a) * d, at.y + std::sin(a) * d * 0.85f}, size * (0.26f + 0.16f * Hash(seed + fi * 1.3f)),
+                      360.0f * Hash(seed + fi * 2.2f), Color{214, 204, 192, alpha}, {0.5f, 0.5f});
     }
-    for (int i = 0; i < 10; ++i) {
+    for (int i = 0; i < 12; ++i) {  // single stones and clods further out
         const float fi = static_cast<float>(i) + 40.0f;
-        DrawVfxSprite(VfxSprite::Debris, spot(fi, 1.25f), 8.0f + 8.0f * Hash(seed + fi * 3.3f), 360.0f * Hash(seed + fi * 1.9f),
-                      i % 3 == 0 ? Color{150, 142, 130, static_cast<unsigned char>(255.0f * open)}
-                                 : Color{112, 86, 62, static_cast<unsigned char>(255.0f * open)}, mid);
+        const float a = kTau * Hash(seed + fi * 1.7f), d = size * (0.6f + 0.9f * Hash(seed + fi * 2.9f));
+        DrawVfxSprite(VfxSprite::Debris, {at.x + std::cos(a) * d, at.y + std::sin(a) * d * 0.85f}, 6.0f + 8.0f * Hash(seed + fi * 3.3f), 360.0f * Hash(seed + fi * 1.9f),
+                      i % 3 == 0 ? Color{150, 142, 130, alpha} : Color{112, 86, 62, alpha}, {0.5f, 0.5f});
     }
-    // 5. The last of its power fading out of the hole.
-    const float glow = 0.08f + 0.4f * std::exp(-std::max(0.0f, age - breach) / 4.0f);
-    BeginBlendMode(BLEND_ADDITIVE);
-    DrawSprite(assets_->Get(softGlow_), at, size * 0.4f, 0.0f, Dim(col.glow, glow * open));
-    EndBlendMode();
 }
 
 // A Celestial standing upright: crown behind, legs, body, arms, head, core. Feet on the ground a little below
@@ -300,6 +274,18 @@ void WorldRenderer::DrawCelestial(const Boss& b, const BossDef& d, const Unit& u
     }
     DrawCelestialBody(d.biome, d.build == 'h', u.position, u.facing, d.artRadius * scale, b.pose, b.altitude, tint, alpha, time,
                       b.state == BossState::Emerge);
+    // The earth it is pushing through lies in front of it until it stands free.
+    const float buried = b.state == BossState::Emerge && b.stateTime > b.stateLength * celestialvfx::kBreachAt ? Clamp(b.pose.sink * 5.0f, 0.0f, 1.0f) : 0.0f;
+    if (buried <= 0.0f) return;
+    const float wide = d.artRadius * (d.build == 'h' ? 0.80f : 0.62f);
+    for (int i = 0; i < 15; ++i) {  // heaped unevenly: small clods behind, a few big ones on top
+        const float f = static_cast<float>(i), k = std::fmod(f * 0.618f + 0.1f, 1.0f) * 2.0f - 1.0f, lump = Hash(f * 3.7f + 1.0f);
+        const float jolt = 2.5f * std::sin(time * 31.0f + f * 2.1f) * b.pose.sink;
+        const Vector2 q{u.position.x + k * wide * 1.08f, u.position.y + d.artRadius * 0.36f + ((1.0f - k * k) * 0.14f + 0.20f * lump * Hash(f * 5.1f)) * wide + jolt};
+        const bool stone = i % 4 == 3;
+        DrawVfxSprite(stone ? VfxSprite::RockShard : VfxSprite::Debris, q, wide * (0.09f + 0.24f * lump * lump + 0.05f * f / 15.0f) * buried, 360.0f * Hash(f * 1.9f),
+                      stone ? WHITE : i % 3 == 1 ? Color{140, 112, 82, 255} : Color{108, 82, 58, 255}, {0.5f, 0.5f});
+    }
 }
 
 void WorldRenderer::DrawCelestialShot(const BossShot& s, Biome biome, float time) {

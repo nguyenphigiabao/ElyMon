@@ -129,6 +129,8 @@ private:
     // DuckFeed Boots / Pet Float on open water: ripples under the walker, the float ring round the pet.
     void DrawWaterGear(const World& world, const GameSession& session, float time);
     void DrawSaddle(const GameSession& session, float time);  // on a Mythical pet wearing it (2026-12-19)
+    void DrawEventGround(const GameSession& session, float time);  // World Events (EventRenderer.cpp)
+    void DrawEventAir(const GameSession& session, float time);
     void DrawWaterPlatforms(const GameSession& session, float time);  // obsidian / ice / earth under Mythicals on water
     // Swimming (2026-12-05): water over the swimmer's body, a foam line at the waterline, the pet's air bubbles.
     void DrawImmersion(const World& world, Vector2 at, float radius, float time, float seed);
@@ -263,8 +265,9 @@ private:
                            float altitude, Color tint, float alpha, float time, bool fromGround = false);
     // Torn ground where a crystal broke open (crater) or where its Celestial climbed out; `age` seconds since it
     // woke, the cracks spread until `breach`, then the ground opens.
+    void DrawCrystalScars(const GameSession& session, const Terrain& land, float time, const GroundWeather& weather);
     void DrawCrystalGround(const GameSession& session, float time);
-    void DrawTornGround(Vector2 at, float size, Biome biome, float age, float seed, float breach, bool crater);
+    void DrawLooseStones(Vector2 at, float size, float seed, float shown);
     Camera2D renderCamera_{};  // the camera of the current world pass (a Celestial rising is clipped at the ground)
     bool haveCamera_ = false;
     void DrawCelestialShot(const BossShot& shot, Biome biome, float time);
@@ -387,6 +390,7 @@ private:
         float heat = 0.0f;
         Color soil{}, coat{0, 0, 0, 0};
         bool round = true;
+        float fill = 0.0f;  // 0 an open hole .. 1 loose earth slid back into it
     };
     void DrawScars(const World& world, const RenderScene& scene, float time, const GroundWeather& weather);
     void DrawScar(const NovaScar& scar, const ScarLook& look, float time, const GroundWeather& weather) const;
@@ -400,6 +404,7 @@ private:
     std::vector<OpenScar> openScars_;  // this frame
     NovaScar novaScar_;                // built once per Nova
     std::vector<NovaScar> scars_;      // built once per VfxBreak (found by its seed)
+    std::vector<NovaScar> crystalScars_;  // round the broken crystals in view and where their Celestials climbed out
     FieldRenderer fields_;             // bodies of energy (VfxField)
     float vfxTime_ = 0.0f;
     void DrawGlaiveCrystals(const GameSession& session, const WeaponPose& pose, Vector2 pos, float facing, float u) const;

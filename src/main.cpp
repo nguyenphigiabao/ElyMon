@@ -50,8 +50,10 @@ namespace {
 //   --save-at-frame <n>       save the run at frame n;  --autosave-seconds <s> auto-save period
 //   --open-collection         open the Pet Collection; --own-pets a,b add tamed pets (Level 6, throw-away runs);
 //   --swap-pet <id> [frame]   select that pet in the collection, or equip it at that frame
-//   --open-bestiary [0-4]     open the Bestiary at frame 90 (Base, Mythical, Wild, Bosses, Celestials);
+//   --open-bestiary [0-5]     open the Bestiary at frame 90 (Base, Mythical, Wild, Bosses, Celestials, World Events);
 //   --bestiary-search <text>  with that text in its search box
+//   --event <kind>[:warn]     start a world event at frame 30: meteor_shower, crystal_surge, beast_migration,
+//                             elemental_storm (:warn = with its 30 s warning); --event-near <d> that far away
 //   --window <w> <h>          start with that window size (UI checks; never below the minimum)
 //   --monitor laptop|primary|N  open the window on that screen (extended desktops; laptop = built-in panel)
 //   --bench-uncapped          no VSync / FPS cap while benchmarking
@@ -223,9 +225,13 @@ elymon::LaunchOptions ParseArgs(int argc, char** argv) {
         } else if (arg == "--open-journal") {
             options.openJournal = true;
         } else if (arg == "--open-bestiary") {
-            options.openBestiary = hasValue && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '4' ? argv[++i][0] - '0' : 0;
+            options.openBestiary = hasValue && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '5' ? argv[++i][0] - '0' : 0;
         } else if (arg == "--bestiary-search" && hasValue) {
             options.bestiarySearch = argv[++i];
+        } else if (arg == "--event" && hasValue) {
+            options.event = argv[++i];
+        } else if (arg == "--event-near" && hasValue) {
+            options.eventNear = static_cast<float>(std::atof(argv[++i]));
         } else if (arg == "--quest-demo") {
             options.questDemo = true;
         } else if (arg == "--feed-meat-at" && hasValue) {

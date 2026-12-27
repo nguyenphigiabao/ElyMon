@@ -395,6 +395,7 @@ void WorldRenderer::Render(const World& world, const CameraController& camera, c
         DrawNovaCircle(*scene.session);
         DrawNovaBlast(*scene.session, true);
         DrawBossGround(*scene.session, world, time);  // Phase 4G: shrine, arena, telegraphs under every body
+        DrawEventGround(*scene.session, time);
         DrawUnits(*scene.session, world, time);
         DrawNpcs(*scene.session, time, false);
         DrawWaterGear(world, *scene.session, time);
@@ -420,6 +421,7 @@ void WorldRenderer::Render(const World& world, const CameraController& camera, c
     if (scene.session != nullptr) DrawCyclones(*scene.session, time);
     if (scene.session != nullptr) DrawProjectiles(*scene.session, time);
     if (scene.session != nullptr) DrawBossShots(*scene.session, time);
+    if (scene.session != nullptr) DrawEventAir(*scene.session, time);
     if (scene.effects != nullptr) {
         DrawEffectsBelowCanopy(*scene.effects);
         DrawCombatEffects(*scene.effects);

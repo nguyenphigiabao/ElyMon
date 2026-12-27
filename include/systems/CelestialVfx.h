@@ -15,7 +15,7 @@ struct BossStrike;
 // Celestial Crystal System (2026-12-13): presentation of the crystals and their guardians, tinted by the biome.
 // 2026-12-14 (owner review): no crystal spires or crystal pieces rise any more. Blows show only the biome's elemental
 // power (leaves and vines, snow and frost, gloom, sunlight, water, fire and lava); a Celestial claws its way up out
-// of the ground (rumble, cracks, earth thrown up) and leaves torn ground behind. No generic rings or discs.
+// of the ground (it heaves, bursts, earth thrown up) and leaves it broken behind. No generic rings or discs.
 namespace celestialvfx {
 
 struct Tint {
@@ -28,6 +28,19 @@ VfxRamp Ramp(Biome biome);  // the four tones of its effects
 // rumbling underground before it breaks the surface. Shared by BossSystem (Emerge), the brain and the renderer.
 constexpr float kRiseSeconds[3] = {1.8f, 2.3f, 2.8f};
 constexpr float kBreachAt = 0.35f;
+// The ground really breaks (render/ScarRenderer, 2026-12-27): this far round the crystal that burst, and round the pit its
+// Celestial climbs out of. Both stay until the biome shifts.
+constexpr float kCraterRadius[3] = {66.0f, 92.0f, 132.0f};
+constexpr float kRiseRadius[3] = {98.0f, 148.0f, 192.0f};
+
+// What each element sounds like (owner, 2026-12-27: no breaking crystal in anything a Celestial does, only its element).
+struct Sounds {
+    const char *slash, *smash, *burst, *spire, *beam, *ring, *star;  // the blows, by StrikeLook (smash = a heavy body's slash)
+    const char *bolt, *boltHit, *charge, *ward, *heal, *blink, *elite;
+    const char *stir, *breach;  // under the ground, breaking out of it (its voice: roarSound in celestials.json)
+    float level = 1.0f;                // these come from sound sets of different loudness
+};
+const Sounds& Sfx(Biome biome);
 
 void Impact(EffectsSystem& fx, const BossStrike& strike, Biome biome, bool heavy, const std::string& move);  // a Celestial blow lands
 void Trail(EffectsSystem& fx, const BossShot& shot, Biome biome, float dt);          // every frame of a thrown bolt
@@ -42,7 +55,7 @@ void Fizzle(EffectsSystem& fx, Vector2 at, float radius, Biome biome);          
 void Dissolve(EffectsSystem& fx, Vector2 at, float radius, Biome biome);            // gone with its biome, no reward
 void Shatter(EffectsSystem& fx, Vector2 at, float radius, Biome biome, bool big);  // defeated
 void Heal(EffectsSystem& fx, Vector2 at, float radius, Biome biome);                // a blessing lands on a Celestial
-void Ward(EffectsSystem& fx, Vector2 at, float radius, Biome biome, float lift = 0.0f);  // its element closes round it as a shield, `lift` above `at`
+void Ward(EffectsSystem& fx, Vector2 at, float radius, Biome biome, float lift = 0.0f, const char* sound = nullptr);  // its element closes round it as a shield, `lift` above `at`; nullptr = its element's sound
 void Blink(EffectsSystem& fx, Vector2 at, float radius, Biome biome);               // vanishes / reappears
 
 }  // namespace celestialvfx

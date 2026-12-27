@@ -74,6 +74,9 @@ public:
     void Update(float dt, const std::array<float, kBiomes>& biome, bool dayNight, bool weather);
     const EnvironmentState& State() const { return state_; }
     Weather WeatherOf(Biome biome) const { return skies_[static_cast<std::size_t>(biome)].now; }
+    // World Events (Elemental Storm): the sky of `biome` stays at `weather` during the next Update, however it stood; the
+    // other biomes and the day go on. Not called any more: the sky clears step by step as after any spell.
+    void Hold(Biome biome, Weather weather) { held_ = weather; heldBiome_ = static_cast<int>(biome); }
     // Thunder due this frame: loudness 0..1 (0 = none). It follows its flash by the time sound needs.
     float TakeThunder();
 
@@ -101,6 +104,8 @@ private:
     std::array<Sky, kBiomes> skies_{};
     std::mt19937 rng_{20261222u};
     Weather forced_ = Weather::Count;
+    Weather held_ = Weather::Count;
+    int heldBiome_ = 0;
     bool settle_ = true;            // next update jumps to its targets instead of easing (new run, teleport of the clock)
     float bolt_ = 8.0f;             // seconds to the next flash
     std::vector<Vector2> thunder_;  // x seconds until it is heard, y loudness

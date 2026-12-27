@@ -36,6 +36,7 @@ public:
         std::vector<float> respawns;   // seconds until the next missing member may return
         bool sea = false;              // out in the open sea: its members swim back and forth, never on the shore
         bool retired = false;          // its region no longer shows this biome: members leave, no respawns
+        bool herd = false;             // World Events, a migration: the centre walks, its members with it; nobody comes back
     };
     // What happened to the player / pet this frame (GameSession turns it into feedback and death).
     struct Report {
@@ -90,6 +91,13 @@ public:
     void ForgetPlayer(UnitSystem& units);
     void ClearNests() { nests_.clear(); }
 
+    // World Events (Wild Beast Migration, 2026-12-27): real animals round a nest that walks. One herd at a time.
+    void StartHerd(const World& world, const std::string& species, int count, bool leader, Vector2 at, int region, UnitSystem& units);
+    void MoveHerd(Vector2 centre, UnitSystem& units);
+    // How many still walk with it, whether the golden leader is one of them.
+    int HerdLeft(const UnitSystem& units, bool* leader = nullptr) const;
+    void EndHerd();  // they leave as the animals of a biome that moved away do
+
     // Dev / tests: one animal of `species` at `at` (no nest, never respawns). Returns the unit id.
     int Spawn(int species, Vector2 at, UnitSystem& units, int nest = -1);
 
@@ -102,6 +110,7 @@ private:
     void BuildNests(const World& world, const BiomeAssignment& assignment, bool keepExisting);
     bool NestSpot(const World& world, int region, const WildSpecies& s, Vector2& out);
     void BuildSeaNests(const Terrain& t);
+    Nest* Herd();
     bool MemberSpot(const World& world, const Nest& nest, const WildSpecies& s, Vector2& out);
     void UpdateAnimal(Unit& u, const WildSpecies& s, float dt, const Context& ctx, Report& report);
     bool BiteBuilding(Unit& u, const WildSpecies& species, float dt, const Context& ctx);

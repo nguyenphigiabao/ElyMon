@@ -9234,7 +9234,13 @@ int DumpMythicSounds(const std::string& dir) {
         const sfx::Buffer b = r.render(rng, 0);
         std::FILE* f = std::fopen(path.c_str(), "wb");
         if (f == nullptr) continue;
-        if (name.rfind("weapon_", 0) == 0 || name.rfind("elemen_", 0) == 0) std::printf("%-26s rings %4.0f ms\n", r.name, RingingMs(b));
+        float loud = 0.0f;  // the loudest tenth of a second: how two sounds compare at the same volume
+        for (std::size_t at = 0; at < b.size(); at += 4410) {
+            float sum = 0.0f;
+            for (std::size_t i = at; i < std::min(b.size(), at + 4410); ++i) sum += b[i] * b[i];
+            loud = std::max(loud, std::sqrt(sum / 4410.0f));
+        }
+        std::printf("%-26s rings %4.0f ms, %4.2f s, loud %.3f\n", r.name, RingingMs(b), sfx::Duration(b), loud);
         const std::uint32_t rate = static_cast<std::uint32_t>(sfx::kRate), bytes = static_cast<std::uint32_t>(b.size() * 2);
         auto u32 = [&](std::uint32_t v) { std::fwrite(&v, 4, 1, f); };
         auto u16 = [&](std::uint16_t v) { std::fwrite(&v, 2, 1, f); };
@@ -9532,6 +9538,427 @@ static std::string WriteTemp(const std::vector<unsigned char>& bytes) {
 }
 
 // Bestiary (2026-12-27): what counts as meeting an animal, a boss or a Celestial, and what is saved.
+void TestWorldEvents(const PetDatabase& db) {
+    std::printf("[Dynamic World Events]\n");
+    using K = WorldEventKind;
+    using P = EventPhase;
+    using Step = WorldEventSystem::Step;
+    const std::string file = Paths::Data("world_events.json");
+    WildlifeDatabase wdb;
+    wdb.Load(Paths::Data("wildlife.json"));
+
+    // --- The data and the clock alone ---
+    WorldEventSystem clock;
+    Check(!clock.Enabled(), "without its data file nothing ever happens");
+    Check(clock.Load(file) && clock.Enabled(), "world_events.json loads");
+    const WorldEventRules& r = clock.Rules();
+    bool words = true, herds = true;
+    for (int i = 0; i < kWorldEventCount; ++i) {
+        const WorldEventDef& d = clock.Def(static_cast<K>(i));
+        words = words && !d.name.empty() && d.description.size() > 40 && d.description.size() < 230 && d.seconds >= 60.0f && d.goal >= 1.0f;
+    }
+    for (std::size_t b = 0; b < r.herds.size(); ++b) {
+        herds = herds && !r.herds[b].empty();
+        for (const auto& h : r.herds[b]) {
+            const auto s = std::find_if(wdb.Species().begin(), wdb.Species().end(), [&](const WildSpecies& w) { return w.id == h.species; });
+            herds = herds && s != wdb.Species().end() && s->behavior != WildBehavior::Aggressive && s->LivesIn(static_cast<Biome>(b)) && h.min >= 3 && h.max <= 8;
+        }
+    }
+    Check(words, "all four events have a name, a description, a length and a goal");
+    Check(herds, "every herd is a peaceful or neutral animal of that biome");
+    {
+        clock.Reset(7);
+        WorldEventSystem::Gate open;
+        open.level = 20;
+        std::array<int, kWorldEventCount> times{};
+        std::array<double, kWorldEventCount> ended;
+        ended.fill(-1.0e9);
+        double t = 0.0, over = -1.0e9, first = -1.0;
+        int last = -1;
+        bool rest = true, repeat = true, kind = true;
+        for (; t < 12.0 * 3600.0; t += 0.25) {  // 12 hours of play
+            const Step s = clock.Update(0.25f, open);
+            if (s == Step::Choose) {
+                const int k = static_cast<int>(clock.Due());
+                if (first < 0.0) first = t;
+                rest = rest && t - over >= r.restMin - 1.0;
+                repeat = repeat && k != last;
+                kind = kind && t - ended[static_cast<std::size_t>(k)] >= r.kindRest - 1.0;
+                ++times[static_cast<std::size_t>(k)];
+                last = k;
+                WorldEvent e;
+                e.kind = clock.Due();
+                clock.Announce(e);
+            }
+            if (s == Step::Over) {
+                over = t;
+                ended[static_cast<std::size_t>(last)] = t;
+            }
+        }
+        std::printf("    12 h of play: %d meteor showers, %d surges, %d migrations, %d storms\n", times[0], times[1], times[2], times[3]);
+        Check(std::fabs(first - r.first) < 1.0 && rest && repeat && kind, "first event at 6 minutes, 8 minutes of rest at least, never the same twice, 25 minutes per kind");
+        Check(*std::min_element(times.begin(), times.end()) >= 4, "all four kinds come round");
+
+        // When it may not start, and what makes it wait.
+        auto asks = [&](auto change) {
+            clock.Reset(3);
+            WorldEventSystem::Gate g = open;
+            change(g);
+            for (int i = 0; i < 4000; ++i) {
+                if (clock.Update(0.25f, g) == Step::Choose) return true;
+            }
+            return false;
+        };
+        Check(asks([](auto&) {}) && !asks([](auto& g) { g.free = false; }) && !asks([](auto& g) { g.level = 4; }) && !asks([](auto& g) { g.calm = 120.0f; }),
+              "not in a boss fight, not below level 5, not when the land is about to shift");
+        clock.Reset(3);
+        WorldEvent e;
+        clock.Announce(e);
+        WorldEventSystem::Gate held = open;
+        held.hold = true;
+        const float before = clock.Now().left;
+        for (int i = 0; i < 400; ++i) clock.Update(0.25f, held);
+        Check(clock.Now().phase == P::Warning && clock.Now().left == before, "a boss fight stops its time");
+    }
+
+    // --- In a session ---
+    BossDatabase defs;
+    defs.Load(Paths::Data("bosses.json"));
+    defs.Append(Paths::Data("celestials.json"));
+    GameConfig cfg;
+    LoadGameConfig(Paths::Data("balance.json"), cfg);
+    World world;
+    world.Generate(cfg.world);
+    const Terrain& land = world.GetTerrain();
+    auto make = [&](GameSession& s, bool events) {
+        s.SetWildlife(&wdb);
+        s.SetBosses(&defs);
+        s.LoadCelestials(Paths::Data("celestials.json"));
+        if (events) s.LoadEvents(file);
+        s.Init(cfg, EquipmentConfig::Defaults(), &db, world, nullptr);
+        s.StartNewRun(world, "red_fox");
+        s.DevClearWildlife();
+        s.GetPlayer().RestoreProgress(20, 0, 500.0f, false);
+        s.MutableEvents().Reset(11);
+    };
+    GameSession s;
+    make(s, true);
+    Player& player = s.GetPlayer();
+    const WorldEvent& now = s.Events().Now();
+    auto run = [&](float seconds) {
+        for (float t = 0.0f; t < seconds; t += kStep) s.Update(kStep, {}, world);
+    };
+
+    // Places: from anywhere in all six biomes there is usually room, and the room keeps every rule.
+    std::mt19937 rng(5);
+    std::array<std::array<int, 3>, 6> found{};
+    std::array<Vector2, 6> base{};  // a spot in each biome with room for everything
+    int tried = 0, placed = 0;
+    bool rules = true;
+    for (int b = 0; b < 6; ++b) {
+        const int region = static_cast<int>(std::find(land.Assignment().begin(), land.Assignment().end(), static_cast<Biome>(b)) - land.Assignment().begin());
+        const Rectangle box = land.RegionBounds(region);
+        for (int n = 0; n < 12;) {
+            const Vector2 p{std::uniform_real_distribution<float>(box.x, box.x + box.width)(rng), std::uniform_real_distribution<float>(box.y, box.y + box.height)(rng)};
+            if (land.RegionWeight(p, region) < 0.95f || land.MoveFree(p) < 60.0f || land.Water(p) > -40.0f || Distance(p, world.SpawnPoint()) < 3000.0f) continue;
+            ++n;
+            s.DevTeleport(p, world);
+            bool all = true;
+            for (int k = 0; k < 3; ++k) {
+                WorldEvent e;
+                ++tried;
+                if (!s.FindEventSpot(world, static_cast<K>(k), 240, e)) {
+                    all = false;
+                    continue;
+                }
+                ++placed;
+                ++found[static_cast<std::size_t>(b)][static_cast<std::size_t>(k)];
+                const float away = Distance(e.at, p);
+                rules = rules && e.biome == static_cast<Biome>(b) && away >= r.nearest - 1.0f && away <= r.farthest + 1.0f && land.BiomeWeight(e.at, e.biome) > 0.8f &&
+                        land.Water(e.at) < 0.0f && land.MoveFree(e.at) > 0.0f && Distance(e.at, world.SpawnPoint()) > 900.0f;
+                for (const EventPiece& q : e.pieces) rules = rules && land.Water(q.at) < 0.0f && land.MoveFree(q.at) > 0.0f && Distance(q.at, e.at) <= s.Events().Def(e.kind).radius + 1.0f;
+                if (e.kind == K::MeteorShower) rules = rules && static_cast<int>(e.pieces.size()) == r.meteors;
+                if (e.kind == K::CrystalSurge) rules = rules && e.pieces.size() >= 3;
+            }
+            if (all || base[static_cast<std::size_t>(b)].x == 0.0f) base[static_cast<std::size_t>(b)] = p;
+        }
+        const auto& f = found[static_cast<std::size_t>(b)];
+        std::printf("    %-18s room for meteors %d, crystals %d, a herd %d of 12 (e.g. --view %.0f,%.0f)\n", BiomeDisplayName(static_cast<Biome>(b)), f[0], f[1], f[2],
+                    base[static_cast<std::size_t>(b)].x, base[static_cast<std::size_t>(b)].y);
+    }
+    Check(rules, "every place found is dry open land of the player's biome, 900 to 1800 away, clear of the camp");
+    Check(placed * 10 >= tried * 7, "there is room most of the time (" + std::to_string(placed) + " of " + std::to_string(tried) + ")");
+
+    auto gold = [&] { return player.Items().gold; };
+    auto count = [&](ItemId id) { return player.Items().Count(id); };
+    auto begin = [&](K kind, Biome biome) {
+        s.MutableEvents().Reset(11);
+        s.DevTeleport(base[static_cast<std::size_t>(biome)], world);
+        s.DevStartEvent(kind, false, 0.0f, world);
+        run(0.1f);
+        return now.Is(kind, P::Active);
+    };
+
+    // Meteor Shower: nobody is hurt, the land stays as it was, every core pays once.
+    if (begin(K::MeteorShower, Biome::VerdantForest)) {
+        const Vector2 middle = now.at;
+        s.DevTeleport(middle, world);
+        std::vector<float> free;
+        for (const EventPiece& p : now.pieces) free.push_back(land.MoveFree(p.at));
+        const float hp = player.Hp();
+        bool clear = true;
+        int landed = 0;
+        for (float t = 0.0f; t < 70.0f && landed < 8; t += kStep) {
+            // The player keeps standing on the next one: it waits until they walk away.
+            for (const EventPiece& p : now.pieces) clear = clear && (p.state != EventPiece::State::Coming || p.timer > 1.2f || Distance(p.at, player.Position()) > 0.0f);
+            run(kStep * 0.5f);
+            landed = static_cast<int>(std::count_if(now.pieces.begin(), now.pieces.end(), [](const EventPiece& p) { return p.state >= EventPiece::State::Here; }));
+            if (std::fmod(t, 5.0f) < kStep) s.DevTeleport(Add(middle, {std::fmod(t, 10.0f) < 5.0f ? 900.0f : -900.0f, 0.0f}), world);
+        }
+        bool same = true;
+        for (std::size_t i = 0; i < free.size(); ++i) same = same && land.MoveFree(now.pieces[i].at) == free[i];
+        Check(landed == 8 && player.Hp() >= hp - 0.5f && same, "eight stones land one after another, hurt nobody and leave the ground walkable");
+        const int stone = count(ItemId::Stone), shards = count(ItemId::ElementalShard), g0 = gold();
+        const std::vector<EventPiece> cores = now.pieces;
+        for (std::size_t i = 0; i < 5; ++i) {
+            s.DevTeleport(cores[i].at, world);
+            run(0.7f);
+        }
+        Check(now.done && s.Events().Done(K::MeteorShower) == 1 && now.On() && now.phase == P::Active, "five cores complete it; the others still lie there");
+        {
+            const nlohmann::json save = s.CaptureSave(world);
+            GameSession other;
+            make(other, true);
+            std::string err;
+            const bool ok = other.RestoreSave(save, world, &err);
+            const WorldEvent& o = other.Events().Now();
+            Check(ok && o.Is(K::MeteorShower, P::Active) && o.done && o.progress == now.progress && o.pieces.size() == 8 && o.pieces[0].state == EventPiece::State::Taken &&
+                      std::fabs(o.left - now.left) < 0.1f && other.Events().Done(K::MeteorShower) == 1,
+                  "Save/Load: the same cores are taken, the reward is not paid twice " + err);
+        }
+        for (std::size_t i = 5; i < 8; ++i) {
+            s.DevTeleport(cores[i].at, world);
+            run(0.7f);
+        }
+        Check(count(ItemId::Stone) == stone + 7 * r.stone && gold() == g0 + r.starGold && count(ItemId::ElementalShard) >= shards + 1 && s.Events().Done(K::MeteorShower) == 1,
+              "seven cores of 4 Stone, a Star Core of 25 Gold and a Shard, counted once");
+        Check(now.phase == P::Ending, "with every core taken it is over early");
+        run(r.ending + 0.2f);
+        Check(!now.On() && s.Events().Rest() >= r.restMin - 1.0f, "then the clock rests");
+    } else {
+        Check(false, "a meteor shower starts in the Verdant Forest");
+    }
+
+    // Standing right where a stone wants to land: it waits.
+    if (begin(K::MeteorShower, Biome::VerdantForest)) {
+        s.DevTeleport(now.pieces[0].at, world);
+        run(8.0f);
+        Check(now.pieces[0].state == EventPiece::State::Waiting, "a stone never falls on the player: it waits until they step away");
+    }
+
+    // Ancient Crystal Surge.
+    s.MutableCelestials().DevForceRoll(1);
+    if (begin(K::CrystalSurge, Biome::VerdantForest)) {
+        auto cluster = [&](Crystal::State state) {
+            return static_cast<int>(std::count_if(s.Celestials().Crystals().begin(), s.Celestials().Crystals().end(),
+                                                  [&](const Crystal& c) { return c.cluster == now.cluster && c.state == state; }));
+        };
+        const int id = now.cluster, grown = cluster(Crystal::State::Dormant);
+        const auto one = std::find_if(s.Celestials().Crystals().begin(), s.Celestials().Crystals().end(), [&](const Crystal& c) { return c.cluster == id; });
+        Check(id >= 0 && grown >= 3 && grown <= r.crystals && one != s.Celestials().Crystals().end() && one->tier == 0, "a cluster of 3 or 4 small crystals grows (below level 25)");
+        const Vector2 at = one->position;
+        s.DevTeleport({at.x + 90.0f, at.y}, world);
+        run(6.0f);
+        Check(s.Bosses().CelestialCount() >= 1 && s.Bosses().CelestialCount() <= s.Celestials().Rules().clusterCap, "they wake like any crystal, two per cluster at most");
+        const nlohmann::json save = s.CaptureSave(world);
+        int unit = -1;
+        for (const Crystal& c : s.Celestials().Crystals()) {
+            if (c.cluster == id && c.state == Crystal::State::Awakened) unit = c.bossUnit;
+        }
+        s.DevDamageWild(unit, 1.0e7f, true);
+        run(0.1f);
+        Check(now.done && s.Events().Done(K::CrystalSurge) == 1 && now.phase == P::Ending, "defeating one of its Celestials completes it");
+        Check(cluster(Crystal::State::Dormant) == 0, "the crystals nobody touched go dark");
+        GameSession other;
+        make(other, true);
+        std::string err;
+        const bool ok = other.RestoreSave(save, world, &err);
+        const WorldEvent& o = other.Events().Now();
+        Check(ok && o.Is(K::CrystalSurge, P::Active) && o.cluster == id && !o.done && other.Bosses().CelestialCount() >= 1, "Save/Load: the Surge and its cluster come back " + err);
+        for (const Boss& b : s.Bosses().Bosses()) {
+            if (b.def >= 0) s.DevDamageWild(b.unit, 1.0e7f, true);
+        }
+        run(6.0f);
+    } else {
+        Check(false, "a Crystal Surge starts in the Verdant Forest");
+    }
+    s.MutableCelestials().DevForceRoll(-1);
+
+    // Wild Beast Migration, in every biome.
+    bool walked = true, stayed = true, left = true;
+    std::string where;
+    for (int b = 0; b < 6; ++b) {
+        if (!begin(K::BeastMigration, static_cast<Biome>(b))) {
+            where += std::string(" no herd in ") + BiomeDisplayName(static_cast<Biome>(b));
+            walked = false;
+            continue;
+        }
+        const Vector2 from = now.at;
+        const int size = now.herd;
+        float path = 0.0f, worst = 0.0f;
+        Vector2 was = from;
+        for (int k = 0; k < 40; ++k) {
+            s.DevTeleport(Add(now.at, {0.0f, 260.0f}), world);
+            run(0.5f);
+            path += Distance(now.at, was);
+            was = now.at;
+        }
+        for (const Unit& u : s.Units().Units()) {
+            if (u.alive && u.kind == UnitKind::Wild && u.wildState != WildState::Leaving) worst = std::max(worst, Distance(u.position, now.at));
+            if (u.alive && u.kind == UnitKind::Wild) stayed = stayed && (land.LiquidAt(u.position) != Terrain::Liquid::Lava || land.MoveFree(u.position) > -20.0f);
+        }
+        std::printf("    %-18s %d %s walked %.0f, farthest from the middle %.0f\n", BiomeDisplayName(static_cast<Biome>(b)), size, now.species.c_str(), path, worst);
+        walked = walked && size >= 3 && path > 250.0f && land.BiomeWeight(now.at, now.biome) > 0.4f;
+        stayed = stayed && worst < 520.0f;
+        left = left && now.done;
+        s.DevClearWildlife();
+        run(5.0f);
+    }
+    Check(walked, "a herd walks through its own biome in all six of them" + where);
+    Check(stayed, "its animals keep together");
+    Check(left && s.Events().Done(K::BeastMigration) >= 1, "fifteen seconds beside it complete it");
+    if (begin(K::BeastMigration, Biome::VerdantForest)) {
+        const int g0 = gold(), xp0 = player.Experience(), lv0 = player.Level(), size = now.herd;
+        s.DevTeleport(Add(now.at, {0.0f, 300.0f}), world);
+        run(10.0f);
+        const bool early = now.done;
+        int victim = -1;
+        for (const Unit& u : s.Units().Units()) {
+            if (u.alive && u.kind == UnitKind::Wild) victim = u.id;
+        }
+        const nlohmann::json save = s.CaptureSave(world);
+        run(9.0f);
+        Check(!early && now.done && gold() == g0 + r.herdGold && (player.Experience() > xp0 || player.Level() > lv0), "it pays 40 Gold and some EXP once");
+        s.DevDamageWild(victim, 1.0e7f, true);
+        run(1.0f);
+        Check(now.herd == size - 1, "an animal that was killed is gone from the herd");
+        s.MutableEvents().Finish();
+        run(0.2f);
+        Check(std::none_of(s.Wildlife().Nests().begin(), s.Wildlife().Nests().end(), [](const WildlifeSystem::Nest& n) { return n.herd && !n.retired; }) &&
+                  std::none_of(s.Wildlife().Nests().begin(), s.Wildlife().Nests().end(), [](const WildlifeSystem::Nest& n) { return n.herd && !n.respawns.empty(); }),
+              "when it is over the animals leave and nobody comes back");
+        GameSession other;
+        make(other, true);
+        std::string err;
+        const bool ok = other.RestoreSave(save, world, &err);
+        for (int i = 0; i < 30; ++i) other.Update(kStep, {}, world);
+        const WorldEvent& o = other.Events().Now();
+        Check(ok && o.Is(K::BeastMigration, P::Active) && o.herd == size && !o.done && o.progress > 8.0f, "Save/Load: the herd walks on where it was " + err);
+    }
+    s.DevClearWildlife();
+
+    // Elemental Storm: one biome, no harm, eight motes.
+    EnvironmentConfig skyConfig;
+    LoadEnvironmentConfig(Paths::Data("environment.json"), skyConfig);
+    EnvironmentSystem sky;
+    sky.SetConfig(skyConfig);
+    sky.Reset(4);
+    bool skies = true, freed = true;
+    for (int b = 0; b < 6; ++b) {
+        if (!begin(K::ElementalStorm, static_cast<Biome>(b))) {
+            skies = false;
+            continue;
+        }
+        std::array<float, 6> weights{};
+        weights[static_cast<std::size_t>(b)] = 1.0f;
+        const Weather storm = s.EventSky();
+        for (int i = 0; i < 400; ++i) {
+            sky.Hold(now.biome, storm);
+            sky.Update(1.0f, weights, true, true);
+            skies = skies && storm != Weather::Count && sky.WeatherOf(now.biome) == storm;
+        }
+        s.MutableEvents().Finish();
+        run(0.1f);
+        freed = freed && s.EventSky() == Weather::Count;
+        bool clears = false;
+        for (int i = 0; i < 1800 && !clears; ++i) {
+            sky.Update(1.0f, weights, true, true);
+            clears = sky.WeatherOf(static_cast<Biome>(b)) != storm;
+        }
+        freed = freed && clears;
+        run(5.0f);
+    }
+    Check(skies, "each biome gets its own storm sky");
+    Check(freed, "afterwards the sky goes its own way again");
+    if (begin(K::ElementalStorm, Biome::GoldenDunes)) {
+        const float hp = player.Hp();
+        const int g0 = gold(), sh0 = count(ItemId::ElementalShard);
+        int most = 0;
+        for (float t = 0.0f; t < 90.0f && !now.done; t += 0.25f) {
+            run(0.25f);
+            int here = 0;
+            Vector2 go{0.0f, 0.0f};
+            for (const EventPiece& p : now.pieces) {
+                if (p.state != EventPiece::State::Here) continue;
+                ++here;
+                go = p.Drift();
+            }
+            most = std::max(most, here);
+            if (here > 0 && std::fmod(t, 1.0f) < 0.1f) s.DevTeleport(go, world);
+        }
+        Check(now.done && most >= 1 && most <= 3 && gold() == g0 + r.stormGold && count(ItemId::ElementalShard) == sh0 + r.stormShards && player.Hp() >= hp - 0.5f,
+              "eight motes, three at a time at most, pay 2 Shards and 25 Gold; the storm hurts nobody");
+        run(5.0f);
+    } else {
+        Check(false, "an Elemental Storm starts in the Golden Dunes");
+    }
+
+    // The land never shifts under an event.
+    if (begin(K::ElementalStorm, Biome::VerdantForest)) {
+        const float interval = cfg.world.rotation.intervalSeconds;
+        s.DevSetRotationInterval(cfg.world.rotation.warningSeconds + 2.0f);
+        run(8.0f);
+        const bool waits = s.RotationPhase() == GameSession::ShiftPhase::Calm && now.On();
+        s.MutableEvents().Finish();
+        run(r.ending + 4.0f);
+        Check(waits && s.RotationPhase() == GameSession::ShiftPhase::Warning, "a Biome Shift waits for the event to end");
+        s.DevSetRotationInterval(interval);
+    }
+
+    // Damaged data costs the player nothing but the event.
+    {
+        nlohmann::json save = s.CaptureSave(world);
+        Check(save.contains("events"), "the save has the events entry");
+        const std::vector<nlohmann::json> bad = {"x", nlohmann::json::array(), {{"next", "soon"}}, {{"next", 10}, {"cool", 3}, {"done", {}}},
+                                                 {{"next", 10}, {"cool", nlohmann::json::object()}, {"done", nlohmann::json::object()}, {"active", {{"kind", "party"}}}}};
+        bool kept = true;
+        for (const nlohmann::json& b : bad) {
+            save["events"] = b;
+            GameSession other;
+            make(other, true);
+            std::string err;
+            kept = kept && other.RestoreSave(save, world, &err) && !other.Events().Now().On() && std::fabs(other.Events().Rest() - r.first) < 0.1f;
+        }
+        Check(kept, "a damaged entry starts the clock over, the rest of the save is kept");
+        save.erase("events");
+        GameSession other;
+        make(other, true);
+        std::string err;
+        Check(other.RestoreSave(save, world, &err) && !other.Events().Now().On(), "older saves without events load");
+        GameSession off;
+        make(off, false);
+        for (int i = 0; i < 60; ++i) off.Update(kStep, {}, world);
+        Check(!off.Events().Now().On() && off.BestiaryEntries().size() > 100, "switched off, the game and its Bestiary go on without it");
+        Check(begin(K::MeteorShower, Biome::VerdantForest), "a Meteor Shower to save");
+        save = s.CaptureSave(world);
+        const nlohmann::json done = save["events"]["done"];
+        const bool back = off.RestoreSave(save, world, &err);
+        const std::string was = done.dump(), stays = off.CaptureSave(world)["events"]["done"].dump();
+        Check(back && !off.Events().Now().On() && !done.empty() && was == stays,
+              "switched off (or its data file broken), the record of past events survives load and save (" + was + " / " + stays + ")" + err);
+    }
+}
+
 void TestBestiary(const PetDatabase& db) {
     std::printf("[Bestiary]\n");
     BossDatabase defs;
@@ -10156,6 +10583,96 @@ void TestVfxFoundation() {
     }
 }
 
+// Owner, 2026-12-27: nothing a Celestial does may sound like breaking crystal, only its element; and the ground it climbs out of
+// really breaks: it heaves, its middle goes up and lands on the rim, a pit stays open.
+void TestCelestialSounds() {
+    std::printf("[Celestials: the sound of their element, the ground they break]\n");
+    std::unordered_map<std::string, SkillSoundRecipe> bank;
+    for (auto list : {BossSoundRecipes(), GlacialSoundRecipes(), TidalSoundRecipes(), QuakeSoundRecipes(), MythicSoundRecipes(), BeastSoundRecipes()}) {
+        for (auto& r : list) bank.emplace(r.name, r);
+    }
+    BossDatabase defs;
+    defs.Append(Paths::Data("celestials.json"));
+    std::string missing, rings;
+    std::set<std::string> known, blasts;
+    const auto hear = [&](const std::string& name) {
+        if (!known.insert(name).second) return;
+        const auto it = bank.find(name);
+        if (it == bank.end()) {
+            missing += " " + name;
+            return;
+        }
+        for (int v = 0; v < std::max(1, it->second.variations); ++v) {
+            sfx::Rng rng(1234u + 77u * static_cast<std::uint32_t>(v));
+            const float ms = RingingMs(it->second.render(rng, v));
+            if (ms > 60.0f) rings += " " + name + "(" + std::to_string(static_cast<int>(ms)) + ")";
+        }
+    };
+    Check(bank.count("celestial/fizzle") == 1 && [&] { sfx::Rng rng(1234u); return RingingMs(bank.at("celestial/fizzle").render(rng, 0)) > 60.0f; }(), "the measure hears a crystal's chime");
+    for (const BossDef& d : defs.Bosses()) if (d.tier == BossTier::Celestial) hear(d.roarSound);
+    const std::size_t voices = known.size();
+    for (int b = 0; b < 6; ++b) {
+        const Biome biome = static_cast<Biome>(b);
+        EffectsSystem fx;
+        const Vector2 at{300.0f, 300.0f};
+        const auto drain = [&] { for (const SoundCue& c : fx.TakeSounds()) hear(c.name); };
+        for (StrikeLook look : {StrikeLook::CrystalSlash, StrikeLook::CrystalBurst, StrikeLook::CrystalSpire, StrikeLook::CrystalLane, StrikeLook::CrystalRing, StrikeLook::CrystalStar}) {
+            for (bool heavy : {false, true}) {
+                BossStrike s;
+                s.look = look;
+                s.position = at;
+                s.radius = 150.0f;
+                celestialvfx::Impact(fx, s, biome, heavy, "");
+                drain();
+            }
+        }
+        celestialvfx::Awaken(fx, at, 60.0f, biome);
+        celestialvfx::Ward(fx, at, 60.0f, biome);
+        celestialvfx::Blink(fx, at, 60.0f, biome);
+        celestialvfx::ShardBreak(fx, at, biome);
+        drain();
+        std::set<std::string> rise;
+        for (int i = 0; i < 180; ++i) {
+            celestialvfx::Rising(fx, at, 60.0f, biome, i / 60.0f, (i + 1) / 60.0f, 2.8f);
+            for (const SoundCue& c : fx.TakeSounds()) rise.insert(c.name), hear(c.name);
+        }
+        const celestialvfx::Sounds& own = celestialvfx::Sfx(biome);
+        if (rise.count(own.stir) == 0 || rise.count(own.breach) == 0) missing += " rise" + std::to_string(b);
+        blasts.insert(own.breach);
+        for (const char* n : {own.bolt, own.charge, own.heal, own.elite}) hear(n);
+    }
+    Check(missing.empty() && voices == 6 && blasts.size() == 6, "every sound of the Celestials exists, each element has its own voice and its own breaking out (" + std::to_string(known.size()) + " sounds" + missing + ")");
+    Check(rings.empty(), "no sound of a Celestial's rise or moves rings like crystal" + rings);
+
+    NovaScar scar;
+    ScarShape shape;
+    shape.broken = celestialvfx::kRiseRadius[2];
+    shape.reach = shape.broken * 1.5f;
+    scar.Build({0.0f, 0.0f}, 5.0f, shape, [](Vector2) { return true; });
+    const float swell = celestialvfx::kRiseSeconds[2] * celestialvfx::kBreachAt;
+    const ScarForce how{shape.broken / 211.2f, 1.0f, 1.0e6f, swell};
+    bool whole = true, heaved = false, thrown = false, smooth = true, sane = true;
+    int inPit = 0, left = 0;
+    for (const NovaScar::Plate& p : scar.plates) {
+        whole = whole && std::fabs(PoseNovaPlate(p, 0.0f, how).height) < 0.01f && PoseNovaPlate(p, 0.0f, how).size > 0.999f;
+        heaved = heaved || (p.u < 0.4f && PoseNovaPlate(p, swell * 0.98f, how).height > 15.0f);
+        NovaPlatePose before = PoseNovaPlate(p, 0.0f, how);
+        for (int i = 1; i <= 240; ++i) {
+            const NovaPlatePose q = PoseNovaPlate(p, i / 60.0f, how);
+            thrown = thrown || q.height > 60.0f;
+            smooth = smooth && std::fabs(q.height - before.height) < 26.0f;
+            sane = sane && std::isfinite(q.height + q.shift.x + q.shift.y + q.turn + q.tilt.x + q.tilt.y) && q.size > 0.5f;
+            before = q;
+        }
+        const float hole = shape.broken * 0.45f;
+        const Vector2 lies = math::Add(p.centre, PoseNovaPlate(p, 60.0f, how).shift);
+        if (math::Length(p.centre) < hole) ++inPit;
+        if (math::Length(lies) < hole) ++left;
+    }
+    Check(whole && heaved && thrown && smooth && sane, "a Celestial's ground heaves first, then goes up in pieces, without a jump");
+    Check(inPit >= 6 && left == 0, "the pieces land on the rim: a pit stays open (" + std::to_string(inPit) + " plates left it, " + std::to_string(left) + " fell back)");
+}
+
 // Every skill of the 30 Base Pets and the 18 Mythical Pets draws something, nothing it draws is broken, and all of it ends.
 // The 12 biome bosses (VFX overhaul, phase 5): every blow has a picture, it is sane, it ends, and it keeps the owner's rules.
 void TestBossEffects() {
@@ -10556,7 +11073,7 @@ void TestUiLayout() {
             proportional = proportional && std::fabs(s.width - ctx.S(1000.0f)) < 0.1f && std::fabs(s.height - ctx.S(660.0f)) < 0.1f;
             const Rectangle page = BestiaryScreen::PanelRect(ctx), cards = BestiaryScreen::GridView(ctx);
             std::vector<Rectangle> parts{cards, BestiaryScreen::SearchRect(ctx), BestiaryScreen::DetailRect(ctx), BestiaryScreen::CloseRect(ctx)};
-            for (int i = 0; i < BestiaryScreen::kGroups; ++i) parts.push_back(BestiaryScreen::GroupRect(ctx, i));
+            for (int i = 0; i <= BestiaryScreen::kGroups; ++i) parts.push_back(BestiaryScreen::GroupRect(ctx, i));
             book = book && inside(page, screen);
             for (std::size_t i = 0; i < parts.size(); ++i) {
                 book = book && inside(parts[i], page);
@@ -10801,11 +11318,17 @@ int main() {
         TestPetEffects(db);
         TestBossEffects();
         TestCelestialEffects();
+        TestCelestialSounds();
         std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
         return g_failures == 0 ? 0 : 1;
     }
     if (const char* only = std::getenv("ELYMON_TEST_ONLY"); only != nullptr && std::string(only) == "bestiary") {
         TestBestiary(db);
+        std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
+        return g_failures == 0 ? 0 : 1;
+    }
+    if (const char* only = std::getenv("ELYMON_TEST_ONLY"); only != nullptr && std::string(only) == "events") {
+        TestWorldEvents(db);
         std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
         return g_failures == 0 ? 0 : 1;
     }
@@ -10872,6 +11395,7 @@ int main() {
     if (mine()) TestCoastBosses(db);
     if (mine()) TestInfernoBosses(db);
     if (mine()) TestCelestialCrystals(db);
+    if (mine()) TestCelestialSounds();
     if (mine()) TestBossBuffs(db);
     if (mine()) TestPlayerArmor(db);
     if (mine()) TestWeapons(db);
@@ -10885,6 +11409,7 @@ int main() {
     if (mine()) TestLavaCrossing(db);
     if (mine()) TestUiLayout();
     if (mine()) TestBestiary(db);
+    if (mine()) TestWorldEvents(db);
     std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

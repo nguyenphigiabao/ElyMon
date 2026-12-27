@@ -89,6 +89,7 @@ struct Unit {
     float alert = 0.0f;           // 1 -> 0: "!" above a startled / angry animal
     int generation = 0;           // new animal in this slot (renderer resets its springs)
     int nest = -1;                // WildlifeSystem nest (-1 = none / dev spawn)
+    bool herdLeader = false;      // the rare golden animal at the head of a migration: looks only, same numbers
     float fade = 1.0f;            // 0..1 drawn opacity (spawning in / leaving after a biome shift)
     float seenHit = -1000.0f;     // newest hit the AI has already reacted to
     float tired = 0.0f;           // seconds spent running (flee bursts slow down)

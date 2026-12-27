@@ -420,11 +420,11 @@ void BossBrain::BeginCelestialMove(BossSystem& s, Boss& b, int slot, const BossM
                 }
                 break;
         }
-        ctx.effects->Sound("celestial/elite", origin, 5, 1.0f);
+        ctx.effects->Sound(celestialvfx::Sfx(d.biome).elite, origin, 5, celestialvfx::Sfx(d.biome).level);
         ctx.effects->Shake(0.25f);
     }
     StartCooldown(b, d, m.id, b.enraged ? 0.8f : 1.0f);
-    ctx.effects->Sound("celestial/charge", origin, 4, 0.8f, 0.1f);
+    ctx.effects->Sound(celestialvfx::Sfx(d.biome).charge, origin, 4, 0.8f * celestialvfx::Sfx(d.biome).level, 0.1f);
     s.SetState(b, BossState::Windup, last);
 }
 
@@ -460,7 +460,7 @@ void BossBrain::CelestialRelease(BossSystem& s, Boss& b, int slot, const Ctx& ct
             s.shots_.push_back(shot);
         }
         celestialvfx::Element(fx, Add(u->position, Scale(FromAngle(base), u->radius)), 26.0f, d.biome, 5);
-        fx.Sound("celestial/shard_throw", u->position, 4, 0.9f, 0.05f);
+        fx.Sound(celestialvfx::Sfx(d.biome).bolt, u->position, 4, 0.8f * celestialvfx::Sfx(d.biome).level, 0.05f);
     } else if (m->kind == "heal") {
         // A blessing: every Celestial nearby (itself included) mends and gains a crystal shield.
         for (Boss& o : s.bosses_) {
@@ -474,7 +474,7 @@ void BossBrain::CelestialRelease(BossSystem& s, Boss& b, int slot, const Ctx& ct
             celestialvfx::Heal(fx, ou->position, od->artRadius, od->biome);
             fx.Text({ou->position.x, ou->position.y - ou->radius - 50.0f}, "+" + std::to_string(static_cast<int>(amount)), Color{170, 255, 150, 255}, 24.0f, 1.2f);
         }
-        fx.Sound("celestial/heal", u->position, 4, 1.0f);
+        fx.Sound(celestialvfx::Sfx(d.biome).heal, u->position, 4, 0.8f * celestialvfx::Sfx(d.biome).level);
     } else if (m->kind == "shield") {
         u->status.Apply(StatusType::Shield, 6.0f, u->maxHp * m->duration);
         b.heal = 1.0f;

@@ -10,6 +10,8 @@
 #include "render/NovaScar.h"
 #include "render/WorldRenderer.h"
 #include "rlgl.h"
+#include "systems/CelestialSystem.h"
+#include "systems/CelestialVfx.h"
 #include "systems/WeaponVfx.h"
 
 namespace elymon {
@@ -131,6 +133,7 @@ void WorldRenderer::DrawScars(const World& world, const RenderScene& scene, floa
         }
     }
     if (scene.session == nullptr) return;
+    DrawCrystalScars(*scene.session, land, time, weather);
     const GameSession::NovaBlast& n = scene.session->LastNova();
     if (n.age >= kNovaScarLife || !n.ground) return;
     const float R = GetWeaponDef(WeaponKind::StarfallGlaive).chargedAoe;
@@ -148,11 +151,62 @@ void WorldRenderer::DrawScars(const World& world, const RenderScene& scene, floa
     openScars_.push_back({n.at, n.at, look.broken, NovaScarOpen(n.age) * Seg(n.age, 0.0f, 0.05f), 0.0f, 0.0f, false});
 }
 
+// Celestial crystals (2026-12-27): the ground bursts under a crystal that breaks open, heaves and tears where its Celestial
+// climbs out, and stays broken until the biome shifts. Read from the crystals themselves: no VFX budget can close them.
+void WorldRenderer::DrawCrystalScars(const GameSession& session, const Terrain& land, float time, const GroundWeather& weather) {
+    constexpr float kStays = 1.0e6f;
+    static constexpr float kDetail[4] = {0.5f, 0.75f, 1.0f, 1.0f};
+    const int quality = static_cast<int>(gfx_.quality);
+    std::vector<NovaScar> seen;
+    const auto draw = [&](Vector2 at, float broken, float seed, float age, float swell, Biome biome) {
+        const float reach = broken * 1.6f;
+        if (!RectsOverlap(view_, {at.x - reach, at.y - reach, reach * 2.0f, reach * 2.0f})) return;
+        const auto known = std::find_if(crystalScars_.begin(), crystalScars_.end(), [&](const NovaScar& s) { return s.seed == seed && s.at.x == at.x && s.at.y == at.y; });
+        if (known != crystalScars_.end()) {
+            seen.push_back(std::move(*known));
+            crystalScars_.erase(known);
+        } else {
+            ScarShape shape;
+            shape.broken = broken;
+            shape.reach = broken * 1.5f;
+            shape.plates = std::clamp(static_cast<int>(broken * broken / 330.0f * kDetail[quality]), 14, 72);
+            shape.cracks = std::clamp(static_cast<int>((4.0f + broken / 24.0f) * kDetail[quality]), 3, 11);
+            seen.emplace_back();
+            seen.back().Build(at, seed, shape, [&](Vector2 p) { return !land.Valid() || (land.MoveFree(p) > 0.0f && (land.Water(p) <= 0.0f || land.LiquidAt(p) == Terrain::Liquid::Ice)); });
+        }
+        const celestialvfx::Tint tint = celestialvfx::Of(biome);
+        const float after = age - swell;
+        ScarLook look;
+        look.age = age;
+        look.broken = broken;
+        look.how = {broken / 211.2f, swell > 0.0f ? 1.0f : 0.8f, kStays, swell};
+        look.light = tint.mid;
+        look.lightHot = tint.light;
+        // Its element glows up through the seams while it pushes, flares as it breaks out, and dies down.
+        look.heat = after < 0.0f ? 0.75f * Seg(age, 0.0f, swell) * (0.85f + 0.15f * std::sin(age * 23.0f)) : 0.9f * std::exp(-after / 0.6f) + 0.45f * std::exp(-after / 3.0f);
+        look.soil = land.Valid() ? SoilAt(land, at) : Color{126, 90, 60, 255};
+        look.fill = Seg(after, 0.9f, 2.6f);
+        DrawScar(seen.back(), look, time, weather);
+        openScars_.push_back({at, at, broken * 0.95f, swell > 0.0f ? Seg(age, 0.0f, swell) : Seg(age, 0.0f, 0.05f), 0.0f, 0.0f, false});
+    };
+    for (const Crystal& c : session.Celestials().Crystals()) {
+        if (c.state != Crystal::State::Awakened && c.state != Crystal::State::Defeated) continue;
+        const auto tier = static_cast<std::size_t>(std::clamp(c.tier, 0, 2));
+        const float age = c.state == Crystal::State::Awakened ? c.timer : 99.0f;  // the timer restarts on defeat
+        draw(c.position, celestialvfx::kCraterRadius[tier], c.seed + 1.7f, age, 0.0f, c.biome);
+        if (c.rise.x != 0.0f || c.rise.y != 0.0f) {
+            draw(c.rise, celestialvfx::kRiseRadius[tier], c.seed + 9.0f, age, celestialvfx::kRiseSeconds[tier] * celestialvfx::kBreachAt, c.biome);
+        }
+    }
+    crystalScars_ = std::move(seen);
+}
+
 void WorldRenderer::DrawScar(const NovaScar& scar, const ScarLook& look, float time, const GroundWeather& weather) const {
     const float age = look.age, R = look.broken / kNovaBroken;
     const float k = Clamp(look.how.scale * 1.25f, 0.42f, 1.0f);  // walls and shadows of smaller breaks
     const float open = NovaScarOpen(age, look.how.life);
-    const float grown = EaseOut(Seg(age, 0.0f, 0.26f));
+    const float swell = look.how.swell;
+    const float grown = swell > 0.0f ? 0.7f * Seg(age, 0.0f, swell) + 0.3f * EaseOut(Seg(age, swell, swell + 0.2f)) : EaseOut(Seg(age, 0.0f, 0.26f));
     const float there = std::min(1.0f, open * 2.5f);  // closing cracks narrow first, then fade
     const float heat = open * look.heat * (0.92f + 0.08f * std::sin(time * 5.0f));
     const float coat = static_cast<float>(look.coat.a) / 255.0f;
@@ -196,7 +250,8 @@ void WorldRenderer::DrawScar(const NovaScar& scar, const ScarLook& look, float t
     // 2. The hole: every plate leaves its own shape behind, lit from below, deepest in the middle.
     const float dug = open * Seg(age, 0.0f, 0.05f);
     for (const NovaScar::Plate& p : scar.plates) {
-        const Color floor = gfx::Mix(gfx::Mix(kDeep, soilDark, 0.2f + 0.5f * p.u), ember, std::min(0.85f, heat * (0.95f - 0.6f * p.u)));
+        const Color pit = gfx::Mix(gfx::Mix(kDeep, soilDark, 0.2f + 0.5f * p.u), gfx::Mix(soilDark, soil, 0.25f + 0.35f * p.r[1]), 0.8f * look.fill);
+        const Color floor = gfx::Mix(pit, ember, std::min(0.85f, heat * (0.95f - 0.6f * p.u)));
         Fill(p.poly, {0.0f, 0.0f}, gfx::WithAlpha(floor, dug));
     }
     for (const NovaScar::Edge& e : scar.rim) {  // the wall of the ground that held, seen at the far side

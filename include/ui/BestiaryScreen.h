@@ -30,6 +30,7 @@ public:
 
     void StartRun(const GameSession& session);  // a run begins or is loaded: what it knows already is not new
     void Open(BestiaryGroup group);
+    void OpenEvents() { events_ = true; }  // the World Events page
     void Search(const std::string& text) { query_ = text; }
     bool Typing() const { return typing_; }  // the search box has the keyboard
     bool IsNew(const BestiaryEntry& entry) const;  // found, its page not opened yet
@@ -38,7 +39,7 @@ public:
 
     // Layout: drawing and clicking share these.
     static Rectangle PanelRect(const ui::Context& ctx);
-    static Rectangle GroupRect(const ui::Context& ctx, int group);
+    static Rectangle GroupRect(const ui::Context& ctx, int group);  // kGroups = World Events, under the others
     static Rectangle SearchRect(const ui::Context& ctx);
     static Rectangle GridView(const ui::Context& ctx);
     static Rectangle CardRect(const ui::Context& ctx, int index, float scroll);
@@ -58,11 +59,14 @@ private:
     static Portrait Paint(const BestiaryEntry& e, const GameSession& session, const AssetManager& assets, WorldRenderer& renderer);
     void PaintNext(const std::vector<BestiaryEntry>& all, const GameSession& session, const AssetManager& assets, WorldRenderer& renderer);
     void DrawFigure(const AssetManager& assets, const BestiaryEntry& e, Vector2 center, float radius, float time) const;
-    void DrawGroups(ui::Context& ctx, const std::vector<BestiaryEntry>& all);
+    void DrawGroups(ui::Context& ctx, const std::vector<BestiaryEntry>& all, const GameSession& session);
+    bool GroupButton(ui::Context& ctx, int index, const char* name, int found, int total, bool current);  // clicked
+    void DrawEvents(ui::Context& ctx, const GameSession& session) const;
     void DrawCard(ui::Context& ctx, const AssetManager& assets, const BestiaryEntry& e, Rectangle r, bool hovered) const;
     void DrawDetail(ui::Context& ctx, const AssetManager& assets, const GameSession& session, const BestiaryEntry* e) const;
 
     BestiaryGroup group_ = BestiaryGroup::BasePets;
+    bool events_ = false;  // the World Events page instead of a group
     Key selected_;
     std::set<Key> viewed_;
     std::string query_;
@@ -70,7 +74,7 @@ private:
     std::string list_;  // the group or search the grid showed last
     ui::Scroll scroll_;
     std::map<std::string, Portrait> portraits_;  // by art, painted once
-    std::array<float, kGroups> groupAnim_{};
+    std::array<float, kGroups + 1> groupAnim_{};
     ui::ButtonAnim close_;
 };
 

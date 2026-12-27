@@ -193,7 +193,7 @@ void WildlifeSystem::BuildNests(const World& world, const BiomeAssignment& assig
             if (!s.enabled || !s.LivesIn(biome)) continue;
             // Nests of this species already living in this region (kept across a shift) count.
             int existing = 0;
-            for (const Nest& n : nests_) existing += (!n.retired && !n.sea && n.region == r && n.species == static_cast<int>(si)) ? 1 : 0;
+            for (const Nest& n : nests_) existing += (!n.retired && !n.sea && !n.herd && n.region == r && n.species == static_cast<int>(si)) ? 1 : 0;
             const int count = std::max(1, static_cast<int>(std::lround(static_cast<float>(s.perRegion) * scale)));
             for (int i = existing; i < count; ++i) {
                 Nest n;
@@ -259,6 +259,66 @@ int WildlifeSystem::Spawn(int species, Vector2 at, UnitSystem& units, int nest) 
     return units.AddUnit(u);
 }
 
+WildlifeSystem::Nest* WildlifeSystem::Herd() {
+    for (Nest& n : nests_) {
+        if (n.herd && !n.retired) return &n;
+    }
+    return nullptr;
+}
+
+void WildlifeSystem::StartHerd(const World& world, const std::string& species, int count, bool leader, Vector2 at, int region, UnitSystem& units) {
+    EndHerd();
+    const WildSpecies* s = Species(SpeciesIndex(species));
+    if (s == nullptr) return;
+    Nest n;
+    n.species = SpeciesIndex(species);
+    n.region = region;
+    n.center = at;
+    n.size = count;
+    n.herd = true;
+    nests_.push_back(n);
+    const int index = static_cast<int>(nests_.size()) - 1;
+    for (int i = 0; i < count; ++i) {
+        Vector2 p;
+        if (!MemberSpot(world, nests_.back(), *s, p)) continue;
+        const int id = Spawn(n.species, p, units, index);
+        units.Get(id)->herdLeader = leader && i == 0;
+        nests_.back().members.push_back(id);
+    }
+}
+
+void WildlifeSystem::MoveHerd(Vector2 centre, UnitSystem& units) {
+    Nest* n = Herd();
+    if (n == nullptr) return;
+    const Vector2 step = Sub(centre, n->center);
+    n->center = centre;
+    for (int id : n->members) {
+        Unit* u = units.Get(id);
+        if (u == nullptr || !u->alive) continue;
+        u->home = centre;
+        if (u->dormant) u->position = Add(u->position, step);  // nobody is near enough to see it walk
+    }
+}
+
+int WildlifeSystem::HerdLeft(const UnitSystem& units, bool* leader) const {
+    int left = 0;
+    if (leader != nullptr) *leader = false;
+    for (const Nest& n : nests_) {
+        if (!n.herd || n.retired) continue;
+        for (int id : n.members) {
+            const Unit* u = units.Get(id);
+            if (u == nullptr || !u->alive) continue;
+            ++left;
+            if (leader != nullptr && u->herdLeader) *leader = true;
+        }
+    }
+    return left;
+}
+
+void WildlifeSystem::EndHerd() {
+    if (Nest* n = Herd()) n->retired = true;  // Think and Update see to the rest
+}
+
 void WildlifeSystem::OnDeath(const UnitSystem::Death& death, UnitSystem& units) {
     Unit* u = units.Get(death.id);
     if (u == nullptr || u->kind != UnitKind::Wild) return;
@@ -267,7 +327,7 @@ void WildlifeSystem::OnDeath(const UnitSystem::Death& death, UnitSystem& units) 
     if (u->nest < 0 || u->nest >= static_cast<int>(nests_.size())) return;
     Nest& n = nests_[static_cast<std::size_t>(u->nest)];
     n.members.erase(std::remove(n.members.begin(), n.members.end(), death.id), n.members.end());
-    if (const WildSpecies* s = Species(n.species); s != nullptr && !n.retired) n.respawns.push_back(s->respawn);
+    if (const WildSpecies* s = Species(n.species); s != nullptr && !n.retired && !n.herd) n.respawns.push_back(s->respawn);
 }
 
 void WildlifeSystem::OnTamed(int unitId, UnitSystem& units) {
@@ -282,7 +342,7 @@ void WildlifeSystem::OnTamed(int unitId, UnitSystem& units) {
     if (u->nest < 0 || u->nest >= static_cast<int>(nests_.size())) return;
     Nest& n = nests_[static_cast<std::size_t>(u->nest)];
     n.members.erase(std::remove(n.members.begin(), n.members.end(), unitId), n.members.end());
-    if (const WildSpecies* s = Species(n.species); s != nullptr && !n.retired) n.respawns.push_back(s->respawn);
+    if (const WildSpecies* s = Species(n.species); s != nullptr && !n.retired && !n.herd) n.respawns.push_back(s->respawn);
 }
 
 void WildlifeSystem::OnShiftEnd(const World& world, UnitSystem& units, Vector2 player) {
@@ -735,7 +795,14 @@ void WildlifeSystem::Think(Unit& u, const WildSpecies& s, float dt, const Contex
                 const float r = Roll();
                 const Terrain& land = ctx.world->GetTerrain();
                 const bool atSea = u.nest >= 0 && nests_[static_cast<std::size_t>(u.nest)].sea;
-                if (bonding) {
+                const bool herd = u.nest >= 0 && nests_[static_cast<std::size_t>(u.nest)].herd;
+                if (herd && !bonding) {
+                    // On the move: each keeps its own place round the middle, a few steps and a short stop at a time.
+                    const float a = 2.4f * static_cast<float>(u.id);
+                    u.goal = Add(u.home, Scale(FromAngle(a), 50.0f + 45.0f * std::fabs(std::sin(a * 3.7f)) + 2.2f * u.radius));
+                    u.wildState = WildState::Wander;
+                    u.stateTimer = 2.5f;
+                } else if (bonding) {
                     // Being fed: it waits by the player for the next bite instead of wandering out of reach
                     // (Phase 4H QA: a fed fox walked off mid-bond and its trust ran out).
                     u.wildState = WildState::Idle;
@@ -767,7 +834,8 @@ void WildlifeSystem::Think(Unit& u, const WildSpecies& s, float dt, const Contex
             const Vector2 to = Sub(u.goal, u.position);
             if (LengthSq(to) < 24.0f * 24.0f || u.stateTimer <= 0.0f) {
                 u.wildState = WildState::Idle;
-                u.stateTimer = u.nest >= 0 && nests_[static_cast<std::size_t>(u.nest)].sea ? Rand(rng_, 0.1f, 0.8f) : Rand(rng_, 1.0f, 4.0f);
+                const bool restless = u.nest >= 0 && (nests_[static_cast<std::size_t>(u.nest)].sea || nests_[static_cast<std::size_t>(u.nest)].herd);
+                u.stateTimer = restless ? Rand(rng_, 0.1f, 0.8f) : Rand(rng_, 1.0f, 4.0f);
                 break;
             }
             Move(u, s, Normalize(to), s.speed, dt, ctx, s.behavior == WildBehavior::Aggressive);

@@ -30,6 +30,8 @@
 #include "systems/BossSystem.h"
 #include "systems/CelestialSystem.h"
 #include "systems/WildlifeSystem.h"
+#include "systems/WorldEventSystem.h"
+#include "systems/EnvironmentSystem.h"
 #include "world/CollisionSystem.h"
 
 namespace elymon {
@@ -108,6 +110,17 @@ public:
     std::vector<BestiaryEntry> BestiaryEntries() const;
     // The lines of its page (label, text): only what the state of the entry allows to tell.
     std::vector<std::pair<std::string, std::string>> BestiaryFacts(const BestiaryEntry& entry) const;
+
+    // --- Dynamic World Events (2026-12-27, src/core/EventActions.cpp, docs/BESTIARY_WORLD_EVENTS_PLAN.md) ---
+    bool LoadEvents(const std::string& path) { return events_.Load(path); }  // before StartNewRun; not loaded = no events
+    const WorldEventSystem& Events() const { return events_; }
+    WorldEventSystem& MutableEvents() { return events_; }  // tests
+    // The sky an Elemental Storm holds over its biome (Weather::Count: none). Game hands it to the EnvironmentSystem.
+    Weather EventSky() const;
+    // A place for an event of `kind`, in the biome the player stands in. False: none among `tries` random spots.
+    bool FindEventSpot(const World& world, WorldEventKind kind, int tries, WorldEvent& out, float distance = 0.0f);
+    // Dev: this event right now, near the player; warn = with its warning first.
+    void DevStartEvent(WorldEventKind kind, bool warn, float distance, World& world);  // distance 0 = the usual one
 
     // --- NPCs & Quests (2026-12-16, src/core/NpcActions.cpp, docs/NPC_QUEST_DESIGN.md) ---
     static constexpr float kNpcTalkRange = 175.0f;   // player edge to the NPC: "E - Talk"
@@ -806,6 +819,18 @@ private:
     int rotationIndex_ = 0;
     bool rotationPaused_ = false;
     // Bestiary
+    WorldEventSystem events_;
+    int eventSearch_ = 0;            // spots tried for the event that is due
+    float herdTurn_ = 0.0f;          // seconds until the herd looks where it goes
+    float eventAir_ = 0.0f, eventBolt_ = 4.0f;  // the storm's own effects
+    void UpdateEvents(float dt, World& world);
+    void StartEvent(World& world);
+    void UpdateMeteors(float dt);
+    void UpdateHerd(float dt, const World& world);
+    void UpdateStorm(float dt, const World& world);
+    void CompleteEvent(const std::string& reward);
+    void EventReward(Vector2 at, int gold, int shards, int stone);
+    void RestoreEvent(World& world);  // a loaded event picks up where it was
     Bestiary bestiary_;
     float bestiaryScan_ = 0.0f;
     bool Tamed(const WildSpecies& species) const;
