@@ -123,8 +123,6 @@ GameSession::OwnedPetRecord RecordFromJson(const json& e, const PetDatabase* db,
     rec.id = Str(e, "id");
     if (rec.id == "gray_wolf") rec.id = "jaguar";  // 2026-12-07: the owner replaced the Gray Wolf with the Jaguar
     Require(db != nullptr && db->Pet(rec.id) != nullptr, "unknown pet '" + rec.id + "'");
-    const bool form = db->Pet(rec.id)->IsMythicalForm();  // a Mythical form is filed under its Base Pet
-    rec.id = db->SpeciesKey(rec.id);
     rec.level = Int(e, "level");
     Require(rec.level >= 1 && rec.level <= rules.maxLevel, "pet level out of range");
     rec.experience = std::max(0, Int(e, "experience"));
@@ -158,7 +156,7 @@ GameSession::OwnedPetRecord RecordFromJson(const json& e, const PetDatabase* db,
         Require(v == "basic" || v == "awakened" || v == "mythical", "unknown pet evolution '" + v + "'");
         rec.evolution = v == "basic" ? EvolutionStage::Basic : v == "mythical" ? EvolutionStage::Mythical : EvolutionStage::Awakened;
     }
-    if (form) rec.evolution = EvolutionStage::Mythical;
+    if (db->Pet(rec.id)->IsMythicalForm()) rec.evolution = EvolutionStage::Mythical;
     // 2026-12-22: shop pets used to join at Lv 1; ones bought back then catch up, healed. Spent ranks stay.
     if (rec.origin == PetOrigin::Purchased && rec.level < GameSession::kShopPetLevel) {
         rec.level = GameSession::kShopPetLevel;
@@ -169,6 +167,14 @@ GameSession::OwnedPetRecord RecordFromJson(const json& e, const PetDatabase* db,
         rec.hp = grown.MaxHp();
     }
     return rec;
+}
+
+// Up to 1.0.2 a Mythical was its Base Pet's record marked "mythical" (it had evolved out of it). Now both are pets:
+// the Mythical with that record's level, EXP and ranks, and the Base Pet back beside it, rested. Empty = not such a record.
+std::string OldMythicalId(const GameSession::OwnedPetRecord& rec, const PetDatabase& db) {
+    const PetData* base = db.Pet(rec.id);
+    if (rec.evolution != EvolutionStage::Mythical || base == nullptr || base->IsMythicalForm()) return {};
+    return db.Pet(base->mythicalId) != nullptr ? base->mythicalId : std::string();
 }
 
 bool InBounds(const World& world, Vector2 p) {
@@ -492,6 +498,7 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
         const json& q = Field(data, "pet");
         if (!q.is_null()) {
             active = RecordFromJson(q, petDb_, config_.pets, PetOrigin::Starter);
+            if (const std::string form = OldMythicalId(active, *petDb_); !form.empty()) active.id = form;
             petId = active.id;
         }
 
@@ -503,6 +510,17 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
                 // Before v4 the first entry is the starter (4E always listed it first), the rest were tamed.
                 OwnedPetRecord rec = RecordFromJson(e, petDb_, config_.pets,
                                                     collection.empty() ? PetOrigin::Starter : PetOrigin::Tamed);
+                if (const std::string form = OldMythicalId(rec, *petDb_); !form.empty()) {
+                    Require(seenPets.insert(form).second, "duplicate pet in collection: " + form);
+                    collection.push_back(rec);
+                    collection.back().id = form;
+                    rec.knockedOutFor = 0.0f;
+                    rec.cooldowns = rec.cooldownTotals = {};
+                    rec.evolution = EvolutionStage::Awakened;
+                    Pet rested;
+                    rested.Init(petDb_->Pet(rec.id), config_.pets, rec.level);
+                    rec.hp = rested.MaxHp();
+                }
                 Require(seenPets.insert(rec.id).second, "duplicate pet in collection: " + rec.id);
                 collection.push_back(std::move(rec));
             }

@@ -1918,16 +1918,16 @@ void TestMythicPets(const PetDatabase& db) {
                                 {"thunderbird", "golden_eagle"}, {"raiju", "cheetah"}, {"storm_pegasus", "peregrine_falcon"},
                                 {"behemoth", "elephant"}, {"world_turtle", "pangolin"}, {"gargoyle", "rhinoceros"},
                                 {"hydra", "cobra"}, {"basilisk", "komodo_dragon"}, {"manticore", "scorpion"}};
-    // 1. Data: each form evolves from its Base Pet, shares its tag (one species), is Magma or Glacial, drawn
+    // 1. Data: each Mythical belongs to the element of its Base Pet, is a pet of its own (own tag), is Magma or Glacial, drawn
     //    bigger, with six skills of its own that all run the Mythical effects ("m_" / "g_" fx) and have an icon.
     for (const auto& pair : forms) {
         const PetData* form = db.Pet(pair[0]);
         const PetData* base = db.Pet(pair[1]);
         Check(form != nullptr && base != nullptr, std::string(pair[0]) + " and its Base Pet are loaded");
         if (form == nullptr || base == nullptr) continue;
-        Check(form->IsMythicalForm() && form->evolvesFrom == base->id && db.EvolvedForm(*base) == form &&
-                  db.SpeciesKey(form->id) == base->id && form->tag == base->tag && !base->IsMythicalForm(),
-              std::string(pair[0]) + " evolves from " + pair[1] + ", one species (same tag, collection key = the base)");
+        Check(form->IsMythicalForm() && form->evolvesFrom == base->id && base->mythicalId == form->id && !base->IsMythicalForm() &&
+                  db.BaseElement(*form) == base->element && db.MythicalsOf(base->element).size() == 3 && form->tag != base->tag,
+              std::string(pair[0]) + " is one of the three Mythicals " + ElementName(base->element) + " pets unlock, with a tag of its own");
         const bool glacial = vfx::IsGlacialPet(form->id);
         const bool tidal = vfx::IsTidalPet(form->id);
         const bool thunder = vfx::IsThunderPet(form->id);
@@ -2007,66 +2007,122 @@ void TestMythicPets(const PetDatabase& db) {
         session.Init(cfg, eq, &db, world, nullptr);
         session.StartNewRun(world, "red_fox", "Evolver");
         session.DevClearWildlife();
-        session.DevOwnPet("otter", 3);
+        session.OwnPet("otter", 3);
+        using B = PetSwapBlock;
         session.DevSetPetLevel(39);
         Run(session, world, {}, 0.5f);
-        Check(session.ActivePet().Data()->id == "red_fox", "Lv 39: still a Red Fox");
-        // Collection, Mythical tab: a form not awakened yet cannot be equipped (it would bring the Base Pet).
-        Check(session.CanEquipPet("phoenix") == PetSwapBlock::NotEvolved && session.EquipPet("phoenix", world) == PetSwapBlock::NotEvolved &&
-                  session.ActivePet().Data()->id == "red_fox",
-              "Lv 39: the Phoenix is locked in the collection (NotEvolved), equipping it changes nothing");
-        Check(session.PetSwapMessage(PetSwapBlock::NotEvolved, "phoenix") == "Phoenix awakens when Red Fox reaches Lv 40.",
-              "...the reason names the Base Pet and the level: " + session.PetSwapMessage(PetSwapBlock::NotEvolved, "phoenix"));
-        Check(session.CanEquipPet("magma_chimera") == PetSwapBlock::NotOwned, "a Mythical form of a species not bonded is not owned");
-        std::array<int, kSkillSlotCount> ranks{};
-        for (int i = 0; i < kSkillSlotCount; ++i) ranks[i] = session.ActivePet().SkillRank(static_cast<SkillSlot>(i));
-        const std::size_t owned = session.PetCollection().size();
+        GameSession::MythicPicks picks = session.MythicalPicks(Element::Fire);
+        Check(picks.ready == 0 && picks.owned == 0 && picks.nextPet == "red_fox" && picks.nextLevel == 39 &&
+                  session.CanEquipPet("phoenix") == B::MythicLocked && session.EquipPet("phoenix", world) == B::MythicLocked &&
+                  !session.UnlockMythical("phoenix", world) && !session.OwnsPetSpecies("phoenix"),
+              "Lv 39: no pick yet, every Magma pet is locked");
+        Check(session.PetSwapMessage(B::MythicLocked, "phoenix") == "Raise any Fire pet to Lv 40 to unlock Phoenix.",
+              "...the reason names the element, not one pet: " + session.PetSwapMessage(B::MythicLocked, "phoenix"));
+        std::size_t owned = session.PetCollection().size();
         session.DevAddPetLevels(1);
         Run(session, world, {}, 0.5f);
-        const Pet& pet = session.ActivePet();
-        bool sameRanks = true;
-        for (int i = 0; i < kSkillSlotCount; ++i) sameRanks = sameRanks && pet.SkillRank(static_cast<SkillSlot>(i)) == ranks[i];
-        Check(pet.Data()->id == "phoenix" && pet.Level() == 40 && sameRanks && pet.Hp() >= pet.MaxHp() - 0.5f,
-              "Lv 40: the Red Fox evolves into the Phoenix, keeps its level and ranks, full HP");
-        const GameSession::OwnedPetRecord* r = session.PetRecord("red_fox");
-        Check(r != nullptr && r->evolution == EvolutionStage::Mythical && session.PetCollection().size() == owned &&
-                  session.IsActivePetSpecies("red_fox") && session.IsActivePetSpecies("phoenix"),
-              "...one record for the species, marked Mythical");
-        Check(session.EquipPet("red_fox", world) == PetSwapBlock::AlreadyActive, "equipping the base of the active form is refused as already active");
-        Check(session.CanEquipPet("phoenix") == PetSwapBlock::AlreadyActive, "Mythical tab: the awakened Phoenix is the pet by your side");
-        {
-            const GameSession::OwnedPetRecord* rec = session.PetRecord("phoenix");
-            const Pet asFox = rec != nullptr ? session.BuildPet(*rec, db.Pet("red_fox")) : Pet{};
-            Check(rec != nullptr && asFox.Valid() && asFox.Data()->id == "red_fox" && asFox.Level() == 40,
-                  "BuildPet with a form shows the record in that form (Pet Test lists)");
+        picks = session.MythicalPicks(Element::Fire);
+        Check(session.ActivePet().Data()->id == "red_fox" && session.ActivePet().Level() == 40 && picks.ready == 1 &&
+                  session.PetCollection().size() == owned,
+              "Lv 40: the Red Fox stays a Red Fox and earns one pick");
+        Check(!session.UnlockMythical("yeti", world) && !session.UnlockMythical("lion", world) && !session.UnlockMythical("nothing", world) &&
+                  session.MythicalPicks(Element::Ice).ready == 0,
+              "a Fire pick opens neither a Glacial pet nor a Base Pet");
+        // The owner's rule: whichever Magma pet the player likes, not the one the Red Fox used to become.
+        session.TakeShakeTrauma();
+        Check(session.UnlockMythical("cerberus", world) && session.ActivePet().Data()->id == "cerberus" && session.ActivePet().Level() == 40 &&
+                  session.ActivePet().AvailableSkillPoints() == 0 && session.ActivePet().Hp() >= session.ActivePet().MaxHp() - 0.5f,
+              "the Red Fox's pick unlocks Cerberus: at the player's side, Lv 40, no point left to spend, full HP");
+        Run(session, world, {}, 0.4f);
+        Check(session.TakeShakeTrauma() > 0.3f, "...with its own awakening blast, not the pet's that left");
+        bool ranked = true;
+        for (int i = 0; i < kSkillSlotCount; ++i) {
+            const SkillSlot slot = static_cast<SkillSlot>(i);
+            ranked = ranked && session.ActivePet().CanUpgrade(slot) != UpgradeBlock::None && session.ActivePet().SkillRank(slot) > 0;
         }
-        // Save round trip: the evolved pet comes back as the Phoenix.
+        Check(ranked, "...every skill at the best rank Lv 40 allows");
+        Check(session.PetCollection().size() == owned + 1 && session.PetRecord("red_fox") != nullptr && session.PetRecord("red_fox")->level == 40 &&
+                  session.PetRecord("red_fox")->evolution == EvolutionStage::Awakened && !session.IsActivePetSpecies("red_fox"),
+              "...the Red Fox stays in the collection as a pet of its own");
+        picks = session.MythicalPicks(Element::Fire);
+        Check(picks.ready == 0 && picks.owned == 1 && picks.nextPet.empty() && !session.UnlockMythical("phoenix", world) &&
+                  session.PetSwapMessage(B::MythicLocked, "phoenix") == "Raise another Fire pet to Lv 40 to unlock Phoenix.",
+              "one Lv 40 pet, one Mythical: the pick is spent");
+        // Two Lv 40 pets = two Mythicals ... and five of them still only the three there are.
+        session.OwnPet("jaguar", 45);
+        session.OwnPet("lion", 41);
+        session.OwnPet("bengal_tiger", 32);
+        picks = session.MythicalPicks(Element::Fire);
+        Check(picks.ready == 1 && session.MythicalPicks(Element::Lightning).ready == 1, "a second Fire pet at Lv 40: one more pick; a Jaguar (no Mythical of its own) earns one too");
+        session.ActivePet().chargeSlot = 0;
+        Check(session.UnlockMythical("phoenix", world) && session.OwnsPetSpecies("phoenix") && session.ActivePet().Data()->id == "cerberus",
+              "unlocked while the active pet is busy: it waits in the collection");
+        session.ActivePet().chargeSlot = -1;
+        picks = session.MythicalPicks(Element::Fire);
+        Check(picks.ready == 0 && picks.nextPet == "bengal_tiger" && picks.nextLevel == 32, "next pick: the Bengal Tiger is the closest");
+        session.OwnPet("african_wild_dog", 40);
+        session.OwnPet("fire_salamander", 40);
+        Check(session.MythicalPicks(Element::Fire).ready == 1 && session.UnlockMythical("magma_chimera", world) &&
+                  session.MythicalPicks(Element::Fire).ready == 0,
+              "never more picks than Mythicals left");
+        // Save round trip: every pet and the spent picks come back.
+        owned = session.PetCollection().size();
         const nlohmann::json save = session.CaptureSave(world);
         GameSession other;
         other.SetWildlife(&wdb);
         other.Init(cfg, eq, &db, world, nullptr);
         std::string err;
-        Check(other.RestoreSave(save, world, &err) && other.HasPet() && other.ActivePet().Data()->id == "phoenix" &&
-                  other.ActivePet().Level() == 40 && other.PetRecord("red_fox")->evolution == EvolutionStage::Mythical,
-              "save / Continue keeps the Phoenix form: " + err);
-        // Swapping away and back builds the Mythical form again.
+        Check(other.RestoreSave(save, world, &err) && other.ActivePet().Data()->id == session.ActivePet().Data()->id && other.PetCollection().size() == owned &&
+                  other.OwnsPetSpecies("phoenix") && other.OwnsPetSpecies("red_fox") && other.MythicalPicks(Element::Fire).ready == 0 &&
+                  other.MythicalPicks(Element::Fire).owned == 3 && other.MythicalPicks(Element::Lightning).ready == 1,
+              "save / Continue keeps the Mythicals and the picks: " + err);
+        // Swapping between a Mythical and the Base Pet it used to replace.
         Run(session, world, {}, 16.0f);
-        Check(session.EquipPet("otter", world) == PetSwapBlock::None, "swap to another pet");
+        Check(session.EquipPet("red_fox", world) == B::None && session.ActivePet().Data()->id == "red_fox", "the Red Fox can still be equipped");
         Run(session, world, {}, 16.0f);
-        Check(session.EquipPet("red_fox", world) == PetSwapBlock::None && session.ActivePet().Data()->id == "phoenix",
-              "swapping back brings the Phoenix (not the Red Fox)");
+        Check(session.EquipPet("phoenix", world) == B::None && session.ActivePet().Data()->id == "phoenix", "...and the Phoenix too");
     }
-    // 3. The VFX Lab never evolves its pets (they are tested as they are).
+    // 2b. Saves up to 1.0.2: a Mythical was its Base Pet's record marked "mythical". Both come back, the pick counts as spent.
     {
         GameSession session;
+        session.SetWildlife(&wdb);
         session.Init(cfg, eq, &db, world, nullptr);
-        session.StartNewRun(world, "lion");
-        const Vector2 c = world.TrainingCenter();
-        session.DevPrepareLab(40, {c.x - 250.0f, c.y + 60.0f}, world);
-        Run(session, world, {}, 1.0f);
-        Check(session.ActivePet().Data()->id == "lion", "VFX Lab: a Lv 40 Lion stays a Lion");
+        session.StartNewRun(world, "red_fox", "Old save");
+        session.OwnPet("polar_bear", 43, true);
+        session.DevSetPetLevel(40);
+        nlohmann::json old = session.CaptureSave(world);
+        old["pet"]["evolution"] = "mythical";
+        old["pet"]["hp"] = 1234.0;
+        old["pet"]["experience"] = 777;
+        for (nlohmann::json& e : old["collection"]) {
+            e["evolution"] = "mythical";
+            if (e["id"] == "polar_bear") e["knockedOutFor"] = 30.0;
+        }
+        GameSession loaded;
+        loaded.SetWildlife(&wdb);
+        loaded.Init(cfg, eq, &db, world, nullptr);
+        std::string err;
+        const bool ok = loaded.RestoreSave(old, world, &err);
+        const Pet& pet = loaded.ActivePet();
+        Check(ok && pet.Valid() && pet.Data()->id == "phoenix" && pet.Level() == 40 && pet.Experience() == 777 && std::fabs(pet.Hp() - 1234.0f) < 1.0f &&
+                  pet.SkillRank(SkillSlot::R) == 3,
+              "old save: the active Phoenix keeps its level, EXP, HP and ranks: " + err);
+        const GameSession::OwnedPetRecord* fox = loaded.PetRecord("red_fox");
+        const GameSession::OwnedPetRecord* bear = loaded.PetRecord("polar_bear");
+        const GameSession::OwnedPetRecord* yeti = loaded.PetRecord("yeti");
+        Check(loaded.PetCollection().size() == 4 && fox != nullptr && fox->level == 40 && bear != nullptr && yeti != nullptr && yeti->level == 43 &&
+                  yeti->knockedOutFor > 0.0f && bear->knockedOutFor == 0.0f && std::fabs(bear->hp - loaded.BuildPet(*bear).MaxHp()) < 0.01f &&
+                  bear->evolution == EvolutionStage::Awakened,
+              "old save: the Red Fox and the Polar Bear are back beside the Phoenix and the Yeti");
+        Check(loaded.MythicalPicks(Element::Fire).ready == 0 && loaded.MythicalPicks(Element::Ice).ready == 0, "old save: no free pick on top");
+        const nlohmann::json again = loaded.CaptureSave(world);
+        GameSession twice;
+        twice.SetWildlife(&wdb);
+        twice.Init(cfg, eq, &db, world, nullptr);
+        Check(twice.RestoreSave(again, world, &err) && twice.PetCollection().size() == 4 && twice.ActivePet().Data()->id == "phoenix",
+              "saved again in the new shape and loaded: nothing doubled: " + err);
     }
-    // 4. Every skill of the three forms casts, cues only sounds that exist, and Triple Bite bites three times.
+    // 3. Every skill of the three forms casts, cues only sounds that exist, and Triple Bite bites three times.
     AudioSystem bank;
     RegisterSkillSounds(bank);
     RegisterBeastSounds(bank);
@@ -5129,11 +5185,19 @@ void TestBosses(const PetDatabase& db) {
     Run(session, world, {}, 0.3f);
     Check(find(boar)->enraged, "below 40 % it is enraged");
     const int gold = session.GetPlayer().Items().gold;
-    const int petExp = session.ActivePet().Level() * 100000 + session.ActivePet().Experience();
+    // Owner 2026-12-28: a Sub-Boss pays 70 % of the level, to the player and to the pet, helped or not, even knocked out.
+    session.GetPlayer().SetLevel(30);
+    session.GetPlayer().AddExperience(500);
+    session.DevSetPetLevel(25);
+    session.ActivePet().AddExperience(9000);
+    session.ActivePet().KnockOut(30.0f);
+    const int need30 = session.GetPlayer().ExperienceToNextLevel(), need25 = session.ActivePet().ExperienceToNextLevel();
     session.DevDamageBoss("brambleback", 1.0e5f, false);
     Check(count(ItemId::Heartseed) == 1 && count(ItemId::ElementalShard) == bd.shards && session.GetPlayer().Items().gold == gold + bd.gold,
           "defeat: Heartseed, shards and Gold");
-    Check(session.ActivePet().Level() * 100000 + session.ActivePet().Experience() == petExp, "a kill the pet took no part in gives it no EXP");
+    Check(session.GetPlayer().Level() == 30 && session.GetPlayer().Experience() == 500 + need30 * 70 / 100, "Sub-Boss: +70 % of the player's level");
+    Check(session.ActivePet().Level() == 26 && session.ActivePet().Experience() == 9000 + need25 * 70 / 100 - need25 && session.ActivePet().IsKnockedOut(),
+          "Sub-Boss: +70 % of the pet's level too, though it is knocked out");
     Check(bosses.Defeats(boar) == 1 && bosses.RespawnTimer(boar) > 500.0f, "defeat counted, respawn timer running");
     session.DevDamageBoss("brambleback", 1.0e5f, false);
     Check(count(ItemId::Heartseed) == 1, "a dying boss pays once");
@@ -5224,8 +5288,16 @@ void TestBosses(const PetDatabase& db) {
         session.GetPlayer().Heal(1000.0f);
         session.Update(1.0f / 60.0f, {}, world);
     }
+    session.GetPlayer().SetLevel(40);
+    session.DevSetPetLevel(4);
+    const int need40 = session.GetPlayer().ExperienceToNextLevel();
+    Pet young = session.ActivePet();
+    young.AddExperience(bosses.DefOf(*find(treant))->petExp);
     session.DevDamageBoss("ancient_treant", 1.0e6f, false);
     Check(count(ItemId::BossCore) == 1 && bosses.Defeats(treant) == 1, "defeat: one Boss Core");
+    Check(session.GetPlayer().Level() == 41 && session.GetPlayer().Experience() == need40 * 140 / 100 - need40, "Main Boss: +140 % of the player's level");
+    Check(session.ActivePet().Level() == young.Level() && session.ActivePet().Experience() == young.Experience() && young.Level() == 6,
+          "a very young pet gets the boss's fixed EXP, which is more than 140 % of its level");
     Run(session, world, {}, 5.0f);
     Check(find(treant) == nullptr && session.NearbyShrine(world) == treant, "the shrine can be used again");
     // The next rotation: the shrine follows its biome.
@@ -8644,8 +8716,8 @@ void TestPetSwap(const PetDatabase& db) {
     const auto start = [&]() {
         session.StartNewRun(world, "red_fox", "Swapper");
         session.DevClearWildlife();
-        session.DevOwnPet("cheetah", 1);
-        session.DevOwnPet("otter", 6);
+        session.OwnPet("cheetah", 1);
+        session.OwnPet("otter", 6);
         session.DevAddPetLevels(15);  // the fox: Lv 16
         for (const SkillSlot s : {SkillSlot::Q, SkillSlot::Q, SkillSlot::E, SkillSlot::F, SkillSlot::R}) session.UpgradeSkill(s);
     };
@@ -8960,10 +9032,10 @@ void TestBasePets(const PetDatabase& db) {
     Check(session.PetShopMask() == 0, "a new run starts with every pet page locked");
     Check(session.CheckBuyPet("red_fox") == PetBuyResult::NotForSale, "starters are not sold");
     Check(session.CheckBuyPet("polar_bear") == PetBuyResult::Locked, "Ice page locked without a Lv 25 Ice pet");
-    session.DevOwnPet("arctic_fox", 24);
+    session.OwnPet("arctic_fox", 24);
     session.CheckPetShopUnlocks(false);
     Check(!session.PetShopUnlocked(Element::Ice), "a Lv 24 Ice pet does not open the Ice page");
-    session.DevOwnPet("snowy_owl", 25);
+    session.OwnPet("snowy_owl", 25);
     session.CheckPetShopUnlocks(false);
     Check(session.PetShopUnlocked(Element::Ice) && !session.PetShopUnlocked(Element::Fire),
           "a Lv 25 Ice pet opens only the Ice page");
@@ -10055,7 +10127,7 @@ void TestBestiary(const PetDatabase& db) {
     Check(s.CaptureSave(world)["bestiary"] == blank && blank["wild"].empty() && blank["met"].empty(), "opening the list unlocks nothing");
     Check(entry(s, G::Wild, "wild_fox").state == S::Unknown, "owning a starter is not meeting its wild form");
     Check(entry(s, G::MythicalPets, "phoenix").state == S::Hinted && entry(s, G::MythicalPets, "yeti").state == S::Unknown,
-          "a Mythical is hinted at only while its Base Pet is owned");
+          "a Mythical is hinted at once a pet of its element is owned");
     Check(entry(s, G::MythicalPets, "phoenix").Name() == "???" && entry(s, G::Wild, "wolf").Name() == "???" &&
               entry(s, G::BasePets, "red_fox").Name() == "Red Fox",
           "an unknown entry never gives its name away");
@@ -10069,9 +10141,9 @@ void TestBestiary(const PetDatabase& db) {
     }
     Check(leaks.empty(), "neither the search nor the facts give an unknown creature away:" + leaks);
     Check(entry(s, G::BasePets, "red_fox").Matches("RED f") && !entry(s, G::BasePets, "red_fox").Matches("owl"), "the search ignores capitals");
-    Check(fact(s, G::MythicalPets, "phoenix", "Evolves from") == "Red Fox at Lv 40" && s.BestiaryFacts(entry(s, G::MythicalPets, "yeti")).size() == 1 &&
+    Check(fact(s, G::MythicalPets, "phoenix", "Unlocked by") == "Any Fire pet at Lv 40" && s.BestiaryFacts(entry(s, G::MythicalPets, "yeti")).size() == 1 &&
               fact(s, G::BasePets, "red_fox", "Status") == "Starter, Lv 1",
-          "a hinted Mythical tells how it evolves, an unknown one nothing");
+          "a hinted Mythical tells how it is unlocked, an unknown one nothing");
     BestiaryScreen screen;
     screen.StartRun(s);
     auto fresh = [&] {
@@ -10143,15 +10215,16 @@ void TestBestiary(const PetDatabase& db) {
               has(fact(s, G::Wild, "wild_otter", "Tamed with"), GetItemInfo(ItemId::Fish).name),
           "a tamed animal shows what won it over");
 
-    // Evolution.
+    // Mythical unlock.
     s.Notifications().Clear();
     s.DevSetPetLevel(40);
+    s.UnlockMythical("phoenix", world);
     run(s, 0.1f);
     Check(entry(s, G::MythicalPets, "phoenix").state == S::Mastered && entry(s, G::MythicalPets, "phoenix").Name() == "Phoenix" &&
-              found(s, G::MythicalPets) == 1 && toasts(s, "Phoenix") == 1,
-          "evolving opens the Mythical entry");
-    Check(fact(s, G::MythicalPets, "phoenix", "Status") == "Evolved, Lv 40" && fact(s, G::MythicalPets, "phoenix", "Evolved from") == "Red Fox",
-          "an evolved Mythical shows its origin");
+              found(s, G::MythicalPets) == 1 && toasts(s, "New Bestiary entry: Phoenix") == 1 &&
+              entry(s, G::BasePets, "red_fox").state == S::Mastered,
+          "unlocking opens the Mythical entry, the Red Fox keeps its own");
+    Check(fact(s, G::MythicalPets, "phoenix", "Status") == "Awakened, Lv 40", "an unlocked Mythical shows its level");
 
     // Crystals: a failed roll shows nobody; an awakened Celestial is met, a shattered one is complete.
     s.DevClearWildlife();
@@ -10223,7 +10296,7 @@ void TestBestiary(const PetDatabase& db) {
     Check(o.RestoreSave(later, world, &error) && states(o) == states(s) && o.CaptureSave(world)["bestiary"] == later["bestiary"],
           "unknown ids survive a round trip without counting: " + error);
 
-    // A save from before the Bestiary: owned pets, evolutions and beaten bosses are real deeds; wild animals start
+    // A save from before the Bestiary: owned pets, Mythicals and beaten bosses are real deeds; wild animals start
     // empty except the tamed ones.
     nlohmann::json old = save;
     old.erase("bestiary");
@@ -10238,7 +10311,7 @@ void TestBestiary(const PetDatabase& db) {
     Check(o.RestoreSave(old, world, &error) && entry(o, G::BasePets, "otter").state == S::Mastered && entry(o, G::BasePets, "lion").state == S::Mastered &&
               entry(o, G::MythicalPets, "phoenix").state == S::Mastered && entry(o, G::Bosses, "duskweaver").defeats == 2 &&
               entry(o, G::Celestials, "celestial_magma_small").state == S::Mastered,
-          "an old save keeps its pets, evolutions and victories: " + error);
+          "an old save keeps its pets, Mythicals and victories: " + error);
     Check(found(o, G::Wild) == 1 && entry(o, G::Wild, "wild_otter").state == S::Mastered && entry(o, G::Wild, "lion").state == S::Unknown,
           "an old save starts with the animals it tamed, not those it bought");
     o.DevClearWildlife();
@@ -10330,7 +10403,7 @@ void TestRound1219(const PetDatabase& db) {
         player.Items().Slot(12) = ItemStack{ItemId::Saddle, 1};
         Check(!session.EquipFromSlot(12) && session.PetWorn(PetGearSlot::Saddle) == ItemId::None,
               "a Base pet cannot wear the Saddle");
-        session.DevSetPetLevel(40);
+        session.DevSwapPet("magma_chimera", world);
         Run(session, world, idle, 1.0f);
         Pet& pet = session.ActivePet();
         Check(pet.Data()->IsMythicalForm() && session.EquipFromSlot(12) && session.PetWorn(PetGearSlot::Saddle) == ItemId::Saddle,

@@ -13,8 +13,8 @@ struct WildSpecies;
 struct BossDef;
 
 enum class BestiaryGroup { BasePets, MythicalPets, Wild, Bosses, Celestials };
-// Hinted: a Mythical whose Base Pet is owned (how it evolves may be told, its name not yet).
-// Mastered: owned, evolved, tamed or defeated.
+// Hinted: a Mythical whose element the player has a pet of (how it is unlocked may be told, its name not yet).
+// Mastered: owned, tamed or defeated.
 enum class BestiaryState { Unknown, Hinted, Discovered, Mastered };
 
 // One creature of the data files and what the player knows of it (GameSession::BestiaryEntries).

@@ -6,8 +6,9 @@ World Turtle, Gargoyle; Elephant / Pangolin / Rhinoceros).
 
 Writes the three Mythical forms into data/pets.json and their 18 skills into data/skills.json, and
 links each Base Pet to its form ("mythical" block): Red Fox -> Phoenix, Lion -> Magma Chimera,
-African Wild Dog -> Cerberus. A form evolves at pet Lv 40 (pets.rules mythicalLevel), keeps the
-base's level / EXP / skill ranks, and is drawn `artScale` times bigger (close to a Sub-Boss).
+African Wild Dog -> Cerberus. Since 2026-12-28 the link only gives the Mythical its element (any Base Pet
+of that element at pets.rules mythicalLevel unlocks one of the three) and reads old saves. A Mythical is
+drawn `artScale` times bigger (close to a Sub-Boss).
 
 Numbers are trial numbers (stronger than any Base Pet at Lv 40), kept here to rebalance in one place.
 Re-running replaces the generated entries (idempotent).

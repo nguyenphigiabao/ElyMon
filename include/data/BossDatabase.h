@@ -103,6 +103,9 @@ struct BossRules {
     float arenaRadius = 780.0f;
     float leaveSeconds = 8.0f;         // outside the arena this long: the Main Boss goes back to sleep
     float offerRange = 260.0f;
+    // Owner 2026-12-28: EXP for the player and the active pet, in % of what the level they are at needs.
+    int subExpPct = 70;
+    int mainExpPct = 140;
 };
 
 class BossDatabase {

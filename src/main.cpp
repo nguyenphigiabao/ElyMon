@@ -32,7 +32,7 @@ bool FlagAllowed(const std::string& arg) {
 
 // Development launch options (never needed to play the game):
 //   --gallery              open the Graphics Preview / Asset Gallery
-//   --quickstart <pet id>  skip the menus and start a run with that starter pet
+//   --quickstart <pet id>  skip the menus and start a run with that pet (any of the 48; a Mythical too)
 //   --starter-select       open the starter pet selection screen directly
 //   --shot <file.png>      save a screenshot after --shot-frame frames, then quit
 //   --shot-frame <n>       frame to capture (default 90)

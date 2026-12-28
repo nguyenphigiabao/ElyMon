@@ -167,7 +167,6 @@ void GameSession::PlaySfx(const std::string& name, Vector2 where, SoundPriority 
 
 void GameSession::DevPrepareLab(int petLevel, Vector2 where, World& world) {
     if (!pet_.Valid()) return;
-    evolutionEnabled_ = false;  // lab and Boss Test pets stay the species that was picked (a Lv 40 Red Fox stays a fox)
     pet_.SetLevel(petLevel);
     for (bool any = true; any;) {  // spend every point on whatever can be ranked, Q/E/F/R in turn
         any = false;
@@ -888,7 +887,6 @@ void GameSession::Update(float dt, const FrameInput& rawInput, World& world) {
         }
     }
     UpdateReservePets(dt);
-    UpdateEvolution();
     if (wildlife_.Enabled()) {
         WildlifeSystem::Context wc;
         wc.world = &world;
@@ -1241,7 +1239,6 @@ bool GameSession::UpgradeSkill(SkillSlot slot) {
 }
 
 void GameSession::OnPetLevelsGained(int gained, int previousPoints) {
-    (void)gained;
     const Vector2 p = pet_.position;
     pet_.levelUpGlow = 1.0f;
     effects_.Ring(p, 100.0f, CombatSystem::ElementColor(pet_.Data()->element), 0.7f);
@@ -1253,6 +1250,12 @@ void GameSession::OnPetLevelsGained(int gained, int previousPoints) {
     notifications_.Push(text, kGoldText, 3.5f);
     Play(SoundId::LevelUp, 0.7f);
     CheckPetShopUnlocks(true);
+    if (pet_.Level() < MythicalLevel() || pet_.Level() - gained >= MythicalLevel()) return;
+    const Element element = pet_.Data()->element;
+    if (!pet_.Data()->IsMythicalForm() && MythicalPicks(element).ready > 0) {
+        notifications_.Push("Lv " + std::to_string(MythicalLevel()) + "! Choose a " + ElementName(petDb_->MythicalsOf(element).front()->element) +
+                                " Mythical pet: press P, Mythical Pets.", Color{255, 190, 90, 255}, 8.0f);
+    }
 }
 
 bool GameSession::ShotStopped(World& world, Vector2 at, float radius) {
@@ -1602,9 +1605,12 @@ void GameSession::GrantPetKillExp(const UnitSystem::Death& death, int killExp, i
     if (!petKill && !assist) return;
     // Support pets (Water: Otter, Earth: Pangolin, and their Mythical forms) rarely land the last hit, so an
     // assist pays them as much as a kill (owner, 2026-12-05).
-    const int amount = petKill || SupportPet() ? killExp : assistExp;
+    GivePetExp(petKill || SupportPet() ? killExp : assistExp, petKill ? " EXP" : " ASSIST EXP");
+}
+
+void GameSession::GivePetExp(int amount, const char* label) {
     const Vector2 q = pet_.position;
-    effects_.Text({q.x, q.y - 70.0f}, "+" + std::to_string(amount) + (petKill ? " EXP" : " ASSIST EXP"), kExpText, 20.0f, 1.3f);
+    effects_.Text({q.x, q.y - 70.0f}, "+" + std::to_string(amount) + label, kExpText, 20.0f, 1.3f);
     const int points = pet_.AvailableSkillPoints();
     const int petGained = pet_.AddExperience(amount);
     if (petGained > 0) OnPetLevelsGained(petGained, points);

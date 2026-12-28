@@ -4,6 +4,7 @@ Trạng thái 2026-12-04. Verdant Forest, Frozen Tundra, Shadow Woods và Golden
 Hình dựa trên ảnh lineup chủ dự án gửi. Mọi số liệu trong `data/bosses.json` là số thử.
 
 ## Luật chung
+- **EXP (chủ dự án, 2026-12-28):** hạ Sub Boss được 70 %, Main Boss 140 % số EXP cần cho cấp hiện tại, tính riêng cho người chơi và cho pet đang đi cùng (`subExpPct`, `mainExpPct` trong `data/bosses.json`). Pet nhận đủ dù không tham gia hay đang gục. Số EXP cố định ghi ở từng boss bên dưới là mức tối thiểu, chỉ lớn hơn ở khoảng mười cấp đầu. EXP quest NPC cộng thêm như cũ.
 - Mỗi biome một Sub Boss (Lv 20+, tự xuất hiện) và một Main Boss (Lv 40+, chỉ xuất hiện khi được triệu hồi). Sáu boss đầu dùng cấp đề xuất. Riêng Ancient Altar của Golden Dunes yêu cầu player đạt Lv 40 mới nhận lễ vật.
 - Boss là `Unit` loại `Boss`; điểm yếu là `BossPart`. Skill của pet, cận chiến và mũi tên đều đánh trúng.
 - Một đòn chỉ trúng mỗi mục tiêu một lần (`BossStrike::group`).

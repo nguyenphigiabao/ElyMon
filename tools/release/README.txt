@@ -1,14 +1,14 @@
-ELYMON v1.0.2 (Windows x64)
+ELYMON v1.1.0 (Windows x64)
 ===========================
 
 ELYMON is a 2D top-down open-world survival RPG. Explore six biomes that shift
-over time, gather resources, craft tools, build a camp, tame and evolve elemental
-pets, fight bosses and Celestials, and fill your Bestiary.
+over time, gather resources, craft tools, build a camp, tame elemental pets,
+unlock Mythical ones, fight bosses and Celestials, and fill your Bestiary.
 
 
 HOW TO START
 ------------
-1. Download ELYMON-v1.0.2-Windows-x64.exe and put it in any folder.
+1. Download ELYMON-v1.1.0-Windows-x64.exe and put it in any folder.
 2. Double-click it.
 3. Choose New Game, pick a starter pet, type a name and play.
 

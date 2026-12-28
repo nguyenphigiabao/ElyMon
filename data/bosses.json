@@ -6,7 +6,7 @@
     "subSpawnDistance": 1500,
     "arenaRadius": 780,
     "leaveSeconds": 8,
-    "offerRange": 260
+    "offerRange": 260, "subExpPct": 70, "mainExpPct": 140
   },
   "bosses": [
     {

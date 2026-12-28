@@ -137,10 +137,11 @@ std::vector<BestiaryEntry> GameSession::BestiaryEntries() const {
         for (const PetData& p : petDb_->Pets()) {
             BestiaryEntry e;
             e.pet = &p;
-            const OwnedPetRecord* owned = FindRecord(p.id);  // a Mythical shares the record of its Base Pet
+            const OwnedPetRecord* owned = FindRecord(p.id);
             if (p.IsMythicalForm()) {
                 e.group = G::MythicalPets;
-                e.state = owned == nullptr ? S::Unknown : owned->evolution == EvolutionStage::Mythical ? S::Mastered : S::Hinted;
+                const MythicPicks picks = MythicalPicks(petDb_->BaseElement(p));  // hinted at once a pet of its element is owned
+                e.state = owned != nullptr ? S::Mastered : picks.owned > 0 || !picks.nextPet.empty() ? S::Hinted : S::Unknown;
                 mythical.push_back(e);
                 continue;
             }
@@ -185,16 +186,16 @@ std::vector<std::pair<std::string, std::string>> GameSession::BestiaryFacts(cons
     }
     if (e.pet != nullptr) {
         const PetData& p = *e.pet;
-        const PetData* from = p.IsMythicalForm() ? petDb_->Pet(p.evolvesFrom) : nullptr;
+        const bool mythical = p.IsMythicalForm();
         if (e.state == BestiaryState::Hinted) {
             add("Status", "Not yet awakened");
-            if (from != nullptr) add("Evolves from", from->name + " at Lv " + std::to_string(MythicalLevel()));
+            add("Unlocked by", std::string("Any ") + ElementName(petDb_->BaseElement(p)) + " pet at Lv " + std::to_string(MythicalLevel()));
             return facts;
         }
         const OwnedPetRecord* owned = PetRecord(p.id);
         std::string status = "Discovered";
         if (owned != nullptr) {
-            status = from != nullptr                            ? "Evolved"
+            status = mythical                                   ? "Awakened"
                      : owned->origin == PetOrigin::Starter      ? "Starter"
                      : owned->origin == PetOrigin::Purchased    ? "Purchased"
                                                                 : "Tamed";
@@ -203,8 +204,7 @@ std::vector<std::pair<std::string, std::string>> GameSession::BestiaryFacts(cons
         add("Status", status);
         add("Element", ElementName(p.element));
         add("Role", p.role);
-        if (from != nullptr) add("Evolved from", from->name);
-        if (from == nullptr && wildlife_.Database() != nullptr) {
+        if (!mythical && wildlife_.Database() != nullptr) {
             for (const WildSpecies& s : wildlife_.Database()->Species()) {
                 if (s.tame == p.id) add("Biome", places(s));
             }

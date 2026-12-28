@@ -39,8 +39,8 @@ namespace elymon {
 class World;
 
 // Why a pet cannot be equipped right now (Phase 4F).
-// NotEvolved (2026-12-09): a Mythical form picked in the collection before its Base Pet reached Lv 40.
-enum class PetSwapBlock { None, PlayerDead, NotOwned, AlreadyActive, KnockedOut, Cooldown, Busy, NotEvolved };
+// MythicLocked: a Mythical pet the player has not unlocked (GameSession::MythicalPicks).
+enum class PetSwapBlock { None, PlayerDead, NotOwned, AlreadyActive, KnockedOut, Cooldown, Busy, MythicLocked };
 enum class PetOrigin { Starter, Tamed, Purchased };
 // Base Pet Expansion: why the Advanced Pet Shop will not sell a pet right now.
 enum class PetBuyResult { Success, NotForSale, Locked, Owned, NoGold, NoItem };
@@ -99,10 +99,10 @@ public:
     // Boss Test (owner 2026-12-24): every weapon (DevArsenal), all 48 pets, 10 000 Gold, the materials every armour
     // set costs, Meat, Salves and what the boss `id` asks for. Also after a respawn.
     void DevBossKit(const std::string& id);
-    // Celestial Test: every Base Pet (Lv 40, every rank) owned, so all 30 Base and 18 Mythical forms can be equipped.
+    // Celestial Test: all 30 Base and 18 Mythical pets owned (Lv 40, every rank).
     void DevOwnAllPets();
-    // Celestial Test: swap to any owned form at once (Base or Mythical, even the active species' other form):
-    // no swap cooldown, the new pet at full HP. The world (and the Celestials) stays as it is.
+    // Celestial Test: swap to any pet at once: no swap cooldown, the new pet at full HP. The world (and the
+    // Celestials) stays as it is.
     void DevSwapPet(const std::string& petId, World& world);
 
     // --- Bestiary (2026-12-27, src/core/Bestiary.cpp, docs/BESTIARY_WORLD_EVENTS_PLAN.md) ---
@@ -400,16 +400,14 @@ public:
         std::array<float, kSkillSlotCount> cooldowns{};
         std::array<float, kSkillSlotCount> cooldownTotals{};
         PetOrigin origin = PetOrigin::Tamed;
-        EvolutionStage evolution = EvolutionStage::Basic;  // real Mythical evolution is Phase 5
+        EvolutionStage evolution = EvolutionStage::Basic;  // Mythical = a Mythical pet's own record
     };
     const std::vector<OwnedPetRecord>& PetCollection() const { SyncActivePetToCollection(); return petCollection_; }
     bool OwnsPetSpecies(const std::string& petId) const;
     // --- Phase 4F: Pet Collection & Swap (src/core/PetCollection.cpp, docs/PET_COLLECTION_DESIGN.md) ---
     static constexpr float kPetSwitchCooldown = 15.0f;
     const OwnedPetRecord* PetRecord(const std::string& petId) const;  // null = not owned
-    // The pet a record describes (stats, ranks...); `form` shows the record in another form of the same species
-    // (the Pet Test lists every Mythical form, evolved or not).
-    Pet BuildPet(const OwnedPetRecord& record, const PetData* form = nullptr) const;
+    Pet BuildPet(const OwnedPetRecord& record) const;  // the pet a record describes (stats, ranks...)
     PetSwapBlock CanEquipPet(const std::string& petId) const;
     std::string PetSwapMessage(PetSwapBlock block, const std::string& petId) const;
     // Swaps the active pet. Anything but None means nothing changed (no timer either).
@@ -425,15 +423,23 @@ public:
         float fxAccum = 0.0f;
     };
     const PetSwapVisual& SwapVisual() const { return petSwap_; }
-    // tests / screenshots: adds a tamed pet; allRanks spends every skill point (Pet Test in the VFX Lab).
-    void DevOwnPet(const std::string& petId, int level, bool allRanks = false);
-    // --- Mythical evolution (2026-12-09, docs/MYTHICAL_PETS_DESIGN.md) ---
-    bool IsActivePetSpecies(const std::string& petId) const;      // same species as the active pet (form or base)
-    const PetData* RecordForm(const OwnedPetRecord& record) const; // the form a record is in (Base or Mythical)
-    int MythicalLevel() const { return config_.pets.mythicalLevel; }  // a Base Pet awakens into its Mythical form here
-    void SetEvolutionEnabled(bool on) { evolutionEnabled_ = on; } // the VFX Lab keeps its pets as they are
-    bool EvolutionEnabled() const { return evolutionEnabled_; }
-    void UpdateEvolution();
+    // Adds a pet to the collection (nothing if it is owned); allRanks spends every skill point.
+    void OwnPet(const std::string& petId, int level, bool allRanks = false);
+    bool IsActivePetSpecies(const std::string& petId) const;
+    // --- Mythical pets (owner 2026-12-28, docs/MYTHICAL_PETS_DESIGN.md) ---
+    // Every Base Pet at Lv 40 earns one pick among the Mythicals of its element, whichever the player likes. The
+    // Base Pet stays; the Mythical is a pet of its own, at Lv 40 with every skill ranked (Lv 40 has exactly the
+    // points for that). A pick is spent by owning the Mythical, so nothing extra is saved.
+    int MythicalLevel() const { return config_.pets.mythicalLevel; }
+    struct MythicPicks {
+        int ready = 0;         // picks to spend now
+        int owned = 0;         // Mythicals of the element already unlocked
+        std::string nextPet;   // the best Base Pet that has not paid for a pick yet (empty = none owned)
+        int nextLevel = 0;
+    };
+    MythicPicks MythicalPicks(Element base) const;
+    // Spends a pick on `petId` and brings it to the player's side at once (into the collection when it cannot swap now).
+    bool UnlockMythical(const std::string& petId, World& world);
 
     // --- Base Pet Expansion: Advanced Pet Shop (src/core/PetShop.cpp, docs/BASE_PETS_DESIGN.md) ---
     // An element's page opens for good once any pet of that element reaches kPetShopUnlockLevel.
@@ -564,6 +570,7 @@ private:
     void RewardBoss(const UnitSystem::Death& death, const BossDef& def);
     void RewardCelestial(const UnitSystem::Death& death, const BossDef& def, int level);
     void GrantPetKillExp(const UnitSystem::Death& death, int killExp, int assistExp);
+    void GivePetExp(int amount, const char* label);  // to the active pet, with its floating text
 public:
     bool SupportPet() const;  // Water / Earth pets: an assist earns the full kill EXP
 private:
@@ -578,7 +585,6 @@ private:
     void CompleteElementalBond(Unit& unit, const WildSpecies& species, World& world);
     void SyncActivePetToCollection() const;
     OwnedPetRecord* FindRecord(const std::string& petId) const;
-    bool evolutionEnabled_ = true;
     Vector2 FindPetSpot(float radius, const World& world);
     void UpdateReservePets(float dt);
     void HandlePetInput(const FrameInput& input);

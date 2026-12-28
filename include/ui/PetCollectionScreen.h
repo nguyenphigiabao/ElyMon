@@ -14,11 +14,11 @@ class InputManager;
 
 // Phase 4F: Pet Collection (P / `). Species cards, the details of the selected pet and the Equip
 // button. Only reads the session; Game performs the swap.
-// 2026-12-09: two tabs under the cards, Base (the 30 Base Pets, opened by default) and Mythical (the
-// Mythical forms: unlocked once their Base Pet has evolved; in the Pet Test every form can be picked).
+// 2026-12-09: two tabs under the cards, Base (the 30 Base Pets, opened by default) and Mythical (18; since
+// 2026-12-28 unlocked here with the picks the element's Lv 40 pets earn, GameSession::MythicalPicks).
 class PetCollectionScreen {
 public:
-    enum class Action { None, Close, Equip };
+    enum class Action { None, Close, Equip, Unlock };
     enum class Tab { Base, Mythical };
 
     void Init(const AssetManager& assets) { assets_ = &assets; }
@@ -38,8 +38,6 @@ private:
                    const GameSession::OwnedPetRecord& record, const Pet& pet, Rectangle r);
     void DrawSkills(ui::Context& ctx, const GameSession& session, const PetData& data, const Pet* pet, float kitY, Rectangle r);
     void DrawLockedMythic(ui::Context& ctx, const GameSession& session, const PetData& data, Rectangle r);
-    // Whether a Mythical form can be shown as owned here (evolved, or any owned species in the Pet Test).
-    bool MythicUnlocked(const GameSession& session, const PetData& data) const;
     PetSwapBlock EquipBlock(const GameSession& session, const std::string& petId) const;
     void DrawUnowned(ui::Context& ctx, const GameSession& session, const PetData& data, Rectangle r);
     SpriteHandle Lookup(const std::string& id);
@@ -49,6 +47,7 @@ private:
     std::string selected_;
     std::string selectedBase_;    // each tab remembers its own pick
     std::string selectedMythic_;
+    std::string unlockArmed_;     // Unlock pressed once on this Mythical: the next press spends the pick
     std::string pendingSelect_;  // Select(): resolved in Draw (needs the pet database)
     Tab tab_ = Tab::Base;
     bool lab_ = false;

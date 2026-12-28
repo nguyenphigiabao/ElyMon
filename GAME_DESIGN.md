@@ -657,6 +657,8 @@ Mỗi pet có AA, P, Q, E, F. Ultimate R được mở khóa khi tiến hóa Myt
 
 Tại Level 40, mỗi Basic Pet tiến hóa thành một Mythical Pet tương ứng.
 
+> Thay bằng luật của chủ dự án ngày 2026-12-28: mỗi Basic Pet của một hệ đạt Level 40 mở khóa một Mythical Pet bất kỳ của hệ đó; Basic Pet không mất. Xem `docs/MYTHICAL_PETS_DESIGN.md` §2.
+
 | Basic Pet | Mythical Pet | Mythical Element |
 |---|---|---|
 | Red Fox | Phoenix | Magma |

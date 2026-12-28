@@ -330,16 +330,12 @@ bool PetDatabase::LoadPets(const std::string& path) {
         p.tag = static_cast<int>(pets_.size()) + 1;
         pets_.push_back(std::move(p));
     }
-    // Mythical forms carry their base's tag: hits, auras and kill credit stay with the same species record.
     for (PetData& p : pets_) {
         if (!p.IsMythicalForm()) continue;
-        const auto it = petIndex_.find(p.evolvesFrom);
-        if (it == petIndex_.end()) {
+        if (petIndex_.count(p.evolvesFrom) == 0) {
             errors_.push_back(p.name + ": evolves from unknown pet '" + p.evolvesFrom + "'");
             p.evolvesFrom.clear();
-            continue;
         }
-        p.tag = pets_[it->second].tag;
     }
     return true;
 }
@@ -367,15 +363,17 @@ const SkillData* PetDatabase::Skill(const std::string& id) const {
     return it == skillIndex_.end() ? nullptr : &skills_[it->second];
 }
 
-const PetData* PetDatabase::EvolvedForm(const PetData& base) const {
-    if (base.mythicalId.empty() || base.IsMythicalForm()) return nullptr;
-    const PetData* form = Pet(base.mythicalId);
-    return form != nullptr && form->evolvesFrom == base.id ? form : nullptr;
+Element PetDatabase::BaseElement(const PetData& pet) const {
+    const PetData* base = pet.IsMythicalForm() ? Pet(pet.evolvesFrom) : nullptr;
+    return base != nullptr ? base->element : pet.element;
 }
 
-const std::string& PetDatabase::SpeciesKey(const std::string& id) const {
-    const PetData* p = Pet(id);
-    return p != nullptr && p->IsMythicalForm() ? p->evolvesFrom : id;
+std::vector<const PetData*> PetDatabase::MythicalsOf(Element base) const {
+    std::vector<const PetData*> out;
+    for (const PetData& p : pets_) {
+        if (p.IsMythicalForm() && BaseElement(p) == base) out.push_back(&p);
+    }
+    return out;
 }
 
 std::vector<const PetData*> PetDatabase::OfElement(Element element) const {

@@ -1,6 +1,6 @@
-# ELYMON v1.0.2: tài liệu hướng dẫn chơi và kiểm thử
+# ELYMON v1.1.0: tài liệu hướng dẫn chơi và kiểm thử
 
-Tài liệu này dành cho người kiểm thử chỉ có file `ELYMON-v1.0.2-Windows-x64.exe`, không có source code. Mọi phím bấm, con số và câu chữ đều đọc từ source code và dữ liệu đã đóng trong file EXE đó.
+Tài liệu này dành cho người kiểm thử chỉ có file `ELYMON-v1.1.0-Windows-x64.exe`, không có source code. Mọi phím bấm, con số và câu chữ đều đọc từ source code và dữ liệu đã đóng trong file EXE đó.
 
 **Cách đọc**
 
@@ -39,7 +39,7 @@ Tài liệu này dành cho người kiểm thử chỉ có file `ELYMON-v1.0.2-W
 Bình thường game ghi save và cài đặt vào `%LOCALAPPDATA%\ELYMON`. Khi kiểm thử, hãy dùng thư mục save riêng:
 
 ```powershell
-.\ELYMON-v1.0.2-Windows-x64.exe --save-dir "C:\ElymonTest\run1"
+.\ELYMON-v1.1.0-Windows-x64.exe --save-dir "C:\ElymonTest\run1"
 ```
 
 Với cờ này, cả save (`slot1.json`) lẫn cài đặt (`settings.json`) đều nằm trong thư mục đó. Muốn có save mới tinh thì đổi sang thư mục khác. Discord Rich Presence không chạy khi dùng `--save-dir`.
@@ -86,7 +86,7 @@ ELYMON là game sinh tồn nhập vai thế giới mở 2D nhìn từ trên xu�
 7. Hạ Sub-Boss để lấy vật phẩm triệu hồi, rồi gọi Main Boss.
 8. Đánh thức Celestial để lấy nguyên liệu cuối game.
 
-**Các mốc lớn:** người chơi Lv 50; pet Lv 40 tiến hoá thành Mythical; hạ sáu Sub-Boss và sáu Main Boss; đủ 120 mục Bestiary. Game **không có** cốt truyện dẫn dắt, màn hình chiến thắng hay kết thúc. Người chơi tự chọn mục tiêu.
+**Các mốc lớn:** người chơi Lv 50; nuôi Base Pet lên Lv 40 để mở khoá pet Mythical; hạ sáu Sub-Boss và sáu Main Boss; đủ 120 mục Bestiary. Game **không có** cốt truyện dẫn dắt, màn hình chiến thắng hay kết thúc. Người chơi tự chọn mục tiêu.
 
 ---
 
@@ -354,34 +354,25 @@ Bấm P, chọn pet, bấm "Equip Pet" (hoặc Enter). Tab, phím 1 và phím 2 
 - Không đổi được khi pet định chọn đang bất tỉnh, hoặc pet hiện tại đang tung chiêu, tụ lực hay lướt.
 - Pet trong bộ sưu tập không nhận EXP. Hồi chiêu và thời gian bất tỉnh của chúng vẫn trôi.
 
-### 4.9. Tiến hoá Mythical [CÓ]
+### 4.9. Mở khoá pet Mythical [CÓ]
 
-- Pet đạt **Lv 40** thì **tự động** tiến hoá, không cần vật phẩm. Có thông báo "... evolved into ...!".
-- Giữ cấp, EXP và bậc chiêu. HP đầy, hồi chiêu được đặt lại. Pet có bộ chiêu mới.
-- Pet phải đang đi cùng, không bất tỉnh và không đang tung chiêu.
+Luật mới từ bản 1.1.0. Trước đó pet tự biến thành một Mythical cố định.
 
-| Base Pet | Hệ gốc | Mythical | Hệ mới |
-|---|---|---|---|
-| Red Fox | Fire | Phoenix | Magma |
-| Lion | Fire | Magma Chimera | Magma |
-| African Wild Dog | Fire | Cerberus | Magma |
-| Polar Bear | Ice | Yeti | Glacial |
-| Reindeer | Ice | Glacial Qilin | Glacial |
-| Snowy Owl | Ice | Frost Wyrm | Glacial |
-| Crocodile | Water | Leviathan | Tidal |
-| Octopus | Water | Kraken | Tidal |
-| Otter | Water | Hippocampus | Tidal |
-| Golden Eagle | Lightning | Thunderbird | Thunder |
-| Cheetah | Lightning | Raiju | Thunder |
-| Peregrine Falcon | Lightning | Storm Pegasus | Thunder |
-| Elephant | Earth | Behemoth | Quake |
-| Pangolin | Earth | World Turtle | Quake |
-| Rhinoceros | Earth | Gargoyle | Quake |
-| Cobra | Poison | Hydra | Venom |
-| Komodo Dragon | Poison | Basilisk | Venom |
-| Scorpion | Poison | Manticore | Venom |
+- Mỗi Base Pet đạt **Lv 40** cho **một lượt chọn** pet Mythical của hệ đó. Loài nào trong hệ cũng được. Hai pet cùng hệ ở Lv 40 thì có hai lượt, tối đa ba lượt mỗi hệ (mỗi hệ có ba Mythical).
+- Khi pet đạt Lv 40 có thông báo "Lv 40! Choose a ... Mythical pet: press P, Mythical Pets.".
+- Mở khoá: bấm P, chuyển sang tab "Mythical Pets" (tab có chấm vàng khi còn lượt), chọn pet, bấm **Unlock** rồi **Confirm Unlock** (hoặc Enter hai lần). Chọn rồi thì không đổi lại được.
+- Pet Mythical là **pet mới**: vào ở Lv 40, mọi chiêu đã đủ bậc, đầy máu, và ra trận ngay, không chờ 15 giây. Nếu pet hiện tại đang tung chiêu thì pet mới vào bộ sưu tập.
+- Base Pet **không mất**: vẫn ở trong bộ sưu tập, giữ cấp và chiêu.
+- Save của bản cũ có pet đã tiến hoá: giữ pet Mythical (nguyên cấp, EXP, chiêu) và nhận lại Base Pet. Lượt chọn của Base Pet đó coi như đã dùng.
 
-**12 Base Pet không có dạng Mythical:** Bengal Tiger, Fire Salamander, Arctic Fox, Snow Leopard, Sea Turtle, Blue Crab, Wild Boar, Armadillo, Jaguar, Electric Eel, Tarantula, Poison Dart Frog.
+| Hệ của Base Pet | Hệ Mythical | Ba pet Mythical chọn được |
+|---|---|---|
+| Fire | Magma | Phoenix, Magma Chimera, Cerberus |
+| Ice | Glacial | Yeti, Glacial Qilin, Frost Wyrm |
+| Water | Tidal | Leviathan, Kraken, Hippocampus |
+| Lightning | Thunder | Thunderbird, Raiju, Storm Pegasus |
+| Earth | Quake | Behemoth, World Turtle, Gargoyle |
+| Poison | Venom | Hydra, Basilisk, Manticore |
 
 ### 4.10. Pet trên nước và dung nham
 
@@ -762,9 +753,10 @@ Trước mỗi đòn lớn có **vùng cảnh báo đỏ** trên đất. Boss bi
 | Pet kết liễu | 250 % |
 | Pet hỗ trợ (có đánh, khống chế hoặc hỗ trợ trong 10 giây gần nhất) | 150 %. Pet hệ Water, Earth, Tidal, Quake được đủ 250 % |
 
-- Boss và Celestial cho đúng số EXP ghi ở phụ lục C, D. Pet kết liễu nhận đủ, hỗ trợ nhận 60 %.
+- **Sub-Boss cho 70 %, Main Boss cho 140 %** số EXP cần cho cấp hiện tại, tính riêng cho người chơi và cho pet đang đi cùng. Pet nhận đủ dù có tham gia hay không, kể cả đang bất tỉnh. Ở những cấp đầu, số EXP cố định ở phụ lục C lớn hơn thì lấy số đó. Ví dụ ở Lv 30: Sub-Boss 11 502 EXP, Main Boss 23 004 EXP. EXP của quest hạ boss cộng thêm khi trả quest.
+- Celestial cho đúng số EXP ghi ở phụ lục D. Pet kết liễu nhận đủ, hỗ trợ nhận 60 %.
 - Đập gỗ và đào đá cho EXP người chơi. Trả quest cho EXP người chơi, đa số quest cho cả EXP pet. Bắn Apple vào pet cho pet 40 EXP mỗi quả.
-- Pet bất tỉnh hoặc nằm trong bộ sưu tập không nhận EXP.
+- Pet bất tỉnh không nhận EXP, trừ EXP hạ boss. Pet nằm trong bộ sưu tập không nhận EXP.
 
 ### 9.2. Bảng mở khoá theo cấp
 
@@ -778,7 +770,7 @@ Trước mỗi đòn lớn có **vùng cảnh báo đỏ** trên đất. Boss bi
 | Pet Lv 1, 5, 10, 10 | Học được Q, E, F, R |
 | Pet Lv 20 | Tên giai đoạn đổi thành "Awakened" |
 | Pet Lv 25 | Mở vĩnh viễn trang Shop của hệ đó |
-| Pet Lv 40 | Tiến hoá Mythical (18 loài), từ đó cưỡi được |
+| Mỗi Base Pet Lv 40 | Một lượt mở khoá pet Mythical của hệ đó (mục 4.9). Pet Mythical cưỡi được |
 
 Chết đưa người chơi về Lv 1, nên các mốc theo cấp người chơi phải đạt lại. Trang Shop pet đã mở thì không mất.
 
@@ -848,7 +840,7 @@ Trang "Advanced: Key Bindings": xem mục 2.6.
 
 ### 11.1. Từ menu vào game
 
-1. Main Menu có: New Game, Continue, Settings, Exit Game, và nút Credits ở góc dưới phải. Góc màn hình ghi "Version 1.0.2  -  Fully Developed".
+1. Main Menu có: New Game, Continue, Settings, Exit Game, và nút Credits ở góc dưới phải. Góc màn hình ghi "Version 1.1.0  -  Fully Developed".
 2. Chọn New Game. Màn hình "Choose Your Starter Pet" hiện sáu thẻ.
 3. Click thẻ hoặc dùng phím mũi tên để chọn pet. Click ô "Explorer Name" để gõ tên (tối đa 16 ký tự ASCII, để trống thì là "Explorer").
 4. Bấm "Select ..." hoặc Enter.
@@ -873,7 +865,7 @@ Người chơi xuất hiện ở trại giữa Verdant Forest với pet Lv 1 và
 - Lv 5: chế tạo Bow. Lv 17 trở lên: mua giáp Knight.
 - Bán Hide, Fang, Feather và nguyên liệu thừa để lấy Gold. Dựng 4 Windmill cho 24 Gold mỗi phút.
 - Vũ khí Shop 900 Gold tăng sát thương rất nhiều so với Sword.
-- Pet Lv 25 mở Shop pet. Pet Lv 40 tiến hoá.
+- Pet Lv 25 mở Shop pet. Mỗi Base Pet Lv 40 mở khoá một pet Mythical của hệ đó.
 - Gặp Sub-Boss khi đã có giáp và pet khoảng Lv 25 trở lên.
 
 ---
@@ -921,6 +913,7 @@ Người chơi xuất hiện ở trại giữa Verdant Forest với pet Lv 1 và
 | T-PET-04 | P1 | Pet mất máu, có Meat, bấm G | +70 HP, trừ 1 Meat. Pet đầy máu thì không trừ |
 | T-PET-05 | P1 | Apple Crossbow bắn Apple vào pet | Trừ 1 Apple, pet +15 HP và +40 EXP |
 | T-PET-06 | P1 | Đổi pet bằng P rồi đổi lại ngay | Lần hai bị từ chối trong 15 giây. Cấp, chiêu, hồi chiêu của từng pet giữ nguyên |
+| T-PET-07 | P0 | Nuôi một Base Pet lên Lv 40, mở khoá một Mythical khác loài gốc (ví dụ Red Fox Lv 40, chọn Cerberus), Save, Continue | Phải bấm hai lần mới mở. Pet mới Lv 40 đủ chiêu, Red Fox vẫn còn, hết lượt chọn, mở lại game vẫn đúng |
 | T-TAME-01 | P0 | Thuần thú đúng các bước ở mục 4.6 | Mỗi lần trừ 1 thức ăn. Kết thúc bằng "ELEMENTAL BOND!" hoặc "BOND FAILED" |
 | T-TAME-02 | P1 | Sai thức ăn, đứng xa, đánh thú rồi mới cho ăn, loài đã sở hữu | Đúng thông báo từ chối, **không trừ thức ăn** |
 | T-CMB-01 | P0 | Đánh Rabbit, Wild Boar, Wolf | Rabbit chỉ chạy. Wild Boar đánh lại khi bị đánh. Wolf tự tấn công theo bầy |
@@ -969,6 +962,7 @@ Người chơi xuất hiện ở trại giữa Verdant Forest với pet Lv 1 và
 | T-BOSS-02 | P0 | Dâng Heartseed ở bàn thờ Verdant | Trừ 1 Heartseed, Ancient Treant trồi lên, ba giai đoạn, mắt nhựa phá được |
 | T-BOSS-03 | P1 | Gọi Main Boss rồi chạy khỏi bãi quá 8 giây | "The ... sleeps again.", vật phẩm không được trả lại |
 | T-BOSS-04 | P1 | Bấm G ở bàn thờ khi không có vật phẩm. Bàn thờ đòi Lv 40 khi chưa đủ | Báo cần vật phẩm gì, báo cần Lv 40. Không mất gì |
+| T-BOSS-06 | P0 | Ghi cấp và EXP của người chơi và pet, hạ một Sub-Boss rồi một Main Boss | Cả hai được +70 % (Sub-Boss) và +140 % (Main Boss) số EXP cần cho cấp lúc đó, pet không tham gia cũng được |
 | T-BOSS-05 | P1 | Đang đánh boss: nhìn đồng hồ Biome Shift và nghe nhạc | Đồng hồ dừng, nhạc đổi sang nhạc boss, xong trận thì về nhạc thường |
 | T-CEL-01 | P0 | Lại gần nhiều tinh thể Celestial | Khoảng 7 trên 10 cái thức. Mỗi cái chỉ phản ứng một lần mỗi chu kỳ |
 | T-CEL-02 | P1 | Hạ một Celestial | EXP, Gold, Celestial Shard đúng khoảng ở mục 8.4. Chỉ thưởng một lần |
@@ -1035,7 +1029,7 @@ Bản phát hành không có cờ hay phím để đi tắt. Các mục dưới 
 | Khám phá đủ sáu biome | Đi bộ quãng đường dài | Bản đồ 61200 × 61200 u |
 | Chiêu R của pet | Pet Lv 10 (tổng 11 106 EXP) và còn SP | |
 | Shop pet | Một pet đạt Lv 25 (tổng 118 809 EXP) | Mỗi hệ mở riêng |
-| Tiến hoá Mythical | Pet Lv 40 (tổng 392 197 EXP) | Phải là 1 trong 18 loài ở mục 4.9 |
+| Pet Mythical | Một Base Pet bất kỳ của hệ đó Lv 40 (tổng 392 197 EXP) | Tự chọn 1 trong 3 loài của hệ, mục 4.9 |
 | Cưỡi pet | Pet Mythical + Saddle 1500 Gold | |
 | ElemenStaff | 200 điểm tích bằng Arcane Staff + 2000 Gold + 20 Elemental Shard | Chỉ tính khi Arcane Staff kết liễu |
 | Giáp Celestial | Người chơi Lv 40, 15 000 Gold, 32 Celestial Shard, 5 Elemental Core, 1 Crystal Essence | Chết là mất |
@@ -1085,7 +1079,7 @@ Chỉ số tăng đều từ Lv 1 tới Lv 40, sau đó tăng thêm 25 % HP, ATK
 
 ### A.1. Bảng chỉ số
 
-Loài có dạng Mythical sẽ tiến hoá ngay khi đạt Lv 40, lúc đó dùng chỉ số của bảng Mythical bên dưới.
+Base Pet giữ nguyên dạng ở Lv 40 trở lên. Pet Mythical là pet riêng (mục 4.9), chỉ số ở bảng bên dưới.
 
 | Base Pet | Hệ | Vai trò | HP Lv 1 | ATK Lv 1 | DEF Lv 1 | HP / ATK / DEF ở Lv 40 |
 |---|---|---|---|---|---|---|
@@ -1724,7 +1718,7 @@ Hiền: chỉ chạy khi bị đánh. Tự vệ: đánh lại khi bị đánh. H
 
 ## Phụ lục C. 12 boss
 
-Tên chiêu lấy từ dữ liệu, không hiện trên màn hình. Số cạnh tên là sát thương gốc, trước khi trừ Defense. EXP ghi theo người chơi / pet kết liễu.
+Tên chiêu lấy từ dữ liệu, không hiện trên màn hình. Số cạnh tên là sát thương gốc, trước khi trừ Defense. Cột EXP là mức **tối thiểu** cho người chơi / pet; bình thường Sub-Boss cho 70 % và Main Boss cho 140 % số EXP cần cho cấp hiện tại (mục 9.1).
 
 | Boss | Loại | Biome | Lv | HP | Defense | EXP | Gold | Vật phẩm rơi |
 |---|---|---|---|---|---|---|---|---|
@@ -1990,7 +1984,7 @@ Quest xếp theo thứ tự phải làm. EXP là phần trăm số EXP cần cho
 
 ```
 Mã tình huống:
-Phiên bản: ELYMON v1.0.2 (Windows x64)
+Phiên bản: ELYMON v1.1.0 (Windows x64)
 Cấu hình máy: Windows, CPU, GPU, RAM, độ phân giải
 Cờ đã dùng: --save-dir ...
 Trạng thái: cấp người chơi, pet và cấp pet, biome, toạ độ (F3)

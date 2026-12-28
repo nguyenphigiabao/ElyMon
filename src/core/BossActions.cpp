@@ -126,11 +126,16 @@ void GameSession::RewardBoss(const UnitSystem::Death& death, const BossDef& def)
     give(ItemId::ElementalShard, def.shards, Color{170, 220, 255, 255});
     for (const BossDrop& drop : def.drops) give(drop.item, drop.count, Color{236, 214, 176, 255});
     if (def.tier == BossTier::Sub) give(ItemId::GuardianEmblem, 1, Color{255, 214, 120, 255});  // always (Guardian Chestplate)
-    line("+" + std::to_string(def.exp) + " EXP", Color{150, 220, 255, 255}, 24.0f);
+    // A share of what the level needs, so a boss is worth as much at Lv 45 as at Lv 25. The fixed EXP of bosses.json
+    // is the floor: in the first levels it is more. The active pet always gets its share, knocked out or not.
+    const BossRules& rules = bosses_.Database()->Rules();
+    const int pct = def.tier == BossTier::Main ? rules.mainExpPct : rules.subExpPct;
+    const int exp = std::max(def.exp, player_.ExperienceToNextLevel() * pct / 100);
+    line("+" + std::to_string(exp) + " EXP", Color{150, 220, 255, 255}, 24.0f);
     const int previousTier = CurrentTier();
-    const int gained = player_.AddExperience(def.exp);
+    const int gained = player_.AddExperience(exp);
     if (gained > 0) OnLevelsGained(gained, previousTier);
-    GrantPetKillExp(death, def.petExp, def.petExp * 6 / 10);
+    if (pet_.Valid()) GivePetExp(std::max(def.petExp, pet_.ExperienceToNextLevel() * pct / 100), " EXP");
     notifications_.Push(def.name + " defeated!", kBossGold, 5.0f);
 }
 

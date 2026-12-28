@@ -8,12 +8,22 @@ Các đợt sau (TIDAL, QUAKE, THUNDER, VENOM) chỉ làm khi chủ dự án xá
 | Câu hỏi | Chọn |
 |---|---|
 | Pet Magma thứ ba | **Cerberus** (boss Infernal Dragon giữ nguyên, không đụng) |
-| Cách có Mythical | **Tiến hoá ở pet Lv 40**: Red Fox → Phoenix, Lion → Magma Chimera, African Wild Dog → Cerberus. Giữ cấp, EXP, rank chiêu |
+| Cách có Mythical (tới 1.0.2; luật mới ở §2) | **Tiến hoá ở pet Lv 40**: Red Fox → Phoenix, Lion → Magma Chimera, African Wild Dog → Cerberus. Giữ cấp, EXP, rank chiêu |
 | Âm thanh | **Tổng hợp nhiều lớp** (như các đợt trước); file trong `assets/audio/sfx/mythic/` sẽ thay bản tổng hợp |
 
 Thứ tự các đợt theo brief: MAGMA → GLACIAL (Yeti, Glacial Qilin, Frost Wyrm) → TIDAL (Leviathan, Kraken, Hippocampus) → QUAKE (Behemoth, World Turtle, Erymanthian Boar) → THUNDER (Thunderbird, Raiju, Storm Pegasus) → VENOM (Hydra, Basilisk, Manticore).
 
-## 2. Tiến hoá (Evolution)
+## 2. Mở khoá Mythical (từ 2026-12-28)
+
+Theo yêu cầu chủ dự án: người chơi không phải cày một con pet mình không thích.
+
+- **Lượt chọn:** mỗi Base Pet của hệ đạt Lv 40 (`pets.rules.mythicalLevel`) = một lượt mở khoá một Mythical bất kỳ của hệ đó (Fire → Magma, Ice → Glacial, Water → Tidal, Lightning → Thunder, Earth → Quake, Poison → Venom). Năm pet mỗi hệ nhưng chỉ có ba Mythical, nên tối đa ba lượt. Không có biến đếm trong save: số lượt = số Base Pet Lv 40 của hệ − số Mythical đã có (`GameSession::MythicalPicks`).
+- **Mở khoá:** Pet Collection > tab Mythical > Unlock, bấm lần hai để xác nhận (`GameSession::UnlockMythical`). Pet mới là một bản ghi riêng: Lv 40, mọi chiêu đủ bậc (Lv 40 có đúng 16 điểm), đầy máu; ra trận ngay với hiệu ứng `vfx::MythicEvolution`, không chờ 15 s đổi pet; pet hiện tại đang bận thì nó vào bộ sưu tập. Base Pet không mất.
+- **Mỗi Mythical là một pet riêng:** `tag` riêng, bản ghi riêng. `evolvesFrom` trong `data/pets.json` giờ chỉ cho biết hệ của nó; khối `"mythical"` của pet gốc chỉ còn dùng để đọc save cũ.
+- **Save cũ (tới 1.0.2):** bản ghi pet gốc có `evolution = "mythical"` tách thành hai pet: Mythical (giữ cấp, EXP, rank, máu, hồi chiêu) và Base Pet (cùng cấp, rank, đầy máu). Lượt chọn coi như đã dùng. Save vẫn v5; bản game cũ mở save mới thì thấy Mythical như một loài riêng.
+- Pet Test, Boss Test, Celestial Test và Ride Test có sẵn đủ 48 pet (`DevOwnAllPets`). `--quickstart <mythical id>` vào thẳng với Mythical đó.
+
+### Luật cũ, tới bản 1.0.2 (lịch sử)
 
 - Dạng Mythical là một mục riêng trong `data/pets.json` có `evolvesFrom` (pet gốc) và `artScale` (cỡ vẽ). Pet gốc ghi ngược lại trong khối `"mythical"`. Dữ liệu sinh bằng `tools/gen_mythic_pets_data.py`.
 - Dạng Mythical dùng chung `tag` với pet gốc (cùng một loài trong combat và EXP), không xuất hiện trong shop, không có ô riêng trong lưới Pet Collection: bản ghi bộ sưu tập vẫn theo pet gốc (`PetDatabase::SpeciesKey`), có `evolution = Mythical`.
@@ -24,7 +34,7 @@ Thứ tự các đợt theo brief: MAGMA → GLACIAL (Yeti, Glacial Qilin, Frost
 - VFX Lab / Pet Test và Boss Test không tiến hoá (`SetEvolutionEnabled(false)`, cả trong `DevPrepareLab`): pet được thử đúng như đã chọn. Trong lab có thể chọn thẳng `phoenix`, `magma_chimera`, `cerberus`.
 - `--open-collection` gọi tiến hoá trước khi mở, để ảnh chụp pet Lv 40 hiện đúng dạng.
 
-### Tab Base / Mythical trong Pet Collection (2026-12-09, lượt 5)
+### Tab Base / Mythical trong Pet Collection (2026-12-09, lượt 5; chữ và nút của tab Mythical đổi theo luật mới 2026-12-28)
 
 Pet Collection có hai tab dưới lưới thẻ (theo hình chủ dự án khoanh): **Base Pets** (mở mặc định khi bấm P) và **Mythical Pets**. Tab Mythical liệt kê 3 pet Mythical hiện có (Phoenix, Magma Chimera, Cerberus) bằng thẻ lớn: chưa tiến hoá thì thấy bóng đen, "Evolves from Red Fox at Lv 40" và thanh tiến độ cấp của pet gốc (hoặc "Bond with a ... first" khi chưa có pet gốc); bảng bên phải hiện chỉ số ở Lv 40 và 6 chiêu (chưa có rank), nút "Not Awakened" bị khoá, lý do "Phoenix awakens when Red Fox reaches Lv 40.". Đã tiến hoá thì thẻ sáng, chọn và Equip như pet thường. Đổi tab: bấm vào tab, Tab, hoặc 1 / 2; mỗi tab nhớ pet đang chọn. Trong Pet Test (VFX Lab) tab Base giữ dạng Base của 30 pet, tab Mythical cho chọn cả 3 pet Mythical (đổi ngay). Code: `ui/PetCollectionScreen` (`DrawTabs`, `DrawMythicCard`, `DrawLockedMythic`), `PetSwapBlock::NotEvolved` (equip dạng Mythical khi pet gốc chưa tiến hoá bị từ chối), `GameSession::BuildPet(record, form)`. Cờ chụp ảnh: `--open-collection --swap-pet phoenix` mở thẳng tab Mythical với pet đó.
 

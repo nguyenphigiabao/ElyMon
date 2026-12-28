@@ -138,6 +138,8 @@ Mỗi dòng chỉ thêm một lời gọi vào chỗ đã có sẵn. Không bao 
 **Mythical** có thêm một mức giữa: khi người chơi đã có pet gốc thì mục hiện bóng đen và dòng "Evolves from Red Fox at Lv 40"
 (tab Mythical của Pet Collection đã hiện đúng như vậy). Con số X/18 chỉ đếm pet đã tiến hoá.
 
+> Từ 2026-12-28 (bản 1.1.0): gợi ý hiện khi người chơi có một pet bất kỳ của hệ đó, và ghi "Unlocked by: Any Fire pet at Lv 40".
+
 ---
 
 ## 4. Bestiary: cấu trúc dữ liệu và giao diện

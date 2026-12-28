@@ -48,10 +48,6 @@ public:
     bool IsMaxLevel() const { return level_ >= rules_.maxLevel; }
     int AddExperience(int amount);      // returns levels gained; keeps the HP ratio
     void SetLevel(int level);
-    // Mythical evolution (2026-12-09): the pet becomes its Mythical form. Level, EXP and skill ranks are
-    // kept (the ranks are re-applied by slot), HP is refilled, cooldowns, charge, dash and follow-up hits
-    // are cleared. Runtime state (position, facing, commands) is untouched.
-    void ChangeForm(const PetData* form);
     // Demo save: EXP, skill ranks (re-applied through the normal upgrade rules, so a save never holds
     // more ranks than the level allows), HP, and the knock-out timer when `knockedOutFor` > 0.
     // Returns how many saved ranks could not be applied (0 for a consistent save).

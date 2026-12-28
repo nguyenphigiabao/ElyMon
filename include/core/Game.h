@@ -208,6 +208,7 @@ private:
         BuyPet,        // Shop > Pets > Buy
         CloseOverlay,
         EquipPet,      // Pet Collection > Equip Pet
+        UnlockMythical,  // Pet Collection > Mythical Pets > Unlock
         Craft,
         ToMainMenu,
         Respawn,

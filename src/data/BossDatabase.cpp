@@ -64,6 +64,8 @@ bool BossDatabase::Append(const std::string& path) {
             rules_.arenaRadius = Num(r, "arenaRadius", rules_.arenaRadius);
             rules_.leaveSeconds = Num(r, "leaveSeconds", rules_.leaveSeconds);
             rules_.offerRange = Num(r, "offerRange", rules_.offerRange);
+            rules_.subExpPct = Int(r, "subExpPct", rules_.subExpPct);
+            rules_.mainExpPct = Int(r, "mainExpPct", rules_.mainExpPct);
         }
         for (const json& n : root.at("bosses")) {
             BossDef d;

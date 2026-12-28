@@ -116,7 +116,7 @@ void GameSession::UpdateMount(float dt, FrameInput& input) {
 }
 
 void GameSession::ShareMountDamage() {
-    // Only real hits are shared: a pet swap (another pet, its own HP) or a Max HP change (armour off, evolution)
+    // Only real hits are shared: a pet swap (another pet, its own HP) or a Max HP change (armour off)
     // used to read as damage, so swapping mid-ride at sea took half the rider's HP (owner bug 2026-12-19).
     const bool sameBody = pet_.Valid() && pet_.Data() == mountPet_ && pet_.MaxHp() == mountMaxPet_ && player_.MaxHp() == mountMaxPlayer_;
     if (mounted_ && sameBody) {

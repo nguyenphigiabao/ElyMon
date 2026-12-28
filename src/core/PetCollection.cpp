@@ -1,9 +1,11 @@
-// Phase 4F - Pet Collection & Swap (docs/PET_COLLECTION_DESIGN.md): the per-species records and the
-// swap itself. One instance per species, one active pet; the active pet lives in `pet_`, the others
+// Phase 4F - Pet Collection & Swap (docs/PET_COLLECTION_DESIGN.md): the per-pet records, the swap itself
+// and the Mythical unlock. One instance per pet, one active pet; the active pet lives in `pet_`, the others
 // only as records whose skill cooldowns and knock-out timers keep running with the game time.
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "core/GameSession.h"
 #include "core/MathUtils.h"
@@ -23,10 +25,8 @@ constexpr float kRecallSeconds = 0.5f;  // the old pet's motes reach the player
 }  // namespace
 
 GameSession::OwnedPetRecord* GameSession::FindRecord(const std::string& petId) const {
-    // One record per species: a Mythical form is filed under the Base Pet it evolved from.
-    const std::string& key = petDb_ != nullptr ? petDb_->SpeciesKey(petId) : petId;
     for (OwnedPetRecord& r : petCollection_) {
-        if (r.id == key) return &r;
+        if (r.id == petId) return &r;
     }
     return nullptr;
 }
@@ -42,7 +42,7 @@ void GameSession::SyncActivePetToCollection() const {
     if (found == nullptr) {
         petCollection_.push_back(OwnedPetRecord{});
         found = &petCollection_.back();
-        found->id = petDb_ != nullptr ? petDb_->SpeciesKey(pet_.Data()->id) : pet_.Data()->id;
+        found->id = pet_.Data()->id;
         found->origin = petCollection_.size() == 1 ? PetOrigin::Starter : PetOrigin::Tamed;
     }
     found->level = pet_.Level();
@@ -62,51 +62,61 @@ void GameSession::SyncActivePetToCollection() const {
         found->cooldownTotals[slot] = std::max(0.01f, found->cooldowns[slot]);
     }
     if (pet_.Data()->IsMythicalForm()) found->evolution = EvolutionStage::Mythical;
-    else if (found->evolution != EvolutionStage::Mythical && found->level >= config_.pets.awakenedLevel) found->evolution = EvolutionStage::Awakened;
+    else if (found->level >= config_.pets.awakenedLevel) found->evolution = EvolutionStage::Awakened;
 }
 
 bool GameSession::IsActivePetSpecies(const std::string& petId) const {
-    if (!pet_.Valid() || pet_.Data() == nullptr) return false;
-    if (petDb_ == nullptr) return pet_.Data()->id == petId;
-    return petDb_->SpeciesKey(pet_.Data()->id) == petDb_->SpeciesKey(petId);
+    return pet_.Valid() && pet_.Data() != nullptr && pet_.Data()->id == petId;
 }
 
-const PetData* GameSession::RecordForm(const OwnedPetRecord& record) const {
-    const PetData* data = petDb_ != nullptr ? petDb_->Pet(record.id) : nullptr;
-    if (data == nullptr || record.evolution != EvolutionStage::Mythical) return data;
-    const PetData* form = petDb_->EvolvedForm(*data);
-    return form != nullptr ? form : data;
+GameSession::MythicPicks GameSession::MythicalPicks(Element base) const {
+    MythicPicks out;
+    if (petDb_ == nullptr) return out;
+    SyncActivePetToCollection();
+    std::vector<const OwnedPetRecord*> bases;
+    for (const OwnedPetRecord& r : petCollection_) {
+        const PetData* data = petDb_->Pet(r.id);
+        if (data == nullptr || petDb_->BaseElement(*data) != base) continue;
+        if (data->IsMythicalForm()) ++out.owned;
+        else bases.push_back(&r);
+    }
+    std::stable_sort(bases.begin(), bases.end(), [](const OwnedPetRecord* a, const OwnedPetRecord* b) { return a->level > b->level; });
+    int earned = 0;
+    for (const OwnedPetRecord* r : bases) earned += r->level >= MythicalLevel() ? 1 : 0;
+    const int all = static_cast<int>(petDb_->MythicalsOf(base).size());
+    out.ready = std::max(0, std::min(earned, all) - out.owned);
+    if (static_cast<std::size_t>(out.owned) < bases.size()) {
+        const OwnedPetRecord& next = *bases[static_cast<std::size_t>(out.owned)];
+        out.nextPet = next.id;
+        out.nextLevel = next.level;
+    }
+    return out;
 }
 
-// Mythical evolution (2026-12-09): a Base Pet with a Mythical form becomes it at Lv 40 (pets.rules mythicalLevel).
-// Waits while the pet is down, charging, dashing or casting; never in the VFX Lab (its pets are tested as they are).
-void GameSession::UpdateEvolution() {
-    if (!evolutionEnabled_ || petDb_ == nullptr || !pet_.Valid() || pet_.Data()->IsMythicalForm()) return;
-    if (pet_.Level() < config_.pets.mythicalLevel) return;
-    const PetData* form = petDb_->EvolvedForm(*pet_.Data());
-    if (form == nullptr) return;
-    if (pet_.IsKnockedOut() || pet_.Charging() || pet_.dashing || pet_.castTimer > 0.0f || pet_.emergeTimer > 0.0f) return;
-    const std::string before = pet_.Data()->name;
-    SyncActivePetToCollection();
-    pet_.ChangeForm(form);
-    if (OwnedPetRecord* r = FindRecord(form->id)) r->evolution = EvolutionStage::Mythical;
-    SyncActivePetToCollection();
-    elementPetBuff_ = false;
-    const vfx::BeastSignature signature(form->id);
-    vfx::MythicEvolution(effects_, form->element, pet_.position, pet_.Radius() * palette::kPetVisualScale * form->artScale);
-    effects_.Text({pet_.position.x, pet_.position.y - 150.0f}, "MYTHICAL EVOLUTION!", Color{255, 170, 60, 255}, 34.0f, 2.6f);
-    notifications_.Push(before + " evolved into " + form->name + "!", Color{255, 190, 90, 255}, 5.0f);
+bool GameSession::UnlockMythical(const std::string& petId, World& world) {
+    const PetData* form = petDb_ != nullptr ? petDb_->Pet(petId) : nullptr;
+    if (dead_ || form == nullptr || !form->IsMythicalForm() || OwnsPetSpecies(petId)) return false;
+    if (MythicalPicks(petDb_->BaseElement(*form)).ready <= 0) return false;
+    OwnPet(petId, MythicalLevel(), true);
+    const float swapWait = std::exchange(switchCooldown_, 0.0f);  // its first arrival does not wait for the swap timer
+    if (EquipPet(petId, world) == PetSwapBlock::None) {
+        const vfx::BeastSignature signature(form->id);
+        vfx::MythicEvolution(effects_, form->element, pet_.position, pet_.Radius() * palette::kPetVisualScale * form->artScale);
+        effects_.Text({pet_.position.x, pet_.position.y - 150.0f}, "MYTHICAL AWAKENING!", Color{255, 170, 60, 255}, 34.0f, 2.6f);
+    } else {
+        switchCooldown_ = swapWait;
+        notifications_.Push(form->name + " joined your collection! Press P to equip it.", Color{255, 190, 90, 255}, 5.0f);
+    }
     AnnounceEntries({form->name});
+    return true;
 }
 
-Pet GameSession::BuildPet(const OwnedPetRecord& record, const PetData* form) const {
+Pet GameSession::BuildPet(const OwnedPetRecord& record) const {
     Pet pet;
-    const PetData* data = form != nullptr ? form : RecordForm(record);
+    const PetData* data = petDb_ != nullptr ? petDb_->Pet(record.id) : nullptr;
     if (data == nullptr) return pet;
     pet.Init(data, config_.pets, record.level);
-    // The record's HP belongs to the form it is in; another form (Pet Test lists) is shown at full HP.
-    const bool sameForm = form == nullptr || form == RecordForm(record);
-    pet.RestoreProgress(record.experience, record.ranks, sameForm ? record.hp : pet.MaxHp(), record.knockedOutFor);
+    pet.RestoreProgress(record.experience, record.ranks, record.hp, record.knockedOutFor);
     pet.RestoreCooldowns(record.cooldowns, record.cooldownTotals);
     return pet;
 }
@@ -114,13 +124,10 @@ Pet GameSession::BuildPet(const OwnedPetRecord& record, const PetData* form) con
 PetSwapBlock GameSession::CanEquipPet(const std::string& petId) const {
     if (dead_) return PetSwapBlock::PlayerDead;
     const OwnedPetRecord* record = FindRecord(petId);
-    // A Mythical form only exists once its Base Pet has evolved (otherwise the record would bring the Base Pet).
-    if (record != nullptr && petDb_ != nullptr && petDb_->Pet(petId) != nullptr && petDb_->Pet(petId)->IsMythicalForm() &&
-        record->evolution != EvolutionStage::Mythical) {
-        return PetSwapBlock::NotEvolved;
-    }
     if (IsActivePetSpecies(petId)) return PetSwapBlock::AlreadyActive;
-    if (record == nullptr || petDb_ == nullptr || petDb_->Pet(petId) == nullptr) return PetSwapBlock::NotOwned;
+    const PetData* data = petDb_ != nullptr ? petDb_->Pet(petId) : nullptr;
+    if (record == nullptr && data != nullptr && data->IsMythicalForm()) return PetSwapBlock::MythicLocked;
+    if (record == nullptr || data == nullptr) return PetSwapBlock::NotOwned;
     if (record->knockedOutFor > 0.0f) return PetSwapBlock::KnockedOut;
     if (switchCooldown_ > 0.0f) return PetSwapBlock::Cooldown;
     if (pet_.Valid() && !pet_.IsKnockedOut() &&
@@ -131,19 +138,20 @@ PetSwapBlock GameSession::CanEquipPet(const std::string& petId) const {
 }
 
 std::string GameSession::PetSwapMessage(PetSwapBlock block, const std::string& petId) const {
-    const OwnedPetRecord* owned = FindRecord(petId);
-    const PetData* data = owned != nullptr ? RecordForm(*owned) : (petDb_ != nullptr ? petDb_->Pet(petId) : nullptr);
+    const PetData* data = petDb_ != nullptr ? petDb_->Pet(petId) : nullptr;
     const std::string name = data != nullptr ? data->name : std::string("This pet");
     const std::string active = pet_.Valid() ? pet_.Data()->name : std::string("Your pet");
     switch (block) {
         case PetSwapBlock::None: return {};
         case PetSwapBlock::PlayerDead: return "You cannot swap pets while you are down.";
         case PetSwapBlock::NotOwned: return "You have not tamed this spirit yet.";
-        case PetSwapBlock::NotEvolved: {
-            const PetData* want = petDb_ != nullptr ? petDb_->Pet(petId) : nullptr;
-            const PetData* base = want != nullptr ? petDb_->Pet(want->evolvesFrom) : nullptr;
-            return (want != nullptr ? want->name : std::string("It")) + " awakens when " + (base != nullptr ? base->name : std::string("its Base Pet")) +
-                   " reaches Lv " + std::to_string(config_.pets.mythicalLevel) + ".";
+        case PetSwapBlock::MythicLocked: {
+            if (data == nullptr) return {};
+            const Element base = petDb_->BaseElement(*data);
+            const MythicPicks picks = MythicalPicks(base);
+            if (picks.ready > 0) return std::string("You can unlock ") + name + " now.";
+            return std::string("Raise ") + (picks.owned > 0 ? "another " : "any ") + ElementName(base) + " pet to Lv " +
+                   std::to_string(MythicalLevel()) + " to unlock " + name + ".";
         }
         case PetSwapBlock::AlreadyActive: return name + " is already by your side.";
         case PetSwapBlock::KnockedOut: {
@@ -253,34 +261,30 @@ void GameSession::UpdateReservePets(float dt) {
 void GameSession::DevOwnAllPets() {
     if (petDb_ == nullptr) return;
     for (const PetData& p : petDb_->Pets()) {
-        if (!p.IsMythicalForm()) DevOwnPet(p.id, 40, true);  // a Mythical form shares its Base Pet's record
+        OwnPet(p.id, 40, true);
     }
 }
 
 void GameSession::DevSwapPet(const std::string& petId, World& world) {
     const PetData* want = petDb_ != nullptr ? petDb_->Pet(petId) : nullptr;
-    if (want == nullptr || dead_ || (pet_.Valid() && pet_.Data()->id == petId)) return;
-    DevOwnPet(petDb_->SpeciesKey(petId), 40, true);
-    SyncActivePetToCollection();  // before the form changes: the old pet's state goes to its own record
-    OwnedPetRecord* record = FindRecord(petId);
-    if (record == nullptr) return;
-    record->evolution = want->IsMythicalForm() ? EvolutionStage::Mythical : EvolutionStage::Basic;
-    record->knockedOutFor = 0.0f;
+    if (want == nullptr || dead_ || IsActivePetSpecies(petId)) return;
+    OwnPet(petId, 40, true);
+    FindRecord(petId)->knockedOutFor = 0.0f;
     if (EquipPet(petId, world, true) != PetSwapBlock::None) return;
     switchCooldown_ = 0.0f;
     pet_.Heal(pet_.MaxHp());
 }
 
-void GameSession::DevOwnPet(const std::string& petId, int level, bool allRanks) {
+void GameSession::OwnPet(const std::string& petId, int level, bool allRanks) {
     if (petDb_ == nullptr || petDb_->Pet(petId) == nullptr || OwnsPetSpecies(petId)) return;
     OwnedPetRecord r;
-    r.id = petDb_->SpeciesKey(petId);
+    r.id = petId;
     r.level = level;
     if (petDb_->Pet(petId)->IsMythicalForm()) r.evolution = EvolutionStage::Mythical;
     r.origin = PetOrigin::Tamed;
     Pet pet;
     pet.Init(petDb_->Pet(petId), config_.pets, level);
-    for (bool any = allRanks; any;) {  // same order as DevSetPetLevel: Q/E/F/R in turn
+    for (bool any = allRanks; any;) {  // spend every point, Q/E/F/R in turn
         any = false;
         for (int i = 0; i < kSkillSlotCount; ++i) any = pet.Upgrade(static_cast<SkillSlot>(i)) || any;
     }

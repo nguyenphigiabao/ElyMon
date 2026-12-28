@@ -494,12 +494,11 @@ Game::Game(GameConfig config, LaunchOptions options)
                 id.push_back(c);
                 continue;
             }
-            session_.DevOwnPet(id, 6);
+            session_.OwnPet(id, 6);
             id.clear();
         }
     }
     if (options_.openCollection && states_.Current() == GameState::Playing) {
-        session_.UpdateEvolution();  // a Lv 40 pet shows in its Mythical form (it would evolve on the first frame)
         petCollection_.Reset(session_, labActive_ || AnyPetTest());
         if (!options_.swapPet.empty()) petCollection_.Select(options_.swapPet);
         states_.Push(GameState::Collection);
@@ -594,7 +593,6 @@ void Game::SetUpVfxLab(const std::string& petId) {
     }
     labPet_ = std::clamp(labPet_, 0, count - 1);
     StartNewGame(all.empty() ? petId : all[static_cast<std::size_t>(labPet_)].id, "VFX Lab");
-    session_.SetEvolutionEnabled(false);  // Mythical pets (2026-12-09): lab pets stay the form they were picked in
     const Vector2 c = world_.TrainingCenter();
     // Keep the nearest dummy inside a self-centred ultimate (Owl, Tarantula, Elephant...) in the preview.
     bool selfUltimate = petId == "snowy_owl";
@@ -604,7 +602,7 @@ void Game::SetUpVfxLab(const std::string& petId) {
     }
     session_.DevPrepareLab(40, {c.x - (selfUltimate ? 100.0f : 250.0f), c.y + 60.0f}, world_);
     // Pet Test (2026-12-08): every lab pet is in the collection, so P (or `) opens it and Equip swaps at once.
-    for (const PetData& p : all) session_.DevOwnPet(p.id, 40, true);
+    session_.DevOwnAllPets();
     session_.DevArsenal();  // owner 2026-12-23: every weapon in the same test run
     if (labSecondRow_) session_.DevSwapHotbar();
     session_.SelectSlot(labSlot_);  // a new pet keeps the weapon in hand
@@ -1854,6 +1852,7 @@ void Game::Render(float dt) {
             const PetCollectionScreen::Action action = petCollection_.Draw(ctx, input_, session_);
             if (action == PetCollectionScreen::Action::Close) pending_ = Command::CloseOverlay;
             if (action == PetCollectionScreen::Action::Equip) pending_ = Command::EquipPet;
+            if (action == PetCollectionScreen::Action::Unlock) pending_ = Command::UnlockMythical;
             break;
         }
         case GameState::WorldMap: {
@@ -1930,6 +1929,7 @@ ui::Sound Game::CommandSound(Command command, ui::Sound asked) const {
         case Command::ToMainMenu: return ui::Sound::Confirm;
         case Command::BuyPet:
         case Command::EquipPet:
+        case Command::UnlockMythical:
         case Command::Craft:
         case Command::Respawn: return ui::Sound::None;
         default: return asked != ui::Sound::None ? asked : ui::Sound::Click;
@@ -2012,6 +2012,14 @@ void Game::ExecuteCommand() {
             }
             break;
         }
+        case Command::UnlockMythical:
+            if (session_.UnlockMythical(petCollection_.SelectedPetId(), world_)) {
+                states_.Pop();  // back to the world: it awakens beside the player
+            } else {
+                petCollection_.Refused();
+                audio_.Play(SoundId::Deny, 0.5f);
+            }
+            break;
         case Command::OpenCrafting:
             craftingMenu_.Reset();
             states_.Push(GameState::Crafting);
@@ -2320,7 +2328,6 @@ void Game::StartNewGame(const std::string& petId, const std::string& playerName)
     buildMode_ = BuildMode::Closed;
     // A fresh run starts at the Green Forest spawn with bare hands, a free Apple
     // Crossbow and the chosen starter pet at Level 1 (Phase 3).
-    session_.SetEvolutionEnabled(true);
     session_.StartNewRun(world_, petId, playerName);
     bestiary_.StartRun(session_);
     environment_.Reset(static_cast<std::uint32_t>(std::random_device{}()));
