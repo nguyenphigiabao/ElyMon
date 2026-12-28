@@ -91,7 +91,8 @@ void GameSession::StartNewRun(World& world, const std::string& starterPetId, con
     SilenceWorld();
     notifications_.Clear();
     combat_.Clear();
-    units_.SpawnTrainingGround(world, config_.world.training);
+    units_.Clear();
+    if (config_.world.training.enabled) units_.SpawnTrainingGround(world, config_.world.training);  // Pet Test only
     dead_ = false;
     death_ = DeathReport{};
     deaths_ = 0;

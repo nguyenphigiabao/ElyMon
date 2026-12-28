@@ -193,7 +193,7 @@ D5 hiện tại lấy ở cập nhật này và báo cáo D5.
   `SkillSystem` xử lý basic/passive, upgrade/cast/charge và behavior dùng chung.
 - `CombatSystem`: projectile homing/pierce/explosion, hit circle/cone, ground
   zone; `HitPayload` mang damage/status. `combat/StatusEffects` quản lý status;
-  `UnitSystem` hiện phục vụ Training Ground, có hook Petrify vào/ra và tick DoT.
+  `UnitSystem` giữ mọi thứ đánh được (thú, boss; bia tập chỉ có trong Pet Test), có hook Petrify vào/ra và tick DoT.
 - Gameplay không vẽ. Renderer đọc state; `PetAnimState` riêng cho từng pet được
   vẽ, không chia sẻ spring giữa game/gallery. `WorldRenderer`, `PetRenderer`,
   `CombatRenderer`, `VfxRenderer` phụ trách render.

@@ -74,23 +74,6 @@
       "leafDecalAlpha": 0.5,
       "patchAlpha": 0.35
     },
-    "trainingGround": {
-      "enabled": true,
-      "offsetX": 760,
-      "offsetY": 0,
-      "radius": 320,
-      "dummies": 3,
-      "movingTargets": 2,
-      "sparringDummies": 1,
-      "dummyHp": 600,
-      "dummyDefense": 0,
-      "movingTargetHp": 400,
-      "movingTargetSpeed": 110,
-      "sparringDamage": 6,
-      "sparringInterval": 2.5,
-      "sparringRange": 95,
-      "respawnSeconds": 2.5
-    },
     "terrain": {
       "cellSize": 32,
       "verdantRadius": 15725,

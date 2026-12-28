@@ -195,7 +195,6 @@ bool BossSystem::Lair(const World& world, int def, Vector2& out) const {
         if (t.RegionWeight(p, region) < 0.85f || t.Edge(p) < 500.0f * relax) continue;
         if (t.Free(p) < 300.0f * relax) continue;
         if (Distance(p, world.SpawnPoint()) < db_->Rules().subCampDistance * relax) continue;
-        if (world.HasTrainingGround() && Distance(p, world.TrainingCenter()) < 1200.0f) continue;
         if (t.HasBossSite(region) && Distance(p, t.BossSite(region)) < 1300.0f * relax) continue;
         if (Distance(p, t.RegionLandmark(region)) < 800.0f * relax) continue;
         if (std::any_of(lairAvoid_.begin(), lairAvoid_.end(), [&](Vector2 n) { return Distance(p, n) < lairAvoidRadius_; })) continue;

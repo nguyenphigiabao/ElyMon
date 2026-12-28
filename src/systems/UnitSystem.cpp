@@ -33,7 +33,6 @@ const char* UnitKindName(UnitKind kind) {
 void UnitSystem::SpawnTrainingGround(const World& world, const TrainingGroundConfig& config) {
     config_ = config;
     units_.clear();
-    if (!config.enabled) return;
     const Vector2 c = world.TrainingCenter();
     const float r = config.radius;
     int nextId = 0;

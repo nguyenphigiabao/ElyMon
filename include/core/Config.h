@@ -95,9 +95,11 @@ struct GreenForestConfig {
     float patchAlpha = 0.35f;
 };
 
-// Test area near the spawn with targets for trying pet skills (Phase 3).
+// The open meadow east of the camp. It belongs to every world: trails and lakes are laid around it, so changing it
+// would move them in existing saves. Its practice targets are only for Pet Test and the automated tests: the
+// Training Ground left the game on 2026-12-28.
 struct TrainingGroundConfig {
-    bool enabled = true;
+    bool enabled = false;            // the targets
     float offsetX = 760.0f;          // from the spawn point
     float offsetY = 0.0f;
     float radius = 320.0f;           // kept free of trees, rocks and bushes

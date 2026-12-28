@@ -18,7 +18,7 @@ struct Context;
 
 // Phase 4A-1 minimap (temporary, top-right under the region badge): the terrain baked once into a
 // small texture (meadow, groves, trees, trails, water, the dense forest past the edge) plus
-// markers for the camp, the Training Ground, the pet and the player. The full World Map (M)
+// markers for the camp, the pet and the player. The full World Map (M)
 // arrives in Phase 4A-2.
 void DrawEventIcon(Vector2 center, float size, Color color, float time);  // the burst that marks a world event
 
@@ -59,8 +59,6 @@ public:
         bool hasPet = false;
         Vector2 pet{0.0f, 0.0f};
         Vector2 camp{0.0f, 0.0f};
-        Vector2 training{0.0f, 0.0f};
-        bool hasTraining = false;
         // 2026-12-14: bosses (Main = the shrine, or the boss itself while it is up; Sub = while one roams) and the waypoint.
         struct BossMark {
             Vector2 position;

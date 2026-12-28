@@ -1,6 +1,6 @@
-# ELYMON v1.0.1: tài liệu hướng dẫn chơi và kiểm thử
+# ELYMON v1.0.2: tài liệu hướng dẫn chơi và kiểm thử
 
-Tài liệu này dành cho người kiểm thử chỉ có file `ELYMON-v1.0.1-Windows-x64.exe`, không có source code. Mọi phím bấm, con số và câu chữ đều đọc từ source code và dữ liệu đã đóng trong file EXE đó.
+Tài liệu này dành cho người kiểm thử chỉ có file `ELYMON-v1.0.2-Windows-x64.exe`, không có source code. Mọi phím bấm, con số và câu chữ đều đọc từ source code và dữ liệu đã đóng trong file EXE đó.
 
 **Cách đọc**
 
@@ -39,7 +39,7 @@ Tài liệu này dành cho người kiểm thử chỉ có file `ELYMON-v1.0.1-W
 Bình thường game ghi save và cài đặt vào `%LOCALAPPDATA%\ELYMON`. Khi kiểm thử, hãy dùng thư mục save riêng:
 
 ```powershell
-.\ELYMON-v1.0.1-Windows-x64.exe --save-dir "C:\ElymonTest\run1"
+.\ELYMON-v1.0.2-Windows-x64.exe --save-dir "C:\ElymonTest\run1"
 ```
 
 Với cờ này, cả save (`slot1.json`) lẫn cài đặt (`settings.json`) đều nằm trong thư mục đó. Muốn có save mới tinh thì đổi sang thư mục khác. Discord Rich Presence không chạy khi dùng `--save-dir`.
@@ -511,7 +511,7 @@ Mua ở Shop > Player Equipments > Weapons. Vũ khí vào ba lô, phải tự đ
 | Windmill | 60 Wood + 40 Stone + 20 Gold | 250 | 4 | +6 Gold mỗi phút chơi |
 | Storage Chest | 40 Wood + 10 Stone | 200 | 10 | 48 ô chứa đồ |
 
-- Lý do từ chối: "More materials needed", "Building limit reached", "Move closer", "Keep the respawn point clear", "Requires dry land", "Training Ground", "Reserved landmark", "Ancient ground", "Space occupied".
+- Lý do từ chối: "More materials needed", "Building limit reached", "Move closer", "Keep the respawn point clear", "Requires dry land", "Reserved landmark", "Ancient ground", "Space occupied".
 - Nút "Remove   /   50% refund" vào chế độ gỡ: click công trình để gỡ, hoàn 50 % nguyên liệu. Đồ trong rương rơi thành túi.
 - Dùng rương: đứng cạnh (trong 112 u), bấm G ("G   Open chest"), click vào một chồng đồ để chuyển qua lại.
 - Thú hung dữ và boss phá được công trình. Bị phá thì không hoàn nguyên liệu, đồ trong rương rơi ra đất.
@@ -578,7 +578,7 @@ EXP thưởng tính theo phần trăm số EXP cần cho cấp hiện tại, nê
 - Lần đầu vào một biome có thông báo "Discovered: ...". Trên World Map, biome chưa khám phá ghi "???", và các biểu tượng boss, bàn thờ của biome đó **chưa hiện**.
 - Vùng giữa có bán kính khoảng 15700 u. Đi bộ thẳng từ trại ra tới biome khác mất khoảng một phút.
 - Quanh trại 900 u không có thú. Tổ thú hung dữ cách trại ít nhất 1700 u, Elite ít nhất 3000 u.
-- **Training Ground** nằm cách trại 760 u về phía đông: 3 bia 600 HP, 2 bia di động 400 HP, 1 bia biết đánh lại (6 sát thương). Dùng để thử chiêu và vũ khí mà không có rủi ro. Bia không cho EXP hay Gold.
+- Từ bản 1.0.2 không còn Training Ground (bãi bia tập phía đông trại). Chỗ đó giờ là bãi cỏ trống, xây công trình được. Muốn thử chiêu thì dùng thú hiền gần trại.
 
 ### 7.2. Biome Shift [CÓ]
 
@@ -764,7 +764,6 @@ Trước mỗi đòn lớn có **vùng cảnh báo đỏ** trên đất. Boss bi
 
 - Boss và Celestial cho đúng số EXP ghi ở phụ lục C, D. Pet kết liễu nhận đủ, hỗ trợ nhận 60 %.
 - Đập gỗ và đào đá cho EXP người chơi. Trả quest cho EXP người chơi, đa số quest cho cả EXP pet. Bắn Apple vào pet cho pet 40 EXP mỗi quả.
-- Bia ở Training Ground không cho EXP hay Gold.
 - Pet bất tỉnh hoặc nằm trong bộ sưu tập không nhận EXP.
 
 ### 9.2. Bảng mở khoá theo cấp
@@ -849,7 +848,7 @@ Trang "Advanced: Key Bindings": xem mục 2.6.
 
 ### 11.1. Từ menu vào game
 
-1. Main Menu có: New Game, Continue, Settings, Exit Game, và nút Credits ở góc dưới phải. Góc màn hình ghi "Version 1.0.1  -  Fully Developed".
+1. Main Menu có: New Game, Continue, Settings, Exit Game, và nút Credits ở góc dưới phải. Góc màn hình ghi "Version 1.0.2  -  Fully Developed".
 2. Chọn New Game. Màn hình "Choose Your Starter Pet" hiện sáu thẻ.
 3. Click thẻ hoặc dùng phím mũi tên để chọn pet. Click ô "Explorer Name" để gõ tên (tối đa 16 ký tự ASCII, để trống thì là "Explorer").
 4. Bấm "Select ..." hoặc Enter.
@@ -862,7 +861,7 @@ Người chơi xuất hiện ở trại giữa Verdant Forest với pet Lv 1 và
 2. Đập các khúc gỗ quanh trại và các cây gần đó bằng tay không (giữ LMB) đến khi có khoảng 75 Wood. Chặt cây còn rơi Apple.
 3. Bấm C, chế tạo Axe (30), Pickaxe (25), Sword (20).
 4. Bấm 2 để cầm Axe chặt thêm gỗ, bấm 3 để cầm Pickaxe đào đá.
-5. Đi về phía đông 760 u tới Training Ground. Thử RMB lên bia để pet đánh, thử Q.
+5. Ra khỏi trại tìm một con thỏ, hươu hoặc cáo. Thử RMB lên nó để pet đánh, thử Q.
 6. Đi xa trại hơn 900 u để gặp thú. Bắt đầu với Rabbit, Deer (chúng chỉ chạy, không đánh lại).
 7. Pet lên cấp thì cộng SP. Lv 5 mở E.
 8. Đập bụi quả lấy Berries, tìm Wild Fox và thử thuần (không làm được nếu starter là Red Fox, vì đã sở hữu loài này).
@@ -903,7 +902,7 @@ Người chơi xuất hiện ở trại giữa Verdant Forest với pet Lv 1 và
 |---|---|---|---|
 | T-NEW-01 | P0 | New Game, chọn lần lượt từng starter (sáu lượt) | Vào trại, pet đúng loài, Lv 1, nhãn "+1 SP" |
 | T-NEW-02 | P1 | Để trống tên. Lượt khác: gõ quá 16 ký tự | Tên thành "Explorer". Chỉ nhận 16 ký tự |
-| T-NEW-03 | P0 | Ctrl + Q, rồi tung Q vào bia ở Training Ground | Q được học, tung được, có hồi chiêu |
+| T-NEW-03 | P0 | Ctrl + Q, rồi tung Q vào một con thú gần trại | Q được học, tung được, có hồi chiêu |
 | T-NEW-04 | P1 | Bấm Q khi chưa học | Thông báo "... is not learned yet. Spend a Skill Point with Ctrl+Q." |
 | T-MOVE-01 | P0 | WASD, đi chéo, giữ Shift tới cạn stamina | Đi đúng hướng. Hết stamina thì không chạy được cho tới khi hồi tới 25 |
 | T-MOVE-02 | P1 | Bơi qua hồ | Chậm rõ rệt, có hiệu ứng nước, lên bờ thì hết chậm |
@@ -916,7 +915,7 @@ Người chơi xuất hiện ở trại giữa Verdant Forest với pet Lv 1 và
 
 | Mã | Ưu tiên | Các bước | Kết quả đúng |
 |---|---|---|---|
-| T-PET-01 | P0 | RMB lên bia, RMB xuống đất, Space | Pet đánh, pet đi tới rồi đứng lại, pet quay về |
+| T-PET-01 | P0 | RMB lên thú hoang, RMB xuống đất, Space | Pet đánh, pet đi tới rồi đứng lại, pet quay về |
 | T-PET-02 | P1 | Skill Casting = Indicator: giữ Q, rồi huỷ bằng RMB. Đổi sang Instant và thử lại | Huỷ thì không mất hồi chiêu. Instant tung ngay |
 | T-PET-03 | P1 | Để pet hết máu | Pet bất tỉnh, đếm khoảng 75 giây, tỉnh lại đầy máu |
 | T-PET-04 | P1 | Pet mất máu, có Meat, bấm G | +70 HP, trừ 1 Meat. Pet đầy máu thì không trừ |
@@ -942,7 +941,7 @@ Người chơi xuất hiện ở trại giữa Verdant Forest với pet Lv 1 và
 | T-GEAR-01 | P0 | Mặc đủ một bộ giáp, tháo từng món | Armor và Max HP tăng, giảm đúng. HP hiện tại không vượt Max HP. Hình nhân vật đổi theo |
 | T-GEAR-02 | P1 | Mặc rồi tháo giáp nhiều lần khi đang mất máu | Không được hồi máu miễn phí |
 | T-BLD-01 | P0 | Đặt đủ bốn loại công trình, gỡ một cái | Trừ đúng nguyên liệu, hoàn 50 % khi gỡ |
-| T-BLD-02 | P1 | Đặt trên nước, trong Training Ground, chồng lên nhau, quá xa | Đúng lý do từ chối ở mục 5.6 |
+| T-BLD-02 | P1 | Đặt trên nước, chồng lên nhau, quá xa | Đúng lý do từ chối ở mục 5.6 |
 | T-BLD-03 | P0 | Cất đồ vào rương, lưu, thoát, Continue | Đồ trong rương còn nguyên từng ô |
 | T-BLD-04 | P1 | Đứng yên 1 phút khi có Windmill | +6 Gold mỗi cái |
 
@@ -1991,7 +1990,7 @@ Quest xếp theo thứ tự phải làm. EXP là phần trăm số EXP cần cho
 
 ```
 Mã tình huống:
-Phiên bản: ELYMON v1.0.1 (Windows x64)
+Phiên bản: ELYMON v1.0.2 (Windows x64)
 Cấu hình máy: Windows, CPU, GPU, RAM, độ phân giải
 Cờ đã dùng: --save-dir ...
 Trạng thái: cấp người chơi, pet và cấp pet, biome, toạ độ (F3)

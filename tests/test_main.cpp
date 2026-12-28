@@ -761,6 +761,7 @@ void TestItemsAndPet(const PetDatabase& db) {
     std::printf("[Apple, Apple Crossbow and pet commands]\n");
     GameConfig cfg;
     LoadGameConfig(Paths::Data("balance.json"), cfg);
+    cfg.world.training.enabled = true;
     World world;
     world.Generate(cfg.world);
     GameSession session;
@@ -772,7 +773,7 @@ void TestItemsAndPet(const PetDatabase& db) {
           "free Apple Crossbow, no Apples at the start");
     Check(FindUnit(session, UnitKind::TrainingDummy) && FindUnit(session, UnitKind::MovingTarget) &&
               FindUnit(session, UnitKind::SparringDummy),
-          "the Training Ground has every kind of target");
+          "Pet Test has every kind of practice target");
 
     GameSession::FrameInput in;
     in.aimWorld = Add(session.GetPlayer().Position(), {100.0f, 0.0f});
@@ -902,6 +903,7 @@ void TestEverySkillCasts(const PetDatabase& db) {
     std::printf("[Every starter skill casts]\n");
     GameConfig cfg;
     LoadGameConfig(Paths::Data("balance.json"), cfg);
+    cfg.world.training.enabled = true;
     World world;
     world.Generate(cfg.world);
     GameSession session;
@@ -943,6 +945,7 @@ void TestUltimateCharge(const PetDatabase& db) {
     std::printf("[Ultimate charge (Red Fox Inferno)]\n");
     GameConfig cfg;
     LoadGameConfig(Paths::Data("balance.json"), cfg);
+    cfg.world.training.enabled = true;
     World world;
     world.Generate(cfg.world);
     GameSession session;
@@ -1041,6 +1044,7 @@ void TestCobraUltimate(const PetDatabase& db) {
 
     GameConfig cfg;
     LoadGameConfig(Paths::Data("balance.json"), cfg);
+    cfg.world.training.enabled = true;
     World world;
     world.Generate(cfg.world);
     GameSession session;
@@ -1652,6 +1656,7 @@ void TestD7Regression(const PetDatabase& db) {
     std::printf("[D7 final QA: Ultimate ranks, VFX quality, effect lifetimes, settings, sound cues]\n");
     GameConfig cfg;
     LoadGameConfig(Paths::Data("balance.json"), cfg);
+    cfg.world.training.enabled = true;
     World world;
     world.Generate(cfg.world);
     const char* ids[6] = {"red_fox", "snowy_owl", "otter", "pangolin", "cheetah", "cobra"};
@@ -1991,6 +1996,7 @@ void TestMythicPets(const PetDatabase& db) {
     LoadEquipmentConfig(Paths::Data("equipment.json"), eq);
     WildlifeDatabase wdb;
     wdb.Load(Paths::Data("wildlife.json"));
+    cfg.world.training.enabled = true;
     World world;
     world.Generate(cfg.world);
 
@@ -2374,6 +2380,7 @@ void TestThunderMechanics(const PetDatabase& db) {
     LoadGameConfig(Paths::Data("balance.json"), cfg);
     EquipmentConfig eq;
     LoadEquipmentConfig(Paths::Data("equipment.json"), eq);
+    cfg.world.training.enabled = true;
     World world;
     world.Generate(cfg.world);
     auto lab = [&](const std::string& petId, SkillSlot slot, float seconds, std::vector<std::string>& sounds, float& worstHp) {
@@ -2474,6 +2481,7 @@ void TestLavaBurns(const PetDatabase& db) {
     LoadGameConfig(Paths::Data("balance.json"), cfg);
     EquipmentConfig eq;
     LoadEquipmentConfig(Paths::Data("equipment.json"), eq);
+    cfg.world.training.enabled = true;
     World world;
     world.Generate(cfg.world);
     const Vector2 c = world.TrainingCenter();
@@ -2588,6 +2596,7 @@ void TestVenomMechanics(const PetDatabase& db) {
     LoadGameConfig(Paths::Data("balance.json"), cfg);
     EquipmentConfig eq;
     LoadEquipmentConfig(Paths::Data("equipment.json"), eq);
+    cfg.world.training.enabled = true;
     World world;
     world.Generate(cfg.world);
     bool petrified = false, venomPoison = false, festered = false;
@@ -2783,9 +2792,10 @@ void TestQuakeMechanics(const PetDatabase& db) {
     LoadGameConfig(Paths::Data("balance.json"), cfg);
     EquipmentConfig eq;
     LoadEquipmentConfig(Paths::Data("equipment.json"), eq);
+    cfg.world.training.enabled = true;
     World world;
     world.Generate(cfg.world);
-    // Ultimates in the Training Ground: the right sounds play and the nearest dummy is hurt. `ruins` = the longest
+    // Ultimates beside the practice targets: the right sounds play and the nearest dummy is hurt. `ruins` = the longest
     // a visual-only ruins zone (owner 2026-12-13) stayed alive, measured from the cast; `inertHurt` = it hit nobody.
     float ruins = 0.0f;
     auto lab = [&](const std::string& petId, SkillSlot slot, float seconds, std::vector<std::string>& sounds, float& worstHp) {
@@ -2970,11 +2980,11 @@ void TestTerrain() {
     c.Generate(other);
     Check(c.GetTerrain().WaterGrid() != t.WaterGrid(), "another seed gives another layout");
 
-    // Spawn and Training Ground: dry, open, far from the edge.
+    // Spawn and the meadow beside it: dry, open, far from the edge.
     const Vector2 spawn = a.SpawnPoint();
     Check(t.Free(spawn) > 400.0f && t.Water(spawn) < -400.0f && t.Edge(spawn) > 2500.0f, "spawn is dry, open and central");
     Check(t.Free(a.TrainingCenter()) > cfg.world.training.radius && t.Water(a.TrainingCenter()) < -cfg.world.training.radius,
-          "Training Ground stays dry and walkable");
+          "the meadow by the camp stays dry and walkable");
     Check(a.BiomeAt(spawn) == Biome::VerdantForest, "spawn is in the Verdant Forest");
 
     // Map layout: the five other biomes around the forest (Phase 4A-2 builds them).
@@ -3605,7 +3615,7 @@ void TestBiomeRotation() {
         }
         const std::string tag = "layout " + std::to_string(k) + " (camp = " + BiomeDisplayName(a[0]) + ")";
         Check(wrong == 0, tag + ": every prop grows in its own biome");
-        Check(inProtected == 0, tag + ": camp, Training Ground and landmarks stay clear");
+        Check(inProtected == 0, tag + ": camp, its meadow and landmarks stay clear");
         Check(wet == 0, tag + ": no obstacle in water");
         Check(wood >= 8 && stone >= 4, tag + ": Wood and Stone near the camp (" + std::to_string(wood) + " / " + std::to_string(stone) + ", R3)");
     }
@@ -3691,7 +3701,7 @@ const Unit* WildUnit(const GameSession& s, int id) {
     return (u != nullptr && u->kind == UnitKind::Wild && u->alive) ? u : nullptr;
 }
 
-// A free Verdant spot away from the camp, the Training Ground and water (isolated AI checks).
+// A free Verdant spot away from the camp, its meadow and water (isolated AI checks).
 Vector2 WildTestSpot(const World& world) {
     const Terrain& t = world.GetTerrain();
     const Vector2 camp = world.SpawnPoint();
@@ -11035,11 +11045,31 @@ void TestPetEffects(const PetDatabase& db) {
 
 // Inventory grid and Shop window at every Interface Scale (2026-12-26): on screen, clear of each other.
 // The QA report on version 1.0.0 (2026-12-28).
+// 2026-12-28: the Training Ground left the game. Its meadow is ordinary ground now: no targets, free to build on.
+void TestNoTrainingGround(const PetDatabase& db) {
+    std::printf("[No Training Ground]\n");
+    GameConfig cfg;
+    LoadGameConfig(Paths::Data("balance.json"), cfg);
+    World world;
+    world.Generate(cfg.world);
+    GameSession session;
+    session.Init(cfg, EquipmentConfig::Defaults(), &db, world, nullptr);
+    session.StartNewRun(world, "red_fox", "Tester");
+    Check(session.Units().Units().empty(), "a new game has no practice targets");
+    const Vector2 meadow = world.TrainingCenter();
+    session.GetPlayer().SetPosition(Add(meadow, {-120.0f, 0.0f}));
+    session.ActivePet().position = Add(meadow, {-160.0f, 0.0f});
+    session.GetPlayer().Items().Add(ItemId::Wood, 99);
+    session.GetPlayer().Items().Add(ItemId::Stone, 99);
+    Check(session.PlaceBuilding(world, BuildingKind::Wall, meadow), "the meadow by the camp can be built on");
+}
+
 void TestQaFixes(const PetDatabase& db) {
     std::printf("[QA fixes 1.0.1]\n");
     WildlifeDatabase wdb;
     wdb.Load(Paths::Data("wildlife.json"));
-    const GameConfig cfg;
+    GameConfig cfg;
+    cfg.world.training.enabled = true;
     World world;
     world.Generate(cfg.world);
     GameSession session;
@@ -11450,6 +11480,7 @@ int main() {
     }
     if (const char* only = std::getenv("ELYMON_TEST_ONLY"); only != nullptr && std::string(only) == "ui") {
         TestUiLayout();
+        TestNoTrainingGround(db);
         TestQaFixes(db);
         TestUiSounds();
         std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
@@ -11567,6 +11598,7 @@ int main() {
     if (mine()) TestBestiary(db);
     if (mine()) TestWorldEvents(db);
     if (mine()) TestGameFiles();
+    if (mine()) TestNoTrainingGround(db);
     if (mine()) TestQaFixes(db);
     std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;

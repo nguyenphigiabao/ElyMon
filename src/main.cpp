@@ -48,7 +48,7 @@ bool FlagAllowed(const std::string& arg) {
 //   --ui-scale <s>         Interface Scale for this run only, 0.8-1.3 (never saved)
 //   --shot-crop <x> <y> <w> <h> [scale]  save only that screen region, enlarged (default 2x)
 //   --gallery-pet <n>      Skill Icons page at zoom 2x: which pet (0-5)
-//   --vfx-lab [pet]        skill effects preview: pet Lv 40, all ranks, Training Ground, no cooldowns
+//   --vfx-lab [pet]        skill effects preview: pet Lv 40, all ranks, practice targets, no cooldowns
 //   --pet-test [pet]       same as --vfx-lab: P opens the Pet Collection with all 30 pets, Equip swaps at once
 //   --lab-cast <keys> <frame>  VFX Lab: B/Q/E/F/R on nearest dummy; X/Y petrify/freeze; O = R at obstacle
 //   --lab-every <frames>       repeat the --lab-cast keys every N frames (stress test)

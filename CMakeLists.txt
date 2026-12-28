@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(ELYMON
-    VERSION 1.0.1
+    VERSION 1.0.2
     DESCRIPTION "ELYMON - 2D top-down open-world survival RPG"
     LANGUAGES C CXX)
 

@@ -552,7 +552,7 @@ void Terrain::BuildPaths(Vector2 spawn, Vector2 trainingCenter, float trainingRa
         control.push_back(end);
         std::vector<Vector2> line = Spline(control, 16);
         Meander(line, seed_ + 211u + static_cast<std::uint32_t>(paths_.size()), 45.0f, 260.0f);
-        // Trails bend around the Training Ground instead of running through its ring.
+        // Trails bend around the meadow by the camp instead of running through it.
         if (trainingRadius > 0.0f) {
             const float keep = trainingRadius + 110.0f;
             for (Vector2& q : line) {

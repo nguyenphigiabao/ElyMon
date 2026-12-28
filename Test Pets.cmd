@@ -1,5 +1,5 @@
 @echo off
-rem Pet Test (2026-12-08): VFX Lab at the Training Ground, pet Lv 40 with every skill, no cooldowns.
+rem Pet Test (2026-12-08): VFX Lab beside the practice targets, pet Lv 40 with every skill, no cooldowns.
 rem P (or `) opens the Pet Collection: Base Pets (30) and Mythical Pets (18) tabs, Equip swaps at once. [ ] = previous / next pet.
 rem Every weapon too (2026-12-23), you are Lv 50: 1 Greatsword, 2 Dual Daggers, 3 Warhammer, 4 Spear, 5 Heavy Crossbow,
 rem 6 Arcane Staff, 7 Crystal Launcher, 8 ElemenStaff (8 again = next element), 9 Starfall Glaive. Hold LMB = charged attack.

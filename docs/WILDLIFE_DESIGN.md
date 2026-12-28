@@ -72,7 +72,7 @@ thể** giết người chơi. Sát thương lên pet qua `Pet::TakeDamage` (có
 - Số tổ mỗi vùng = `perRegion` × (diện tích vùng / `referenceRegionArea` 34,56 triệu u² — một vùng của bản đồ 14 400², kẹp 0,5–4); mỗi tổ giữ
   `pack` con (Wolf 2–3, Deer 1–3...). Bản đồ 20 400²: layout đầu **118 tổ, 189 con** (Verdant + sư tử ở Dunes).
 - Vị trí tổ: trọng số vùng ≥ 0,85, đất trống (không nước/dung nham/biên), cách trại ≥ `campSafeRadius` + 120
-  (loài aggressive ≥ `aggressiveCampDistance` 1700 + 120), cách Training Ground ≥ 650, cách tổ khác ≥ 380.
+  (loài aggressive ≥ `aggressiveCampDistance` 1700 + 120), cách bãi cỏ phía đông trại ≥ 650, cách tổ khác ≥ 380.
 - Ván mới: mọi tổ đầy ngay. Con chết → tổ đợi `respawn` giây rồi sinh lại **ngoài tầm nhìn** (cách player ≥ 1250 và
   ≥ `spawnMinDistance` 1100). Slot của con chết giữ 3 s (đạn đuổi / mục tiêu pet không nhảy sang con mới).
 - **Khi xoay biome** (cuối 6 s chuyển tiếp): tổ của biome đã rời vùng "nghỉ hưu" — con đang đánh nhau đánh nốt rồi mới đi;

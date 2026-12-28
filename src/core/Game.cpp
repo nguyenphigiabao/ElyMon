@@ -91,6 +91,7 @@ Game::Game(GameConfig config, LaunchOptions options)
       bossDb_(LoadBosses()),
       window_(config_.window),
       assets_(Paths::Assets()) {
+    config_.world.training.enabled = options_.vfxLab;  // Pet Test: the only run with practice targets
     // Startup timing (logged once): where the loading time goes.
     using Clock = std::chrono::steady_clock;
     const Clock::time_point start = Clock::now();
@@ -580,7 +581,7 @@ constexpr float kLabSpeeds[3] = {1.0f, 0.5f, 0.25f};
 }  // namespace
 
 void Game::SetUpVfxLab(const std::string& petId) {
-    // Preview only: a fresh throw-away run (nothing is saved), placed at the Training Ground.
+    // Preview only: a fresh throw-away run (nothing is saved), beside the practice targets.
     labActive_ = true;
     labPaused_ = false;  // a new pet always starts running
     labSpeed_ = options_.labSpeed;
@@ -2144,8 +2145,6 @@ Minimap::Markers Game::MapMarkers() const {
     m.hasPet = session_.HasPet() && !session_.ActivePet().IsKnockedOut();
     if (m.hasPet) m.pet = session_.ActivePet().position;
     m.camp = world_.SpawnPoint();
-    m.hasTraining = world_.HasTrainingGround();
-    m.training = world_.TrainingCenter();
     m.hasWaypoint = session_.HasWaypoint();
     m.waypoint = session_.Waypoint();
     return m;

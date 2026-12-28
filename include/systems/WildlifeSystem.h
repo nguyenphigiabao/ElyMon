@@ -133,7 +133,6 @@ private:
     std::vector<Shot> shots_;
     std::mt19937 rng_{20261129u};
     Vector2 camp_{0.0f, 0.0f};
-    Vector2 training_{0.0f, 0.0f};
     int activeCount_ = 0;
     std::uint32_t layoutSeed_ = 0;
 };

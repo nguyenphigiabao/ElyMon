@@ -483,7 +483,7 @@ void World::Generate(const WorldConfig& config) {
 
     // Phase 4A: the terrain (regions, water, river, fords, trails, border) comes first; every prop
     // asks it where it may stand. Same seed -> same terrain -> same props.
-    terrain_.Generate(config_, spawn_, TrainingCenter(), config_.training.enabled ? config_.training.radius : 0.0f);
+    terrain_.Generate(config_, spawn_, TrainingCenter(), config_.training.radius);
     PlaceStatics();
     const BiomeAssignment first = AssignmentFor(0);
     SetEcology(BuildEcology(config_, terrain_, spawn_, StaticProps(), ProtectedAreas(), first, 0), first);
@@ -553,7 +553,7 @@ void World::PlaceStatics() {
 
 std::vector<ClearCircle> World::ProtectedAreas() const {
     std::vector<ClearCircle> areas{{spawn_, config_.spawnClearRadius}};
-    if (config_.training.enabled) areas.push_back({TrainingCenter(), config_.training.radius});
+    areas.push_back({TrainingCenter(), config_.training.radius});
     for (int r = 1; r < kRegionCount; ++r) areas.push_back({terrain_.RegionLandmark(r), buildingsConfig_.placement.landmarkClearance});
     for (const Building& b : buildings_) {
         areas.push_back({b.position, BuildingSpecOf(b.kind).radius + buildingsConfig_.placement.protectedPadding});

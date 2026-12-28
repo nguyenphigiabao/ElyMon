@@ -237,7 +237,7 @@ private:
     void SetUpBossTest();           // after the run starts: spawn the boss, Lv 50 player, Lv 40 pet
     struct CelestialSpec { int biome = -1, tier = -1, level = 0; };  // biome -1 = unreadable
     CelestialSpec ParseCelestialTest() const;  // --celestial-test
-    // VFX Lab (--vfx-lab): pet Lv 40 with every rank, at the Training Ground, unlimited casting.
+    // VFX Lab (--vfx-lab): pet Lv 40 with every rank, beside the practice targets, unlimited casting.
     void SetUpVfxLab(const std::string& petId);
     void UpdateVfxLab();
     void UpdateBenchScript();  // --bench-cast / --bench-quality

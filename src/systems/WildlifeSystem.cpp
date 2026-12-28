@@ -17,7 +17,7 @@ using namespace elymon::math;
 namespace {
 constexpr float kOutOfSight = 1250.0f;     // farther than this from the player = off screen
 constexpr float kNestSpacing = 380.0f;
-constexpr float kTrainingClear = 650.0f;
+constexpr float kMeadowClear = 650.0f;      // no nests on the meadow by the camp
 constexpr float kPackCall = 900.0f;
 constexpr float kLazyStep = 0.3f;          // seconds between thoughts of a far animal
 constexpr float kDyingSeconds = 3.0f;      // a dead animal's slot stays reserved this long
@@ -86,7 +86,7 @@ bool WildlifeSystem::NestSpot(const World& world, int region, const WildSpecies&
         if (t.RegionWeight(p, region) < 0.85f) continue;
         if (t.Free(p) < s.radius * 2.0f + 40.0f || t.Edge(p) < 260.0f) continue;
         if (Distance(p, camp_) < campClear + 120.0f) continue;
-        if (world.HasTrainingGround() && Distance(p, training_) < kTrainingClear) continue;
+        if (Distance(p, world.TrainingCenter()) < kMeadowClear) continue;
         // Phase 4H: the boss clearings (altars, lairs) stay free of nests: animals wandering into a boss fight.
         bool arena = false;
         for (int r = 0; r < kRegionCount && !arena; ++r)
@@ -215,7 +215,6 @@ void WildlifeSystem::Reset(const World& world, UnitSystem& units) {
     if (!Enabled()) return;
     units.SetAssistWindow(db_->Rules().assistWindow);
     camp_ = world.SpawnPoint();
-    training_ = world.TrainingCenter();
     rng_.seed(world.GetTerrain().Seed() ^ 0x4B1D0u);
     BuildNests(world, world.GetTerrain().Assignment(), false);
     BuildSeaNests(world.GetTerrain());

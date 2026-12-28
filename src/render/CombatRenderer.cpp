@@ -1,4 +1,4 @@
-// Phase 3 drawing: training ground, pets, targets, projectiles, ground zones,
+// Phase 3 drawing: pets, targets, projectiles, ground zones,
 // skill indicators, markers, status visuals and overhead health bars.
 // Member functions of WorldRenderer, kept in their own file for readability.
 
@@ -64,24 +64,6 @@ void WorldRenderer::InitCombatArt(const AssetManager& assets) {
     apple_ = assets.Find(sprites::kApple);
     feeder_ = assets.Find(sprites::kFeeder);
     InitBossArt(assets);
-}
-
-void WorldRenderer::DrawTrainingGround(const World& world, const Font* font) {
-    const Vector2 c = world.TrainingCenter();
-    const float r = world.Config().training.radius;
-    DrawSprite(assets_->Get(softGlow_), c, r * 1.15f, 0.0f, Color{176, 146, 96, 110});
-    RingAlpha(c, r * 0.92f, 6.0f, Color{120, 92, 56, 255}, 0.35f);
-    // Fence posts around the ring
-    for (int i = 0; i < 18; ++i) {
-        const float a = kTau * static_cast<float>(i) / 18.0f;
-        if (std::fabs(std::sin(a)) < 0.2f && std::cos(a) < 0.0f) continue;  // gate towards the spawn
-        const Vector2 p = Add(c, Scale(FromAngle(a), r * 0.95f));
-        gfx::FillCircleOutlined(p, 7.0f, 3.0f, Color{150, 104, 60, 255}, kInk);
-    }
-    if (font != nullptr) {
-        ui::DrawTextCentered(*font, "Training Ground", {c.x, c.y - r * 0.95f - 34.0f}, 30.0f, Color{255, 240, 200, 230},
-                             gfx::WithAlpha(ui::theme::kOutline, 0.85f), 3.0f);
-    }
 }
 
 void WorldRenderer::DrawZones(const GameSession& session, float time) {

@@ -26,7 +26,7 @@ const char* kBiomeKeys[6] = {"verdant", "glacial", "shadow", "solar", "tidal", "
 const char* kTierKeys[3] = {"small", "large", "ancient"};
 
 // Where a crystal may stand: the region shows `biome` fully, firm open land with room to fight round it, no solid
-// prop, away from the camp, the training ground, landmarks, buildings, boss clearings and the sea lair.
+// prop, away from the camp and its meadow, landmarks, buildings, boss clearings and the sea lair.
 bool Usable(const World& world, const std::vector<ClearCircle>& keepOut, Vector2 p, int region, float room) {
     const Terrain& t = world.GetTerrain();
     const Rectangle bounds = world.Bounds();

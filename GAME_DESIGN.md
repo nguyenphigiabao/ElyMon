@@ -2031,7 +2031,7 @@ Các giá trị dưới đây đều nằm trong `data/balance.json` hoặc `dat
 | Ăn Apple khi đầy máu | Không tiêu hao Apple và hiện thông báo, vì Apple không được hồi vượt Maximum HP. |
 | Mục tiêu cho ăn hợp lệ | Pet đang hoạt động, còn sống và ở trong tầm của Apple Crossbow. Táo bay tự động về phía pet. |
 | Tên trên hotbar | Ô 6 hiển thị nhãn "Feeder" như ảnh mẫu; tên đầy đủ "Apple Crossbow" hiện trong tooltip. |
-| Mục tiêu thử nghiệm (Phụ lục A #10) | Có "Training Ground" gần điểm xuất phát: Training Dummy đứng yên, Moving Target chạy qua lại và một Sparring Dummy đánh nhẹ Player để thử hồi máu và lá chắn. HP của Player không xuống dưới 1 cho đến khi có hệ thống Death ở Phase 8. |
+| Mục tiêu thử nghiệm (Phụ lục A #10) | **Đã gỡ khỏi game 2026-12-28 theo yêu cầu chủ dự án; bia tập chỉ còn trong Pet Test.** Trước đó: Có "Training Ground" gần điểm xuất phát: Training Dummy đứng yên, Moving Target chạy qua lại và một Sparring Dummy đánh nhẹ Player để thử hồi máu và lá chắn. HP của Player không xuống dưới 1 cho đến khi có hệ thống Death ở Phase 8. |
 | Tên Player (Phụ lục A #9) | Có ô nhập tên ngay trên màn hình chọn Starter Pet, tên mặc định là "Explorer". |
 | R ở Phase 3 | Dạng Basic không có Ultimate. Ô R hiển thị Locked ("Unlocks with Mythical evolution at Level 40"); Rank 1–3 thuộc Phase 5. |
 | Skill Point đầu tiên | Pet mới ở Level 1 có 1 Skill Point nhưng Q chưa được học, vì Design Update §5 yêu cầu không tự cộng điểm. Màn hình hiện nút + và huy hiệu "+1 SP" để người chơi nhấn Ctrl+Q ngay. |

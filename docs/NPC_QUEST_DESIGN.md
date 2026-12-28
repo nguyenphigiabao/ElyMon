@@ -68,7 +68,7 @@ Theo brief "ELYMON – FANTASY NPC DESIGN & QUEST SYSTEM" và ảnh "ELYMON NPC 
 
 - NPC đi theo biome gốc: tìm vùng đang hiển thị biome đó. Hai NPC của biome đứng gần nhau (260–560), cách mọi NPC khác ≥ 220.
 - NPC đang có quest giữ nguyên chỗ (không bị dời).
-- Thứ tự kiểm tra: trong biên (lề 700) → sâu trong biome (trọng số vùng ≥ 0,97 ở tâm, ≥ 0,92 ở vòng 700 quanh) → đứng được (khô, không nước/dung nham, `MoveFree`, cách mép thế giới ≥ 600, trống 150 xung quanh, không đè gốc cây/đá/tán cây) → **xa Sub-Boss ≥ 2400** (hang hiện tại, nhà, thân đang sống) → xa bãi boss / hang biển ≥ 1900 → xa trại, Training Ground, landmark, công trình → xa tổ thú hung dữ / Elite (750) và pha lê Celestial (850).
+- Thứ tự kiểm tra: trong biên (lề 700) → sâu trong biome (trọng số vùng ≥ 0,97 ở tâm, ≥ 0,92 ở vòng 700 quanh) → đứng được (khô, không nước/dung nham, `MoveFree`, cách mép thế giới ≥ 600, trống 150 xung quanh, không đè gốc cây/đá/tán cây) → **xa Sub-Boss ≥ 2400** (hang hiện tại, nhà, thân đang sống) → xa bãi boss / hang biển ≥ 1900 → xa trại, bãi cỏ phía đông trại, landmark, công trình → xa tổ thú hung dữ / Elite (750) và pha lê Celestial (850).
 - 900 lượt thử ngẫu nhiên (từ lượt 450 nới tổ thú/pha lê còn 55 %, **không bao giờ nới** Sub-Boss, bãi boss, điều kiện đứng được), rồi quét lưới vùng. Không có chỗ hợp lệ thì NPC tạm ẩn tới lần shift sau, không bao giờ đứng ở chỗ sai.
 - Sub-Boss không chọn hang gần NPC (`BossSystem::SetLairAvoid`), công trình không đặt đè NPC, prop mọc sau shift không đè NPC (`Occupied`).
 - NPC không phải Unit: quái không đánh được, không chết.

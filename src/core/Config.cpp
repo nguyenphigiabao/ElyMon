@@ -242,24 +242,6 @@ bool LoadGameConfig(const std::string& path, GameConfig& config) {
     Read(gf, "leafDecalAlpha", f.leafDecalAlpha);
     Read(gf, "patchAlpha", f.patchAlpha);
 
-    const json& tg = Child(wo, "trainingGround");
-    TrainingGroundConfig& t = config.world.training;
-    Read(tg, "enabled", t.enabled);
-    Read(tg, "offsetX", t.offsetX);
-    Read(tg, "offsetY", t.offsetY);
-    Read(tg, "radius", t.radius);
-    Read(tg, "dummies", t.dummies);
-    Read(tg, "movingTargets", t.movingTargets);
-    Read(tg, "sparringDummies", t.sparringDummies);
-    Read(tg, "dummyHp", t.dummyHp);
-    Read(tg, "dummyDefense", t.dummyDefense);
-    Read(tg, "movingTargetHp", t.movingTargetHp);
-    Read(tg, "movingTargetSpeed", t.movingTargetSpeed);
-    Read(tg, "sparringDamage", t.sparringDamage);
-    Read(tg, "sparringInterval", t.sparringInterval);
-    Read(tg, "sparringRange", t.sparringRange);
-    Read(tg, "respawnSeconds", t.respawnSeconds);
-
     const json& it = Child(root, "items");
     ItemsConfig& items = config.items;
     Read(it, "appleDropChance", items.appleDropChance);
@@ -438,19 +420,6 @@ void ValidateGameConfig(GameConfig& config) {
         n->respawnSeconds = std::max(1.0f, n->respawnSeconds);
     }
     config.resources.respawnClearance = std::max(0.0f, config.resources.respawnClearance);
-
-    TrainingGroundConfig& t = config.world.training;
-    t.radius = std::clamp(t.radius, 100.0f, 1000.0f);
-    t.dummies = std::clamp(t.dummies, 0, 12);
-    t.movingTargets = std::clamp(t.movingTargets, 0, 12);
-    t.sparringDummies = std::clamp(t.sparringDummies, 0, 6);
-    t.dummyHp = std::max(1.0f, t.dummyHp);
-    t.movingTargetHp = std::max(1.0f, t.movingTargetHp);
-    t.dummyDefense = std::max(0.0f, t.dummyDefense);
-    t.movingTargetSpeed = std::max(0.0f, t.movingTargetSpeed);
-    t.sparringDamage = std::max(0.0f, t.sparringDamage);
-    t.sparringInterval = std::max(0.2f, t.sparringInterval);
-    t.respawnSeconds = std::max(0.2f, t.respawnSeconds);
 
     ItemsConfig& it = config.items;
     it.appleDropChance = std::clamp(it.appleDropChance, 0.0f, 1.0f);

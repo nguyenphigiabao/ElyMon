@@ -19,8 +19,6 @@ const char* GameSession::PlacementIssue(const World& world, BuildingKind kind, V
     if (Distance(p, player_.Position()) > world.BuildingRules().placement.maxRange) return "Move closer";
     if (Distance(p, world.SpawnPoint()) < s.radius + player_.Radius() + world.BuildingRules().placement.spawnClearPadding) return "Keep the respawn point clear";
     if (world.GetTerrain().Water(p) > -s.radius || world.GetTerrain().Free(p) < s.radius) return "Requires dry land";
-    if (world.HasTrainingGround() && Distance(p, world.TrainingCenter()) < s.radius + world.Config().training.radius)
-        return "Training Ground";
     for (int i = 1; i < kRegionCount; ++i)
         if (Distance(p, world.GetTerrain().RegionLandmark(i)) < s.radius + world.BuildingRules().placement.landmarkClearance) return "Reserved landmark";
     for (int i = 0; i < kRegionCount; ++i)  // Phase 4G: boss clearings stay open

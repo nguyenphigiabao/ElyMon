@@ -403,21 +403,13 @@ void Minimap::Draw(const ui::Context& ctx, Rectangle area, const Markers& m, flo
     auto toScreen = [&](Vector2 w) { return WorldToScreen(area, m.player, span, w); };
     auto inside = [&](Vector2 p, float margin) { return Length(Sub(p, mc)) <= r - margin; };
 
-    // Camp: a small tent; Training Ground: a target ring.
+    // Camp: a small tent.
     const Vector2 camp = toScreen(m.camp);
     const float s = ctx.S(7.0f);
     if (inside(camp, s)) {
         gfx::FillTriangle({camp.x, camp.y - s * 1.1f}, {camp.x - s, camp.y + s * 0.7f}, {camp.x + s, camp.y + s * 0.7f}, ui::theme::kOutline);
         gfx::FillTriangle({camp.x, camp.y - s * 0.7f}, {camp.x - s * 0.62f, camp.y + s * 0.45f}, {camp.x + s * 0.62f, camp.y + s * 0.45f},
                           ui::theme::kGold);
-    }
-    if (m.hasTraining) {
-        const Vector2 tg = toScreen(m.training);
-        if (inside(tg, ctx.S(6.0f))) {
-            DrawCircleV(tg, ctx.S(6.0f), ui::theme::kOutline);
-            DrawCircleV(tg, ctx.S(4.5f), Color{236, 72, 72, 255});
-            DrawCircleV(tg, ctx.S(2.2f), WHITE);
-        }
     }
     // Bosses: a Main Boss that is up = a big red horned skull with a pulse; its shrine while it sleeps = a small gold
     // altar; a roaming Sub-Boss (Mini Boss) = a small red skull.

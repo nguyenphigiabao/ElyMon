@@ -179,7 +179,6 @@ private:
 
     // Phase 3 (CombatRenderer.cpp)
     void InitCombatArt(const AssetManager& assets);
-    void DrawTrainingGround(const World& world, const Font* font);
     void DrawZones(const GameSession& session, float time);
     void DrawIndicators(const GameSession& session, float time);
     void DrawUnits(const GameSession& session, const World& world, float time);

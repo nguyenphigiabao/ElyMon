@@ -37,7 +37,7 @@ Số liệu trong `data/celestials.json` → `crystals`. Đếm **theo vùng và
 
 - Mỗi vùng: 16 Small lẻ, 5 Large, 3 cụm; 35 % có thêm một Ancient lẻ; 6 % một cụm Ancient (1 Ancient + 3 Large, cực hiếm). Hệ số biome: Verdant 1, Glacial 0,9, Shadow 1, Solar 0,85, Tidal 0,7, Magma 0,9.
 - Cụm thường 3–4 pha lê trong bán kính 300, phần lớn Small (30 % pha lê giữa là Large).
-- Pha lê lẻ / cụm cách nhau ≥ 1500 (Ancient lẻ 2250), chỉ ở đất trống, đủ chỗ đánh (300 quanh), không ở nước, không sát vật cản; cách trại ≥ 2600; tránh Training Ground, landmark, bãi boss, hang boss biển.
+- Pha lê lẻ / cụm cách nhau ≥ 1500 (Ancient lẻ 2250), chỉ ở đất trống, đủ chỗ đánh (300 quanh), không ở nước, không sát vật cản; cách trại ≥ 2600; tránh bãi cỏ phía đông trại, landmark, bãi boss, hang boss biển.
 - Một trường nhiễu tần số thấp làm có vùng thưa, vùng dày.
 - Mỗi chu kỳ một seed mới (seed thế giới trộn số chu kỳ).
 

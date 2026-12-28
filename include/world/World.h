@@ -67,7 +67,7 @@ RenderLayer LayerOf(const WorldProp& prop);   // Scenery: its own layer
 bool IsSolidProp(const WorldProp& prop);
 bool IsResourceProp(const WorldProp& prop);   // tree / log / rock nodes, and biome trees / rocks (R3)
 
-// A circle that a biome shift must keep clear (camp, Training Ground, landmarks; buildings from 4C)
+// A circle that a biome shift must keep clear (camp and its meadow, landmarks; buildings from 4C)
 // or must not drop a new obstacle onto (player, pet, units).
 struct ClearCircle {
     Vector2 center{0.0f, 0.0f};
@@ -91,9 +91,7 @@ public:
     const WorldConfig& Config() const { return config_; }
     Rectangle Bounds() const { return {0.0f, 0.0f, config_.width, config_.height}; }
     Vector2 SpawnPoint() const { return spawn_; }
-    // Centre of the training ground clearing (Phase 3 test targets).
-    Vector2 TrainingCenter() const;
-    bool HasTrainingGround() const { return config_.training.enabled; }
+    Vector2 TrainingCenter() const;  // the open meadow east of the camp (Pet Test puts its targets there)
     Biome BiomeAt(Vector2 position) const;
     const Terrain& GetTerrain() const { return terrain_; }
 

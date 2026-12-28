@@ -64,7 +64,7 @@ bool Standable(const World& world, int region, Vector2 p, float minWeight) {
 
 std::vector<ClearCircle> GameSession::NpcKeepOut(const World& world, Biome biome) const {
     const Terrain& t = world.GetTerrain();
-    std::vector<ClearCircle> out = world.ProtectedAreas();  // camp, Training Ground, landmarks, buildings
+    std::vector<ClearCircle> out = world.ProtectedAreas();  // camp and its meadow, landmarks, buildings
     for (ClearCircle& c : out) c.radius += 160.0f;
     for (int r = 0; r < kRegionCount; ++r) {
         if (t.HasBossSite(r)) out.push_back({t.BossSite(r), kNpcArenaClear});

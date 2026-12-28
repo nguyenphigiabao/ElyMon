@@ -51,7 +51,7 @@ Theo brief "ELYMON – PLAYER EQUIPMENT SYSTEM, CHARACTER VISUAL OVERHAUL & UI I
 Celestial Test (2026-12-15): K đổi vòng bộ giáp (không giáp, Leather … Celestial), hồi đầy máu, mặc lại sau khi hồi sinh; `Test Celestials.cmd <hệ> <bậc> <cấp> <pet> <bộ>` chọn bộ từ đầu.
 
 ## 8. Chưa làm / giới hạn
-- Minimap không hiện pha lê Celestial (chỉ boss, trại, Training Ground, pet, waypoint).
+- Minimap không hiện pha lê Celestial (chỉ boss, trại, pet, waypoint).
 - Waypoint không lưu vào save.
 - Ảnh chỉ chụp tĩnh; chưa xem animation đi/chém của giáp khi chạy thật ngoài Gallery. Âm click/discover dùng lại âm có sẵn.
 

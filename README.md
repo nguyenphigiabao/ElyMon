@@ -59,7 +59,7 @@ cmake --install build\release --prefix dist
 
 The `dist\` directory will contain `ELYMON.exe`, `data\`, and `assets\`. When raylib is used as an MSYS2 DLL, the DLL is copied next to the `.exe` after the build.
 
-The release for players is one file, `ELYMON-v1.0.1-Windows-x64.exe`, with everything inside: `bash tools/package_release.sh` (see `docs/RELEASE_PACKAGING.md`).
+The release for players is one file, `ELYMON-v1.0.2-Windows-x64.exe`, with everything inside: `bash tools/package_release.sh` (see `docs/RELEASE_PACKAGING.md`).
 
 ## 3. Controls
 
@@ -83,7 +83,7 @@ The release for players is one file, `ELYMON-v1.0.1-Windows-x64.exe`, with every
 
 Change the skill casting mode in **Settings → Skill Casting** (Indicator / Instant).
 
-**Quick start:** New Game → choose a starter pet and enter a name. Press **Ctrl+Q** to learn skill Q (Skill Points are not awarded automatically). Walk right to the **Training Ground** to test the pet. Right-click a dummy to make the pet attack, then use Q. Punch logs or tree trunks to collect Wood. Trees sometimes drop an **Apple**. Press 5 to eat an Apple and restore 15 HP. Press 6 to fire an Apple at the pet (+15 HP, +25 EXP). Pets receive Skill Points at Levels 1, 3, 5, 7, 10… With 30 Wood, press C to craft a Wooden Axe. Tools automatically upgrade to Stone at Level 10, Iron at 20, Golden at 30, and Diamond at 50.
+**Quick start:** New Game → choose a starter pet and enter a name. Press **Ctrl+Q** to learn skill Q (Skill Points are not awarded automatically). Right-click a wild animal to make the pet attack it, then use Q. Punch logs or tree trunks to collect Wood. Trees sometimes drop an **Apple**. Press 5 to eat an Apple and restore 15 HP. Press 6 to fire an Apple at the pet (+15 HP, +25 EXP). Pets receive Skill Points at Levels 1, 3, 5, 7, 10… With 30 Wood, press C to craft a Wooden Axe. Tools automatically upgrade to Stone at Level 10, Iron at 20, Golden at 30, and Diamond at 50.
 
 The P (Pet Collection) and M (World Map) keys are already registered in `InputManager` and will become active when their respective phases are implemented.
 
@@ -114,7 +114,7 @@ ELYMON/
 │   ├── data/      PetDatabase (reads pets.json and skills.json)
 │   ├── combat/    StatusEffects (15 effects), HitPayload
 │   ├── systems/   EquipmentSystem, ResourceSystem, EffectsSystem, Notifications, AudioSystem,
-│   │              SkillSystem, PetController (FSM), CombatSystem (projectiles, ground zones), UnitSystem (Training Ground)
+│   │              SkillSystem, PetController (FSM), CombatSystem (projectiles, ground zones), UnitSystem (everything that can be hit)
 │   ├── world/     World, SpatialGrid, CollisionSystem, CameraController, Biome
 │   ├── render/    WorldRenderer, CombatRenderer, SpriteDraw
 │   ├── gfx/       ProceduralArt, PetArt, Shapes, Palette (vector graphics drawn in code)
@@ -143,7 +143,7 @@ All current graphics are drawn in code using a cartoon vector style. To replace 
 | `assets/pets/basic/<pet_id>_paw.png`, `snowy_owl_wing.png` | Pet paw (used for all 4 legs) and the owl's left wing (the right wing is mirrored) |
 | `assets/icons/skills/<skill_id>.png` | Skill icons (IDs are in `data/skills.json`, for example `fireball.png`) |
 | `assets/equipment/apple.png`, `apple_crossbow.png`, `assets/icons/bare_hands.png` | Apple, Apple Crossbow (horizontal, pointing right), Hands slot icon |
-| `assets/enemies/training_dummy.png`, `sparring_dummy.png`, `moving_target.png` | Training Ground targets |
+| `assets/enemies/training_dummy.png`, `sparring_dummy.png`, `moving_target.png` | Practice targets (Pet Test only, not in the game) |
 | `assets/fonts/ui.ttf`, `assets/fonts/title.ttf` | UI and logo fonts |
 | `assets/audio/swing`, `gather_wood`, `gather_stone`, `deny`, `craft`, `level_up`, `tier_up`, `ui_click` (`.wav` or `.ogg`) | Audio. If no file is present, the game synthesizes the sound in code |
 

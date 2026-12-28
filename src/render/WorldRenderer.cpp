@@ -317,7 +317,6 @@ void WorldRenderer::Render(const World& world, const CameraController& camera, c
     }
     drawAlpha_ = 1.0f;
     if (!ground_.Ready()) DrawRectangleLinesEx(Expand(bounds, 9.0f), 18.0f, forest_.borderColor);
-    if (world.HasTrainingGround()) DrawTrainingGround(world, scene.font);
     ELYMON_PROF_DRAW(Vfx);
     if (scene.effects != nullptr) DrawVfx(*scene.effects, VfxLayer::Ground);  // scorch marks, frost, puddles
     if (scene.session != nullptr) {
@@ -510,7 +509,7 @@ void WorldRenderer::RenderOverlays(const World& world, const CameraController& c
             DrawCircleLines(static_cast<int>(player->Position().x), static_cast<int>(player->Position().y),
                             player->Radius(), YELLOW);
         }
-        // Phase 4A: areas a biome shift keeps free of new obstacles (camp, Training Ground, landmarks).
+        // Phase 4A: areas a biome shift keeps free of new obstacles (camp and its meadow, landmarks).
         for (const ClearCircle& c : world.ProtectedAreas()) {
             DrawRing(c.center, c.radius - 4.0f, c.radius, 0.0f, 360.0f, 64, Color{255, 210, 90, 160});
         }

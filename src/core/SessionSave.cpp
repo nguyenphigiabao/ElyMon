@@ -191,7 +191,6 @@ bool BuildingSiteOk(const World& world, const Building& b, const std::vector<Bui
     if (p.x < r.x + s.radius || p.y < r.y + s.radius || p.x > r.x + r.width - s.radius || p.y > r.y + r.height - s.radius) return false;
     if (t.Water(p) > -s.radius || t.Free(p) < s.radius) return false;
     if (Distance(p, world.SpawnPoint()) < s.radius + 60.0f + world.BuildingRules().placement.spawnClearPadding) return false;
-    if (world.HasTrainingGround() && Distance(p, world.TrainingCenter()) < s.radius + world.Config().training.radius) return false;
     for (int i = 1; i < kRegionCount; ++i)
         if (Distance(p, t.RegionLandmark(i)) < s.radius + world.BuildingRules().placement.landmarkClearance) return false;
     for (int i = 0; i < kRegionCount; ++i)

@@ -96,7 +96,7 @@ hướng qua sông) → mật độ rừng (fBm, thưa quanh trại, dày dần 
 - **Môi trường động** (chỉ hình ảnh, RNG riêng của renderer): lá rơi từ tán cây trên màn hình, bướm bay trên
   đồng cỏ (tránh nước/biên), lá súng trôi, sậy đung đưa, nước gợn/bọt theo thời gian.
 - **Minimap tạm** (`render/Minimap`, góc phải dưới nhãn vùng): ảnh địa hình bake một lần 900 × 900 + chấm cây,
-  đánh dấu trại, Training Ground, pet, mũi tên player. World Map (M) để 4A-2.
+  đánh dấu trại, pet, mũi tên player. World Map (M) để 4A-2.
 - **Graphics Preview** trang 7 "Biomes - Verdant Forest" (`--gallery --gallery-page 6`): 4 khung nền thật
   (bờ hồ, chỗ lội, bờ sông, biên rừng) + các prop mới.
 
