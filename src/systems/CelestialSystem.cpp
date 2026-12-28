@@ -4,10 +4,10 @@
 
 #include <algorithm>
 #include <cmath>
-#include <fstream>
 
 #include <nlohmann/json.hpp>
 
+#include "core/GameFiles.h"
 #include "core/MathUtils.h"
 #include "entities/Pet.h"
 #include "entities/Player.h"
@@ -64,9 +64,9 @@ std::vector<ClearCircle> KeepOut(const World& world, const CrystalRules& rules) 
 
 bool CelestialSystem::Load(const std::string& path) {
     enabled_ = false;
-    std::ifstream file(path);
-    if (!file) return false;
-    json root = json::parse(file, nullptr, false);
+    std::string text;
+    if (!files::ReadText(path, text)) return false;
+    json root = json::parse(text, nullptr, false);
     if (root.is_discarded() || !root.contains("crystals")) return false;
     const json& c = root["crystals"];
     CrystalRules r;

@@ -3,9 +3,10 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
-#include <fstream>
 
 #include <nlohmann/json.hpp>
+
+#include "core/GameFiles.h"
 
 namespace elymon {
 namespace {
@@ -116,13 +117,13 @@ bool ParseHexColor(const std::string& text, Color& out) {
 }
 
 bool LoadGameConfig(const std::string& path, GameConfig& config) {
-    std::ifstream file(path);
-    if (!file) {
+    std::string text;
+    if (!files::ReadText(path, text)) {
         TraceLog(LOG_WARNING, "CONFIG: Could not open '%s', using built-in defaults", path.c_str());
         return false;
     }
 
-    const json root = json::parse(file, nullptr, /*allow_exceptions=*/false);
+    const json root = json::parse(text, nullptr, /*allow_exceptions=*/false);
     if (root.is_discarded() || !root.is_object()) {
         TraceLog(LOG_ERROR, "CONFIG: '%s' is not valid JSON, using built-in defaults", path.c_str());
         return false;
@@ -549,12 +550,12 @@ EquipmentConfig EquipmentConfig::Defaults() {
 }
 
 bool LoadEquipmentConfig(const std::string& path, EquipmentConfig& config) {
-    std::ifstream file(path);
-    if (!file) {
+    std::string text;
+    if (!files::ReadText(path, text)) {
         TraceLog(LOG_WARNING, "CONFIG: Could not open '%s', using built-in equipment defaults", path.c_str());
         return false;
     }
-    const json root = json::parse(file, nullptr, /*allow_exceptions=*/false);
+    const json root = json::parse(text, nullptr, /*allow_exceptions=*/false);
     if (root.is_discarded() || !root.is_object()) {
         TraceLog(LOG_ERROR, "CONFIG: '%s' is not valid JSON, using built-in equipment defaults", path.c_str());
         return false;
@@ -619,12 +620,12 @@ void ValidateEquipmentConfig(EquipmentConfig& config) {
 }
 
 bool LoadBuildingsConfig(const std::string& path, BuildingsConfig& config) {
-    std::ifstream file(path);
-    if (!file) {
+    std::string text;
+    if (!files::ReadText(path, text)) {
         TraceLog(LOG_WARNING, "CONFIG: Could not open '%s', using built-in building defaults", path.c_str());
         return false;
     }
-    const json root = json::parse(file, nullptr, /*allow_exceptions=*/false);
+    const json root = json::parse(text, nullptr, /*allow_exceptions=*/false);
     if (root.is_discarded() || !root.is_object()) {
         TraceLog(LOG_ERROR, "CONFIG: '%s' is not valid JSON, using built-in building defaults", path.c_str());
         return false;

@@ -116,6 +116,7 @@ void WorldRenderer::Init(const AssetManager& assets, const GreenForestConfig& fo
     softGlow_ = assets.Find(sprites::kSoftGlow);
     trunk_ = assets.Find(sprites::kTreeTrunk);
     birchTrunk_ = assets.Find(sprites::kTreeTrunkBirch);
+    for (int v = 0; v < 2; ++v) bareBerryBush_[static_cast<std::size_t>(v)] = assets.Find(sprites::Variant(sprites::kBareBerryBush, v));
     for (int v = 0; v < 2; ++v) fallingLeaf_[static_cast<std::size_t>(v)] = assets.Find(sprites::Variant(sprites::kFallingLeaf, v));
     for (int v = 0; v < 3; ++v) butterflyWing_[static_cast<std::size_t>(v)] = assets.Find(sprites::Variant(sprites::kButterflyWing, v));
     scenery_.clear();
@@ -557,7 +558,9 @@ void WorldRenderer::DrawPropShadow(const WorldProp& p, float g) {
 void WorldRenderer::DrawObjectProp(const WorldProp& p, Vector2 pos, float g, float time) {
     if (p.kind == PropKind::Bush || p.kind == PropKind::BerryBush) {
         const float breathe = 1.0f + 0.02f * wind_ * std::sin(time * 1.3f + p.phase);
-        DrawSprite(assets_->Get(PropSprite(p)), pos, p.radius * breathe, 0.0f, gfx::WithAlpha(WHITE, drawAlpha_));
+        const bool picked = p.kind == PropKind::BerryBush && !Standing(p);  // no berries until it grows back
+        DrawSprite(assets_->Get(picked ? bareBerryBush_[std::min<std::size_t>(p.variant, 1)] : PropSprite(p)), pos, p.radius * breathe, 0.0f,
+                   gfx::WithAlpha(WHITE, drawAlpha_));
     } else if (p.kind == PropKind::Reed) {
         // Reeds bend in the breeze; a second, faster ripple keeps them alive.
         const float sway = (std::sin(time * 1.1f + p.phase) * 5.0f + std::sin(time * 2.7f + p.phase * 2.0f) * 1.5f) * wind_;

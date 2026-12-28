@@ -86,12 +86,7 @@ int ShopMenu::Draw(ui::Context& ctx, const Inventory& inventory, const std::vect
     const float scale = PanelScale(ctx);
     const float left = PanelRect(ctx).x, top = PanelRect(ctx).y;
     // Buttons size their text with ctx.S(): draw them at the panel's scale, restore on the way out.
-    struct ScaleGuard {
-        ui::Context& c;
-        float saved;
-        ~ScaleGuard() { c.scale = saved; }
-    } guard{ctx, ctx.scale};
-    ctx.scale = scale;
+    const ui::FitScale fit(ctx, kPanelW / 0.96f, kPanelH / 0.96f);
     auto rect = [&](float x, float y, float w, float h) {
         return Rectangle{left + x * scale, top + y * scale, w * scale, h * scale};
     };

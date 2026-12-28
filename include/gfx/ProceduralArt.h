@@ -28,6 +28,7 @@ inline constexpr const char* kLog = "environment/log";            // + "_0".."_1
 // Phase 4A - Verdant Forest decoration
 inline constexpr const char* kTreeTrunkBirch = "environment/tree_trunk_birch";
 inline constexpr const char* kBerryBush = "environment/berry_bush";      // + "_0".."_1"
+inline constexpr const char* kBareBerryBush = "environment/berry_bush_bare";  // + "_0".."_1": picked, until it grows back
 inline constexpr const char* kReed = "environment/reed";                 // + "_0".."_2"
 inline constexpr const char* kLilyPad = "environment/lily_pad";          // + "_0".."_1"
 inline constexpr const char* kFallingLeaf = "effects/falling_leaf";      // + "_0".."_1"

@@ -1,4 +1,4 @@
-ELYMON @VERSION@ (Windows x64)
+ELYMON v1.0.1 (Windows x64)
 ===========================
 
 ELYMON is a 2D top-down open-world survival RPG. Explore six biomes that shift
@@ -8,13 +8,12 @@ pets, fight bosses and Celestials, and fill your Bestiary.
 
 HOW TO START
 ------------
-1. Extract the whole ZIP to any folder (for example your Desktop or Documents).
-   Do not run the game from inside the ZIP window.
-2. Open the extracted folder and double-click ELYMON.exe.
+1. Download ELYMON-v1.0.1-Windows-x64.exe and put it in any folder.
+2. Double-click it.
 3. Choose New Game, pick a starter pet, type a name and play.
 
-Nothing needs to be installed. Keep ELYMON.exe next to the "data" and "assets"
-folders and the .dll files; the game will not start without them.
+The game is this one file. Nothing needs to be installed, and it can be moved or
+renamed at any time.
 
 If Windows SmartScreen says "Windows protected your PC", click "More info" and
 then "Run anyway". The game is not code-signed.
@@ -71,11 +70,15 @@ SAVING
 Save files are stored in:
     %LOCALAPPDATA%\ELYMON\
 (paste that into the Explorer address bar to open it). "slot1.json" is your
-save, "slot1.json.bak" the previous good one. Deleting that folder resets the game.
+save, "slot1.json.bak" the previous good one. Deleting that folder resets the game
+and its settings.
 
-Settings (volume, fullscreen, UI scale...) are stored in the "saves" folder next
-to ELYMON.exe. If the game is extracted to a read-only place such as
-"Program Files", settings cannot be kept; extract it to a normal folder instead.
+"settings.json" in the same folder keeps your settings (volume, fullscreen, UI
+scale, keys...).
+
+Coming from version 0.4.0: your save is found by itself. To keep your settings
+too, put the new exe into the old game folder and start it there once; after that
+the old folder is no longer needed.
 
 
 DISCORD
@@ -88,8 +91,7 @@ Discord data.
 
 TROUBLESHOOTING
 ---------------
-- The game does not start / a DLL is missing: extract the whole ZIP again and
-  run ELYMON.exe from the extracted folder.
+- "The game data is damaged": the download is incomplete, download the file again.
 - Black window or crash at start: update your graphics driver.
 - Low frame rate on a laptop: plug in the charger (Windows limits the speed on
   battery), then lower VFX Quality in Settings and Graphics Quality in
@@ -108,5 +110,5 @@ installed with Windows.
 Music: "Battle Theme A" by The Cynic Project (cynicmusic.com). "Town Theme RPG" and
 "Boss Battle Music" belong to their authors.
 
-ELYMON uses third-party open-source software. See the LICENSES folder and
-LICENSES\THIRD_PARTY_NOTICES.txt for their licenses.
+ELYMON uses third-party open-source software. Their licenses are in the game:
+Main Menu > Credits.

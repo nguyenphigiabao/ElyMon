@@ -142,6 +142,16 @@ Sound MakeSound(const std::vector<float>& samples, int rate) {
     return LoadSoundFromWave(wave);
 }
 
+// frameCount 0: no such file, or not a sound.
+Sound LoadSoundFile(const std::string& path) {
+    const files::Bytes file = files::View(path);
+    if (!file) return Sound{};
+    const Wave wave = LoadWaveFromMemory(GetFileExtension(path.c_str()), file.data, static_cast<int>(file.size));
+    const Sound sound = LoadSoundFromWave(wave);
+    UnloadWave(wave);
+    return sound;
+}
+
 // "fire/fireball_cast_2" -> "fire/fireball_cast" (variation suffix removed).
 std::string StripVariation(const std::string& name) {
     const std::size_t us = name.find_last_of('_');
@@ -187,12 +197,10 @@ void AudioSystem::Init(const std::string& assetRoot, float masterVolume) {
         Sound sound{};
         for (const char* ext : {".wav", ".ogg"}) {
             const std::string path = assetRoot_ + "audio/" + FileName(id) + ext;
-            if (FileExists(path.c_str())) {
-                sound = LoadSound(path.c_str());
-                if (sound.frameCount > 0) {
-                    ++fromFiles;
-                    break;
-                }
+            sound = LoadSoundFile(path);
+            if (sound.frameCount > 0) {
+                ++fromFiles;
+                break;
             }
         }
         if (sound.frameCount == 0) sound = MakeSound(Synthesize(id), kRate);
@@ -202,18 +210,19 @@ void AudioSystem::Init(const std::string& assetRoot, float masterVolume) {
     TraceLog(LOG_INFO, "AUDIO: %d sounds ready (%d from files, the rest synthesized)", static_cast<int>(sounds_.size()),
              fromFiles);
 
-    // Music: streamed from disk (never fully decoded into memory), opened once for the whole session.
+    // Music: streamed (a WAV is never fully decoded), opened once for the whole session.
     for (int i = 0; i < kMusicTracks; ++i) {
         const std::string path = assetRoot_ + "audio/music/" + MusicFile(static_cast<MusicTrack>(i));
-        if (!FileExists(path.c_str())) {
+        const files::Bytes file = files::View(path);
+        if (!file) {
             TraceLog(LOG_WARNING, "AUDIO: music '%s' not found", path.c_str());
             continue;
         }
         const double t0 = GetTime();
         float silence = 0.0f;
         std::vector<unsigned char>& bytes = trackData_[static_cast<std::size_t>(i)];
-        bytes = SeamlessMusic(path, &silence);
-        Music m = bytes.empty() ? LoadMusicStream(path.c_str())
+        bytes = SeamlessMusic(file, GetFileExtension(path.c_str()), &silence);
+        Music m = bytes.empty() ? LoadMusicStreamFromMemory(GetFileExtension(path.c_str()), file.data, static_cast<int>(file.size))
                                 : LoadMusicStreamFromMemory(".wav", bytes.data(), static_cast<int>(bytes.size()));
         TraceLog(LOG_INFO, "AUDIO: music '%s' ready (%.0f ms silence cut at the loop point, %.0f ms)",
                  MusicFile(static_cast<MusicTrack>(i)), bytes.empty() ? 0.0 : static_cast<double>(silence),
@@ -228,10 +237,10 @@ void AudioSystem::Init(const std::string& assetRoot, float masterVolume) {
     }
 }
 
-std::vector<unsigned char> AudioSystem::SeamlessMusic(const std::string& path, float* silenceMs) {
+std::vector<unsigned char> AudioSystem::SeamlessMusic(files::Bytes track, const char* type, float* silenceMs) {
     if (silenceMs != nullptr) *silenceMs = 0.0f;
     std::vector<unsigned char> out;
-    Wave w = LoadWave(path.c_str());
+    Wave w = LoadWaveFromMemory(type, track.data, static_cast<int>(track.size));
     float* s = w.frameCount > 0 && w.channels > 0 ? LoadWaveSamples(w) : nullptr;
     if (s == nullptr) {
         UnloadWave(w);
@@ -384,28 +393,20 @@ void AudioSystem::LoadBank() {
     if (!ready_) return;
     // 1) Files: assets/audio/sfx/**.wav|ogg (CC0 / original recordings, see AUDIO_ASSET_MANIFEST.md).
     const std::string dir = assetRoot_ + "audio/sfx";
-    if (DirectoryExists(dir.c_str())) {
-        FilePathList files = LoadDirectoryFilesEx(dir.c_str(), ".wav;.ogg", true);
-        std::vector<std::string> paths(files.paths, files.paths + files.count);
-        UnloadDirectoryFiles(files);
-        std::sort(paths.begin(), paths.end());  // _1, _2, ... in order
-        for (std::string path : paths) {
-            std::replace(path.begin(), path.end(), '\\', '/');
-            const std::size_t at = path.find("audio/sfx/");
-            if (at == std::string::npos) continue;
-            std::string rel = path.substr(at + 10);
-            rel = rel.substr(0, rel.find_last_of('.'));
-            const std::string name = StripVariation(rel);
-            Sound s = LoadSound(path.c_str());
-            if (s.frameCount == 0) {
-                TraceLog(LOG_WARNING, "AUDIO: could not load '%s'", path.c_str());
-                continue;
-            }
-            Entry& e = bank_[name];
-            e.bases.push_back(s);
-            e.fromFile = true;
-            ++fileSounds_;
+    for (const std::string& path : files::List(dir)) {  // sorted: _1, _2, ... in order
+        if (!IsFileExtension(path.c_str(), ".wav;.ogg")) continue;
+        std::string rel = path.substr(dir.size() + 1);
+        rel = rel.substr(0, rel.find_last_of('.'));
+        const std::string name = StripVariation(rel);
+        Sound s = LoadSoundFile(path);
+        if (s.frameCount == 0) {
+            TraceLog(LOG_WARNING, "AUDIO: could not load '%s'", path.c_str());
+            continue;
         }
+        Entry& e = bank_[name];
+        e.bases.push_back(s);
+        e.fromFile = true;
+        ++fileSounds_;
     }
     // 2) Recipes for every name that has no file. Rendering the samples is pure CPU work with its
     //    own seeded Rng per take, so it runs on worker threads; the raylib sounds are then created

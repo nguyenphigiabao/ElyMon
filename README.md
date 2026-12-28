@@ -59,6 +59,8 @@ cmake --install build\release --prefix dist
 
 The `dist\` directory will contain `ELYMON.exe`, `data\`, and `assets\`. When raylib is used as an MSYS2 DLL, the DLL is copied next to the `.exe` after the build.
 
+The release for players is one file, `ELYMON-v1.0.1-Windows-x64.exe`, with everything inside: `bash tools/package_release.sh` (see `docs/RELEASE_PACKAGING.md`).
+
 ## 3. Controls
 
 | Key | Function |

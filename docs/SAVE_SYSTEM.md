@@ -11,7 +11,7 @@ nên `core/SaveManager` là module mới, dùng lại nlohmann JSON và cách gh
   chạy). Không có `LOCALAPPDATA` → `<thư mục game>/saves/`.
 - `slot1.json.bak` — save hợp lệ gần nhất trước lần ghi cuối.
 - `slot1.corrupt.json` / `slot1.incompatible.json` — file hỏng / của bản mới hơn, được dời sang bên, **không xoá**.
-- `settings.json` giữ nguyên chỗ cũ (`saves/` cạnh game).
+- `settings.json`: từ v1.0.0 nằm cùng thư mục với save (trước là `saves/settings.json` cạnh game). Khi chỗ mới chưa có file, game đọc file ở chỗ cũ; lần lưu tiếp theo (đóng Settings hoặc thoát game) ghi sang chỗ mới, file cũ giữ nguyên. Chạy với `--save-dir` thì settings cũng nằm trong thư mục đó.
 
 ## 2. Định dạng
 

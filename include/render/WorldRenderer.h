@@ -347,6 +347,7 @@ private:
     SpriteHandle softGlow_ = kInvalidSprite;
     SpriteHandle trunk_ = kInvalidSprite;
     SpriteHandle birchTrunk_ = kInvalidSprite;
+    std::array<SpriteHandle, 2> bareBerryBush_{};
     std::array<SpriteHandle, 2> fallingLeaf_{};
     std::array<SpriteHandle, 3> butterflyWing_{};
     SpriteHandle playerBody_ = kInvalidSprite;

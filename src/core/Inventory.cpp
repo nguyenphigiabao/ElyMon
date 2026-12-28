@@ -1,10 +1,10 @@
 #include "core/Inventory.h"
 #include "core/Armor.h"
+#include "core/GameFiles.h"
 #include "core/Weapons.h"
 
 #include <algorithm>
 #include <cctype>
-#include <fstream>
 #include <vector>
 
 #include <nlohmann/json.hpp>
@@ -214,14 +214,14 @@ ItemId ItemFromKey(const std::string& key) {
 
 bool LoadItemTable(const std::string& path, std::string* error) {
     using json = nlohmann::json;
-    std::ifstream file(path);
-    if (!file) {
+    std::string text;
+    if (!files::ReadText(path, text)) {
         if (error != nullptr) *error = "Could not open " + path;
         return false;
     }
     json root;
     try {
-        file >> root;
+        root = json::parse(text);
     } catch (const json::exception& e) {
         if (error != nullptr) *error = path + ": " + e.what();
         return false;

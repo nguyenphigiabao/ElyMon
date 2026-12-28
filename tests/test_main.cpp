@@ -21,6 +21,7 @@
 #include "render/NovaScar.h"
 #include "render/Minimap.h"
 #include "core/Economy.h"
+#include "core/GameFiles.h"
 #include <limits>
 #include "core/GameSession.h"
 #include "core/GameSettings.h"
@@ -617,6 +618,8 @@ void TestDataFiles(PetDatabase& db) {
     std::printf("[Data files]\n");
     GameConfig cfg;
     Check(LoadGameConfig(Paths::Data("balance.json"), cfg), "balance.json loads");
+    std::string itemError;
+    Check(LoadItemTable(Paths::Data("items.json"), &itemError), "items.json loads " + itemError);
     Check(std::fabs(cfg.items.appleDropChance - 0.2f) < 1e-4f && cfg.items.appleHeal == 15 && cfg.items.appleMaxStack == 999,
           "Apple: 20% drop, heals 15, stacks to 999");
     Check(std::fabs(cfg.items.appleCooldown - 1.0f) < 1e-4f && std::fabs(cfg.items.feederCooldown - 1.5f) < 1e-4f,
@@ -1789,7 +1792,8 @@ void TestD7Regression(const PetDatabase& db) {
 
     // Settings: saved values come back; broken or out-of-range files fall back safely.
     {
-        const std::string path = Paths::Saves("d7_settings_test.json");
+        // A folder with accents: Windows user names have them, and the settings live under the user folder.
+        const std::filesystem::path path = std::filesystem::temp_directory_path() / std::filesystem::u8path("elymon_Tr\xC3\xB2 ch\xC6\xA1i") / "settings.json";
         GameSettings a;
         a.unlockFps = true;
         a.vfxQuality = VfxQuality::Low;
@@ -1807,22 +1811,19 @@ void TestD7Regression(const PetDatabase& db) {
                   std::fabs(b.shakeIntensity - 0.25f) < 1e-4f && std::fabs(b.masterVolume - 0.4f) < 1e-4f &&
                   std::fabs(b.sfxVolume - 0.3f) < 1e-4f && std::fabs(b.musicVolume - 0.2f) < 1e-4f,
               "saved settings are restored");
-        if (FILE* f = std::fopen(path.c_str(), "w")) {
-            std::fputs("{\"vfxQuality\": 9, \"masterVolume\": 5.0, \"sfxVolume\": \"loud\", \"shakeIntensity\": -1, \"antiAliasing\": 7}", f);
-            std::fclose(f);
-        }
+        std::ofstream(path) << "{\"vfxQuality\": 9, \"masterVolume\": 5.0, \"sfxVolume\": \"loud\", \"shakeIntensity\": -1, \"antiAliasing\": 7}";
         GameSettings c;
         LoadSettings(path, c);
         Check(!c.unlockFps && c.vfxQuality == VfxQuality::Ultra && c.antiAliasing == AntiAliasing::Msaa && c.masterVolume == 1.0f && c.sfxVolume == GameSettings{}.sfxVolume &&
                   c.shakeIntensity == 0.0f,
               "out-of-range and wrong-type settings are clamped or ignored");
-        if (FILE* f = std::fopen(path.c_str(), "w")) {
-            std::fputs("{ not json", f);
-            std::fclose(f);
-        }
+        std::ofstream(path) << "{ not json";
         GameSettings d;
         Check(!LoadSettings(path, d) && d.vfxQuality == GameSettings{}.vfxQuality, "a broken settings file keeps the defaults");
-        std::remove(path.c_str());
+        std::filesystem::remove_all(path.parent_path());
+        GameSettings e;
+        e.masterVolume = 0.11f;
+        Check(!LoadSettings(path, e) && e.masterVolume == 0.11f, "no settings file: nothing changes (the game then reads the old place)");
     }
 
     // Load time: the synthesized bank rendered on worker threads is identical, sample for sample,
@@ -1930,7 +1931,7 @@ void TestMythicPets(const PetDatabase& db) {
         const Element want = glacial ? Element::Glacial : tidal ? Element::Tidal : thunder ? Element::Thunder : quake ? Element::Quake
                            : venom ? Element::Venom : Element::Magma;
         const char* wantName = glacial ? "Glacial" : tidal ? "Tidal" : thunder ? "Thunder" : quake ? "Quake" : venom ? "Venom" : "Magma";
-        Check(form->element == want && form->artScale >= 1.4f && form->radius >= base->radius && std::filesystem::exists(Paths::Assets("svg/pets/" + form->id + "/a/body.svg")),
+        Check(form->element == want && form->artScale >= 1.4f && form->radius >= base->radius && files::Exists(Paths::Assets("svg/pets/" + form->id + "/a/body.svg")),
               std::string(pair[0]) + " is " + wantName + ", has its rig and is drawn at Sub-Boss size (artScale " +
                   std::to_string(form->artScale) + ")");
         std::vector<std::string> kit = {form->basicAttack, form->passive};
@@ -1941,48 +1942,48 @@ void TestMythicPets(const PetDatabase& db) {
             allMythic = allMythic && sk != nullptr && vfx::IsMythicFx(sk->fx) && sk->element == want && vfx::IsGlacialFx(sk->fx) == glacial &&
                         vfx::IsTidalFx(sk->fx) == tidal && vfx::IsThunderFx(sk->fx) == thunder && vfx::IsQuakeFx(sk->fx) == quake && vfx::IsVenomFx(sk->fx) == venom;
             for (std::size_t j = 0; j < i; ++j) unique = unique && kit[i] != kit[j];
-            icons = icons && std::filesystem::exists(Paths::Assets("svg/icons/skills/" + kit[i] + ".svg"));
+            icons = icons && files::Exists(Paths::Assets("svg/icons/skills/" + kit[i] + ".svg"));
             const SkillData* baseSkill = i >= 2 ? db.Skill(base->skills[i - 2]) : nullptr;
             unique = unique && (baseSkill == nullptr || baseSkill->id != kit[i]);
         }
         Check(kit.size() == 6 && allMythic && unique, std::string(pair[0]) + ": six " + wantName + " skills of its own (Basic, Passive, Q, E, F, R)");
         Check(icons, std::string(pair[0]) + ": every skill has its icon");
     }
-    Check(std::filesystem::exists(Paths::Assets("svg/icons/plates/magma_square.svg")) &&
-              std::filesystem::exists(Paths::Assets("svg/icons/plates/magma_round.svg")) &&
-              std::filesystem::exists(Paths::Assets("svg/icons/plates/magma_basic.svg")),
+    Check(files::Exists(Paths::Assets("svg/icons/plates/magma_square.svg")) &&
+              files::Exists(Paths::Assets("svg/icons/plates/magma_round.svg")) &&
+              files::Exists(Paths::Assets("svg/icons/plates/magma_basic.svg")),
           "Magma icon plates exist");
-    Check(std::filesystem::exists(Paths::Assets("svg/icons/plates/glacial_square.svg")) &&
-              std::filesystem::exists(Paths::Assets("svg/icons/plates/glacial_round.svg")) &&
-              std::filesystem::exists(Paths::Assets("svg/icons/plates/glacial_basic.svg")),
+    Check(files::Exists(Paths::Assets("svg/icons/plates/glacial_square.svg")) &&
+              files::Exists(Paths::Assets("svg/icons/plates/glacial_round.svg")) &&
+              files::Exists(Paths::Assets("svg/icons/plates/glacial_basic.svg")),
           "Glacial icon plates exist");
-    Check(std::filesystem::exists(Paths::Assets("svg/icons/plates/tidal_square.svg")) &&
-              std::filesystem::exists(Paths::Assets("svg/icons/plates/tidal_round.svg")) &&
-              std::filesystem::exists(Paths::Assets("svg/icons/plates/tidal_basic.svg")),
+    Check(files::Exists(Paths::Assets("svg/icons/plates/tidal_square.svg")) &&
+              files::Exists(Paths::Assets("svg/icons/plates/tidal_round.svg")) &&
+              files::Exists(Paths::Assets("svg/icons/plates/tidal_basic.svg")),
           "Tidal icon plates exist");
-    Check(std::filesystem::exists(Paths::Assets("svg/icons/plates/thunder_square.svg")) &&
-              std::filesystem::exists(Paths::Assets("svg/icons/plates/thunder_round.svg")) &&
-              std::filesystem::exists(Paths::Assets("svg/icons/plates/thunder_basic.svg")),
+    Check(files::Exists(Paths::Assets("svg/icons/plates/thunder_square.svg")) &&
+              files::Exists(Paths::Assets("svg/icons/plates/thunder_round.svg")) &&
+              files::Exists(Paths::Assets("svg/icons/plates/thunder_basic.svg")),
           "Thunder icon plates exist");
-    Check(std::filesystem::exists(Paths::Assets("svg/icons/plates/quake_square.svg")) &&
-              std::filesystem::exists(Paths::Assets("svg/icons/plates/quake_round.svg")) &&
-              std::filesystem::exists(Paths::Assets("svg/icons/plates/quake_basic.svg")),
+    Check(files::Exists(Paths::Assets("svg/icons/plates/quake_square.svg")) &&
+              files::Exists(Paths::Assets("svg/icons/plates/quake_round.svg")) &&
+              files::Exists(Paths::Assets("svg/icons/plates/quake_basic.svg")),
           "Quake icon plates exist");
-    Check(std::filesystem::exists(Paths::Assets("svg/icons/plates/venom_square.svg")) &&
-              std::filesystem::exists(Paths::Assets("svg/icons/plates/venom_round.svg")) &&
-              std::filesystem::exists(Paths::Assets("svg/icons/plates/venom_basic.svg")),
+    Check(files::Exists(Paths::Assets("svg/icons/plates/venom_square.svg")) &&
+              files::Exists(Paths::Assets("svg/icons/plates/venom_round.svg")) &&
+              files::Exists(Paths::Assets("svg/icons/plates/venom_basic.svg")),
           "Venom icon plates exist");
-    Check(std::filesystem::exists(Paths::Assets("svg/pets/hydra/a/neck.svg")) && std::filesystem::exists(Paths::Assets("svg/pets/hydra/a/head2.svg")) &&
-              std::filesystem::exists(Paths::Assets("svg/pets/hydra/a/head3.svg")) && std::filesystem::exists(Paths::Assets("svg/pets/hydra/a/head4.svg")) && std::filesystem::exists(Paths::Assets("svg/pets/basilisk/a/crest.svg")) &&
-              std::filesystem::exists(Paths::Assets("svg/pets/manticore/a/tail.svg")) && std::filesystem::exists(Paths::Assets("svg/vfx/venom/toxic_cloud.svg")),
+    Check(files::Exists(Paths::Assets("svg/pets/hydra/a/neck.svg")) && files::Exists(Paths::Assets("svg/pets/hydra/a/head2.svg")) &&
+              files::Exists(Paths::Assets("svg/pets/hydra/a/head3.svg")) && files::Exists(Paths::Assets("svg/pets/hydra/a/head4.svg")) && files::Exists(Paths::Assets("svg/pets/basilisk/a/crest.svg")) &&
+              files::Exists(Paths::Assets("svg/pets/manticore/a/tail.svg")) && files::Exists(Paths::Assets("svg/vfx/venom/toxic_cloud.svg")),
           "Venom rigs: the Hydra has its neck and four different heads, the Basilisk its comb, the Manticore its scorpion tail; Venom VFX sprites exist");
-    Check(std::filesystem::exists(Paths::Assets("svg/pets/gargoyle/a/wing.svg")) && std::filesystem::exists(Paths::Assets("svg/pets/behemoth/a/back.svg")) &&
-              std::filesystem::exists(Paths::Assets("svg/pets/world_turtle/a/back.svg")) && std::filesystem::exists(Paths::Assets("svg/vfx/quake/stone_pillar.svg")),
+    Check(files::Exists(Paths::Assets("svg/pets/gargoyle/a/wing.svg")) && files::Exists(Paths::Assets("svg/pets/behemoth/a/back.svg")) &&
+              files::Exists(Paths::Assets("svg/pets/world_turtle/a/back.svg")) && files::Exists(Paths::Assets("svg/vfx/quake/stone_pillar.svg")),
           "Quake rigs: the Gargoyle has stone wings, the Behemoth its spikes, the World Turtle the mountain on its shell; Quake VFX sprites exist");
-    Check(std::filesystem::exists(Paths::Assets("svg/pets/raiju/a/paw.svg")) && std::filesystem::exists(Paths::Assets("svg/pets/storm_pegasus/a/wing.svg")) &&
-              std::filesystem::exists(Paths::Assets("svg/pets/thunderbird/a/wing.svg")),
+    Check(files::Exists(Paths::Assets("svg/pets/raiju/a/paw.svg")) && files::Exists(Paths::Assets("svg/pets/storm_pegasus/a/wing.svg")) &&
+              files::Exists(Paths::Assets("svg/pets/thunderbird/a/wing.svg")),
           "Thunder rigs: the Raiju has paws, the Storm Pegasus and the Thunderbird have wings");
-    Check(std::filesystem::exists(Paths::Assets("svg/pets/kraken/a/arm.svg")), "the Kraken has its arm part (drawn eight times, each on its own)");
+    Check(files::Exists(Paths::Assets("svg/pets/kraken/a/arm.svg")), "the Kraken has its arm part (drawn eight times, each on its own)");
 
     GameConfig cfg;
     LoadGameConfig(Paths::Data("balance.json"), cfg);
@@ -3726,9 +3727,7 @@ void TestWildlife(PetDatabase& db) {
         ++enabled;
         ++perBiomeSpecies[static_cast<int>(s.biome)];
         for (const char* part : {"body", "head", "eye_open", "eye_closed", "eye_focus"}) {
-            FILE* f = std::fopen((Paths::Assets() + "/svg/pets/" + s.art + "/a/" + part + ".svg").c_str(), "rb");
-            artFiles = artFiles && f != nullptr;
-            if (f != nullptr) std::fclose(f);
+            artFiles = artFiles && files::Exists(Paths::Assets("svg/pets/" + s.art + "/a/" + part + ".svg"));
         }
     }
     Check(enabled == 42, "4B-2 + Base Pets: all 42 species spawn");
@@ -9531,16 +9530,6 @@ void TestNpcQuests(const PetDatabase& db) {
     Check(o.RotationPhase() != GameSession::ShiftPhase::Shifting && spotsValid(o, why), "after a real shift: every NPC re-placed in its biome " + why);
 }
 
-static std::string WriteTemp(const std::vector<unsigned char>& bytes) {
-    const std::string path = (std::filesystem::temp_directory_path() / "elymon_music_check.wav").string();
-    std::FILE* f = std::fopen(path.c_str(), "wb");
-    if (f != nullptr) {
-        std::fwrite(bytes.data(), 1, bytes.size(), f);
-        std::fclose(f);
-    }
-    return path;
-}
-
 // Bestiary (2026-12-27): what counts as meeting an animal, a boss or a Celestial, and what is saved.
 void TestWorldEvents(const PetDatabase& db) {
     std::printf("[Dynamic World Events]\n");
@@ -10042,7 +10031,7 @@ void TestBestiary(const PetDatabase& db) {
     Check(bad.empty(), "every entry has a short plain description:" + bad);
     std::string bare;  // bosses and Celestials are drawn by WorldRenderer::PreviewBoss
     for (const BestiaryEntry& e : s.BestiaryEntries()) {
-        if (e.boss == nullptr && !std::filesystem::is_directory(Paths::Assets("svg/pets/" + (e.pet != nullptr ? e.pet->id : e.wild->art)))) bare += " " + e.Id();
+        if (e.boss == nullptr && files::List(Paths::Assets("svg/pets/" + (e.pet != nullptr ? e.pet->id : e.wild->art))).empty()) bare += " " + e.Id();
     }
     Check(bare.empty(), "every pet and animal has a picture:" + bare);
 
@@ -11045,12 +11034,89 @@ void TestPetEffects(const PetDatabase& db) {
 }
 
 // Inventory grid and Shop window at every Interface Scale (2026-12-26): on screen, clear of each other.
+// The QA report on version 1.0.0 (2026-12-28).
+void TestQaFixes(const PetDatabase& db) {
+    std::printf("[QA fixes 1.0.1]\n");
+    WildlifeDatabase wdb;
+    wdb.Load(Paths::Data("wildlife.json"));
+    const GameConfig cfg;
+    World world;
+    world.Generate(cfg.world);
+    GameSession session;
+    session.SetWildlife(&wdb);
+    session.Init(cfg, EquipmentConfig::Defaults(), &db, world, nullptr);
+    session.StartNewRun(world, "red_fox", "Tester");
+
+    // M1: hands and tools hurt all three kinds of training targets.
+    session.GetPlayer().Items().Set(ItemId::Sword, 1);
+    bool hurt = true;
+    for (const UnitKind kind : {UnitKind::TrainingDummy, UnitKind::MovingTarget, UnitKind::SparringDummy}) {
+        for (const ItemId held : {ItemId::None, ItemId::Sword}) {
+            const int id = FindUnit(session, kind)->id;
+            GameSession::FrameInput in;
+            for (int i = 0; i < kHotbarSlotCount && in.selectItem < 0; ++i) {
+                if (session.GetPlayer().Items().Slot(i).id == held) in.selectItem = i;
+            }
+            Tap(session, world, in);
+            const float before = session.Units().Get(id)->hp;
+            float lowest = before;
+            for (int k = 0; k < 90; ++k) {
+                const Unit& u = *session.Units().Get(id);
+                session.GetPlayer().SetPosition(Add(u.position, {-(u.radius + session.GetPlayer().Radius() + 8.0f), 0.0f}));
+                in = {};
+                in.aimWorld = u.position;
+                in.usePressed = in.useHeld = k % 40 == 0;
+                Tap(session, world, in);
+                lowest = std::min(lowest, session.Units().Get(id)->hp);
+            }
+            hurt = hurt && lowest < before;
+        }
+    }
+    Check(hurt, "bare hands and the Sword damage the dummy, the moving target and the sparring dummy");
+
+    // M2: a save made beside a wolf nest. Every nest is full again on load, yet nothing hunts the player there.
+    const auto hunters = [&](const GameSession& s, float reach) {
+        int n = 0;
+        for (const Unit& u : s.Units().Units()) {
+            const WildSpecies* sp = s.Wildlife().SpeciesOf(u);
+            n += u.kind == UnitKind::Wild && u.alive && sp != nullptr && sp->behavior == WildBehavior::Aggressive &&
+                 Distance(u.position, s.GetPlayer().Position()) < reach;
+        }
+        return n;
+    };
+    const WildlifeSystem::Nest* den = nullptr;
+    for (const WildlifeSystem::Nest& n : session.Wildlife().Nests()) {
+        if (den == nullptr && session.Wildlife().Species(n.species)->id == "wolf") den = &n;
+    }
+    Check(den != nullptr, "there is a wolf nest to save beside");
+    if (den == nullptr) return;
+    const Vector2 at = den->center;
+    session.DevTeleport(at, world);
+    const bool wolves = hunters(session, 600.0f) > 0;
+    const nlohmann::json save = session.CaptureSave(world);
+    std::string error;
+    Check(wolves && session.RestoreSave(save, world, &error), "a save made between wolves loads " + error);
+    Check(hunters(session, 1250.0f) == 0 && hunters(session, 1.0e6f) > 100, "no hunter in sight after loading, the rest of the world keeps its own");
+    Check(session.RespawnProtection() > 4.9f, "loading a save gives the same protection as a respawn");
+    const float hp = session.GetPlayer().Hp();
+    Run(session, world, {}, 20.0f);
+    Check(session.GetPlayer().Hp() >= hp, "20 s standing still after Continue: no damage");
+    session.DevTeleport(Add(at, {3000.0f, 0.0f}), world);
+    Run(session, world, {}, 1.0f);
+    int home = 0;
+    for (const Unit& u : session.Units().Units()) {
+        const WildSpecies* sp = session.Wildlife().SpeciesOf(u);
+        home += u.kind == UnitKind::Wild && u.alive && sp != nullptr && sp->id == "wolf" && Distance(u.position, at) < 400.0f;
+    }
+    Check(home > 0, "the wolves are back in their nest once the player has left");
+}
+
 void TestUiLayout() {
     std::printf("[Inventory & Shop layout]\n");
     const auto inside = [](Rectangle a, Rectangle b) {
         return a.x >= b.x - 0.1f && a.y >= b.y - 0.1f && a.x + a.width <= b.x + b.width + 0.1f && a.y + a.height <= b.y + b.height + 0.1f;
     };
-    bool slots = true, bag = true, scrolled = true, shop = true, proportional = true, clear = true, book = true;
+    bool slots = true, bag = true, scrolled = true, shop = true, proportional = true, clear = true, book = true, bar = true, stats = true, fit = true;
     const int sizes[][2] = {{1920, 1080}, {1920, 1200}, {1766, 993}, {1024, 576}, {2560, 1080}};
     for (const auto& size : sizes) {
         ui::Context ctx;
@@ -11076,6 +11142,23 @@ void TestUiLayout() {
             const float bagEnd = InventoryScreen::BagRect(ctx, 80).y + InventoryScreen::BagRect(ctx, 80).height - (bagView.y + bagView.height);
             scrolled = scrolled && end > 0.0f && inside(InventoryScreen::SlotRect(ctx, 80, end / ctx.scale), view) &&
                        bagEnd > 0.0f && inside(InventoryScreen::BagRect(ctx, 80, bagEnd / ctx.scale), bagView);
+            // QA 2026-12-28: at 130 % the skill bar used to lie on slot 9, the tables ran under the minimap.
+            const Rectangle hotbar = HUD::HotbarPanelRect(ctx);
+            bar = bar && inside(hotbar, screen) && !CheckCollisionRecs(hotbar, HUD::SkillPanelRect(ctx)) &&
+                  (pct > 110 || std::fabs(hotbar.x + hotbar.width * 0.5f - screen.width * 0.5f) < 0.1f);
+            for (const bool pet : {false, true}) {
+                const Rectangle tables = HUD::StatsRect(ctx, pet);
+                stats = stats && inside(tables, screen) && tables.y + tables.height + ctx.S(46.0f) < HUD::HotbarSlotRect(ctx, 0).y - ctx.S(56.0f);
+            }
+            {
+                const float before = ctx.scale;
+                {
+                    const ui::FitScale full(ctx, 1920.0f, 1080.0f);
+                    fit = fit && ctx.scale <= before && ctx.S(1920.0f) <= screen.width + 0.1f && ctx.S(1080.0f) <= screen.height + 0.1f &&
+                          (pct > 100 || ctx.scale == before);
+                }
+                fit = fit && ctx.scale == before;
+            }
             const Rectangle s = ShopMenu::PanelRect(ctx);
             shop = shop && inside(s, screen);
             proportional = proportional && std::fabs(s.width - ctx.S(1000.0f)) < 0.1f && std::fabs(s.height - ctx.S(660.0f)) < 0.1f;
@@ -11097,6 +11180,9 @@ void TestUiLayout() {
     Check(bag, "gear tabs: the compact bag view inside the panel and clear of its hotbar row");
     Check(scrolled, "the last backpack slot scrolls fully into view");
     Check(clear, "the Inventory stays above the level bar at every scale");
+    Check(bar, "hotbar: on screen, never under the skill bar, centred up to 110 %");
+    Check(stats, "Statistics tables and their key hint: on screen and above the level bar, 80-130 %");
+    Check(fit, "a full-screen page shrinks to the window above 100 % and gives the scale back");
     Check(shop && proportional, "Shop: 1000 x 660 times the Interface Scale (applied once), always on screen");
     Check(book, "Bestiary: on screen at 80-130 %, no part over another, the last card scrolls fully into view");
 }
@@ -11158,18 +11244,75 @@ void TestUiSounds() {
     }
 }
 
+// The files of the game and the bundle the single-exe release carries (core/GameFiles).
+void TestGameFiles() {
+    std::printf("[Game files]\n");
+    const auto text = [](files::Bytes b) { return std::string(reinterpret_cast<const char*>(b.data), b.size); };
+    const auto bytes = [](const std::string& s) { return files::Bytes{reinterpret_cast<const unsigned char*>(s.data()), s.size()}; };
+
+    const std::string song("RIFF\0\1\2\377 not text", 16);
+    const std::string blob = files::Pack({{"data/a.json", "{\"a\": 1}"}, {"assets/Music/Town Theme.WAV", song}, {"assets/empty.txt", ""}, {"assets/b.svg", "<svg/>"}, {"assets/c.mp3", "x"}});
+    std::string error;
+    {
+        files::Bundle b;
+        Check(b.Open(bytes(blob), &error) && b.Files().size() == 5, "a packed bundle opens with every file " + error);
+        Check(text(b.Find("data/a.json")) == "{\"a\": 1}" && text(b.Find("assets/b.svg")) == "<svg/>" && text(b.Find("assets/c.mp3")) == "x", "the contents come back");
+        Check(text(b.Find("assets/music/town theme.wav")) == song && b.Find("assets\\Music\\Town Theme.wav"), "names work in any case and with either slash, as on disk");
+        Check(b.Find("assets/empty.txt") && b.Find("assets/empty.txt").size == 0 && !b.Find("assets/none.txt") && !b.Find(""), "an empty file is not a missing file");
+    }
+    bool refused = true;
+    for (std::size_t i = 0; i < blob.size(); ++i) {  // any changed byte, any lost tail
+        std::string bad = blob;
+        bad[i] = static_cast<char>(bad[i] ^ 0x20);
+        files::Bundle b, c;
+        const bool touched = b.Open(bytes(bad), nullptr), cut = c.Open(bytes(blob.substr(0, i)), nullptr);
+        refused = refused && !touched && !cut;
+    }
+    Check(refused, "a bundle with one changed byte or a missing end does not open");
+    files::Bundle none;
+    Check(!none.Open({}, &error) && !error.empty(), "no bundle: refused, with a reason");
+
+    // The real files: all of them survive the trip.
+    std::vector<files::PackedFile> all;
+    int json = 0, svg = 0, music = 0;
+    bool readable = true;
+    for (const std::string& folder : {Paths::Data("x"), Paths::Assets("x")}) {
+        for (const std::string& path : files::List(folder.substr(0, folder.size() - 2))) {
+            const files::Bytes b = files::View(path);
+            all.push_back({path, b ? text(b) : std::string()});
+            json += IsFileExtension(path.c_str(), ".json") ? 1 : 0;
+            svg += IsFileExtension(path.c_str(), ".svg") ? 1 : 0;
+            music += IsFileExtension(path.c_str(), ".mp3;.wav") ? 1 : 0;
+            readable = readable && b && files::Exists(path);
+        }
+    }
+    Check(readable && json >= 12 && svg >= 1639 && music == 3, "the game's files are there: " + std::to_string(json) + " json, " + std::to_string(svg) + " svg, " + std::to_string(music) + " music");
+    const std::string whole = files::Pack(all);
+    files::Bundle b;
+    bool same = b.Open(bytes(whole), &error) && b.Files().size() == all.size();
+    for (const files::PackedFile& f : all) same = same && b.Find(f.path) && text(b.Find(f.path)) == f.bytes;
+    Check(same, "every file of the game comes back from a bundle byte for byte " + error);
+    std::string credits;
+    Check(files::ReadText(Paths::Assets("text/credits.txt"), credits) && credits.find("raylib") != std::string::npos &&
+              std::all_of(credits.begin(), credits.end(), [](char c) { return c == '\n' || (c >= ' ' && c <= '~'); }),
+          "the credits name the libraries and use only letters the font has");
+    std::string gone;
+    Check(!files::ReadText(Paths::Data("none.json"), gone) && !files::View(Paths::Assets("none.svg")) && !files::Exists(Paths::Assets("none.svg")), "a missing file is reported as missing");
+}
+
 void TestMusicAndDeathSounds(const PetDatabase& db) {
     std::printf("[Music & death sounds]\n");
     GameSettings defaults;
     Check(std::abs(defaults.musicVolume - 0.7f) < 1e-4f, "Music Volume defaults to 70 %");
     for (int i = 0; i < kMusicTracks; ++i) {
         const std::string path = Paths::Assets(std::string("audio/music/") + AudioSystem::MusicFile(static_cast<MusicTrack>(i)));
-        Check(std::filesystem::exists(path), "music file present: " + path);
+        const files::Bytes file = files::View(path);
+        Check(static_cast<bool>(file), "music file present: " + path);
         // Loop seam: what the game streams (the file, or its trimmed copy) has no silence where it wraps.
         float fileGap = 0.0f, playedGap = 0.0f;
-        const std::vector<unsigned char> trimmed = AudioSystem::SeamlessMusic(path, &fileGap);
+        const std::vector<unsigned char> trimmed = AudioSystem::SeamlessMusic(file, GetFileExtension(path.c_str()), &fileGap);
         if (trimmed.empty()) playedGap = fileGap;
-        else AudioSystem::SeamlessMusic(WriteTemp(trimmed), &playedGap);
+        else AudioSystem::SeamlessMusic({trimmed.data(), trimmed.size()}, ".wav", &playedGap);
         std::printf("    %s: silence at the loop point %.0f ms in the file, %.0f ms as played\n",
                     AudioSystem::MusicFile(static_cast<MusicTrack>(i)), fileGap, playedGap);
         Check(playedGap < 10.0f, "the track loops without a gap");
@@ -11266,6 +11409,10 @@ void TestMusicAndDeathSounds(const PetDatabase& db) {
 int main() {
     std::setvbuf(stdout, nullptr, _IONBF, 0);  // a hang shows where it stopped
     if (const char* dir = std::getenv("ELYMON_DUMP_SOUNDS"); dir != nullptr && *dir != '\0') return DumpMythicSounds(dir);
+    if (std::string error; !files::Open(&error)) {
+        std::printf("cannot open the game files: %s\n", error.c_str());
+        return 1;
+    }
     TestHexColor();
     TestTextureBleed();
     TestMoveInput();
@@ -11303,6 +11450,7 @@ int main() {
     }
     if (const char* only = std::getenv("ELYMON_TEST_ONLY"); only != nullptr && std::string(only) == "ui") {
         TestUiLayout();
+        TestQaFixes(db);
         TestUiSounds();
         std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
         return g_failures == 0 ? 0 : 1;
@@ -11418,6 +11566,8 @@ int main() {
     if (mine()) TestUiLayout();
     if (mine()) TestBestiary(db);
     if (mine()) TestWorldEvents(db);
+    if (mine()) TestGameFiles();
+    if (mine()) TestQaFixes(db);
     std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

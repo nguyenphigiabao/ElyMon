@@ -108,7 +108,10 @@ Game::Game(GameConfig config, LaunchOptions options)
 
     settings_.showFps = config_.ui.showFps;
     settings_.uiScale = config_.ui.baseScale;
-    LoadSettings(Paths::Saves("settings.json"), settings_);  // saved choices override the defaults
+    saves_.SetDirectory(options_.saveDir.empty() ? SaveManager::DefaultDirectory() : std::filesystem::path(options_.saveDir));
+    // Saved choices override the defaults. Up to v0.4.0 they were in saves/ beside the game: read from there until
+    // the new file exists (written when Settings closes and on exit). The old file stays.
+    if (!LoadSettings(saves_.Directory() / "settings.json", settings_)) LoadSettings(Paths::Saves("settings.json"), settings_);
     EnvironmentConfig environment;
     if (!LoadEnvironmentConfig(Paths::Data("environment.json"), environment)) TraceLog(LOG_WARNING, "ENVIRONMENT: data/environment.json not read, using defaults");
     environment_.SetConfig(environment);
@@ -201,7 +204,6 @@ Game::Game(GameConfig config, LaunchOptions options)
     TraceLog(LOG_INFO, "STARTUP: total %.1f ms (after the window opened), %d sprites, %d textures %.1f MB",
              startupMs_, assets_.SpriteCount(), assets_.TextureCount(), assets_.TextureBytes() / (1024.0 * 1024.0));
     // Demo Save System: one slot in %LOCALAPPDATA%/ELYMON (or --save-dir).
-    saves_.SetDirectory(options_.saveDir.empty() ? SaveManager::DefaultDirectory() : std::filesystem::path(options_.saveDir));
     TraceLog(LOG_INFO, "SAVE: folder '%s' (saving %s)", saves_.Directory().u8string().c_str(), SavingAllowed() ? "on" : "off for this dev run");
     galleryActive_ = options_.gallery;
     if ((options_.starterSelect || BossTestPicksPet()) && !galleryActive_) {
@@ -522,7 +524,7 @@ void Game::SaveSettingsNow() {
     // their window (or a temporary --lab-quality) must not change the saved Master Volume etc.
     if (!options_.screenshotPath.empty() || !options_.labSheet.empty() || !options_.bossSheet.empty() || options_.benchFrames > 0 || options_.benchSeconds > 0.0f || options_.benchQuality > 0.0f) return;
     settings_.fullscreen = window_.IsFullscreen();
-    SaveSettings(Paths::Saves("settings.json"), settings_);
+    SaveSettings(saves_.Directory() / "settings.json", settings_);
 }
 
 void Game::UpdatePresence() {
@@ -1348,7 +1350,10 @@ void Game::Update(float dt) {
             if (input_.IsPressed(Action::Pause)) closeByKey();
             break;
         case GameState::Settings:
-            if (input_.IsPressed(Action::MenuBack) && !settingsMenu_.OnSubPage()) closeByKey();  // Esc there goes back a page
+            if (input_.IsPressed(Action::MenuBack) && !settingsMenu_.OnSubPage()) {  // Esc there goes back a page
+                SaveSettingsNow();  // like the Back button
+                closeByKey();
+            }
             break;
         case GameState::Crafting:
             if (input_.IsPressed(Action::MenuBack) || input_.IsPressed(Action::Crafting)) closeByKey();
@@ -1396,7 +1401,7 @@ void Game::UpdateGameplay(float dt) {
     // The open Shop takes every click (it is a modal panel over a running world); the HUD Shop button and the minimap too.
     const bool overHud = HUD::IsOverHud(ctx, mouse, session_.HasPet()) || shopOpen_ ||
                          (!labActive_ && (CheckCollisionPointRec(mouse, ShopButtonRect(ctx)) || CheckCollisionPointRec(mouse, BestiaryButtonRect(ctx)) || OverMinimap(ctx, mouse))) ||
-                         (inventoryOpen_ && (!InventoryScreen::OutsidePanel(ctx) || inventoryScreen_.Dragging()));
+                         OverInventory(ctx) || (inventoryOpen_ && inventoryScreen_.Dragging());
     const bool underShop = OverShop(ctx, mouse);
     const int hoveredSlot = underShop ? -1 : HUD::HotbarSlotAt(ctx, mouse);
     const bool leftPressed = input_.IsPressed(Action::UseTool);
@@ -1735,27 +1740,14 @@ void Game::Render(float dt) {
         const Vector2 realMouse = ctx.mouse;
         const bool buildPanel = buildMode_ == BuildMode::Menu || buildMode_ == BuildMode::Chest;
         if (buildPanel || OverShop(ctx, realMouse)) ctx.mouse = {-10000.0f, -10000.0f};  // the HUD below a panel neither lights up nor takes the click
+        const Vector2 panelMouse = ctx.mouse;
+        if (OverInventory(ctx)) ctx.mouse = {-10000.0f, -10000.0f};  // drawn over the HUD, the minimap and the buttons
         // The Pet Collection covers the whole screen and shows the pet details itself.
         if (states_.Current() != GameState::Collection) {
             ELYMON_PROF_CPU(Hud);
             hud_.Draw(ctx, session_, info);
         }
         if (!labActive_ && states_.Current() == GameState::Playing) DrawWaypointGuide(ctx);  // under the panels
-        if (inventoryOpen_ && states_.Current() == GameState::Playing) {
-            const InventoryScreen::Request r = inventoryScreen_.Draw(ctx, input_, session_);
-            ctx.sound = ui::Sound::None;  // the inventory has no UI sounds, its Sort button included
-            switch (r.kind) {
-                case InventoryScreen::Request::Kind::Move: session_.InventoryMove(r.from, r.to); break;
-                case InventoryScreen::Request::Kind::QuickMove: session_.InventoryQuickMove(r.from); break;
-                case InventoryScreen::Request::Kind::Split: session_.InventorySplit(r.from); break;
-                case InventoryScreen::Request::Kind::Sort: session_.InventorySort(); break;
-                case InventoryScreen::Request::Kind::Drop: session_.InventoryDrop(r.from); break;
-                case InventoryScreen::Request::Kind::Close: inventoryOpen_ = false; break;
-                case InventoryScreen::Request::Kind::Equip: session_.EquipFromSlot(r.from); break;
-                case InventoryScreen::Request::Kind::Unequip: session_.UnequipGear(r.to == 1, r.from); break;
-                case InventoryScreen::Request::Kind::None: break;
-            }
-        }
         if (!labActive_ && states_.Current() != GameState::Collection) {
             ELYMON_PROF_CPU(Minimap);
             SyncMinimap();
@@ -1770,6 +1762,23 @@ void Game::Render(float dt) {
                 const Rectangle mm = MinimapRect(ctx);
                 ELYMON_PROF_CPU(QuestTracker);
                 DrawQuestTracker(ctx, session_, {static_cast<float>(ctx.screenWidth) - ctx.S(18.0f), mm.y + mm.height + ctx.S(34.0f)});
+            }
+        }
+        ctx.mouse = panelMouse;
+        if (info.showStats) hud_.DrawStats(ctx, session_);
+        if (inventoryOpen_ && states_.Current() == GameState::Playing) {
+            const InventoryScreen::Request r = inventoryScreen_.Draw(ctx, input_, session_);
+            ctx.sound = ui::Sound::None;  // the inventory has no UI sounds, its Sort button included
+            switch (r.kind) {
+                case InventoryScreen::Request::Kind::Move: session_.InventoryMove(r.from, r.to); break;
+                case InventoryScreen::Request::Kind::QuickMove: session_.InventoryQuickMove(r.from); break;
+                case InventoryScreen::Request::Kind::Split: session_.InventorySplit(r.from); break;
+                case InventoryScreen::Request::Kind::Sort: session_.InventorySort(); break;
+                case InventoryScreen::Request::Kind::Drop: session_.InventoryDrop(r.from); break;
+                case InventoryScreen::Request::Kind::Close: inventoryOpen_ = false; break;
+                case InventoryScreen::Request::Kind::Equip: session_.EquipFromSlot(r.from); break;
+                case InventoryScreen::Request::Kind::Unequip: session_.UnequipGear(r.to == 1, r.from); break;
+                case InventoryScreen::Request::Kind::None: break;
             }
         }
         ctx.mouse = realMouse;
@@ -2147,9 +2156,10 @@ void Game::UpdateMinimapInput(const ui::Context& ctx, Vector2 mouse, float dt) {
     const Vector2 player = session_.GetPlayer().Position();
     // Round minimap (2026-12-15): the map is the disc; + / - buttons sit on its rim.
     const Vector2 mc{area.x + area.width * 0.5f, area.y + area.height * 0.5f};
-    const bool over = !shopOpen_ && Length(Sub(mouse, mc)) <= area.width * 0.5f;
-    minimap_.UpdateView(area, player, kMinimapSpan, shopOpen_ ? Vector2{-1.0f, -1.0f} : mouse, over ? GetMouseWheelMove() : 0.0f, dt);
-    for (int i = 0; i < 2 && !shopOpen_; ++i) {
+    const bool covered = shopOpen_ || OverInventory(ctx);
+    const bool over = !covered && Length(Sub(mouse, mc)) <= area.width * 0.5f;
+    minimap_.UpdateView(area, player, kMinimapSpan, covered ? Vector2{-1.0f, -1.0f} : mouse, over ? GetMouseWheelMove() : 0.0f, dt);
+    for (int i = 0; i < 2 && !covered; ++i) {
         float br = 0.0f;
         const Vector2 bc = Minimap::ZoomButton(area, i, &br);
         if (Length(Sub(mouse, bc)) <= br + 2.0f && input_.IsPressed(Action::UseTool)) {
@@ -2212,6 +2222,12 @@ void Game::DrawWaypointGuide(ui::Context& ctx) {
     gfx::FillTriangle(Add(at, Scale(dir, k)), Add(Sub(at, Scale(dir, k * 0.3f)), Scale(side, k * 0.75f)),
                       Sub(Sub(at, Scale(dir, k * 0.3f)), Scale(side, k * 0.75f)), wc);
     ui::DrawTextCentered(*ctx.font, label, Add(pp, Scale(dir, ctx.S(150.0f))), ctx.S(18.0f), WHITE, ui::theme::kOutline, ctx.S(1.8f));
+}
+
+bool Game::OverInventory(const ui::Context& ctx) const {
+    if (!inventoryOpen_ || states_.Current() != GameState::Playing) return false;
+    return !InventoryScreen::OutsidePanel(ctx) || (inventoryScreen_.CurrentTab() == InventoryScreen::Tab::Statistics &&
+                                                   CheckCollisionPointRec(ctx.mouse, HUD::StatsRect(ctx, session_.HasPet())));
 }
 
 bool Game::OverShop(const ui::Context& ctx, Vector2 mouse) const {

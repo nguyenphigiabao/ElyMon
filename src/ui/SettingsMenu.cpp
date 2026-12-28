@@ -303,6 +303,7 @@ SettingsMenu::Action SettingsMenu::DrawKeys(ui::Context& ctx, InputManager& inpu
     }
     const int count = std::min(static_cast<int>(list.size()), 38);  // keyAnims_ holds 38 rows + Reset + Back
     const int perCol = (count + 1) / 2;
+    const ui::FitScale fit(ctx, 1220.0f, 260.0f + 41.0f * static_cast<float>(perCol));  // the panel and a small margin
     const float W = static_cast<float>(ctx.screenWidth);
     const float H = static_cast<float>(ctx.screenHeight);
     const float rowH = ctx.S(36.0f);

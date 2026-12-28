@@ -3,6 +3,7 @@
 #include <memory>
 #include <vector>
 
+#include "core/GameFiles.h"
 #include "core/Inventory.h"
 #include "gfx/ItemArt.h"
 #include "gfx/PetArt.h"
@@ -14,7 +15,7 @@ namespace elymon {
 
 namespace {
 void RegisterPart(AssetManager& assets, const std::string& path, const std::string& id, float supersample, float baseRadius) {
-    if (!FileExists(path.c_str())) {
+    if (!files::Exists(path)) {
         TraceLog(LOG_WARNING, "BOSSES: missing art '%s'", path.c_str());
         return;
     }

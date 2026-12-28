@@ -40,6 +40,11 @@ public:
 
     void Init(const AssetManager& assets);
     void Draw(ui::Context& ctx, const GameSession& session, const HudInfo& info);
+    // The Statistics tab of the inventory: player and pet tables, drawn over the minimap and the HUD buttons.
+    void DrawStats(ui::Context& ctx, const GameSession& session);
+    static Rectangle StatsRect(const ui::Context& ctx, bool hasPet);
+    // Under the controls hint, the boss or event bar and the notifications of this frame: where a prompt may go.
+    float TopStackBottom() const { return topStackBottom_; }
 
     // Layout helpers shared with input handling (clicks on the HUD never swing a tool).
     static Rectangle HotbarPanelRect(const ui::Context& ctx);
@@ -66,9 +71,8 @@ private:
     void DrawItemIcon(HeldItem item, int tier, Vector2 center, float size, Color tint) const;
     void DrawSkillIcon(const std::string& skillId, Vector2 center, float size, Color tint);
     void DrawPetPortrait(const Pet& pet, Vector2 center, float radius, float time);
-    void DrawNotifications(ui::Context& ctx, const GameSession& session, float topY);
+    float DrawNotifications(ui::Context& ctx, const GameSession& session, float topY);  // returns the end of the list
     void DrawControlsHint(ui::Context& ctx, float alpha);
-    void DrawStats(ui::Context& ctx, const GameSession& session);
     void DrawDebug(ui::Context& ctx, const GameSession& session, const HudInfo& info);
     void DrawToolIcon(ToolKind kind, int tier, Vector2 center, float size, Color tint) const;
 
@@ -91,6 +95,7 @@ private:
     std::string lastPet_;                  // Phase 4F: a swap must not look like rank-ups / ready skills
     int hoveredSkill_ = -1;
     float breathAlpha_ = 0.0f;
+    float topStackBottom_ = 0.0f;
 };
 
 }  // namespace elymon

@@ -42,14 +42,14 @@ void ReadValue(const json& j, const char* key, T& out) {
 }
 }  // namespace
 
-bool LoadSettings(const std::string& path, GameSettings& s) {
+bool LoadSettings(const std::filesystem::path& path, GameSettings& s) {
     std::ifstream file(path);
     if (!file) return false;
     json j;
     try {
         file >> j;
     } catch (const json::exception& e) {
-        TraceLog(LOG_WARNING, "SETTINGS: '%s' is not valid JSON (%s), using defaults", path.c_str(), e.what());
+        TraceLog(LOG_WARNING, "SETTINGS: '%s' is not valid JSON (%s), using defaults", path.string().c_str(), e.what());
         return false;
     }
     if (!j.is_object()) return false;
@@ -97,11 +97,11 @@ bool LoadSettings(const std::string& path, GameSettings& s) {
     s.masterVolume = std::clamp(s.masterVolume, 0.0f, 1.0f);
     s.sfxVolume = std::clamp(s.sfxVolume, 0.0f, 1.0f);
     s.musicVolume = std::clamp(s.musicVolume, 0.0f, 1.0f);
-    TraceLog(LOG_INFO, "SETTINGS: Loaded '%s'", path.c_str());
+    TraceLog(LOG_INFO, "SETTINGS: Loaded '%s'", path.string().c_str());
     return true;
 }
 
-bool SaveSettings(const std::string& path, const GameSettings& s) {
+bool SaveSettings(const std::filesystem::path& path, const GameSettings& s) {
     json j;
     j["version"] = 1;
     j["unlockFps"] = s.unlockFps;
@@ -129,23 +129,25 @@ bool SaveSettings(const std::string& path, const GameSettings& s) {
     j["keyBinds"] = json::object();
     for (const auto& [key, codes] : s.keyBinds) j["keyBinds"][key] = codes;
     std::error_code ec;
-    std::filesystem::create_directories(std::filesystem::path(path).parent_path(), ec);
+    std::filesystem::create_directories(path.parent_path(), ec);
     // Write to a temporary file first so a crash never leaves a half-written settings file.
-    const std::string tmp = path + ".tmp";
+    std::filesystem::path tmp = path;
+    tmp += ".tmp";
     {
         std::ofstream file(tmp, std::ios::trunc);
         if (!file) {
-            TraceLog(LOG_WARNING, "SETTINGS: Could not write '%s'", tmp.c_str());
+            TraceLog(LOG_WARNING, "SETTINGS: Could not write '%s'", tmp.string().c_str());
             return false;
         }
         file << j.dump(2) << '\n';
-        if (!file) return false;
+        file.close();  // a full disk shows up here at the latest
+        if (!file) {
+            TraceLog(LOG_WARNING, "SETTINGS: Could not write '%s'", tmp.string().c_str());
+            return false;
+        }
     }
-    std::filesystem::rename(tmp, path, ec);
-    if (ec) {
-        std::filesystem::remove(path, ec);
-        std::filesystem::rename(tmp, path, ec);
-    }
+    std::filesystem::rename(tmp, path, ec);  // replaces the old file; if that fails, the old one stays
+    if (ec) TraceLog(LOG_WARNING, "SETTINGS: Could not replace '%s' (%s)", path.string().c_str(), ec.message().c_str());
     return !ec;
 }
 

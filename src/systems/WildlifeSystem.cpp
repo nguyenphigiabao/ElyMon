@@ -319,15 +319,19 @@ void WildlifeSystem::EndHerd() {
     if (Nest* n = Herd()) n->retired = true;  // Think and Update see to the rest
 }
 
+void WildlifeSystem::LeaveNest(const Unit& u, float respawn) {
+    if (u.nest < 0 || u.nest >= static_cast<int>(nests_.size())) return;
+    Nest& n = nests_[static_cast<std::size_t>(u.nest)];
+    n.members.erase(std::remove(n.members.begin(), n.members.end(), u.id), n.members.end());
+    if (!n.retired && !n.herd) n.respawns.push_back(respawn);
+}
+
 void WildlifeSystem::OnDeath(const UnitSystem::Death& death, UnitSystem& units) {
     Unit* u = units.Get(death.id);
     if (u == nullptr || u->kind != UnitKind::Wild) return;
     u->respawnTimer = kDyingSeconds;  // slot reserved for a moment (homing shots, pet targets)
     u->wildState = WildState::Idle;
-    if (u->nest < 0 || u->nest >= static_cast<int>(nests_.size())) return;
-    Nest& n = nests_[static_cast<std::size_t>(u->nest)];
-    n.members.erase(std::remove(n.members.begin(), n.members.end(), death.id), n.members.end());
-    if (const WildSpecies* s = Species(n.species); s != nullptr && !n.retired && !n.herd) n.respawns.push_back(s->respawn);
+    if (const WildSpecies* s = SpeciesOf(*u)) LeaveNest(*u, s->respawn);
 }
 
 void WildlifeSystem::OnTamed(int unitId, UnitSystem& units) {
@@ -339,10 +343,7 @@ void WildlifeSystem::OnTamed(int unitId, UnitSystem& units) {
     u->tameChewTimer = 0.0f;
     u->timeSinceFeed = 0.0f;
     u->wildState = WildState::Idle;
-    if (u->nest < 0 || u->nest >= static_cast<int>(nests_.size())) return;
-    Nest& n = nests_[static_cast<std::size_t>(u->nest)];
-    n.members.erase(std::remove(n.members.begin(), n.members.end(), unitId), n.members.end());
-    if (const WildSpecies* s = Species(n.species); s != nullptr && !n.retired && !n.herd) n.respawns.push_back(s->respawn);
+    if (const WildSpecies* s = SpeciesOf(*u)) LeaveNest(*u, s->respawn);
 }
 
 void WildlifeSystem::OnShiftEnd(const World& world, UnitSystem& units, Vector2 player) {
@@ -404,6 +405,17 @@ void WildlifeSystem::ForgetPlayer(UnitSystem& units) {
                 u.stateTimer = 3.0f;
             }
         }
+    }
+}
+
+void WildlifeSystem::HideHunters(Vector2 player, UnitSystem& units) {
+    for (Unit& u : units.MutableUnits()) {
+        const WildSpecies* s = SpeciesOf(u);
+        if (u.kind != UnitKind::Wild || !u.alive || s == nullptr || s->behavior != WildBehavior::Aggressive) continue;
+        if (Distance(u.position, player) > kOutOfSight) continue;
+        u.alive = false;
+        u.slotFree = true;
+        LeaveNest(u, 0.0f);
     }
 }
 

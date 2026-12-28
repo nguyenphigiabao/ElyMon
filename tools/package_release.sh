@@ -1,132 +1,104 @@
 #!/usr/bin/env bash
-# Builds and packages the portable Windows x64 version of ELYMON.
+# Builds the Windows x64 release of ELYMON: one file that needs nothing but Windows.
 #
-#   bash tools/package_release.sh [--suffix beta] [--skip-build]
+#   bash tools/package_release.sh [--suffix beta] [--skip-tests]
 #
-# Output:  dist/ELYMON-v<VERSION>[-<suffix>]-Windows-x64/   and   the same name .zip
+# Output:  dist/ELYMON-v<VERSION>[-<suffix>]/ELYMON-v<VERSION>[-<suffix>]-Windows-x64.exe   (nothing else in there)
 # VERSION comes from project(... VERSION x.y.z) in CMakeLists.txt; no suffix means a final release.
 #
 # Needs the MSYS2 UCRT64 toolchain on PATH (gcc, g++, cmake, ninja, objdump), like the normal build.
-# The package itself needs none of it: the GCC runtime is linked statically and the remaining
-# MinGW DLLs (raylib, GLFW, winpthread) are found by walking the import tables and copied.
-# Saves, settings and anything personal are never copied (only data/*.json and assets/).
+# data/ and assets/ are packed into the exe and raylib, GLFW and the GCC runtime are linked statically
+# (ELYMON_SINGLE_EXE, cmake/SingleExe.cmake). Any failed check stops the script before the exe reaches dist/.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 SUFFIX=""
-SKIP_BUILD=0
+TESTS=1
 while [ $# -gt 0 ]; do
     case "$1" in
         --suffix) SUFFIX="${2-}"; shift 2 ;;
-        --skip-build) SKIP_BUILD=1; shift ;;
+        --skip-tests) TESTS=0; shift ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
 done
+fail() { echo "ERROR: $*" >&2; exit 1; }
 
 VERSION="$(sed -n 's/^[[:space:]]*VERSION \([0-9][0-9.]*\)[[:space:]]*$/\1/p' CMakeLists.txt | head -n 1)"
-[ -n "$VERSION" ] || { echo "cannot read VERSION from CMakeLists.txt" >&2; exit 1; }
+[ -n "$VERSION" ] || fail "cannot read VERSION from CMakeLists.txt"
 LABEL="v${VERSION}${SUFFIX:+-$SUFFIX}"
-NAME="ELYMON-${LABEL}-Windows-x64"
 BUILD="build/package"
-STAGE="dist/$NAME"
-ZIP="dist/$NAME.zip"
+STAGE="dist/ELYMON-$LABEL"
+FINAL="$STAGE/ELYMON-$LABEL-Windows-x64.exe"
+command -v gcc >/dev/null || fail "gcc not found: run from the MSYS2 UCRT64 shell (or add C:/msys64/ucrt64/bin to PATH)"
+echo "== ELYMON $LABEL"
 
-GCC="$(command -v gcc || true)"
-[ -n "$GCC" ] || { echo "gcc not found: run from the MSYS2 UCRT64 shell (or add C:/msys64/ucrt64/bin to PATH)" >&2; exit 1; }
-MINGW_BIN="$(dirname "$GCC")"
-MINGW_ROOT="$(dirname "$MINGW_BIN")"
-echo "== ELYMON $LABEL  (toolchain: $MINGW_BIN)"
-
-# --- 1. Release build: no tests, no dev shortcuts, no console window -------------------------
-if [ "$SKIP_BUILD" -eq 0 ]; then
-    EXTRA=()
-    # Reuse an already downloaded nlohmann_json (offline packaging) when the normal build has one.
-    if [ -d build/release/_deps/nlohmann_json-src ]; then
-        EXTRA+=("-DFETCHCONTENT_SOURCE_DIR_NLOHMANN_JSON=$ROOT/build/release/_deps/nlohmann_json-src")
-    fi
-    cmake -S . -B "$BUILD" -G Ninja \
-        -DCMAKE_BUILD_TYPE=Release \
-        -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ \
-        -DELYMON_BUILD_TESTS=OFF -DELYMON_DEV_TOOLS=OFF -DELYMON_HIDE_CONSOLE=ON \
-        -DELYMON_VERSION_SUFFIX="$SUFFIX" "${EXTRA[@]}"
-    cmake --build "$BUILD"
+# --- 1. Release build: assets inside, static libraries, no dev shortcuts, no console window ---
+EXTRA=()
+# Reuse an already downloaded nlohmann_json (offline packaging) when the normal build has one.
+if [ -d build/release/_deps/nlohmann_json-src ]; then
+    EXTRA+=("-DFETCHCONTENT_SOURCE_DIR_NLOHMANN_JSON=$ROOT/build/release/_deps/nlohmann_json-src")
 fi
-EXE="$BUILD/ELYMON.exe"
-[ -f "$EXE" ] || { echo "missing $EXE" >&2; exit 1; }
+cmake -S . -B "$BUILD" -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ \
+    -DELYMON_SINGLE_EXE=ON -DELYMON_BUILD_TESTS=ON -DELYMON_DEV_TOOLS=OFF -DELYMON_HIDE_CONSOLE=ON \
+    -DELYMON_VERSION_SUFFIX="$SUFFIX" "${EXTRA[@]}"
+cmake --build "$BUILD"
 
-# --- 2. Stage --------------------------------------------------------------------------------
-rm -rf "$STAGE" "$ZIP"
-mkdir -p "$STAGE/LICENSES"
-cp "$EXE" "$STAGE/"
-strip --strip-unneeded "$STAGE/ELYMON.exe" 2>/dev/null || true
+WORK="$ROOT/$BUILD/release-check"
+rm -rf "$WORK"
+mkdir -p "$WORK"
 
-# Runtime DLLs: every import found in the MinGW bin folder is bundled (recursively); everything
-# else must be a Windows system DLL (KERNEL32, USER32, GDI32, WINMM, OPENGL32, api-ms-win-crt-*).
-declare -A SEEN=()
-BUNDLED=()
-SYSTEM=()
-scan() {
-    local file="$1" dll
-    while IFS= read -r dll; do
-        local key="${dll,,}"
-        [ -n "${SEEN[$key]-}" ] && continue
-        SEEN[$key]=1
-        if [ -f "$MINGW_BIN/$dll" ]; then
-            cp "$MINGW_BIN/$dll" "$STAGE/"
-            BUNDLED+=("$dll")
-            scan "$MINGW_BIN/$dll"
-        elif [ -f "/c/Windows/System32/$dll" ] || [[ "$key" == api-ms-win-* ]]; then
-            SYSTEM+=("$dll")
-        else
-            echo "ERROR: $file imports $dll, which is neither bundled nor a Windows system DLL" >&2
-            exit 1
-        fi
-    done < <(objdump -p "$file" | sed -n 's/^[[:space:]]*DLL Name: //p' | tr -d '\r')
-}
-scan "$EXE"
-
-cp -r data "$STAGE/data"
-find "$STAGE/data" -type f ! -name '*.json' -delete
-cp -r assets "$STAGE/assets"
-find "$STAGE/assets" -name '.gitkeep' -delete
-find "$STAGE/assets" -type d -empty -delete
-
-sed "s/@VERSION@/$LABEL/g" tools/release/README.txt | sed 's/$/\r/' > "$STAGE/README.txt"
-sed 's/$/\r/' tools/release/THIRD_PARTY_NOTICES.txt > "$STAGE/LICENSES/THIRD_PARTY_NOTICES.txt"
-LIC="$MINGW_ROOT/share/licenses"
-license() {  # license <destination name> <candidate files...>
-    local dest="$1"; shift
-    for f in "$@"; do
-        if [ -f "$f" ]; then sed 's/\r\{0,1\}$/\r/' "$f" > "$STAGE/LICENSES/$dest"; return; fi
+# --- 2. The whole test suite on the packed files, in empty folders, with only Windows on PATH ---
+unset ELYMON_TEST_ONLY ELYMON_DUMP_SOUNDS  # left over in the shell, they would run a fraction of it
+if [ "$TESTS" -eq 1 ]; then
+    for part in 0 1 2 3 4 5 6 7; do
+        dir="$WORK/part$part"
+        mkdir -p "$dir"
+        (cd "$dir" && TMP="$(cygpath -w "$dir")" TEMP="$(cygpath -w "$dir")" ELYMON_TEST_PART="$part/8" \
+            PATH="/c/Windows/System32:/c/Windows" "$ROOT/$BUILD/elymon_tests.exe" > "$WORK/part$part.log" 2>&1) &
+        if [ $((part % 4)) -eq 3 ]; then wait; fi  # four at a time: each takes up to 700 MB
     done
-    echo "ERROR: no license file for $dest" >&2; exit 1
-}
-license raylib-LICENSE.txt "$LIC/raylib/LICENSE"
-license glfw-LICENSE.txt "$LIC/glfw/LICENSE"
-license winpthreads-COPYING.txt "$LIC/winpthreads/COPYING" "$LIC/libwinpthread/COPYING"
-license gcc-COPYING.RUNTIME.txt "$LIC/gcc/COPYING.RUNTIME" "$LIC/libgcc/COPYING.RUNTIME"
-license gcc-COPYING3.txt "$LIC/gcc/COPYING3" "$LIC/libgcc/COPYING3"
-license nlohmann-json-LICENSE.MIT.txt "$BUILD/_deps/nlohmann_json-src/LICENSE.MIT" \
-    "build/release/_deps/nlohmann_json-src/LICENSE.MIT" "$LIC/nlohmann-json/LICENSE.MIT"
-
-# --- 3. Checks: nothing personal, nothing machine-specific ------------------------------------
-if find "$STAGE" \( -iname 'settings.json' -o -iname 'slot1*' -o -iname '*.bak' -o -iname '.env' \
-        -o -iname '*.log' -o -ipath '*/saves*' \) | grep -q .; then
-    echo "ERROR: personal files found in the package:" >&2
-    find "$STAGE" \( -iname 'settings.json' -o -iname 'slot1*' -o -iname '*.bak' -o -ipath '*/saves*' \) >&2
-    exit 1
+    if grep -h "FAIL" "$WORK"/part*.log >&2; then fail "tests failed"; fi
+    [ "$(cat "$WORK"/part*.log | grep -c ' checks, 0 failures')" -eq 8 ] || fail "a test part did not finish (see $WORK)"
+    echo "Tests        : $(cat "$WORK"/part*.log | awk '/ checks, 0 failures/ {n += $1} END {print n}') checks, 0 failures (files inside the exe)"
 fi
-[ -f "$STAGE/data/balance.json" ] || { echo "ERROR: data/balance.json missing (the game locates its folder by it)" >&2; exit 1; }
 
-# --- 4. Zip (Windows' built-in tar writes a standard .zip with forward-slash paths) ----------
-WINTAR="/c/Windows/System32/tar.exe"
-(cd dist && "$WINTAR" -a -c -f "$NAME.zip" "$NAME")
+# --- 3. The exe itself ---
+EXE="$WORK/ELYMON.exe"
+strip -s -o "$EXE" "$BUILD/ELYMON.exe"
 
-echo
-echo "Bundled DLLs : ${BUNDLED[*]:-none}"
-echo "System DLLs  : $(printf '%s\n' "${SYSTEM[@]}" | sort -f | tr '\n' ' ')"
-echo "Folder       : $STAGE ($(du -sh "$STAGE" | cut -f1), $(find "$STAGE" -type f | wc -l) files)"
-echo "ZIP          : $ZIP ($(du -h "$ZIP" | cut -f1))"
-echo "SHA-256      : $(sha256sum "$ZIP" | cut -d' ' -f1)"
+IMPORTS="$(objdump -p "$EXE" | tr -d '\r' | sed -n 's/^[[:space:]]*DLL Name: //p' | sort -fu)"
+[ -n "$IMPORTS" ] || fail "cannot read the DLL list of the exe"
+for dll in $IMPORTS; do
+    case "${dll,,}" in
+        kernel32.dll | user32.dll | gdi32.dll | shell32.dll | winmm.dll | opengl32.dll | api-ms-win-crt-*) ;;
+        *) fail "the exe needs $dll, which is not part of every Windows 10/11" ;;
+    esac
+done
+
+# The bundle in the exe = the files in the project now, all of them.
+PACKED="$("$BUILD/pack_assets.exe" "$ROOT" "$WORK/assets.bin" | tr -d '\r' | sed -n 's/^pack_assets: \([0-9]*\) files.*/\1/p')"
+SOURCES="$( (find data -type f -name '*.json'; find assets -type f ! -name '.gitkeep') | wc -l)"
+[ "$PACKED" -eq "$SOURCES" ] || fail "$PACKED files packed, $SOURCES in data/ and assets/"
+objcopy -O binary --only-section=.rsrc "$EXE" "$WORK/rsrc.bin"
+OFFSET="$(LC_ALL=C grep -obUaP 'ELYM\x01\x00\x00\x00' "$WORK/rsrc.bin" | head -n 1 | cut -d: -f1 || true)"
+[ -n "$OFFSET" ] || fail "no asset bundle in the exe"
+cmp -n "$(stat -c %s "$WORK/assets.bin")" -i "$OFFSET:0" "$WORK/rsrc.bin" "$WORK/assets.bin" || fail "the exe carries old assets"
+LC_ALL=C grep -qUaP 'G\x00L\x00F\x00W\x00_\x00I\x00C\x00O\x00N\x00' "$WORK/rsrc.bin" || fail "no icon in the exe"
+# Properties > Details (UTF-16, so without its zero bytes).
+tr -d '\000' < "$WORK/rsrc.bin" | LC_ALL=C grep -qaF "FileVersion${LABEL#v}" || fail "the exe does not say it is version ${LABEL#v}"
+if LC_ALL=C grep -qUaiP '[\\/]Users[\\/]' "$EXE"; then fail "the exe contains a path of this computer"; fi
+
+# --- 4. dist/ ---
+rm -rf "$STAGE"
+mkdir -p "$STAGE"
+cp "$EXE" "$FINAL"
+
+if [ "$TESTS" -eq 0 ]; then echo "Tests        : SKIPPED - do not publish this file"; fi
+echo "Windows DLLs : $(echo $IMPORTS)"
+echo "Packed files : $PACKED"
+echo "Release      : $FINAL ($(du -h "$FINAL" | cut -f1))"
+echo "SHA-256      : $(sha256sum "$FINAL" | cut -d' ' -f1)"

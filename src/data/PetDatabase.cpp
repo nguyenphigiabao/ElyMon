@@ -1,9 +1,10 @@
 #include "data/PetDatabase.h"
 
 #include <algorithm>
-#include <fstream>
 
 #include <nlohmann/json.hpp>
+
+#include "core/GameFiles.h"
 
 namespace elymon {
 
@@ -33,12 +34,12 @@ PetStats ReadStats(const json& node, PetStats s) {
 }
 
 bool ParseFile(const std::string& path, json& out, std::vector<std::string>& errors) {
-    std::ifstream file(path);
-    if (!file) {
+    std::string text;
+    if (!files::ReadText(path, text)) {
         errors.push_back("Could not open " + path);
         return false;
     }
-    out = json::parse(file, nullptr, false);
+    out = json::parse(text, nullptr, false);
     if (out.is_discarded() || !out.is_object()) {
         errors.push_back(path + " is not valid JSON");
         return false;

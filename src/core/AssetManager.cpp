@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/GameFiles.h"
 #include "rlgl.h"
 
 namespace elymon {
@@ -148,8 +149,8 @@ AssetManager::Baking AssetManager::StartSprite(const SpriteDefinition& def) cons
 
     std::function<Image()> pixels;
     const std::string pngPath = assetRoot_ + def.id + ".png";
-    if (FileExists(pngPath.c_str())) {
-        const Image image = LoadImage(pngPath.c_str());
+    if (const files::Bytes png = files::View(pngPath)) {
+        const Image image = LoadImageFromMemory(".png", png.data, static_cast<int>(png.size));
         sprite.fromFile = image.data != nullptr;
         if (sprite.fromFile) pixels = [image]() { return image; };
         else TraceLog(LOG_WARNING, "ASSETS: Failed to load '%s', using procedural art", pngPath.c_str());
@@ -281,8 +282,13 @@ void AssetManager::LoadFonts() {
 void AssetManager::LoadFont(FontRole role, const std::vector<std::string>& candidates, int size) {
     const int index = static_cast<int>(role);
     for (const std::string& path : candidates) {
-        if (!FileExists(path.c_str())) continue;
-        Font font = LoadFontEx(path.c_str(), size, nullptr, 0);
+        Font font{};
+        if (path.compare(0, assetRoot_.size(), assetRoot_) == 0) {
+            const files::Bytes own = files::View(path);
+            if (own) font = LoadFontFromMemory(GetFileExtension(path.c_str()), own.data, static_cast<int>(own.size), size, nullptr, 0);
+        } else if (FileExists(path.c_str())) {
+            font = LoadFontEx(path.c_str(), size, nullptr, 0);  // the player's Windows
+        }
         if (font.texture.id == 0 || font.glyphCount <= 0 || font.texture.id == GetFontDefault().texture.id) continue;
         GenTextureMipmaps(&font.texture);
         SetTextureFilter(font.texture, TEXTURE_FILTER_TRILINEAR);

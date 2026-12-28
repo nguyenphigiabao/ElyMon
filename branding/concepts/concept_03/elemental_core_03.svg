@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>ELYMON - Elemental Core, concept 03: The Spirit Crest</title>
+  <defs>
+    <radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="512" cy="520" r="300">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.5"/><stop offset="0.45" stop-color="#FFF6DC" stop-opacity="0.19"/><stop offset="1" stop-color="#FFF6DC" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="silhouette"><polygon points="512.0,312.0 418.0,266.0 238.0,66.0 220.0,338.0 94.0,520.0 296.0,796.0 512.0,962.0 728.0,796.0 930.0,520.0 804.0,338.0 786.0,66.0 606.0,266.0"/></clipPath>
+  </defs>
+  <g id="keyline" fill="#1C1636" stroke="#1C1636" stroke-width="32" stroke-linejoin="miter" stroke-miterlimit="6"><polygon points="512.0,312.0 418.0,266.0 238.0,66.0 220.0,338.0 94.0,520.0 296.0,796.0 512.0,962.0 728.0,796.0 930.0,520.0 804.0,338.0 786.0,66.0 606.0,266.0"/></g>
+  <g id="fire">
+    <polygon points="238.0,66.0 220.0,338.0 342.0,392.0" fill="#FF9D60" stroke="#FF9D60" stroke-width="0.9" stroke-linejoin="round"/>
+    <polygon points="238.0,66.0 342.0,392.0 418.0,266.0" fill="#EE6236" stroke="#EE6236" stroke-width="0.9" stroke-linejoin="round"/>
+    <polygon points="418.0,266.0 512.0,312.0 512.0,384.0 342.0,392.0" fill="#FB8C52" stroke="#FB8C52" stroke-width="0.9" stroke-linejoin="round"/>
+    <polygon points="292.1,235.5 342.0,392.0 418.0,266.0" fill="#D54D2E" stroke="#D54D2E" stroke-width="0.9" stroke-linejoin="round"/>
+  </g>
+  <g id="lightning">
+    <polygon points="786.0,66.0 804.0,338.0 682.0,392.0" fill="#DA9D26" stroke="#DA9D26" stroke-width="0.9" stroke-linejoin="round"/>
+    <polygon points="786.0,66.0 682.0,392.0 606.0,266.0" fill="#FBD260" stroke="#FBD260" stroke-width="0.9" stroke-linejoin="round"/>
+    <polygon points="606.0,266.0 512.0,312.0 512.0,384.0 682.0,392.0" fill="#F5BD38" stroke="#F5BD38" stroke-width="0.9" stroke-linejoin="round"/>
+    <polygon points="731.9,235.5 682.0,392.0 606.0,266.0" fill="#F6C03F" stroke="#F6C03F" stroke-width="0.9" stroke-linejoin="round"/>
+  </g>
+  <g id="poison">
+    <polygon points="220.0,338.0 94.0,520.0 342.0,392.0" fill="#C194EA" stroke="#C194EA" stroke-width="0.9" stroke-linejoin="round"/>
+    <polygon points="94.0,520.0 406.0,520.0 342.0,392.0" fill="#935ACF" stroke="#935ACF" stroke-width="0.9" stroke-linejoin="round"/>
+    <polygon points="342.0,392.0 512.0,384.0 406.0,520.0" fill="#BA8BE6" stroke="#BA8BE6" stroke-width="0.9" stroke-linejoin="round"/>
+  </g>
+  <g id="ice">
+    <polygon points="804.0,338.0 930.0,520.0 682.0,392.0" fill="#A0E0EE" stroke="#A0E0EE" stroke-width="0.9" stroke-linejoin="round"/>
+    <polygon points="930.0,520.0 618.0,520.0 682.0,392.0" fill="#69BDD4" stroke="#69BDD4" stroke-width="0.9" stroke-linejoin="round"/>
+    <polygon points="682.0,392.0 512.0,384.0 618.0,520.0" fill="#98DCEC" stroke="#98DCEC" stroke-width="0.9" stroke-linejoin="round"/>
+  </g>
+  <g id="water">
+    <polygon points="94.0,520.0 199.0,663.5 406.0,520.0" fill="#5892EB" stroke="#5892EB" stroke-width="0.9" stroke-linejoin="round"/>
+    <polygon points="199.0,663.5 296.0,796.0 406.0,520.0" fill="#326DD3" stroke="#326DD3" stroke-width="0.9" stroke-linejoin="round"/>
+    <polygon points="296.0,796.0 512.0,672.0 406.0,520.0" fill="#669FF1" stroke="#669FF1" stroke-width="0.9" stroke-linejoin="round"/>
+    <polygon points="296.0,796.0 404.0,879.0 512.0,672.0" fill="#2452AD" stroke="#2452AD" stroke-width="0.9" stroke-linejoin="round"/>
+    <polygon points="404.0,879.0 512.0,962.0 512.0,672.0" fill="#306ACE" stroke="#306ACE" stroke-width="0.9" stroke-linejoin="round"/>
+  </g>
+  <g id="earth">
+    <polygon points="930.0,520.0 825.0,663.5 618.0,520.0" fill="#41A061" stroke="#41A061" stroke-width="0.9" stroke-linejoin="round"/>
+    <polygon points="825.0,663.5 728.0,796.0 618.0,520.0" fill="#2B7D50" stroke="#2B7D50" stroke-width="0.9" stroke-linejoin="round"/>
+    <polygon points="728.0,796.0 512.0,672.0 618.0,520.0" fill="#4DAA68" stroke="#4DAA68" stroke-width="0.9" stroke-linejoin="round"/>
+    <polygon points="728.0,796.0 620.0,879.0 512.0,672.0" fill="#1D5D3F" stroke="#1D5D3F" stroke-width="0.9" stroke-linejoin="round"/>
+    <polygon points="620.0,879.0 512.0,962.0 512.0,672.0" fill="#28794E" stroke="#28794E" stroke-width="0.9" stroke-linejoin="round"/>
+  </g>
+  <g id="gold-seams">
+    <polygon points="511.6,376.0 341.7,385.5 342.3,398.5 512.4,392.0" fill="#F0D495" stroke="#F0D495" stroke-width="0.9" stroke-linejoin="round"/>
+    <polygon points="344.6,386.1 221.2,335.3 218.8,340.7 339.4,397.9" fill="#F0D495" stroke="#F0D495" stroke-width="0.9" stroke-linejoin="round"/>
+    <polygon points="512.0,509.0 94.0,517.0 94.0,523.0 512.0,531.0" fill="#F0D495" stroke="#F0D495" stroke-width="0.9" stroke-linejoin="round"/>
+    <circle cx="342.0" cy="392.0" r="6.6" fill="#F0D495"/>
+    <polygon points="511.6,392.0 681.7,398.5 682.3,385.5 512.4,376.0" fill="#E1BF78" stroke="#E1BF78" stroke-width="0.9" stroke-linejoin="round"/>
+    <polygon points="684.6,397.9 805.2,340.7 802.8,335.3 679.4,386.1" fill="#E1BF78" stroke="#E1BF78" stroke-width="0.9" stroke-linejoin="round"/>
+    <polygon points="512.0,531.0 930.0,523.0 930.0,517.0 512.0,509.0" fill="#E1BF78" stroke="#E1BF78" stroke-width="0.9" stroke-linejoin="round"/>
+    <circle cx="682.0" cy="392.0" r="6.6" fill="#E1BF78"/>
+    <polygon points="501.0,520.0 509.0,962.0 515.0,962.0 523.0,520.0" fill="#E6C682" stroke="#E6C682" stroke-width="0.9" stroke-linejoin="round"/>
+    <polygon points="520.0,520.0 518.5,312.0 505.5,312.0 504.0,520.0" fill="#EDCF8E" stroke="#EDCF8E" stroke-width="0.9" stroke-linejoin="round"/>
+    <circle cx="512.0" cy="384.0" r="8.2" fill="#EDCF8E"/>
+  </g>
+  <g id="light" clip-path="url(#silhouette)"><circle cx="512" cy="520" r="300" fill="url(#glow)"/></g>
+  <g id="core">
+    <polygon points="512.0,384.0 618.0,520.0 596.8,520.0 512.0,411.2" fill="#E6C682" stroke="#E6C682" stroke-width="0.9" stroke-linejoin="round"/>
+    <polygon points="618.0,520.0 512.0,672.0 512.0,641.6 596.8,520.0" fill="#A57A3B" stroke="#A57A3B" stroke-width="0.9" stroke-linejoin="round"/>
+    <polygon points="512.0,672.0 406.0,520.0 427.2,520.0 512.0,641.6" fill="#CDA358" stroke="#CDA358" stroke-width="0.9" stroke-linejoin="round"/>
+    <polygon points="406.0,520.0 512.0,384.0 512.0,411.2 427.2,520.0" fill="#F9E8BA" stroke="#F9E8BA" stroke-width="0.9" stroke-linejoin="round"/>
+    <polygon points="512.0,411.2 596.8,520.0 512.0,520.0" fill="#FAFBF8" stroke="#FAFBF8" stroke-width="0.9" stroke-linejoin="round"/>
+    <polygon points="596.8,520.0 512.0,641.6 512.0,520.0" fill="#DCEBFA" stroke="#DCEBFA" stroke-width="0.9" stroke-linejoin="round"/>
+    <polygon points="512.0,641.6 427.2,520.0 512.0,520.0" fill="#EEF5FE" stroke="#EEF5FE" stroke-width="0.9" stroke-linejoin="round"/>
+    <polygon points="427.2,520.0 512.0,411.2 512.0,520.0" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="0.9" stroke-linejoin="round"/>
+  </g>
+</svg>

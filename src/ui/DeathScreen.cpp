@@ -35,17 +35,6 @@ DeathScreen::Action DeathScreen::Draw(ui::Context& ctx, const InputManager& inpu
     DrawRectangleGradientV(0, static_cast<int>(H * 0.72f), static_cast<int>(W), static_cast<int>(H * 0.28f) + 1, BLANK, edge);
 
     const GameSession::DeathReport& d = session.LastDeath();
-    const float titleY = H * 0.5f - ctx.S(300.0f) - ctx.S(18.0f) * (1.0f - in);
-    ui::DrawTextCentered(*ctx.titleFont, "YOU DIED", {W * 0.5f, titleY}, ctx.S(104.0f),
-                         gfx::WithAlpha(kDeathRed, in), gfx::WithAlpha(ui::theme::kOutline, in), ctx.S(4.0f));
-    const bool vowel = !d.killer.empty() && std::string("AEIOU").find(d.killer[0]) != std::string::npos;  // "an Ancient ..."
-    const std::string cause = d.killer == "the deep" ? "Drowned in the deep sea"
-                           : "Defeated by " + std::string(d.killer == "the wild" ? "the wild" : (vowel ? "an " : "a ") + d.killer);
-    ui::DrawTextCentered(*ctx.font, cause,
-                         {W * 0.5f, titleY + ctx.S(76.0f)}, ctx.S(26.0f), gfx::WithAlpha(ui::theme::kTextMuted, in),
-                         gfx::WithAlpha(ui::theme::kOutline, in), ctx.S(2.0f));
-    if (ui <= 0.0f) return Action::None;
-
     // --- What was lost / what was kept ---
     std::vector<std::string> lost;
     lost.push_back("Player Level " + std::to_string(d.level) + "  ->  1");
@@ -86,15 +75,12 @@ DeathScreen::Action DeathScreen::Draw(ui::Context& ctx, const InputManager& inpu
     kept.push_back("Buildings and stored items");
     kept.push_back("Biome Rotation timer and Settings");
 
-    const float a = ui;
-    const float panelW = ctx.S(1040.0f);
-    const float rowH = ctx.S(34.0f);
     // Long lines (a full bag) wrap inside their column instead of running into the other one.
     struct Row {
         std::string text;
         bool bullet = true;
     };
-    const float textW = panelW * 0.5f - ctx.S(64.0f);
+    const float textW = ctx.S(1040.0f * 0.5f - 64.0f);
     auto wrap = [&](const std::vector<std::string>& lines) {
         std::vector<Row> out;
         for (const std::string& line : lines) {
@@ -120,7 +106,24 @@ DeathScreen::Action DeathScreen::Draw(ui::Context& ctx, const InputManager& inpu
     };
     const std::vector<Row> lostRows = wrap(lost), keptRows = wrap(kept);
     const int rows = static_cast<int>(std::max(lostRows.size(), keptRows.size()));
-    const float panelH = ctx.S(96.0f) + rowH * static_cast<float>(rows) + ctx.S(160.0f);
+    // Title (70 above its centre), panel, margin: a long list moves the title up, then shrinks the whole screen.
+    const float refH = 70.0f + 130.0f + 256.0f + 34.0f * static_cast<float>(rows) + 16.0f;
+    const ui::FitScale fit(ctx, 1080.0f, refH);
+    const float titleY = std::min(H * 0.5f - ctx.S(300.0f), H - ctx.S(refH - 70.0f)) - ctx.S(18.0f) * (1.0f - in);
+    ui::DrawTextCentered(*ctx.titleFont, "YOU DIED", {W * 0.5f, titleY}, ctx.S(104.0f),
+                         gfx::WithAlpha(kDeathRed, in), gfx::WithAlpha(ui::theme::kOutline, in), ctx.S(4.0f));
+    const bool vowel = !d.killer.empty() && std::string("AEIOU").find(d.killer[0]) != std::string::npos;  // "an Ancient ..."
+    const std::string cause = d.killer == "the deep" ? "Drowned in the deep sea"
+                           : "Defeated by " + std::string(d.killer == "the wild" ? "the wild" : (vowel ? "an " : "a ") + d.killer);
+    ui::DrawTextCentered(*ctx.font, cause,
+                         {W * 0.5f, titleY + ctx.S(76.0f)}, ctx.S(26.0f), gfx::WithAlpha(ui::theme::kTextMuted, in),
+                         gfx::WithAlpha(ui::theme::kOutline, in), ctx.S(2.0f));
+    if (ui <= 0.0f) return Action::None;
+
+    const float a = ui;
+    const float panelW = ctx.S(1040.0f);
+    const float rowH = ctx.S(34.0f);
+    const float panelH = ctx.S(256.0f) + rowH * static_cast<float>(rows);
     const Rectangle panel{W * 0.5f - panelW * 0.5f, titleY + ctx.S(130.0f), panelW, panelH};
     ui::DrawPanel(panel, ctx.S(22.0f), ctx.S(2.5f), gfx::WithAlpha(ui::theme::kPanelSolid, 0.94f * a),
                   gfx::WithAlpha(Color{150, 74, 60, 255}, a));

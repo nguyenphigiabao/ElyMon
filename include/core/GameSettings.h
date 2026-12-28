@@ -1,5 +1,6 @@
 #pragma once
 
+#include <filesystem>
 #include <string>
 #include <utility>
 #include <vector>
@@ -29,7 +30,7 @@ struct GraphicsOptions {
     bool dayNight = true;    // off: always daytime
 };
 
-// Player-adjustable options. Saved to saves/settings.json when they change and on exit
+// Player-adjustable options. Saved to %LOCALAPPDATA%/ELYMON/settings.json (beside the save) when they change and on exit
 // (owner request in Phase 3.5H-D, ahead of the full Save System of Phase 8).
 struct GameSettings {
     bool showFps = true;
@@ -55,7 +56,7 @@ struct GameSettings {
 };
 
 // Missing file or fields keep the current values; out-of-range values are clamped.
-bool LoadSettings(const std::string& path, GameSettings& settings);
-bool SaveSettings(const std::string& path, const GameSettings& settings);
+bool LoadSettings(const std::filesystem::path& path, GameSettings& settings);
+bool SaveSettings(const std::filesystem::path& path, const GameSettings& settings);
 
 }  // namespace elymon

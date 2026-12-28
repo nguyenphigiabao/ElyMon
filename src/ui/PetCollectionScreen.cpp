@@ -496,6 +496,7 @@ void PetCollectionScreen::DrawLockedMythic(ui::Context& ctx, const GameSession& 
 
 PetCollectionScreen::Action PetCollectionScreen::Draw(ui::Context& ctx, const InputManager& input, const GameSession& session) {
     if (session.PetDb() == nullptr || session.PetDb()->Pets().empty()) return Action::Close;
+    const ui::FitScale fit(ctx, 1920.0f, 1080.0f);
     const PetDatabase& db = *session.PetDb();
     const std::vector<PetData>& all = db.Pets();
     if (!pendingSelect_.empty()) {  // Select() from a dev flag: open the tab that pet is on

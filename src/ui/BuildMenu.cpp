@@ -1,5 +1,6 @@
 #include "core/Game.h"
 
+#include <algorithm>
 #include <cmath>
 #include "render/BuildingArt.h"
 #include "ui/ItemIcon.h"
@@ -19,7 +20,7 @@ void Game::DrawBuildingUI(ui::Context& ctx) {
     };
     auto banner = [&](const std::string& text, Color color) {
         const float w = ui::MeasureText(*ctx.font, text, ctx.S(21)).x + ctx.S(45);
-        const Rectangle r{cx - w/2, ctx.S(48), w, ctx.S(44)};
+        const Rectangle r{cx - w/2, std::max(ctx.S(48), hud_.TopStackBottom()), w, ctx.S(44)};
         ui::DrawPanel(r, ctx.S(12), ctx.S(2), kPanelSolid);
         label(text, cx, r.y+r.height/2, 21, color);
     };

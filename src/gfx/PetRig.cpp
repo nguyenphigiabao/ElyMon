@@ -4,6 +4,7 @@
 #include <memory>
 
 #include "core/AssetManager.h"
+#include "core/GameFiles.h"
 #include "gfx/PetArt.h"
 #include "gfx/SvgLite.h"
 
@@ -947,7 +948,7 @@ std::vector<VariantInfo> Variants() {
 RigPart LoadPart(AssetManager& assets, const std::string& dir, const std::string& idBase, const char* file) {
     RigPart part;
     const std::string path = dir + file + ".svg";
-    if (!FileExists(path.c_str())) return part;
+    if (!files::Exists(path)) return part;
     svg::Document doc = svg::Load(path);
     if (!doc.ok) {
         TraceLog(LOG_WARNING, "SVG: %s", doc.error.c_str());

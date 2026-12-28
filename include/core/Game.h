@@ -324,6 +324,7 @@ private:
     ui::ButtonAnim shopButton_, bestiaryButton_;
     void OpenShopOverlay();
     void OpenBestiary(int group = 0);
+    bool OverInventory(const ui::Context& ctx) const;  // on the open inventory or its Statistics tables
     bool OverShop(const ui::Context& ctx, Vector2 mouse) const;  // on the open Shop: the HUD under it takes nothing
     void OpenDialogue(int npc, int page = 0);
     void CloseDialogue();

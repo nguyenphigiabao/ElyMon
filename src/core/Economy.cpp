@@ -1,18 +1,19 @@
 #include "core/Economy.h"
 
 #include <limits>
-#include <fstream>
 #include <nlohmann/json.hpp>
+
+#include "core/GameFiles.h"
 
 namespace elymon {
 
 std::vector<ShopOffer> LoadShopOffers(const std::string& path) {
-    std::ifstream file(path);
-    if (!file) return {};
+    std::string text;
+    if (!files::ReadText(path, text)) return {};
     std::vector<ShopOffer> offers;
     std::array<bool, kItemCount> seen{};
     try {
-        const auto root = nlohmann::json::parse(file);
+        const auto root = nlohmann::json::parse(text);
         for (const auto& row : root.at("offers")) {
             ShopOffer offer{};
             offer.item = ItemFromKey(row.at("item").get<std::string>());

@@ -1325,7 +1325,7 @@ void GameSession::PerformImpact(World& world) {
     const ToolStats stats = SelectedToolStats();
     const Vector2 forward = FromAngle(player_.Facing());
     const Vector2 hitCenter = Add(player_.Position(), Scale(forward, player_.Radius() + stats.reach));
-    if (HitWildAnimal(hitCenter, stats)) return;  // Phase 4B: animals before resources
+    if (HitUnit(hitCenter, stats)) return;  // Phase 4B: animals before resources
     const int target = resources_.FindTarget(world, hitCenter, stats.hitRadius);
     if (target < 0) return;  // swinging at the air
 
@@ -1446,11 +1446,11 @@ void GameSession::PerformImpact(World& world) {
 // ---------------------------------------------------------------------------------------------
 // Phase 4B: fighting wild animals, rewards, death and respawn
 // ---------------------------------------------------------------------------------------------
-bool GameSession::HitWildAnimal(Vector2 hitCenter, const ToolStats& stats) {
+bool GameSession::HitUnit(Vector2 hitCenter, const ToolStats& stats) {
     int best = -1;
     float bestDist = 1e9f;
     for (const Unit& u : units_.Units()) {
-        if (!IsDriven(u.kind) || !u.alive || u.wildState == WildState::Leaving) continue;
+        if (!u.alive || u.wildState == WildState::Leaving) continue;
         const float d = Distance(u.position, hitCenter) - u.radius;
         if (d <= stats.hitRadius && d < bestDist) {
             bestDist = d;
@@ -1669,6 +1669,10 @@ MusicTrack GameSession::MusicFor(const BossSystem& bosses) {
     return ancient ? MusicTrack::Celestial : MusicTrack::Exploration;
 }
 
+void GameSession::StartProtection() {
+    protection_ = wildlife_.Database() != nullptr ? wildlife_.Database()->Rules().respawnProtection : 5.0f;
+}
+
 void GameSession::Respawn(World& world) {
     if (!dead_) return;
     dead_ = false;
@@ -1680,7 +1684,7 @@ void GameSession::Respawn(World& world) {
     player_.SetPosition(at);
     // The pet comes along with the HP and knock-out timer it had (no free heal).
     if (pet_.Valid()) petController_.PlaceNear(pet_, player_, world);
-    protection_ = wildlife_.Database() != nullptr ? wildlife_.Database()->Rules().respawnProtection : 5.0f;
+    StartProtection();
     wildlife_.ForgetPlayer(units_);
     effects_.Ring(at, 110.0f, Color{255, 240, 200, 255}, 0.8f);
     BurstStyle glow;

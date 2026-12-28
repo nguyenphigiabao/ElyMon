@@ -123,7 +123,7 @@ CraftingMenu::Result CraftingMenu::Draw(ui::Context& ctx, const InputManager& in
         ui::DrawTextCentered(*ctx.font, description, {art.x, card.y + ctx.S(234.0f)}, ctx.S(16.0f), theme::kTextMuted,
                              theme::kOutline, 0.0f);
 
-        // Cost (and the level gate of the Bow).
+        // Cost.
         float cy = card.y + ctx.S(270.0f);
         auto costLine = [&](SpriteHandle icon, int have, int need, const char* what) {
             const std::string cost = std::to_string(need) + " " + what;
@@ -136,18 +136,14 @@ CraftingMenu::Result CraftingMenu::Draw(ui::Context& ctx, const InputManager& in
         };
         costLine(woodIcon_, wood, needWood, "Wood");
         if (needStone > 0) costLine(stoneIcon_, stone, needStone, "Stone");
-        if (!levelOk) {
-            ui::DrawTextCentered(*ctx.font, "Unlocks at Level " + std::to_string(minLevel), {art.x, cy}, ctx.S(18.0f), theme::kWarn,
-                                 theme::kOutline, ctx.S(1.5f));
-        }
 
         const Rectangle button{card.x + ctx.S(34.0f), card.y + cardH - ctx.S(64.0f), cardW - ctx.S(68.0f), ctx.S(50.0f)};
-        const char* label = owned ? "Crafted" : "Craft";
+        const std::string label = owned ? "Crafted" : levelOk ? "Craft" : "Unlocks at Level " + std::to_string(minLevel);
         const char* why = owned ? (isTool ? "This tool upgrades automatically as you level up." : "You already have a Bow.")
                           : !levelOk ? "Level up to unlock the Bow."
                           : !affordable ? (needStone > 0 ? "Gather more Wood and Stone." : "Gather more Wood: punch trees and logs.")
                                         : nullptr;
-        const bool clicked = ui::Button(ctx, button, label, anims_[static_cast<std::size_t>(i)], focus_ == i, canCraft, why, 22.0f);
+        const bool clicked = ui::Button(ctx, button, label, anims_[static_cast<std::size_t>(i)], focus_ == i, canCraft, why, levelOk ? 22.0f : 19.0f);
         if (clicked || (confirm && focus_ == i && canCraft)) {
             result.kind = Result::Kind::Craft;
             if (isTool) result.tool = kinds[i];

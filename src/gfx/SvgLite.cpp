@@ -4,10 +4,10 @@
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
-#include <fstream>
 #include <map>
 #include <sstream>
 
+#include "core/GameFiles.h"
 #include "rlgl.h"
 
 namespace elymon::svg {
@@ -493,15 +493,13 @@ Document Parse(const std::string& text) {
 }
 
 Document Load(const std::string& path) {
-    std::ifstream file(path, std::ios::binary);
-    if (!file) {
+    std::string text;
+    if (!files::ReadText(path, text)) {
         Document doc;
         doc.error = "cannot open " + path;
         return doc;
     }
-    std::stringstream ss;
-    ss << file.rdbuf();
-    Document doc = Parse(ss.str());
+    Document doc = Parse(text);
     if (!doc.ok) doc.error = path + ": " + doc.error;
     return doc;
 }

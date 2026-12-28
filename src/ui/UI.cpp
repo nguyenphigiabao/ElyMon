@@ -24,6 +24,10 @@ Rectangle ScaleAroundCenter(Rectangle r, float k) {
 
 }  // namespace
 
+FitScale::FitScale(Context& c, float w, float h) : ctx_(c), saved_(c.scale) {
+    c.scale = std::min({c.scale, static_cast<float>(c.screenWidth) / w, static_cast<float>(c.screenHeight) / h});
+}
+
 float Roundness(Rectangle r, float radiusPx) {
     const float shortest = std::max(1.0f, std::min(r.width, r.height));
     return Clamp(radiusPx * 2.0f / shortest, 0.0f, 1.0f);

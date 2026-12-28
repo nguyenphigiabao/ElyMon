@@ -2,10 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
-#include <fstream>
 
 #include <nlohmann/json.hpp>
 
+#include "core/GameFiles.h"
 #include "core/MathUtils.h"
 
 namespace elymon {
@@ -105,9 +105,9 @@ EnvironmentConfig::EnvironmentConfig() {
 }
 
 bool LoadEnvironmentConfig(const std::string& path, EnvironmentConfig& c) {
-    std::ifstream in(path);
-    if (!in) return false;
-    const nlohmann::json j = nlohmann::json::parse(in, nullptr, false, true);
+    std::string text;
+    if (!files::ReadText(path, text)) return false;
+    const nlohmann::json j = nlohmann::json::parse(text, nullptr, false, true);
     if (!j.is_object()) return false;
     auto num = [](const nlohmann::json& o, const char* key, float& out, float lo, float hi) {
         if (const auto it = o.find(key); it != o.end() && it->is_number()) out = Clamp(it->get<float>(), lo, hi);

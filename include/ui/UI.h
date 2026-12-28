@@ -54,6 +54,20 @@ struct Context {
     float S(float v) const { return v * scale; }
 };
 
+// Draws a screen made for `w` x `h` reference pixels at a smaller scale when the window has no room for it (a high Interface
+// Scale: at 130 % only 1477 x 830 are left). The scale comes back when this goes out of scope.
+class FitScale {
+public:
+    FitScale(Context& c, float w, float h);
+    ~FitScale() { ctx_.scale = saved_; }
+    FitScale(const FitScale&) = delete;
+    FitScale& operator=(const FitScale&) = delete;
+
+private:
+    Context& ctx_;
+    float saved_;
+};
+
 struct ButtonAnim {
     float hover = 0.0f;
     float press = 0.0f;

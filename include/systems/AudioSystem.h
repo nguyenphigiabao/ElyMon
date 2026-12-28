@@ -8,6 +8,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "core/GameFiles.h"
 #include "raylib.h"
 #include "systems/SfxSynth.h"
 
@@ -114,8 +115,9 @@ public:
     static const char* MusicFile(MusicTrack track);
     // The track as an in-memory 16-bit WAV without the near-silent lead and tail (the MP3s carry 0.1-0.2 s), so
     // the stream wraps from the last note straight into the first. Empty: nothing worth cutting, stream the file.
+    // `type` = ".mp3", ".wav".
     // `silenceMs` = the silence the file has at its loop point.
-    static std::vector<unsigned char> SeamlessMusic(const std::string& path, float* silenceMs = nullptr);
+    static std::vector<unsigned char> SeamlessMusic(files::Bytes track, const char* type, float* silenceMs = nullptr);
     static constexpr float kMusicFadeOut = 1.2f;  // seconds
     static constexpr float kMusicFadeIn = 1.5f;
     void SetMuted(bool muted) { muted_ = muted; }  // VFX Lab "M"

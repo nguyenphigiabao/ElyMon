@@ -1,10 +1,10 @@
 #include "data/WildlifeDatabase.h"
 
 #include <algorithm>
-#include <fstream>
 
 #include <nlohmann/json.hpp>
 
+#include "core/GameFiles.h"
 #include "raylib.h"
 
 namespace elymon {
@@ -46,14 +46,14 @@ WildAttack ParseAttack(const std::string& s) {
 bool WildlifeDatabase::Load(const std::string& path) {
     species_.clear();
     errors_.clear();
-    std::ifstream file(path);
-    if (!file) {
+    std::string text;
+    if (!files::ReadText(path, text)) {
         errors_.push_back("Could not open " + path);
         return false;
     }
     json root;
     try {
-        file >> root;
+        root = json::parse(text);
     } catch (const json::exception& e) {
         errors_.push_back(path + ": " + e.what());
         return false;

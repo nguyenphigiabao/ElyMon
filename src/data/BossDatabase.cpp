@@ -1,8 +1,8 @@
 #include "data/BossDatabase.h"
 
-#include <fstream>
-
 #include <nlohmann/json.hpp>
+
+#include "core/GameFiles.h"
 
 namespace elymon {
 
@@ -49,14 +49,13 @@ bool BossDatabase::Load(const std::string& path) {
 
 bool BossDatabase::Append(const std::string& path) {
     const std::size_t before = bosses_.size();
-    std::ifstream file(path);
-    if (!file) {
+    std::string text;
+    if (!files::ReadText(path, text)) {
         errors_.push_back("Could not open " + path);
         return false;
     }
     try {
-        json root;
-        file >> root;
+        const json root = json::parse(text);
         if (root.contains("rules")) {
             const json& r = root.at("rules");
             rules_.subRespawn = Num(r, "subRespawn", rules_.subRespawn);

@@ -627,11 +627,12 @@ void PaintBirchTrunk(const BakeCanvas& c) {
     DrawCircleV(center, c.S(R * 0.16f), Color{196, 176, 140, 255});
 }
 
-void PaintBerryBush(const BakeCanvas& c, int variant) {
+void PaintBerryBush(const BakeCanvas& c, int variant, bool picked) {
     const float R = sprites::kBushRadius;
     const FoliageTone t{{22, 50, 30, 255}, {46, 100, 50, 255}, {72, 140, 62, 255}, {116, 176, 86, 255}};
     const auto clumps = CanopyClumps(R, 6, 0.50f, 0.42f, 0.50f, 1.4f + static_cast<float>(variant));
     PaintFoliage(c, clumps, t, 3.5f, 3.0f + static_cast<float>(variant));
+    if (picked) return;
     // Berry clusters: three glossy berries each, red (0) or blue (1).
     const Color berry = variant == 0 ? Color{214, 44, 64, 255} : Color{82, 96, 214, 255};
     const Color shine = variant == 0 ? Color{255, 168, 172, 255} : Color{176, 192, 255, 255};
@@ -836,7 +837,9 @@ void RegisterProceduralArt(AssetManager& assets, const GreenForestConfig& forest
     assets.Register(Painted(sprites::kTreeTrunkBirch, sprites::kTrunkRadius, 12.0f, 3.0f, PaintBirchTrunk));
     for (int v = 0; v < 2; ++v) {
         assets.Register(Painted(sprites::Variant(sprites::kBerryBush, v), sprites::kBushRadius, 8.0f, 3.0f,
-                                [v](const BakeCanvas& c) { PaintBerryBush(c, v); }));
+                                [v](const BakeCanvas& c) { PaintBerryBush(c, v, false); }));
+        assets.Register(Painted(sprites::Variant(sprites::kBareBerryBush, v), sprites::kBushRadius, 8.0f, 3.0f,
+                                [v](const BakeCanvas& c) { PaintBerryBush(c, v, true); }));
         assets.Register(Painted(sprites::Variant(sprites::kLilyPad, v), sprites::kLilyRadius, 6.0f, 4.0f,
                                 [v](const BakeCanvas& c) { PaintLilyPad(c, v); }));
         assets.Register(Painted(sprites::Variant(sprites::kFallingLeaf, v), sprites::kFallingLeafRadius, 4.0f, 5.0f,

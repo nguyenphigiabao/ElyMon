@@ -11,6 +11,7 @@
 #include "gfx/ProceduralArt.h"
 #include "gfx/Shapes.h"
 #include "render/SpriteDraw.h"
+#include "ui/HUD.h"
 #include "ui/ItemIcon.h"
 
 namespace elymon {
@@ -27,7 +28,8 @@ constexpr int kRowsShown = 4;
 constexpr float kGridTop = 126.0f;
 constexpr float kGridH = kRows * (kSlot + kGap) - kGap;
 constexpr float kPanelW = 760.0f;
-constexpr float kPanelH = 540.0f;
+constexpr float kHintH = 30.0f;  // the line of key hints at the bottom of the panel
+constexpr float kPanelH = 540.0f + kHintH;
 // Compact bag of the gear tabs.
 constexpr float kBagSlot = 48.0f;
 constexpr float kBagGap = 5.0f;
@@ -35,6 +37,10 @@ constexpr int kBagRowsShown = 5;
 constexpr float kBagTop = 132.0f;
 constexpr float kBagH = kRows * (kBagSlot + kBagGap) - kBagGap;
 constexpr float kEdge = 2.0f;  // the view is this much larger than the rows, so the borders are not cut
+
+void DrawHint(ui::Context& ctx, const char* text, Vector2 center) {
+    ui::DrawTextCentered(*ctx.font, text, center, ctx.S(19.0f), theme::kText, theme::kOutline, ctx.S(1.5f));
+}
 }  // namespace
 
 Rectangle InventoryScreen::PanelRect(const ui::Context& ctx) {
@@ -42,7 +48,7 @@ Rectangle InventoryScreen::PanelRect(const ui::Context& ctx) {
     const float H = static_cast<float>(ctx.screenHeight);
     const float w = ctx.S(kPanelW), h = ctx.S(kPanelH);
     // Above the HUD hotbar, centred.
-    return {W * 0.5f - w * 0.5f, H * 0.5f - h * 0.5f - ctx.S(70.0f), w, h};
+    return {W * 0.5f - w * 0.5f, H * 0.5f - h * 0.5f - ctx.S(60.0f), w, h};
 }
 
 bool InventoryScreen::OutsidePanel(const ui::Context& ctx) {
@@ -57,7 +63,7 @@ Rectangle InventoryScreen::SlotRect(const ui::Context& ctx, int slot, float scro
     const float s = ctx.S(kSlot), g = ctx.S(kGap);
     if (Inventory::IsHotbar(slot)) {  // hotbar row at the bottom of the panel, 9 slots
         const float rowW = 9.0f * s + 8.0f * g;
-        return {p.x + p.width * 0.5f - rowW * 0.5f + static_cast<float>(slot) * (s + g), p.y + p.height - ctx.S(26.0f) - s, s, s};
+        return {p.x + p.width * 0.5f - rowW * 0.5f + static_cast<float>(slot) * (s + g), p.y + p.height - ctx.S(26.0f + kHintH) - s, s, s};
     }
     const int i = slot - Inventory::kHotbar;
     const float gridW = kCols * s + (kCols - 1) * g;
@@ -249,9 +255,8 @@ InventoryScreen::Request InventoryScreen::DrawGear(ui::Context& ctx, const GameS
             }
         }
     }
-    ui::DrawTextCentered(*ctx.font, "Drag gear onto its slot or right click it to wear   Click a worn item to take it off   Tab / Esc: close",
-                         {panel.x + panel.width * 0.5f, panel.y + panel.height + ctx.S(14.0f)}, ctx.S(16.0f), theme::kTextMuted,
-                         theme::kOutline, ctx.S(1.5f));
+    DrawHint(ctx, "Drag or right click gear: wear     Click a worn item: take off     Esc: close",
+             {panel.x + panel.width * 0.5f, panel.y + panel.height - ctx.S(25.0f)});
     return request;
 }
 
@@ -298,9 +303,11 @@ InventoryScreen::Request InventoryScreen::Draw(ui::Context& ctx, const InputMana
     if (tab_ == Tab::PlayerGear || tab_ == Tab::PetGear) return DrawGear(ctx, session, tab_ == Tab::PetGear);
     if (tab_ == Tab::Statistics) {
         drag_ = -1;
-        ui::DrawTextCentered(*ctx.font, "Tab / Esc: close", {panel.x + panel.width * 0.5f, panel.y + panel.height + ctx.S(14.0f)},
-                             ctx.S(16.0f), theme::kTextMuted, theme::kOutline, ctx.S(1.5f));
-        return request;  // the HUD draws the statistics tables
+        const Rectangle tables = HUD::StatsRect(ctx, session.HasPet());  // drawn by the HUD
+        const Rectangle r{panel.x + panel.width * 0.5f - ctx.S(110.0f), tables.y + tables.height + ctx.S(8.0f), ctx.S(220.0f), ctx.S(38.0f)};
+        ui::DrawPanel(r, ctx.S(12.0f), ctx.S(1.5f), theme::kPanelSolid);
+        DrawHint(ctx, "Tab / Esc: close", {r.x + r.width * 0.5f, r.y + r.height * 0.5f});
+        return request;
     }
 
     ui::DrawPanel(panel, ctx.S(22.0f), ctx.S(2.5f), Color{20, 24, 30, 238});
@@ -408,9 +415,8 @@ InventoryScreen::Request InventoryScreen::Draw(ui::Context& ctx, const InputMana
             }
         }
     }
-    ui::DrawTextCentered(*ctx.font, "Drag to move   Drag out of the bag: drop   Shift+click: hotbar <-> backpack   Right click: split   Wheel: scroll   Tab / Esc: close",
-                         {panel.x + panel.width * 0.5f, panel.y + panel.height + ctx.S(14.0f)}, ctx.S(16.0f), theme::kTextMuted,
-                         theme::kOutline, ctx.S(1.5f));
+    DrawHint(ctx, "Drag: move, or drop outside     Shift+click: hotbar <-> backpack     Right click: split     Esc: close",
+             {panel.x + panel.width * 0.5f, panel.y + panel.height - ctx.S(25.0f)});
     return request;
 }
 

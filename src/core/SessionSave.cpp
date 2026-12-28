@@ -741,6 +741,10 @@ bool GameSession::RestoreSave(const json& data, World& world, std::string* error
     }
     for (int i = 0; i < kNpcCount; ++i) npcSeen_[static_cast<std::size_t>(i)] = NpcState(i);
 
+    // Animals are not in the save: every nest is full again, also the ones round the player (bug M2, 2026-12-28).
+    wildlife_.HideHunters(player_.Position(), units_);
+    StartProtection();
+
     deaths_ = deaths;
     dead_ = dead;
     death_ = dead ? report : DeathReport{};

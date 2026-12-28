@@ -5,6 +5,7 @@
 #include <cmath>
 #include <memory>
 
+#include "core/GameFiles.h"
 #include "core/Quests.h"
 #include "gfx/SvgLite.h"
 #include "ui/UI.h"
@@ -48,7 +49,7 @@ void RegisterNpcArt(AssetManager& assets, const std::string& assetRoot) {
         NpcArtInfo& info = gArt[static_cast<std::size_t>(npc)];
         for (int part = 0; part < kParts; ++part) {
             const std::string path = root + "svg/npcs/" + NpcTable()[static_cast<std::size_t>(npc)].id + "/" + kPartNames[part] + ".svg";
-            if (!FileExists(path.c_str())) {
+            if (!files::Exists(path)) {
                 TraceLog(LOG_WARNING, "NPC: missing art '%s'", path.c_str());
                 continue;
             }

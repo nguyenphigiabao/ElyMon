@@ -9,10 +9,26 @@
 
 #include "core/Config.h"
 #include "core/Game.h"
+#include "core/GameFiles.h"
 #include "core/Paths.h"
+#include "core/ProcessStats.h"
 #include "raylib.h"
 
 namespace {
+
+// In the single-exe release players could otherwise change the rules of their own save (--continue --no-cooldown):
+// it takes only the flags that check the exe itself. A single exe with ELYMON_DEV_TOOLS takes all of them.
+bool FlagAllowed(const std::string& arg) {
+#if defined(ELYMON_SINGLE_EXE) && !defined(ELYMON_DEV_TOOLS)
+    for (const char* ok : {"--shot", "--shot-frame", "--monitor", "--window", "--save-dir", "--continue"}) {
+        if (arg == ok) return true;
+    }
+    return false;
+#else
+    (void)arg;
+    return true;
+#endif
+}
 
 // Development launch options (never needed to play the game):
 //   --gallery              open the Graphics Preview / Asset Gallery
@@ -73,7 +89,9 @@ elymon::LaunchOptions ParseArgs(int argc, char** argv) {
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
         const bool hasValue = i + 1 < argc;
-        if (arg == "--gallery") {
+        if (!FlagAllowed(arg)) {
+            TraceLog(LOG_WARNING, "ELYMON: '%s' is not available in this build", arg.c_str());
+        } else if (arg == "--gallery") {
             options.gallery = true;
         } else if (arg == "--starter-select") {
             options.starterSelect = true;
@@ -364,6 +382,11 @@ elymon::LaunchOptions ParseArgs(int argc, char** argv) {
 
 int main(int argc, char** argv) {
     elymon::Paths::Init();
+    if (std::string error; !elymon::files::Open(&error)) {
+        TraceLog(LOG_ERROR, "ELYMON: %s", error.c_str());
+        elymon::proc::ShowError("ELYMON cannot start: " + error + ".\nPlease download the game again.");
+        return 1;
+    }
 
     elymon::GameConfig config;
     elymon::LoadGameConfig(elymon::Paths::Data("balance.json"), config);
@@ -391,6 +414,9 @@ int main(int argc, char** argv) {
         return game.Run();
     } catch (const std::exception& e) {
         TraceLog(LOG_ERROR, "ELYMON: Fatal error: %s", e.what());
+#if defined(ELYMON_SINGLE_EXE)
+        elymon::proc::ShowError(std::string("ELYMON has to close: ") + e.what());  // no console to read there
+#endif
         return 1;
     }
 }

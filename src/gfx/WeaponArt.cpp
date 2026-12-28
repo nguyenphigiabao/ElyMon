@@ -2,6 +2,7 @@
 
 #include <memory>
 
+#include "core/GameFiles.h"
 #include "gfx/ItemArt.h"
 #include "gfx/SvgLite.h"
 #include "raylib.h"
@@ -28,7 +29,7 @@ const char* Key(WeaponKind kind) {
 }  // namespace
 
 void RegisterSvgSprite(AssetManager& assets, const std::string& path, const std::string& id, float supersample, float baseRadius) {
-    if (!FileExists(path.c_str())) {
+    if (!files::Exists(path)) {
         TraceLog(LOG_WARNING, "SVG: missing art '%s'", path.c_str());
         return;
     }

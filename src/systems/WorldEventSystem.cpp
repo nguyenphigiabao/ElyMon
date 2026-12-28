@@ -3,9 +3,10 @@
 
 #include <algorithm>
 #include <cmath>
-#include <fstream>
 
 #include <nlohmann/json.hpp>
+
+#include "core/GameFiles.h"
 
 namespace elymon {
 
@@ -26,13 +27,13 @@ int KindOf(const std::string& id) {
 
 bool WorldEventSystem::Load(const std::string& path) {
     rules_ = WorldEventRules{};
-    std::ifstream in(path);
-    if (!in) {
+    std::string text;
+    if (!files::ReadText(path, text)) {
         TraceLog(LOG_WARNING, "EVENTS: cannot open %s, no world events", path.c_str());
         return false;
     }
     try {
-        const json d = json::parse(in);
+        const json d = json::parse(text);
         WorldEventRules r;
         r.enabled = d.value("enabled", true);
         r.minLevel = d.value("minLevel", r.minLevel);

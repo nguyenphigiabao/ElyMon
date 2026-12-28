@@ -557,7 +557,8 @@ private:
     void UpdateBags(float dt);
     void EatFood(ItemId food, int heal);
     void GiveStarterItems();
-    bool HitWildAnimal(Vector2 hitCenter, const ToolStats& stats);
+    bool HitUnit(Vector2 hitCenter, const ToolStats& stats);  // tools and hands: the nearest animal, boss or training target
+    void StartProtection();  // a respawn or a loaded save: hunters leave the player alone for a moment
     void HandleWildDeaths();
     void RewardKill(const UnitSystem::Death& death);
     void RewardBoss(const UnitSystem::Death& death, const BossDef& def);

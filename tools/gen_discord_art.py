@@ -154,11 +154,11 @@ ART = {"elymon_logo": logo, "biome_verdant_forest": verdant, "biome_frozen_tundr
        "biome_golden_dunes": dunes, "biome_azure_coast": coast, "biome_inferno_highlands": inferno}
 
 
-def shoot(html, png, w, h, tmp):
+def shoot(html, png, w, h, tmp, *flags):
     page = pathlib.Path(tmp) / "page.html"
     page.write_text(f"<!doctype html><meta charset=utf-8><style>body{{margin:0;overflow:hidden}}svg{{display:block}}</style>{html}", encoding="utf-8")
     subprocess.run([EDGE, "--headless", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1", f"--user-data-dir={tmp}/edge",
-                    f"--window-size={w},{h}", f"--screenshot={png}", page.as_uri()], check=True, capture_output=True, timeout=40)
+                    f"--window-size={w},{h}", f"--screenshot={png}", *flags, page.as_uri()], check=True, capture_output=True, timeout=40)
 
 
 if __name__ == "__main__":

@@ -316,6 +316,7 @@ void StarterSelect::DrawNameBox(ui::Context& ctx, Rectangle r) {
 
 StarterSelect::Action StarterSelect::Draw(ui::Context& ctx, const InputManager& input) {
     if (starters_.empty()) return Action::Back;
+    const ui::FitScale fit(ctx, 1920.0f, 1080.0f);
     appear_ = std::min(1.0f, appear_ + ctx.dt * 3.0f);
     caret_ += ctx.dt;
     const int count = static_cast<int>(starters_.size());

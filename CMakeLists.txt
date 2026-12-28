@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 
 project(ELYMON
-    VERSION 1.0.0
+    VERSION 1.0.1
     DESCRIPTION "ELYMON - 2D top-down open-world survival RPG"
     LANGUAGES C CXX)
 
@@ -19,6 +19,7 @@ option(ELYMON_BUILD_TESTS  "Build the unit test executable" ON)
 option(ELYMON_HIDE_CONSOLE "Hide the console window for Release builds on Windows" OFF)
 option(ELYMON_DEV_TOOLS    "Enable testing shortcuts (F6 resources, F7/F8 levels)" OFF)
 option(ELYMON_PROFILER     "Time every subsystem, GPU pass and draw call during --bench-* runs" OFF)
+option(ELYMON_SINGLE_EXE   "Release: data/ and assets/ inside the exe, every library linked statically" OFF)
 set(ELYMON_VERSION_SUFFIX "" CACHE STRING "Release label shown after the version (empty for a final release)")
 
 if(POLICY CMP0135)
@@ -29,8 +30,14 @@ include(FetchContent)
 # ---------------------------------------------------------------------------
 # Dependencies
 # ---------------------------------------------------------------------------
-find_package(raylib QUIET)
-if(NOT raylib_FOUND)
+if(ELYMON_SINGLE_EXE)
+    include(cmake/SingleExe.cmake)
+    elymon_static_raylib()
+    elymon_bundle()
+else()
+    find_package(raylib QUIET)
+endif()
+if(NOT TARGET raylib)
     if(NOT ELYMON_FETCH_DEPS)
         message(FATAL_ERROR "raylib was not found and ELYMON_FETCH_DEPS is OFF.")
     endif()
@@ -69,6 +76,10 @@ if(ELYMON_DEV_TOOLS)
     target_compile_definitions(elymon_engine PUBLIC ELYMON_DEV_TOOLS=1)
 endif()
 
+if(ELYMON_SINGLE_EXE)
+    target_compile_definitions(elymon_engine PUBLIC ELYMON_SINGLE_EXE=1)
+endif()
+
 if(ELYMON_PROFILER)
     target_compile_definitions(elymon_engine PUBLIC ELYMON_PROFILER=1)
 endif()
@@ -84,9 +95,19 @@ endif()
 # ---------------------------------------------------------------------------
 add_executable(ELYMON src/main.cpp)
 target_link_libraries(ELYMON PRIVATE elymon_engine)
+if(WIN32)
+    target_sources(ELYMON PRIVATE src/elymon.rc)
+    # Explorer > Properties > Details shows this version.
+    set_source_files_properties(src/elymon.rc PROPERTIES
+        OBJECT_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/branding/icon/elymon.ico
+        COMPILE_DEFINITIONS "ELYMON_VER_MAJOR=${PROJECT_VERSION_MAJOR};ELYMON_VER_MINOR=${PROJECT_VERSION_MINOR};ELYMON_VER_PATCH=${PROJECT_VERSION_PATCH};ELYMON_VER_TEXT=${PROJECT_VERSION}$<$<BOOL:${ELYMON_VERSION_SUFFIX}>:-${ELYMON_VERSION_SUFFIX}>")
+endif()
 
 if(MINGW)
     target_link_options(ELYMON PRIVATE -static-libgcc -static-libstdc++)
+endif()
+if(ELYMON_SINGLE_EXE)
+    elymon_embed_assets(ELYMON)
 endif()
 if(WIN32 AND ELYMON_HIDE_CONSOLE AND CMAKE_BUILD_TYPE STREQUAL "Release")
     if(MSVC)
@@ -97,7 +118,7 @@ if(WIN32 AND ELYMON_HIDE_CONSOLE AND CMAKE_BUILD_TYPE STREQUAL "Release")
 endif()
 
 # Copy runtime DLLs (for example a shared raylib from MSYS2) next to the executable.
-if(WIN32 AND CMAKE_VERSION VERSION_GREATER_EQUAL 3.21)
+if(WIN32 AND NOT ELYMON_SINGLE_EXE AND CMAKE_VERSION VERSION_GREATER_EQUAL 3.21)
     add_custom_command(TARGET ELYMON POST_BUILD
         COMMAND ${CMAKE_COMMAND}
             "-DDLLS=$<TARGET_RUNTIME_DLLS:ELYMON>"
@@ -120,6 +141,9 @@ if(ELYMON_BUILD_TESTS)
     target_link_libraries(elymon_tests PRIVATE elymon_engine)
     if(MINGW)
         target_link_options(elymon_tests PRIVATE -static-libgcc -static-libstdc++)
+    endif()
+    if(ELYMON_SINGLE_EXE)
+        elymon_embed_assets(elymon_tests)
     endif()
     add_test(NAME elymon_tests COMMAND elymon_tests
              WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})

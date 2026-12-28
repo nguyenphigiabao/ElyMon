@@ -1,5 +1,8 @@
 #include "core/ProcessStats.h"
 
+#include <system_error>
+#include <vector>
+
 #if defined(_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -56,6 +59,39 @@ bool ShowWindowQuietly(void* window) {
 #else
     (void)window;
     return false;
+#endif
+}
+
+std::filesystem::path ExeFolder() {
+#if defined(_WIN32)
+    std::vector<wchar_t> name(32768);  // the longest path Windows knows
+    const DWORD length = GetModuleFileNameW(nullptr, name.data(), static_cast<DWORD>(name.size()));
+    if (length > 0 && length < name.size()) return std::filesystem::path(name.data()).parent_path();
+#endif
+    std::error_code ec;
+    return std::filesystem::current_path(ec);
+}
+
+const unsigned char* EmbeddedResource(const char* name, std::size_t* size) {
+#if defined(_WIN32)
+    const HRSRC found = FindResourceA(nullptr, name, MAKEINTRESOURCEA(10));  // 10 = RT_RCDATA
+    if (found == nullptr) return nullptr;
+    const HGLOBAL loaded = LoadResource(nullptr, found);
+    if (loaded == nullptr) return nullptr;
+    *size = SizeofResource(nullptr, found);
+    return static_cast<const unsigned char*>(LockResource(loaded));
+#else
+    (void)name;
+    (void)size;
+    return nullptr;
+#endif
+}
+
+void ShowError(const std::string& text) {
+#if defined(_WIN32)
+    MessageBoxA(nullptr, text.c_str(), "ELYMON", MB_OK | MB_ICONERROR);
+#else
+    (void)text;
 #endif
 }
 

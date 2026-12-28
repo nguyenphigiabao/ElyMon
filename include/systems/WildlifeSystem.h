@@ -89,6 +89,8 @@ public:
     void OnShiftEnd(const World& world, UnitSystem& units, Vector2 player);
     // The player respawned: every animal hunting them gives up and goes home.
     void ForgetPlayer(UnitSystem& units);
+    // A save was loaded: no hunter starts in sight of the player, they come back once the player has moved on.
+    void HideHunters(Vector2 player, UnitSystem& units);
     void ClearNests() { nests_.clear(); }
 
     // World Events (Wild Beast Migration, 2026-12-27): real animals round a nest that walks. One herd at a time.
@@ -119,6 +121,7 @@ private:
     void StartChase(Unit& u, int threat, const Context& ctx, bool callPack);
     void HitTarget(Unit& u, const WildSpecies& s, int threat, float damage, const Context& ctx, Report& report);
     void Leave(Unit& u);
+    void LeaveNest(const Unit& u, float respawn);  // its nest fills the place again after `respawn` seconds
     void UpdateShots(float dt, const Context& ctx, Report& report);
     void ShotHit(const Shot& shot, int target, const Context& ctx, Report& report);
     void Voice(const Unit& u, const WildSpecies& s, const char* name, EffectsSystem& fx, float volume = 0.8f,

@@ -2,9 +2,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <sstream>
 
+#include "core/GameFiles.h"
 #include "core/InputManager.h"
 #include "core/MathUtils.h"
+#include "core/Paths.h"
 #include "gfx/Palette.h"
 #include "gfx/Shapes.h"
 
@@ -18,8 +21,9 @@ using namespace elymon::math;
 
 namespace {
 
-constexpr int kItemCount = 4;
-constexpr const char* kLabels[kItemCount] = {"New Game", "Continue", "Settings", "Exit Game"};
+constexpr int kItemCount = 5;  // four in the column, Credits small in the corner
+constexpr int kCredits = 4;
+constexpr const char* kLabels[kItemCount] = {"New Game", "Continue", "Settings", "Exit Game", "Credits"};
 
 float EaseOutBack(float t) {
     t = Clamp(t, 0.0f, 1.0f);
@@ -34,6 +38,7 @@ void MainMenu::ResetIntro() {
     intro_ = 0.0f;
     focus_ = 0;
     confirm_ = false;
+    credits_ = false;
 }
 
 MainMenu::Action MainMenu::DrawConfirm(ui::Context& ctx, const InputManager& input) {
@@ -58,6 +63,9 @@ MainMenu::Action MainMenu::DrawConfirm(ui::Context& ctx, const InputManager& inp
     const float by = panel.y + panel.height - bh - ctx.S(34.0f);
     const Rectangle yes{W * 0.5f - bw - ctx.S(12.0f), by, bw, bh};
     const Rectangle no{W * 0.5f + ctx.S(12.0f), by, bw, bh};
+    // Its New Game button lies under the menu's: the second half of a double click must not replace the save.
+    confirmAge_ += ctx.dt;
+    if (confirmAge_ < 0.5f) ctx.mousePressed = false;
     if (CheckCollisionPointRec(ctx.mouse, yes)) confirmFocus_ = 0;
     if (CheckCollisionPointRec(ctx.mouse, no)) confirmFocus_ = 1;
     bool accept = ui::Button(ctx, yes, "New Game", confirmAnims_[0], confirmFocus_ == 0);
@@ -69,6 +77,54 @@ MainMenu::Action MainMenu::DrawConfirm(ui::Context& ctx, const InputManager& inp
         ctx.sound = accept ? ui::Sound::Confirm : ui::Sound::Back;
     }
     return accept ? Action::NewGame : Action::None;
+}
+
+void MainMenu::DrawCredits(ui::Context& ctx, const InputManager& input) {
+    constexpr float kW = 1180.0f, kLine = 25.0f, kHeading = 46.0f, kText = 19.0f;
+    const float W = static_cast<float>(ctx.screenWidth);
+    const float H = static_cast<float>(ctx.screenHeight);
+    if (creditsScale_ != ctx.scale) {
+        creditsScale_ = ctx.scale;
+        creditsLines_.clear();
+        std::string text;
+        if (!files::ReadText(Paths::Assets("text/credits.txt"), text)) text = "credits.txt is missing";
+        std::istringstream in(text);
+        for (std::string line; std::getline(in, line);) {
+            if (line.rfind("# ", 0) == 0) creditsLines_.push_back({line.substr(2), true});
+            else if (line.empty()) creditsLines_.push_back({});
+            else for (std::string& part : ui::WrapText(*ctx.font, line, ctx.S(kText), ctx.S(kW - 110.0f))) creditsLines_.push_back({std::move(part)});
+        }
+    }
+    ui::DimScreen(ctx, 0.6f);
+    const float h = std::min(ctx.S(860.0f), H * 0.94f);
+    const Rectangle panel{W * 0.5f - ctx.S(kW * 0.5f), (H - h) * 0.5f, ctx.S(kW), h};
+    ui::DrawPanel(panel, ctx.S(24.0f), ctx.S(2.5f), ui::theme::kPanelSolid);
+    ui::DrawTextCentered(*ctx.titleFont, "Credits", {W * 0.5f, panel.y + ctx.S(48.0f)}, ctx.S(46.0f), ui::theme::kGold, ui::theme::kOutline, ctx.S(3.0f));
+
+    const Rectangle view{panel.x + ctx.S(44.0f), panel.y + ctx.S(92.0f), panel.width - ctx.S(88.0f), panel.height - ctx.S(190.0f)};
+    float content = 0.0f;
+    for (const CreditsLine& l : creditsLines_) content += l.heading ? kHeading : kLine;
+    if (input.IsPressed(elymon::Action::MenuDown)) creditsScroll_.target += kLine * 6.0f;
+    if (input.IsPressed(elymon::Action::MenuUp)) creditsScroll_.target -= kLine * 6.0f;
+    ui::UpdateScroll(ctx, view, creditsScroll_, content, kLine * 3.0f);
+    BeginScissorMode(static_cast<int>(view.x), static_cast<int>(view.y), static_cast<int>(view.width), static_cast<int>(view.height));
+    float y = view.y - ctx.S(creditsScroll_.pos);
+    for (const CreditsLine& l : creditsLines_) {
+        const float rowH = ctx.S(l.heading ? kHeading : kLine);
+        if (y + rowH > view.y && y < view.y + view.height && !l.text.empty()) {
+            if (l.heading) ui::DrawTextOutlined(*ctx.font, l.text, {view.x, y + ctx.S(10.0f)}, ctx.S(26.0f), ui::theme::kGold, ui::theme::kOutline, ctx.S(1.5f));
+            else ui::DrawTextOutlined(*ctx.font, l.text, {view.x, y}, ctx.S(kText), ui::theme::kText, ui::theme::kOutline, 0.0f);
+        }
+        y += rowH;
+    }
+    EndScissorMode();
+    ui::DrawScrollbar({view.x + view.width + ctx.S(10.0f), view.y, ctx.S(8.0f), view.height}, creditsScroll_, content, view.height / ctx.scale);
+
+    const Rectangle close{W * 0.5f - ctx.S(110.0f), panel.y + panel.height - ctx.S(78.0f), ctx.S(220.0f), ctx.S(54.0f)};
+    if (ui::Button(ctx, close, "Close", creditsClose_, true) || input.IsPressed(elymon::Action::MenuBack) || input.IsPressed(elymon::Action::MenuConfirm)) {
+        credits_ = false;
+        ctx.sound = ui::Sound::Back;
+    }
 }
 
 void MainMenu::DrawLogo(ui::Context& ctx, float appear) {
@@ -125,8 +181,8 @@ MainMenu::Action MainMenu::Draw(ui::Context& ctx, const InputManager& input, boo
 
     DrawLogo(ctx, EaseOutBack(intro_));
 
-    const bool modal = confirm_;  // the New Game confirmation owns the input while open
-    const bool enabled[kItemCount] = {true, hasSaveGame, true, true};
+    const bool modal = confirm_ || credits_;  // the open dialog owns the input
+    const bool enabled[kItemCount] = {true, hasSaveGame, true, true, true};
 
     // Keyboard navigation (skips disabled entries).
     auto step = [&](int dir) {
@@ -147,11 +203,12 @@ MainMenu::Action MainMenu::Draw(ui::Context& ctx, const InputManager& input, boo
 
     for (int i = 0; i < kItemCount; ++i) {
         const float appear = EaseOutBack(Clamp(intro_ * 1.6f - 0.15f * static_cast<float>(i), 0.0f, 1.0f));
-        const Rectangle r{W * 0.5f - bw * 0.5f + (1.0f - appear) * ctx.S(60.0f),
-                          startY + static_cast<float>(i) * (bh + gap), bw, bh};
+        Rectangle r{W * 0.5f - bw * 0.5f + (1.0f - appear) * ctx.S(60.0f),
+                    startY + static_cast<float>(i) * (bh + gap), bw, bh};
+        if (i == kCredits) r = {W - ctx.S(24.0f + 150.0f), H - ctx.S(100.0f), ctx.S(150.0f), ctx.S(44.0f)};  // above the version
         if (!modal && CheckCollisionPointRec(ctx.mouse, r) && enabled[i]) focus_ = i;
         const char* tip = (i == 1 && !hasSaveGame) ? "No saved game found." : nullptr;
-        if (ui::Button(ctx, r, kLabels[i], anims_[static_cast<std::size_t>(i)], focus_ == i, enabled[i], tip)) {
+        if (ui::Button(ctx, r, kLabels[i], anims_[static_cast<std::size_t>(i)], focus_ == i, enabled[i], tip, i == kCredits ? 22.0f : 30.0f)) {
             result = static_cast<Action>(i + 1);
         }
     }
@@ -160,8 +217,14 @@ MainMenu::Action MainMenu::Draw(ui::Context& ctx, const InputManager& input, boo
     }
     if (modal) result = Action::None;  // the dialog owns the input
     if (result == Action::NewGame && hasSaveGame) {
-        confirm_ = true;  // replacing a save asks first
-        confirmFocus_ = 1;
+        OpenNewGameConfirm();  // replacing a save asks first
+        result = Action::None;
+        ctx.sound = ui::Sound::Click;
+    }
+
+    if (result == Action::Credits) {
+        credits_ = true;
+        creditsScroll_ = {};
         result = Action::None;
         ctx.sound = ui::Sound::Click;
     }
@@ -169,7 +232,7 @@ MainMenu::Action MainMenu::Draw(ui::Context& ctx, const InputManager& input, boo
     noticeTime_ = std::max(0.0f, noticeTime_ - ctx.dt);
     if (noticeTime_ > 0.0f && !notice_.empty()) {
         const float a = std::min(1.0f, noticeTime_);
-        ui::DrawTextCentered(*ctx.font, notice_, {W * 0.5f, startY + kItemCount * (bh + gap) + ctx.S(16.0f)}, ctx.S(22.0f),
+        ui::DrawTextCentered(*ctx.font, notice_, {W * 0.5f, startY + kCredits * (bh + gap) + ctx.S(16.0f)}, ctx.S(22.0f),
                              gfx::WithAlpha(Color{255, 190, 140, 255}, a), gfx::WithAlpha(ui::theme::kOutline, a), ctx.S(2.0f));
     }
 
@@ -184,7 +247,8 @@ MainMenu::Action MainMenu::Draw(ui::Context& ctx, const InputManager& input, boo
     if (modal) {
         ctx.sound = ui::Sound::None;  // the buttons under the dialog do nothing: no sound, no hover cursor
         ctx.wantsHandCursor = false;
-        return DrawConfirm(ctx, input);
+        if (confirm_) return DrawConfirm(ctx, input);
+        DrawCredits(ctx, input);
     }
     return result;
 }

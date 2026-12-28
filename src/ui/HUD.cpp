@@ -17,6 +17,7 @@
 #include "render/SpriteDraw.h"
 #include "gfx/SkillIcons.h"
 #include "ui/ItemIcon.h"
+#include "ui/InventoryScreen.h"
 #include "ui/SkillSlot.h"
 #include "systems/WeaponVfx.h"
 
@@ -127,7 +128,8 @@ SpriteHandle HUD::Lookup(const std::string& id) {
 Rectangle HUD::HotbarPanelRect(const ui::Context& ctx) {
     const float w = ctx.S(kSlotSize * kHotbarSlots + kSlotGap * (kHotbarSlots - 1) + kPanelPad * 2.0f);
     const float h = ctx.S(kPanelPad + kSlotSize + kLabelH + 4.0f);
-    return {static_cast<float>(ctx.screenWidth) * 0.5f - w * 0.5f,
+    // Centred, or further left when a high Interface Scale would push it under the skill bar.
+    return {std::min(static_cast<float>(ctx.screenWidth) * 0.5f - w * 0.5f, SkillPanelRect(ctx).x - ctx.S(12.0f) - w),
             static_cast<float>(ctx.screenHeight) - ctx.S(kBottomMargin) - h, w, h};
 }
 
@@ -215,9 +217,8 @@ void HUD::Draw(ui::Context& ctx, const GameSession& session, const HudInfo& info
         DrawEventBar(ctx, session, notifyTop);
         notifyTop += ctx.S(76.0f);
     }
-    DrawNotifications(ctx, session, notifyTop);
+    topStackBottom_ = DrawNotifications(ctx, session, notifyTop);
     if (info.debug) DrawDebug(ctx, session, info);
-    if (info.showStats) DrawStats(ctx, session);
     if (hoveredSkill_ >= 0 && !info.showStats) DrawSkillTooltip(ctx, session, hoveredSkill_);
 }
 
@@ -497,13 +498,13 @@ void HUD::DrawBreath(ui::Context& ctx, const GameSession& session) {
     const bool show = session.InDeepWater() || breath < GameSession::kBreathMax - 0.01f;
     breathAlpha_ = Approach(breathAlpha_, show ? 1.0f : 0.0f, GetFrameTime() * 4.0f);
     if (breathAlpha_ <= 0.01f) return;
-    const float W = static_cast<float>(ctx.screenWidth);
     const Rectangle firstSlot = HotbarSlotRect(ctx, 0);
+    const float cx = HotbarPanelRect(ctx).x + HotbarPanelRect(ctx).width * 0.5f;
     const float barY = firstSlot.y - ctx.S(34.0f);
     const float r = ctx.S(11.0f), gap = ctx.S(27.0f);
     const int count = static_cast<int>(GameSession::kBreathMax);
     const float y = barY - ctx.S(66.0f);
-    const float x0 = W * 0.5f - gap * static_cast<float>(count - 1) * 0.5f;
+    const float x0 = cx - gap * static_cast<float>(count - 1) * 0.5f;
     const float time = static_cast<float>(GetTime());
     const bool out = breath <= 0.0f;
     const Color ink = gfx::WithAlpha(theme::kOutline, breathAlpha_);
@@ -526,19 +527,19 @@ void HUD::DrawBreath(ui::Context& ctx, const GameSession& session) {
     }
     if (out) {
         const float pulse = 0.6f + 0.4f * std::sin(time * 8.0f);
-        ui::DrawTextCentered(*ctx.font, "DROWNING!", {W * 0.5f, y - ctx.S(26.0f)}, ctx.S(22.0f),
+        ui::DrawTextCentered(*ctx.font, "DROWNING!", {cx, y - ctx.S(26.0f)}, ctx.S(22.0f),
                              gfx::WithAlpha(Color{255, 120, 110, 255}, pulse * breathAlpha_), ink, ctx.S(2.0f));
     }
 }
 
 void HUD::DrawExperienceBar(ui::Context& ctx, const GameSession& session) {
     const Player& player = session.GetPlayer();
-    const float W = static_cast<float>(ctx.screenWidth);
     const Rectangle firstSlot = HotbarSlotRect(ctx, 0);
+    const float cx = HotbarPanelRect(ctx).x + HotbarPanelRect(ctx).width * 0.5f;
     const float bw = ctx.S(560.0f);
-    const Rectangle bar{W * 0.5f - bw * 0.5f, firstSlot.y - ctx.S(34.0f), bw, ctx.S(18.0f)};
+    const Rectangle bar{cx - bw * 0.5f, firstSlot.y - ctx.S(34.0f), bw, ctx.S(18.0f)};
 
-    ui::DrawTextCentered(*ctx.font, "Level " + std::to_string(player.Level()), {W * 0.5f, bar.y - ctx.S(22.0f)},
+    ui::DrawTextCentered(*ctx.font, "Level " + std::to_string(player.Level()), {cx, bar.y - ctx.S(22.0f)},
                          ctx.S(28.0f), theme::kText, theme::kOutline, ctx.S(2.5f));
     if (player.IsMaxLevel()) {
         ui::DrawBar(ctx, bar, 1.0f, theme::kGold, theme::kBarBack, "MAX LEVEL", 15.0f);
@@ -1124,7 +1125,7 @@ void HUD::DrawSkillTooltip(ui::Context& ctx, const GameSession& session, int ind
     }
 }
 
-void HUD::DrawNotifications(ui::Context& ctx, const GameSession& session, float topY) {
+float HUD::DrawNotifications(ui::Context& ctx, const GameSession& session, float topY) {
     const float W = static_cast<float>(ctx.screenWidth);
     float y = topY;
     const float size = ctx.S(22.0f);
@@ -1141,6 +1142,7 @@ void HUD::DrawNotifications(ui::Context& ctx, const GameSession& session, float 
                              gfx::WithAlpha(n.color, alpha), gfx::WithAlpha(theme::kOutline, alpha), ctx.S(1.5f));
         y += r.height + ctx.S(8.0f);
     }
+    return y;
 }
 
 void HUD::DrawControlsHint(ui::Context& ctx, float alpha) {
@@ -1160,6 +1162,12 @@ void HUD::DrawControlsHint(ui::Context& ctx, float alpha) {
                   gfx::WithAlpha(theme::kBorder, alpha));
     ui::DrawTextOutlined(*ctx.font, hint, {r.x + ctx.S(16.0f), r.y + ctx.S(10.0f)}, size,
                          gfx::WithAlpha(theme::kText, alpha), gfx::WithAlpha(theme::kOutline, alpha), ctx.S(1.5f));
+}
+
+Rectangle HUD::StatsRect(const ui::Context& ctx, bool hasPet) {
+    // Right under the inventory's tabs: one table, or the pet's beside it.
+    const float w = ctx.S(hasPet ? 1220.0f : 600.0f);
+    return {(static_cast<float>(ctx.screenWidth) - w) * 0.5f, InventoryScreen::PanelRect(ctx).y, w, ctx.S(110.0f + 34.0f * 11.0f)};
 }
 
 void HUD::DrawStats(ui::Context& ctx, const GameSession& session) {
@@ -1196,11 +1204,11 @@ void HUD::DrawStats(ui::Context& ctx, const GameSession& session) {
     const char* labels[10] = {"Level",          "Experience", "Health",       "Attack Damage", "Defense",
                               "Movement Speed", "Attack Speed", "Equipped",   "Tool Tier",     "Gathering per hit"};
     const float W = static_cast<float>(ctx.screenWidth);
-    const float H = static_cast<float>(ctx.screenHeight);
     const float rowH = ctx.S(34.0f);
     const bool pet = session.HasPet();
+    const Rectangle area = StatsRect(ctx, pet);
     auto drawTable = [&](float centerX, const char* title, const char* const* rowLabels, const std::string* values, int rows) {
-        const Rectangle panel{centerX - ctx.S(300.0f), H * 0.5f - ctx.S(260.0f), ctx.S(600.0f), ctx.S(110.0f) + rowH * 11.0f};
+        const Rectangle panel{centerX - ctx.S(300.0f), area.y, ctx.S(600.0f), area.height};
         ui::DrawPanel(panel, ctx.S(22.0f), ctx.S(2.5f), theme::kPanelSolid);
         ui::DrawTextCentered(*ctx.titleFont, title, {centerX, panel.y + ctx.S(44.0f)}, ctx.S(40.0f), theme::kGold,
                              theme::kOutline, ctx.S(3.0f));

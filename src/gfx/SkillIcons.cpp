@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "core/AssetManager.h"
+#include "core/GameFiles.h"
 #include "core/GameTypes.h"
 #include "data/PetDatabase.h"
 #include "gfx/PetArt.h"
@@ -61,7 +62,7 @@ void RegisterSkillIcons(AssetManager& assets, const PetDatabase& pets, const std
             const SkillData* skill = id.empty() ? nullptr : pets.Skill(id);
             if (skill == nullptr || assets.Has(sprites::SkillIcon(id))) continue;
             const std::string glyphPath = root + "svg/icons/skills/" + id + ".svg";
-            if (!FileExists(glyphPath.c_str())) continue;  // procedural fallback (RegisterPetArt)
+            if (!files::Exists(glyphPath)) continue;  // procedural fallback (RegisterPetArt)
 
             auto glyph = std::make_shared<svg::Document>(svg::Load(glyphPath));
             if (!glyph->ok) {
@@ -71,7 +72,7 @@ void RegisterSkillIcons(AssetManager& assets, const PetDatabase& pets, const std
             const std::string platePath = root + "svg/icons/plates/" + Lower(ElementName(skill->element)) + "_" +
                                           ShapeName(SkillIconShapeForSlot(skill->slot)) + ".svg";
             auto plate = std::make_shared<svg::Document>();
-            if (FileExists(platePath.c_str())) {
+            if (files::Exists(platePath)) {
                 *plate = svg::Load(platePath);
                 if (!plate->ok) TraceLog(LOG_WARNING, "SVG: %s", plate->error.c_str());
             } else {
